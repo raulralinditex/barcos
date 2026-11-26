@@ -53,9 +53,9 @@ export const localisedCrewRole = (roleOrId, t) => {
 /** Whole lists, already translated, for rendering pickers and lists. */
 export const localisedHulls = (t) => HULLS.map((hull) => localisedHull(hull, t));
 export const localisedPieces = (t) => PIECES.map((piece) => localisedPiece(piece, t));
-export const localisedAmmoList = (t) => AMMO.map((ammo) => localisedAmmo(ammo, t));
-export const localisedZones = (t) => ZONES.map((zone) => localisedZone(zone, t));
-export const localisedCrewRoles = (t) => CREW_ROLES.map((role) => localisedCrewRole(role, t));
+const localisedAmmoList = (t) => AMMO.map((ammo) => localisedAmmo(ammo, t));
+const localisedZones = (t) => ZONES.map((zone) => localisedZone(zone, t));
+const localisedCrewRoles = (t) => CREW_ROLES.map((role) => localisedCrewRole(role, t));
 
 /** Default ship name for a hull, in the active language. */
 export const defaultShipNameFor = (hullId, t) => t(`shipName.${hullId}`);

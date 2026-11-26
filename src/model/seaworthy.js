@@ -195,12 +195,12 @@ export function applySeaworthy(ship, plan = seaworthyPlan(ship)) {
 }
 
 /** The roles the button may hire, so a screen can name them without importing the data. */
-export function seaworthyRoles() {
+function seaworthyRoles() {
   return ROLES.map((role) => ({ id: role, name: crewRoleById(role)?.name ?? role }));
 }
 
 /** The declared price lines, exposed so a screen can explain the total without copying it. */
-export function seaworthyPrices() {
+function seaworthyPrices() {
   return {
     perPersonDay: PRICES.provisionGoldPerPersonDay,
     perKgBallast: PRICES.ballastGoldPerKg,

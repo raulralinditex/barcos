@@ -24,7 +24,7 @@ import {
   speedUnderOars,
 } from "./oars.js";
 import { windAt, windEffect } from "./wind.js";
-import { FOG, discoveredWith, fogEnabled, normaliseDiscovered, revealAround, serializeDiscovered } from "./fog.js";
+import { FOG, discoveredWith, fogEnabled, normaliseDiscovered, serializeDiscovered } from "./fog.js";
 
 export const KN_TO_MS = 1852 / 3600;
 
@@ -332,7 +332,7 @@ export function nearestShipyard(point, radiusM = WORLD.pickupRadiusM) {
  * use it to decide what is near them: with several commands on the water, a hostile is
  * not forgotten because the squadron she is chasing is not the one holding the helm.
  */
-export function distanceToFleet(world, point) {
+function distanceToFleet(world, point) {
   const x = Number(point?.x);
   const y = Number(point?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return Infinity;
@@ -346,12 +346,12 @@ export function distanceToFleet(world, point) {
 }
 
 /** The shipyard the captain's hull is moored at right now, or null at sea (S112). */
-export function shipyardOfCaptain(world) {
+function shipyardOfCaptain(world) {
   return currentShipyard(world?.ship ?? null);
 }
 
 /** The yard a voyage starts from, so the builder screen knows where it opens (S112). */
-export function homeShipyard() {
+function homeShipyard() {
   return SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0] ?? null;
 }
 

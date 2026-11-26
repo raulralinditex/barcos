@@ -18,7 +18,6 @@ import {
   newHull,
   normaliseCatalogue,
 } from "../model/catalogue.js";
-import { saveStoredCatalogue } from "../model/catalogue-storage.js";
 
 /** The hull fields the editor shows, in the order a captain thinks about them. */
 const HULL_NUMBERS = [

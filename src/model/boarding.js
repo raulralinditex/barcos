@@ -18,7 +18,7 @@
  * asked for.
  */
 
-import { OARS, soldiersWorth } from "./oars.js";
+import { soldiersWorth } from "./oars.js";
 
 export const BOARDING = {
   /**

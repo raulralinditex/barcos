@@ -61,7 +61,7 @@ import {
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets } from "../model/commerce.js";
-import { isWreck, ownWreck } from "../model/sinking.js";
+import { ownWreck } from "../model/sinking.js";
 import { purseAfterLoss } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
 import { bootSettings } from "../model/settings-storage.js";
@@ -95,7 +95,7 @@ import {
   occupyFort,
   portClosed,
 } from "../model/fort.js";
-import { hullTurnFactor, shipTurnFactor } from "../model/turning.js";
+import { shipTurnFactor } from "../model/turning.js";
 import { createTrail, stepTrail, trailWidthPx } from "../model/damage-trail.js";
 import { normaliseAutoFire, targetForSide } from "../model/autofire.js";
 import { priceWithPurse } from "../model/repair.js";

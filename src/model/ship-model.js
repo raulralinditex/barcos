@@ -21,7 +21,7 @@ import { TURNING, lightLoadTurnFactor } from "./turning.js";
 import { hasOarBanks } from "./oars.js";
 
 /** Shot mass in kg carried by one piece of a battery entry. */
-export function shotMassKg(pieceId, shotsPerPiece) {
+function shotMassKg(pieceId, shotsPerPiece) {
   const piece = pieceById(pieceId);
   if (!piece) return 0;
   return piece.shotKg * shotsPerPiece;

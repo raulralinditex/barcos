@@ -36,7 +36,7 @@ import {
   normaliseCountry,
   reconcileLoadout,
 } from "../model/country.js";
-import { minimumShipPrice, normaliseGold, priceShip } from "../model/economy.js";
+import { minimumShipPrice, normaliseGold } from "../model/economy.js";
 import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
 import { withShipSailing, withShipYard } from "../model/fleet.js";
@@ -98,7 +98,6 @@ import {
   withYardName,
   yardDisplayName,
 } from "../model/shipyard-names.js";
-import { isWreck } from "../model/sinking.js";
 import { rearmQuote, rearmShip } from "../model/rearm.js";
 import { REARM } from "../model/rearm.js";
 // S159-H: a hull with no banks of oars is offered no rowers at all.

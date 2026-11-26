@@ -235,7 +235,7 @@ export function oarTurnFactor(record = {}) {
 }
 
 /** The same, tolerating a missing or broken record instead of throwing. */
-export function oarTurnFactorOf(record) {
+function oarTurnFactorOf(record) {
   if (!record || typeof record !== "object") return 1;
   return oarTurnFactor(record);
 }

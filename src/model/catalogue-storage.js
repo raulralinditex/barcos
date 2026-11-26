@@ -8,7 +8,7 @@
  */
 
 import { HULLS, PIECES } from "../data/naval-data.js";
-import { mergeCatalogue, normaliseCatalogue } from "./catalogue.js";
+import { normaliseCatalogue } from "./catalogue.js";
 
 export const CATALOGUE_KEY = "barcos:catalogue:v1";
 

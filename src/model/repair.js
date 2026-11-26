@@ -304,6 +304,6 @@ export function repairFleetShip(fleet, shipId, gold, { allowCaptain = false } = 
 }
 
 /** The share of a hull's value a full repair costs; used by the HUD hint (S40). */
-export function repairShareOfPrice() {
+function repairShareOfPrice() {
   return REPAIR.shareOfPrice;
 }

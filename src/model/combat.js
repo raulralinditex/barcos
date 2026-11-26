@@ -16,7 +16,7 @@
  * ship-model.js); fire, damage and tick functions mutate them in place.
  */
 
-import { AMMO, ammoById, hullById, pieceById } from "../data/naval-data.js";
+import { ammoById, hullById, pieceById } from "../data/naval-data.js";
 import { referenceSpeedKn } from "./ship-model.js";
 import { garrisonSurrenderPct } from "./boarding.js";
 import { mulberry32, stepHull } from "./world.js";

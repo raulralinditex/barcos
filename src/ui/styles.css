@@ -253,15 +253,6 @@ h3 {
   background: #fffdf7;
 }
 
-.sail-controls {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
-}
 
 #set-sail-btn {
   white-space: nowrap;
@@ -1036,19 +1027,7 @@ h3 {
   color: #d0503c;
 }
 
-.fleet-bar-row {
-  display: grid;
-  grid-template-columns: 62px 1fr 34px;
-  align-items: center;
-  gap: 6px;
-}
 
-.fleet-bar-row > span:first-child {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-soft);
-}
 
 .fleet-bar-track {
   height: 7px;
@@ -1057,16 +1036,7 @@ h3 {
   overflow: hidden;
 }
 
-.fleet-bar-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.25s ease;
-}
 
-.fleet-bar-fill.is-hull { background: #a13c2c; }
-.fleet-bar-fill.is-rigging { background: #6b5b95; }
-.fleet-bar-fill.is-crew { background: #2f6b47; }
-.fleet-bar-fill.is-morale { background: #b8860b; }
 
 .fleet-bar-pct {
   font-size: 10px;
@@ -1645,10 +1615,6 @@ input[type="number"] {
   justify-items: end;
 }
 
-.btn-sea {
-  text-decoration: none;
-  font-size: 12.5px;
-}
 
 .hud-help {
   font-size: 11px;
@@ -1711,11 +1677,6 @@ input[type="number"] {
 
 /* ---------- combat: target panel ---------- */
 
-.hud-target {
-  bottom: 14px;
-  left: 14px;
-  min-width: 210px;
-}
 
 /* The duel panel (S73): every engaged hull, ours and theirs, with her three bars. */
 .hud-duel {
@@ -1828,57 +1789,14 @@ input[type="number"] {
   background: #2f6b47;
 }
 
-.target-distance {
-  font-size: 12px;
-  color: rgba(244, 239, 228, 0.75);
-  margin-bottom: 8px;
-  font-variant-numeric: tabular-nums;
-}
 
-.target-bars {
-  display: grid;
-  gap: 5px;
-}
 
-.tbar {
-  display: grid;
-  grid-template-columns: 66px 1fr;
-  align-items: center;
-  gap: 7px;
-}
 
-.tbar span {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: rgba(244, 239, 228, 0.62);
-}
 
-.tbar-track {
-  height: 9px;
-  border-radius: 4px;
-  background: rgba(244, 239, 228, 0.14);
-  overflow: hidden;
-}
 
-.tbar-fill {
-  height: 100%;
-  width: 100%;
-  border-radius: 4px;
-  transition: width 0.25s ease;
-}
 
-.tbar-hull {
-  background: #a13c2c;
-}
 
-.tbar-rigging {
-  background: #3d6fa8;
-}
 
-.tbar-crew {
-  background: #2f6b47;
-}
 
 /* ---------- sea: time warp (S31) ---------- */
 
@@ -2224,13 +2142,6 @@ input[type="number"] {
   gap: 8px;
 }
 
-.settings-layout {
-  flex: 1;
-  padding: 14px 20px;
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
 
 .settings-lead {
   max-width: 70ch;
@@ -2662,25 +2573,8 @@ input[type="number"] {
   font-size: 13px;
 }
 
-.catalogue-badge {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  color: var(--ink-soft);
-}
 
-.catalogue-badge.is-new {
-  border-color: var(--green);
-  color: var(--green);
-}
 
-.catalogue-badge.is-historical {
-  border-color: var(--navy);
-  color: var(--navy);
-}
 
 .catalogue-derived {
   margin: 8px 0 0;

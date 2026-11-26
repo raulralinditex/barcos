@@ -50,7 +50,7 @@ export function normaliseLevel(value) {
 }
 
 /** Whether a stored value is a level at all (used to reject a broken save field). */
-export function isValidLevel(value) {
+function isValidLevel(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 1 && Math.floor(value) === value;
 }
 

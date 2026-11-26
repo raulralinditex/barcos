@@ -10,7 +10,7 @@
  */
 
 import { COMBAT, applyDamage } from "./combat.js";
-import { hullById, pieceById } from "../data/naval-data.js";
+import { pieceById } from "../data/naval-data.js";
 import { REPAIR } from "./repair.js";
 import { normaliseGold } from "./economy.js";
 import { crewedPieces } from "./gunnery.js";
