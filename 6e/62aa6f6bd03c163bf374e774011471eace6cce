@@ -1,0 +1,29 @@
+scripts/smoke-fleet-layout.mjs
+  s_2723239b23fbc1::t_e2af7aa36e7e0f 13-16,106,118-119,125,137-143,174
+scripts/smoke-fleet-squadrons.mjs
+  s_2723239b23fbc1::t_f85648a4396176 100-102,106-116,150
+scripts/smoke-handover.mjs
+  s_2723239b23fbc1::t_2d355e649e0629 64-66,69-79,100
+src/ui/app.js
+  s_2723239b23fbc1::t_9f7ae434b527ee 2542-2547,2550,2589,2967-3030
+src/ui/sea.js
+  s_2723239b23fbc1::t_2d98ce3fef5180 82,1300-1301,1934-1943,1949-1952,1961-1962,2041-2042,2090-2091
+src/ui/styles.css
+  s_2723239b23fbc1::t_d646df1e5a8f33 372-385,398-402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6e62aa6f6bd03c163bf374e774011471eace6cce",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
