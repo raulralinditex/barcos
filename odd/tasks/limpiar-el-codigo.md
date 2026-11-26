@@ -24,9 +24,9 @@ S191. **El estado de una pantalla vive en un objeto, no en 30 variables sueltas.
 | T2 | S190-B | Quitar los 10 imports sin uso | hecho |
 | T3 | S190-C | Desmarcar los 12 exports sin consumidores | hecho |
 | T4 | S190-D | Borrar las 23 reglas CSS huérfanas | hecho |
-| T5 | S191 | `createSeaState()` y `sea.js` leyendo el estado por el objeto | pendiente |
-| T6 | S191 | Partir `sea.js` por secciones una vez el estado está separado | pendiente |
-| T7 | S191 | Partir `app.js` | pendiente |
+| T5 | S191 | `createSeaState()` y `sea.js` leyendo el estado por el objeto | **bloqueado**: el módulo y su test están hechos, la conexión se revirtió |
+| T6 | S191 | Partir `sea.js` por secciones una vez el estado está separado | bloqueado por T5 |
+| T7 | S191 | Partir `app.js` | bloqueado por T5 |
 
 ## Log
 
@@ -41,3 +41,13 @@ L3. Inventario medido antes de tocar nada, y el hallazgo que cambia el plan:
 - Lo que **no** es código muerto, aunque un grep ingenuo lo diga: 19 de los 31 exports "sin uso" se usan dentro de su propio fichero, y `.banner-*`/`.issue-*`/`.duel-*` se generan con plantillas.
 
 L4. Evidencia de T1-T4. `npm test` **1159/1159** después de cada paso. Smokes de interfaz tras el CSS: `smoke-ui`, `smoke-shipyard-layout`, `smoke-tabs`, `smoke-settings` y `smoke-fleet-layout` verdes; `smoke-duel-panel` sigue rojo con **el mismo fallo que en el triage** (`found 1 rows`), que ya estaba antes de esta limpieza.
+
+L5. **T5 intentado y revertido.** `src/ui/sea-state.js` y `test/sea-state.test.js` (6 tests) están escritos y verdes: el objeto tiene los 26 campos que el módulo tenía sueltos y cada colección se crea por llamada. Pero **conectar `sea.js` al objeto rompió la pantalla** y lo revertí:
+
+- Reescribí 577 referencias con un tokenizador que respeta strings, comentarios y propiedades abreviadas. La sintaxis quedó válida y `npm test` pasó a 1165/1165, pero **el navegador falló**: `ui is not defined` (48 referencias; `ui` no estaba en mi lista de nombres) y después `world is not defined` (34 referencias sin prefijo).
+- La causa de fondo: el bloque que sustituí por `const state = createSeaState(...)` contenía también `const ui = {...}` y las declaraciones de `camera`, y el tokenizador tenía fugas al decidir objeto vs bloque. Un reemplazo de esta escala sobre 4105 líneas necesita más que regex: o se hace sección por sección con verificación en navegador tras cada una, o no se hace.
+- Evidencia de que la reversión es limpia: `git checkout` de `sea.js`, `npm test` 1165/1165 y `smoke-sea`, `smoke-time`, `smoke-throttle-time` y `smoke-combat` verdes otra vez.
+
+**Lo que queda en el árbol**: `sea-state.js` y su test, sin conectar. Sirven de base verificada para el intento siguiente y no cambian nada de lo que corre.
+
+**Recomendación para retomarlo**: hacerlo en 12 tandas, una por sección, conectando sólo las variables que esa sección usa y midiendo en el navegador después de cada tanda. Es la única forma de que un `world` olvidado no pase desapercibido, porque ni los tests ni la sintaxis lo detectan.

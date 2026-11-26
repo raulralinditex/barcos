@@ -1,0 +1,108 @@
+/**
+ * The live state of the sea screen (S191), in one object instead of 26 loose module
+ * bindings.
+ *
+ * This is not a new rule and it changes no behaviour: it is the same defaults `ui/sea.js`
+ * already had, gathered in one place. It exists because the screen had grown to 4105 lines
+ * in twelve sections, and **no section was independent**: each one read between 11 and 33
+ * module bindings (`boot state` 32, `combat` 33, `main loop` 29). Moving a section out
+ * without a single place to read the state from would break the screen rather than clean it.
+ *
+ * With the state as one object, a section can be handed what it needs and moved.
+ *
+ * Every collection is created per call on purpose: two voyages must never share an escorts
+ * list or a wake.
+ */
+
+/**
+ * The screen's own controls and per-frame readings. These are the fields the player moves
+ * (throttle, helm) and the ones that change every frame (keys, wake, banner timer).
+ */
+function createSeaUi() {
+  return {
+    /** Simulation steps per frame: 1, 2, 4 or 8, cycled by the time-warp key (S31). */
+    timeScale: 1,
+    /** Automatic fire (S47): the shipyard check, read once when the sea opens. */
+    autoFire: true,
+    /** Whether an enemy was engaged on the last step, so S43 acts only on the edge. */
+    wasEngaged: false,
+    throttle: 0,
+    rudder: 0,
+    keys: new Set(),
+    trail: [],
+    bannerUntil: 0,
+    lastEnemyWarning: 0,
+  };
+}
+
+/**
+ * One sea's state.
+ *
+ * `fleet` and `runtimeShip` can be seeded by the caller, because the module loads the saved
+ * fleet before it can build the state; everything else starts at the value the module
+ * already used.
+ */
+export function createSeaState({ fleet = { ships: [], captainId: null }, runtimeShip = null } = {}) {
+  return {
+    /** The camera, or null before the first frame (S166). */
+    camera: null,
+
+    /** The fleet sheet, reassigned whenever a hull's condition changes (S22, S23). */
+    fleet,
+    /** The hull the player is sailing. */
+    runtimeShip,
+
+    /** The screen's own controls and per-frame readings. */
+    ui: createSeaUi(),
+
+    /** The sea as the model sees it, or null before the first voyage. */
+    world: null,
+    gold: 0,
+    goldEarned: 0,
+    markets: {},
+    // What the sea has not yet applied to the stored record (S151): the clock the ports
+    // recover on, and the purse as the sea last agreed it with that record.
+    marketElapsedS: 0,
+    goldSynced: 0,
+    playerCombat: null,
+    /**
+     * The crew's reserve of every hull at sea, in seconds of game time, keyed by hull id
+     * (S67, S132). Each hull carries her own days of provisions and burns only her own.
+     */
+    supplyByHull: {},
+    /** Whether the player has been told her guns are dry (S121). */
+    dryWarned: false,
+    /** The shipyard as a combatant (S74), kept in the save so her damage survives a reload. */
+    fortCombat: null,
+    /** Victories the player has won, which is what grows the yard's battery (S74). */
+    victories: 0,
+    /** The escorts at sea (S36). */
+    escorts: [],
+    gameOver: false,
+    gameOverAt: 0,
+    gameOverShown: false,
+    /** The one-shot effects of the current frame. */
+    fx: [],
+    /**
+     * The squadrons that are not holding the helm (S155-D): her own captain hull, her own
+     * formation and the standing orders she was last given.
+     */
+    squadrons: [],
+    /**
+     * The combatant of every captain afloat, keyed by hull id (S155-C). The active
+     * captain's lives in `playerCombat`; the others live here.
+     */
+    captainCombat: new Map(),
+    /**
+     * What the active squadron was ordered to do besides the helm (S155-F/G), or null when
+     * the helm is the player's.
+     */
+    activeOrder: null,
+    /** The initial position is seeded at boot, so only movement into port counts. */
+    wasInPort: false,
+    /** The level the sea is showing, so a clear is announced once (S140-G). */
+    announcedLevel: 1,
+    /** A cleared level whose banner is waiting for the current one to finish (S140-G). */
+    pendingLevel: null,
+  };
+}
