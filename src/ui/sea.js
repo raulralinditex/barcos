@@ -1004,13 +1004,13 @@ function readInput() {
 function showBanner(text, kind = "info", ms = 2200) {
   els.banner.textContent = text;
   els.banner.className = `sea-banner is-visible banner-${kind}`;
-  ui.bannerUntil = performance.now() + ms;
+  state.ui.bannerUntil = performance.now() + ms;
 }
 
 function hideBannerIfDue(now) {
-  if (ui.bannerUntil && now > ui.bannerUntil) {
+  if (state.ui.bannerUntil && now > state.ui.bannerUntil) {
     els.banner.classList.remove("is-visible");
-    ui.bannerUntil = 0;
+    state.ui.bannerUntil = 0;
   }
 }
 
@@ -3697,24 +3697,24 @@ function drawWindArrow(ctx, cx, cy, wind, radius, color, scale, ring = false) {
 /** The name of a hull at sea, by her id: the captain's or an escort's (S132). */
 function hullName(id) {
   if (id === null || id === undefined) return null;
-  if (id === runtimeShip?.id) return runtimeShip?.name ?? null;
-  return escorts.find((escort) => escort.id === id)?.name ?? String(id);
+  if (id === state.runtimeShip?.id) return state.runtimeShip?.name ?? null;
+  return state.escorts.find((escort) => escort.id === id)?.name ?? String(id);
 }
 
 function updateHud() {
-  const zone = zoneAtRadius(Math.hypot(world.ship.x, world.ship.y));
+  const zone = zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
   // The title names the captain under the helm, and says so when the sea holds more than one
-  // command (S155-D): with several squadrons afloat the player has to know whose helm she has.
-  const afloatCount = afloatSquadrons(world).length;
+  // command (S155-D): with several state.squadrons afloat the player has to know whose helm she has.
+  const afloatCount = afloatSquadrons(state.world).length;
   els.name.textContent = afloatCount > 1
     ? t("sea.squadron.title", {
-        name: `${runtimeShip.name} — ${runtimeShip.hullName}`,
+        name: `${state.runtimeShip.name} — ${state.runtimeShip.hullName}`,
         count: afloatCount,
       })
-    : `${runtimeShip.name} — ${runtimeShip.hullName}`;
-  els.gold.textContent = fmtInt.format(gold);
-  const squadron = squadronSupply(supplyByHull);
-  const voyage = voyageClock({ supplyLeftS: squadron.worstSeconds, upkeep: fleetUpkeep(fleet), gold });
+    : `${state.runtimeShip.name} — ${state.runtimeShip.hullName}`;
+  els.gold.textContent = fmtInt.format(state.gold);
+  const squadron = squadronSupply(state.supplyByHull);
+  const voyage = voyageClock({ supplyLeftS: squadron.worstSeconds, upkeep: fleetUpkeep(state.fleet), gold: state.gold });
   els.voyageDays.textContent = fmtInt.format(voyage.daysLeft);
   els.voyageUpkeep.textContent = fmtUpkeep.format(voyage.goldPerDay);
   els.voyageGoldDays.textContent = Number.isFinite(voyage.goldIn) ? fmtInt.format(voyage.goldIn) : "∞";
@@ -3731,13 +3731,13 @@ function updateHud() {
   // While an order is steering (S155-F/G) the sail on screen is the one the order carries, not
   // the last the player set by hand: a hull making 6 kn under orders with the HUD reading 0 %
   // of sail is the screen lying about the sea.
-  const sailShown = activeOrder ? 1 : ui.throttle;
+  const sailShown = state.activeOrder ? 1 : state.ui.throttle;
   els.throttle.textContent = `${fmtInt.format(sailShown * 100)} %`;
   // The oars are automatic (S159-E), so the screen says what they are doing instead of
   // offering a key: how fast they are pulling when they pull, and the effort left in the
   // crew either way. A hull with no banks has no reading and the row stays hidden (S159-H).
   if (els.oarsRow && els.oars) {
-    const oars = world.oarReading;
+    const oars = state.world.oarReading;
     if (!oars) {
       els.oarsRow.classList.add("is-hidden");
     } else {
@@ -3748,15 +3748,15 @@ function updateHud() {
         : t("sea.oars.resting", { effort });
     }
   }
-  els.speed.textContent = `${fmtOne.format(world.ship.currentSpeedKn)} kn`;
+  els.speed.textContent = `${fmtOne.format(state.world.ship.currentSpeedKn)} kn`;
   // The screen says when it is looking somewhere else (S166), or the player would think her
   // hull had stopped moving: the captain keeps sailing while the view is away.
-  if (els.name) els.name.classList.toggle("is-viewing-elsewhere", !isFollowingCaptain({ camera }));
-  const degrees = ((world.ship.heading * 180) / Math.PI + 360) % 360;
+  if (els.name) els.name.classList.toggle("is-viewing-elsewhere", !isFollowingCaptain({ camera: state.camera }));
+  const degrees = ((state.world.ship.heading * 180) / Math.PI + 360) % 360;
   els.heading.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
 
-  if (!playerCombat) return;
-  const { condition } = playerCombat;
+  if (!state.playerCombat) return;
+  const { condition } = state.playerCombat;
   els.hull.textContent = `${fmtInt.format(condition.hull)} %`;
   els.rigging.textContent = `${fmtInt.format(condition.rigging)} %`;
   els.crew.textContent = `${fmtInt.format(condition.crew)} %`;
@@ -3767,7 +3767,7 @@ function updateHud() {
 
   // What each beam is loaded with right now (S65), mixed rounds included.
   if (els.ammo) {
-    const ammo = describeAmmo(playerCombat);
+    const ammo = describeAmmo(state.playerCombat);
     const label = (side) =>
       ammo[side].id
         ? t(ammo[side].mixed ? "sea.ammo.mixed" : "sea.ammo.name", {
@@ -3788,8 +3788,8 @@ function totalAboard(crew) {
 
 /** Rounds still in the racks of one side. */
 function roundsLeft(side) {
-  if (!playerCombat) return 0;
-  return playerCombat.pieces.reduce(
+  if (!state.playerCombat) return 0;
+  return state.playerCombat.pieces.reduce(
     (sum, piece) => (piece.side === side ? sum + piece.shotsLeft : sum),
     0,
   );
