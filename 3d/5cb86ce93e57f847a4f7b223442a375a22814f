@@ -1,0 +1,39 @@
+odd/tasks/smokes-fixtures-y-selectores.md
+  s_2723239b23fbc1::t_ad60828bd0e7cb 1-52
+scripts/smoke-escort-racks.mjs
+  s_2723239b23fbc1::t_dc7f347b3635e5 43
+scripts/smoke-formation.mjs
+  s_2723239b23fbc1::t_607a6e79f7dd1e 98,253
+scripts/smoke-gunnery.mjs
+  s_2723239b23fbc1::t_bf95825b526ac8 14-15,19-22,95-97,104-110
+scripts/smoke-shipyard-buttons.mjs
+  s_2723239b23fbc1::t_1292a90979a49d 29-33,36-37,59-62,143-156,160-163,165-177,180-186
+scripts/smoke-two-hulls.mjs
+  s_b0fef4b30a4009::t_d37fdfea297221 23-27,33-37,40,69-72
+scripts/smoke-visible-escorts.mjs
+  s_2723239b23fbc1::t_9c7b0e6e0d669c 17,20-25,28-30,67-93,95,100-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3d5cb86ce93e57f847a4f7b223442a375a22814f",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_b0fef4b30a4009": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a217ab-aece-737a-b32a-daaa61351d98",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
