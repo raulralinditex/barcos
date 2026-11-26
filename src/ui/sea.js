@@ -2385,7 +2385,7 @@ function drawMinimapHull(ctx, hull, colour) {
 const rnd = () => Math.random();
 
 function currentZone() {
-  return zoneAtRadius(Math.hypot(world.ship.x, world.ship.y));
+  return zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
 }
 
 /** Lazily build an enemy's combat entity; keeps its own heading separate from drift. */
@@ -2393,11 +2393,11 @@ function ensureEnemyCombat(encounter) {
   if (!encounter.combat) {
     // The level of the sail decides how tough she is (S140-D): the hull she was seeded
     // with, or the sea's level when she was seeded before levels existed.
-    const level = Number.isFinite(encounter.level) ? encounter.level : world.level;
+    const level = Number.isFinite(encounter.level) ? encounter.level : state.world.level;
     encounter.combat = createEnemyCombatant(
       encounter,
       currentZone(),
-      world.seed,
+      state.world.seed,
       toughnessForLevel(level),
     );
     encounter.heading = encounter.heading ?? encounter.drift?.heading ?? 0;
@@ -2406,13 +2406,13 @@ function ensureEnemyCombat(encounter) {
     encounter.engaged = true;
     // A new fight is a new opening: the captain's beams get their first-volley bonus
     // back (S69). It is the enemy's arrival that reopens it, not the player's whim.
-    markEngaged(playerCombat);
+    markEngaged(state.playerCombat);
   }
   return encounter.combat;
 }
 
 function pushFx(type, x, y, x2, y2, ttl) {
-  fx.push({ type, x, y, x2, y2, ttl, ttl0: ttl });
+  state.fx.push({ type, x, y, x2, y2, ttl, ttl0: ttl });
 }
 
 function playerMaxRangeM() {
@@ -2436,11 +2436,11 @@ function playerMaxRangeM() {
  * `status`, which is what closes the port.
  */
 function occupiedFortCombatant() {
-  if (!fortCombat || !fortHeldByEnemy(fortCombat)) return null;
+  if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return null;
   return {
     ...fortCombat,
     status: "fighting",
-    condition: { ...fortCombat.condition, crew: fortOccupierCondition(fortCombat) },
+    condition: { ...fortCombat.condition, crew: fortOccupierCondition(state.fortCombat) },
   };
 }
 
@@ -2455,23 +2455,23 @@ function occupiedFortTarget() {
  * The recovery itself is the model's rule; the sea only applies it and announces it.
  */
 function hitOccupiedFort(damage) {
-  if (!fortCombat || !fortHeldByEnemy(fortCombat)) return;
-  damageOccupiedFort(fortCombat, damage);
-  if (!fortHeldByEnemy(fortCombat)) {
+  if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
+  damageOccupiedFort(state.fortCombat, damage);
+  if (!fortHeldByEnemy(state.fortCombat)) {
     // The occupiers broke: the yard is ours again and the port reopens (S93).
-    showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
+    showBanner(t("sea.banner.fortRetaken"), "state.gold", 5000);
     saveGame();
   }
 }
 
 /** Fire one side's guns at the nearest enemy that side bears on. */
 function firePlayerBroadside(side, { auto = false } = {}) {
-  if (!playerCombat || gameOver || playerCombat.status !== "fighting") return;
+  if (!state.playerCombat || state.gameOver || state.playerCombat.status !== "fighting") return;
 
   // Only what the player can see is a target (S167-E): a gun does not aim at a sail the
   // fog is still hiding.
-  const seen = world.encounters.filter((encounter) => encounterVisible(encounter));
-  const hit = targetForSide(world.ship, seen, side, playerMaxRangeM(), [occupiedFortTarget()].filter(Boolean));
+  const seen = state.world.encounters.filter((encounter) => encounterVisible(encounter));
+  const hit = targetForSide(state.world.ship, seen, side, playerMaxRangeM(), [occupiedFortTarget()].filter(Boolean));
   if (!hit) {
     // The automatic fire looks every tick: it stays silent when nothing bears.
     if (!auto) showBanner(t("sea.banner.noTarget", { side: t(`sea.sides.${side}`) }), "info", 1500);
@@ -2484,14 +2484,14 @@ function firePlayerBroadside(side, { auto = false } = {}) {
   const isFort = target.id === "fort";
   const targetCombat = isFort ? fortCombat : ensureEnemyCombat(target);
   if (!targetCombat) return;
-  const { volley } = fireBroadside(playerCombat, side, targetDistance, rnd);
+  const { volley } = fireBroadside(state.playerCombat, side, targetDistance, rnd);
   if (volley.length === 0) {
     if (!auto) showBanner(t("sea.banner.reloading", { side: t(`sea.sides.${side}`) }), "info", 1200);
     return;
   }
 
   for (const shot of volley) {
-    pushFx("tracer", world.ship.x, world.ship.y, target.x, target.y, 0.3);
+    pushFx("tracer", state.world.ship.x, state.world.ship.y, target.x, target.y, 0.3);
     if (shot.hit) {
       if (isFort) hitOccupiedFort(shot.damage);
       else applyDamage(targetCombat, shot.damage);
@@ -2502,16 +2502,16 @@ function firePlayerBroadside(side, { auto = false } = {}) {
   }
 }
 
-/** With the shipyard check on, the captain's guns answer by themselves, like the escorts' (S47). */
+/** With the shipyard check on, the captain's guns answer by themselves, like the state.escorts' (S47). */
 function playerAutoFire() {
-  if (!ui.autoFire) return;
+  if (!state.ui.autoFire) return;
   for (const side of ["babor", "estribor"]) firePlayerBroadside(side, { auto: true });
 }
 
-/** Copy the positions the world computed back onto the escorts that carry combat. */
+/** Copy the positions the state.world computed back onto the state.escorts that carry combat. */
 function syncEscortsFromWorld() {
-  for (const escort of escorts) {
-    const moved = (world.escorts ?? []).find((entry) => entry.id === escort.id);
+  for (const escort of state.escorts) {
+    const moved = (state.world.escorts ?? []).find((entry) => entry.id === escort.id);
     if (!moved) continue;
     escort.x = moved.x;
     escort.y = moved.y;
@@ -2522,8 +2522,8 @@ function syncEscortsFromWorld() {
 
 /** The whole line: the captain first, then every escort still at sea (S36). */
 function allies() {
-  const line = [{ id: runtimeShip.id, name: runtimeShip.name, ...world.ship, combat: playerCombat }];
-  for (const escort of escorts) {
+  const line = [{ id: state.runtimeShip.id, name: state.runtimeShip.name, ...world.ship, combat: state.playerCombat }];
+  for (const escort of state.escorts) {
     line.push({ id: escort.id, name: escort.name, ...escort, combat: escort.combat });
   }
   return line;
@@ -2553,17 +2553,17 @@ function restorePieces(pieces, saved) {
 /**
  * Every captain afloat, each with her own combatant (S155-C).
  *
- * The active captain is `playerCombat`; the others are in `captainCombat`. A squadron whose
+ * The active captain is `state.playerCombat`; the others are in `state.captainCombat`. A squadron whose
  * combatant was never built is skipped instead of crashing the sea: the enemies aim at
  * hulls that can take the damage.
  */
 function captainsAfloat() {
   const line = [];
-  if (playerCombat) {
-    line.push({ id: runtimeShip.id, name: runtimeShip.name, ...world.ship, combat: playerCombat, active: true });
+  if (state.playerCombat) {
+    line.push({ id: state.runtimeShip.id, name: state.runtimeShip.name, ...world.ship, combat: state.playerCombat, active: true });
   }
-  for (const squadron of squadrons) {
-    const combat = captainCombat.get(squadron.id);
+  for (const squadron of state.squadrons) {
+    const combat = state.captainCombat.get(squadron.id);
     if (!combat) continue;
     line.push({ id: squadron.id, name: squadron.name, ...squadron.ship, combat, active: false });
   }
@@ -2580,8 +2580,8 @@ function captainsAfloat() {
  */
 function alliedHulls() {
   const line = allies();
-  for (const squadron of squadrons) {
-    const combat = captainCombat.get(squadron.id);
+  for (const squadron of state.squadrons) {
+    const combat = state.captainCombat.get(squadron.id);
     if (combat) {
       line.push({ id: squadron.id, name: squadron.name, ...squadron.ship, combat });
     }
@@ -2594,62 +2594,62 @@ function alliedHulls() {
 
 /** The combatant of one captain afloat, by hull id, active or not (S155-C). */
 function captainCombatOf(id) {
-  if (id === runtimeShip?.id) return playerCombat;
-  return captainCombat.get(id) ?? null;
+  if (id === state.runtimeShip?.id) return state.playerCombat;
+  return state.captainCombat.get(id) ?? null;
 }
 
 /**
  * Hand the helm to another captain afloat (S155-D/E), and say who took it.
  *
  * The model does the swap, so nothing is moved and nothing is rebuilt. The screen keeps one
- * invariant: `world.ship`/`world.escorts`/`playerCombat` are the squadron under the helm, and
- * `squadrons`/`captainCombat` are every other one. Switching is moving a record across that
+ * invariant: `state.world.ship`/`state.world.escorts`/`state.playerCombat` are the squadron under the helm, and
+ * `state.squadrons`/`state.captainCombat` are every other one. Switching is moving a record across that
  * line, which is why no hull can be held twice.
  */
 function chooseSquadron(id) {
-  if (!world) return false;
-  const chosen = afloatSquadrons(world).find((squadron) => squadron.id === id);
-  const previousId = world.activeId ?? runtimeShip?.id;
+  if (!state.world) return false;
+  const chosen = afloatSquadrons(state.world).find((squadron) => squadron.id === id);
+  const previousId = state.world.activeId ?? state.runtimeShip?.id;
   if (!chosen || chosen.id === previousId) return false;
   // Taking a captain's helm brings the view to her (S166). The chart can have the player
   // looking at a far corner of the sea, and handing her the wheel of a hull that is thousands
   // of metres off screen would leave her steering something she cannot see.
-  camera = null;
+  state.camera = null;
 
   // The squadron that loses the helm keeps everything she is doing: her position, her
   // formation, her sail and her combatant, so she goes on sailing and fighting without him.
-  const previousShip = (fleet?.ships ?? []).find((ship) => ship.id === previousId) ?? null;
+  const previousShip = (state.fleet?.ships ?? []).find((ship) => ship.id === previousId) ?? null;
   const parked = {
     id: previousId,
-    name: previousShip?.name ?? runtimeShip?.name ?? previousId,
+    name: previousShip?.name ?? state.runtimeShip?.name ?? previousId,
     ship: { ...world.ship },
-    escorts: escorts.map((escort) => ({ ...escort })),
-    order: { throttle: ui.throttle, turn: 0 },
+    escorts: state.escorts.map((escort) => ({ ...escort })),
+    order: { throttle: state.ui.throttle, turn: 0 },
   };
-  captainCombat.set(previousId, playerCombat);
+  state.captainCombat.set(previousId, state.playerCombat);
 
   // The incoming squadron leaves the parked list and takes the helm with her own combatant.
-  const incoming = squadrons.find((squadron) => squadron.id === chosen.id) ?? null;
-  squadrons = [...squadrons.filter((squadron) => squadron.id !== chosen.id), parked];
-  runtimeShip = (fleet?.ships ?? []).find((ship) => ship.id === chosen.id) ?? runtimeShip;
-  playerCombat = captainCombat.get(chosen.id) ?? null;
-  captainCombat.delete(chosen.id);
-  escorts = (incoming?.escorts ?? []).map((escort) => ({ ...escort }));
+  const incoming = state.squadrons.find((squadron) => squadron.id === chosen.id) ?? null;
+  state.squadrons = [...squadrons.filter((squadron) => squadron.id !== chosen.id), parked];
+  state.runtimeShip = (state.fleet?.ships ?? []).find((ship) => ship.id === chosen.id) ?? state.runtimeShip;
+  state.playerCombat = state.captainCombat.get(chosen.id) ?? null;
+  state.captainCombat.delete(chosen.id);
+  state.escorts = (incoming?.escorts ?? []).map((escort) => ({ ...escort }));
 
   // The model swaps the two records; the sea then carries the parked list it just built.
-  world = withActiveSquadron(world, chosen.id);
-  world = { ...world, squadrons: squadrons.map(stripSquadron) };
+  state.world = withActiveSquadron(state.world, chosen.id);
+  state.world = { ...world, squadrons: state.squadrons.map(stripSquadron) };
 
   // The helm keeps the sail the squadron had when she was last steered.
-  ui.throttle = Math.max(0, Math.min(1, Number(incoming?.order?.throttle) || 0));
-  ui.trail = [];
+  state.ui.throttle = Math.max(0, Math.min(1, Number(incoming?.order?.throttle) || 0));
+  state.ui.trail = [];
   // The order belongs to the squadron that was steered: the new one starts with the wheel.
-  activeOrder = null;
-  showBanner(t("sea.banner.squadronActive", { name: runtimeShip.name }), "info", 2200);
+  state.activeOrder = null;
+  showBanner(t("sea.banner.squadronActive", { name: state.runtimeShip.name }), "info", 2200);
   return true;
 }
 
-/** A squadron as the world model carries it: positions and orders, no live combatant. */
+/** A squadron as the state.world model carries it: positions and orders, no live combatant. */
 function stripSquadron(squadron) {
   return {
     id: squadron.id,
@@ -2659,27 +2659,27 @@ function stripSquadron(squadron) {
   };
 }
 
-/** Cycle the helm through the squadrons afloat (S155-E), for the keyboard. */
+/** Cycle the helm through the state.squadrons afloat (S155-E), for the keyboard. */
 function cycleSquadron() {
-  if (!world) return;
-  const afloat = afloatSquadrons(world);
+  if (!state.world) return;
+  const afloat = afloatSquadrons(state.world);
   if (afloat.length < 2) return;
-  const index = afloat.findIndex((squadron) => squadron.id === (world.activeId ?? runtimeShip?.id));
+  const index = afloat.findIndex((squadron) => squadron.id === (state.world.activeId ?? state.runtimeShip?.id));
   const next = afloat[(index + 1) % afloat.length];
   chooseSquadron(next.id);
 }
 
 /** Each escort fires on its own when a hostile bears, with its own reloads. */
 function escortsFire() {
-  if (gameOver) return;
+  if (state.gameOver) return;
   const fortTarget = occupiedFortTarget();
-  const sails = world.encounters.filter((e) => e.type === "enemy" && e.combat?.status === "fighting");
+  const sails = state.world.encounters.filter((e) => e.type === "enemy" && e.combat?.status === "fighting");
   const targets = fortTarget ? [...sails, fortTarget] : sails;
   // The squadron under the helm, hull by hull, and then every other command (S155-C): a
   // captain the player is not steering still fights for herself, or the sea would be showing
   // a squadron that takes fire and never answers it.
   const lines = [
-    { escorts, quiet: false },
+    { escorts: state.escorts, quiet: false },
     ...squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
   ];
   for (const line of lines) {
@@ -2688,7 +2688,7 @@ function escortsFire() {
       if (!target) continue;
       // A yard the enemy holds takes its damage through the occupiers' rule (S93).
       const isFort = target.id === "fort";
-      if (isFort && !fortHeldByEnemy(fortCombat)) continue;
+      if (isFort && !fortHeldByEnemy(state.fortCombat)) continue;
       const { volley, side } = escortFire(escort, target, rnd);
       if (!volley.length) continue;
       for (const shot of volley) {
@@ -2716,7 +2716,7 @@ function escortsFire() {
       const target = targetForSide(captain, targets, side, playerMaxRangeM(), []);
       if (!target) continue;
       const isFort = target.id === "fort";
-      if (isFort && !fortHeldByEnemy(fortCombat)) continue;
+      if (isFort && !fortHeldByEnemy(state.fortCombat)) continue;
       const distance = Math.hypot(captain.x - target.x, captain.y - target.y);
       const bearing = sideForBearing(captain.heading ?? 0, Math.atan2(target.y - captain.y, target.x - captain.x));
       if (!bearing) continue;
@@ -2743,8 +2743,8 @@ function escortsFire() {
  * only trade shot for shot. The rule lives in the boarding model; this only carries it.
  */
 function deckFireVolley() {
-  if (gameOver) return;
-  const targets = world.encounters.filter(
+  if (state.gameOver) return;
+  const targets = state.world.encounters.filter(
     (encounter) => encounter.type === "enemy" && encounter.combat?.status === "fighting",
   );
   if (targets.length === 0) return;
@@ -2765,7 +2765,7 @@ function deckFireVolley() {
       pushFx("hit", target.x, target.y, target.x, target.y, 0.35);
       if (!line.quiet) {
         showBanner(
-          t("sea.banner.deckFire", { name: hull.name ?? runtimeShip.name }),
+          t("sea.banner.deckFire", { name: hull.name ?? state.runtimeShip.name }),
           "info",
           1200,
         );
@@ -2780,8 +2780,8 @@ function deckFireVolley() {
  * drops the stale combatant here instead of reading a fight that is over.
  */
 function dropDisengagedTargets() {
-  world.encounters = world.encounters.map((encounter) => {
-    // Only a hull the world actually released: an enemy that still has combat for any
+  state.world.encounters = state.world.encounters.map((encounter) => {
+    // Only a hull the state.world actually released: an enemy that still has combat for any
     // other reason (a saved voyage, a seeded sea) keeps it.
     if (encounter.type !== "enemy" || !encounter.wasEngaged || encounter.engaged) return encounter;
     if (!encounter.combat) return encounter;
@@ -2793,12 +2793,12 @@ function dropDisengagedTargets() {
 /**
  * The shipyard's own fight (S74, S126). She is a static hull and a coastal defence as well
  * as a siege objective: she fires at fighting hostiles in range, regardless of birth zone,
- * while abyss squadrons fire back. Enemies carry the zone where they were born, and those
+ * while abyss state.squadrons fire back. Enemies carry the zone where they were born, and those
  * born near the port are coastal; gating her fire by assault zone left her silent against
  * them forever. Her damage and her garrison live in the save, like a hull's.
  */
 function updateFortCombat(dt) {
-  if (!fortCombat) return;
+  if (!state.fortCombat) return;
 
   // The moment she strikes, the enemy walks in (S93). The occupiers have to exist before
   // the player can shoot at them, and their strength is what she has to break to be ours
@@ -2808,12 +2808,12 @@ function updateFortCombat(dt) {
   // occupation to exist, so a save written before this rule (a yard taken with no
   // occupiers recorded) would never be given one and could never be retaken.
   // `occupyFort` is idempotent and ignores a yard that is still fighting.
-  if (portClosed(fortCombat)) occupyFort(fortCombat);
+  if (portClosed(state.fortCombat)) occupyFort(state.fortCombat);
 
-  if (portClosed(fortCombat)) return;
-  tickCombatant(fortCombat, dt);
+  if (portClosed(state.fortCombat)) return;
+  tickCombatant(state.fortCombat, dt);
 
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     if (encounter.type !== "enemy") continue;
     const distance = Math.hypot(encounter.x, encounter.y);
     if (distance > COMBAT.engageRadiusM) continue;
@@ -2822,7 +2822,7 @@ function updateFortCombat(dt) {
 
     // The yard fires both beams, each at whatever bears; the range gate is her own guns'.
     for (const side of ["babor", "estribor"]) {
-      const { volley } = fortFire(fortCombat, side, distance, rnd);
+      const { volley } = fortFire(state.fortCombat, side, distance, rnd);
       for (const shot of volley) {
         if (!shot.hit) continue;
         const piece = pieceById(shot.pieceId);
@@ -2852,19 +2852,19 @@ function updateFortCombat(dt) {
  * exists precisely so nobody shoots into the harbour; a taken yard is not the exception.
  */
 function occupiedFortFire(dt) {
-  if (!world || !fortCombat || !fortHeldByEnemy(fortCombat)) return;
-  if (!playerCombat || playerCombat.status !== "fighting") return;
-  if (insideSafeZone(world.ship)) return;
+  if (!state.world || !state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
+  if (!state.playerCombat || state.playerCombat.status !== "fighting") return;
+  if (insideSafeZone(state.world.ship)) return;
   // The occupiers' guns reload on the sea's own clock, exactly as the yard's do while she
   // is ours. Ticking with 0 left them permanently loaded at the first volley and reloading
   // never; their 120 s reload is meant to be felt.
-  tickCombatant(fortCombat, dt);
-  const distance = Math.hypot(world.ship.x, world.ship.y);
+  tickCombatant(state.fortCombat, dt);
+  const distance = Math.hypot(state.world.ship.x, state.world.ship.y);
   for (const side of ["babor", "estribor"]) {
-    const { volley } = occupierFire(fortCombat, side, distance, rnd);
+    const { volley } = occupierFire(state.fortCombat, side, distance, rnd);
     for (const shot of volley) {
       if (!shot.hit) {
-        pushFx("splash", world.ship.x + (rnd() - 0.5) * 70, world.ship.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+        pushFx("splash", state.world.ship.x + (rnd() - 0.5) * 70, state.world.ship.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
         continue;
       }
       const piece = pieceById(shot.pieceId);
@@ -2872,26 +2872,26 @@ function occupiedFortFire(dt) {
       if (!piece || !ammo) continue;
       const falloff = 1 - 0.5 * (distance / piece.rangeM);
       const total = piece.shotKg * ammo.massFactor * COMBAT.damageScale * falloff;
-      applyDamage(playerCombat, {
+      applyDamage(state.playerCombat, {
         hull: total * ammo.damageSplit.hull,
         rigging: total * ammo.damageSplit.rigging,
         crew: total * ammo.damageSplit.crew,
       });
-      pushFx("tracer", 0, 0, world.ship.x, world.ship.y, 0.3);
-      pushFx("hit", world.ship.x, world.ship.y, world.ship.x, world.ship.y, 0.5);
+      pushFx("tracer", 0, 0, state.world.ship.x, state.world.ship.y, 0.3);
+      pushFx("hit", state.world.ship.x, state.world.ship.y, state.world.ship.x, state.world.ship.y, 0.5);
     }
   }
 }
 
 /** Enemies inside the engage radius think, move and shoot. */
 function processCombat(dt, now) {
-  if (!playerCombat || gameOver) return;
-  tickCombatant(playerCombat, dt);
-  for (const escort of escorts) tickCombatant(escort.combat, dt);
-  // Every other command on the water fights too (S155-C): her captain and her escorts reload
+  if (!state.playerCombat || state.gameOver) return;
+  tickCombatant(state.playerCombat, dt);
+  for (const escort of state.escorts) tickCombatant(escort.combat, dt);
+  // Every other command on the water fights too (S155-C): her captain and her state.escorts reload
   // on the same clock as ours, because the enemies can shoot at them.
-  for (const combat of captainCombat.values()) tickCombatant(combat, dt);
-  for (const squadron of squadrons) {
+  for (const combat of state.captainCombat.values()) tickCombatant(combat, dt);
+  for (const squadron of state.squadrons) {
     for (const escort of squadron.escorts ?? []) if (escort.combat) tickCombatant(escort.combat, dt);
   }
 
@@ -2907,14 +2907,14 @@ function processCombat(dt, now) {
   // A yard the enemy holds answers the player who came for her (S93).
   occupiedFortFire(dt);
 
-  // The fleet loses a hull for good when it sinks or strikes (S36).
+  // The state.fleet loses a hull for good when it sinks or strikes (S36).
   pruneLostEscorts();
 
   // The yard fights as a static hull (S74): she fires at whatever hostile is in range and
-  // takes the fire of the squadrons that came for her.
+  // takes the fire of the state.squadrons that came for her.
   updateFortCombat(dt);
 
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     if (encounter.type !== "enemy") continue;
     // An enemy aims at the nearest allied hull: an escort that has run ahead of the
     // captain takes the fire, and pays for it (S36).
@@ -2923,14 +2923,14 @@ function processCombat(dt, now) {
     // nuestro"): with the switch on she is one more hull in the same nearest-target
     // selection, with the same aim and the same volleys, and her damage still goes through
     // her own rule (`damageFort`). With it off no enemy ever aims at her.
-    const yardIsTarget = enemyFiresAtYard() && !portClosed(fortCombat);
+    const yardIsTarget = enemyFiresAtYard() && !portClosed(state.fortCombat);
     const line = yardIsTarget
-      ? [...alliedHulls(), { id: "fort", name: fortCombat.name, x: 0, y: 0, combat: fortCombat }]
+      ? [...alliedHulls(), { id: "fort", name: state.fortCombat.name, x: 0, y: 0, combat: state.fortCombat }]
       : alliedHulls();
     const nearest = closestTarget(line, encounter);
     const distance = nearest
       ? Math.hypot(encounter.x - nearest.x, encounter.y - nearest.y)
-      : Math.hypot(encounter.x - world.ship.x, encounter.y - world.ship.y);
+      : Math.hypot(encounter.x - state.world.ship.x, encounter.y - state.world.ship.y);
     if (distance > COMBAT.engageRadiusM && !encounter.combat) continue;
     const combat = ensureEnemyCombat(encounter);
     if (!combat || combat.status !== "fighting") continue;
@@ -2939,15 +2939,15 @@ function processCombat(dt, now) {
     // The yard is not manoeuvred against: a squadron bombarding her fires from where it
     // lies, because her walls are not a beam to be presented. That branch is the yard's
     // own, not a special aim rule: it fires when the nearest target IS the yard.
-    const assaulting = yardIsTarget && nearest?.combat === fortCombat;
+    const assaulting = yardIsTarget && nearest?.combat === state.fortCombat;
     const aimedAt = nearest ?? {
-      id: runtimeShip.id,
-      name: runtimeShip.name,
+      id: state.runtimeShip.id,
+      name: state.runtimeShip.name,
       ...world.ship,
-      combat: playerCombat,
+      combat: state.playerCombat,
     };
     // The enemy hull feels the same wind the captain feels (S57).
-    const result = aiStep(encounter, aimedAt, dt, rnd, { wind: windAt(world.seed, world.timeS) });
+    const result = aiStep(encounter, aimedAt, dt, rnd, { wind: windAt(state.world.seed, state.world.timeS) });
 
     // A fortification is not manoeuvred against (S74): a squadron bombarding the yard
     // fires from where it lies, because the yard cannot be out-turned and her walls are
@@ -2959,7 +2959,7 @@ function processCombat(dt, now) {
         const { volley: fortVolley } = fireBroadside(combat, side, at, rnd);
         for (const shot of fortVolley) {
           if (!shot.hit) continue;
-          damageFort(fortCombat, shot.damage);
+          damageFort(state.fortCombat, shot.damage);
           pushFx("hit", 0, 0, 0, 0, 0.5);
         }
       }
@@ -2986,7 +2986,7 @@ function processCombat(dt, now) {
       if (shot.hit) {
         // The yard takes her damage through her own rule, so her garrison breaks and her
         // hull goes exactly as a ship's does (S74).
-        if (aimedAt.combat === fortCombat) damageFort(fortCombat, shot.damage);
+        if (aimedAt.combat === state.fortCombat) damageFort(state.fortCombat, shot.damage);
         else applyDamage(aimedAt.combat, shot.damage);
         pushFx("hit", aimedAt.x, aimedAt.y, aimedAt.x, aimedAt.y, 0.5);
       } else {
@@ -3003,22 +3003,22 @@ function processCombat(dt, now) {
   // squadron is gone does the sinking screen come up (S155-C): a captain still afloat on the
   // same sea is still a game.
   const status = squadronStatus(alliedHulls());
-  if (status.over && !gameOver) {
-    gameOver = true;
-    gameOverAt = now;
-    ui.throttle = 0;
+  if (status.over && !state.gameOver) {
+    state.gameOver = true;
+    state.gameOverAt = now;
+    state.ui.throttle = 0;
   } else {
     handOverCommand();
   }
 }
 
 /**
- * Put a hull that just joined the fleet into the live squadron (S139), with her own guns
+ * Put a hull that just joined the state.fleet into the live squadron (S139), with her own guns
  * and crew and her own supply reserve: a prize that fights alongside the captain has to
  * carry what she captured, not a fresh hull's allowance.
  */
 function joinSquadron(prize, encounter) {
-  const joined = prizeJoiningSquadron(escorts, world.ship, prize, escorts.length);
+  const joined = prizeJoiningSquadron(state.escorts, state.world.ship, prize, state.escorts.length);
   if (!joined) return;
   const combatant = createPlayerCombatant(prize);
   // Her guns come from the fight she lost, not from a new hull's default battery.
@@ -3031,9 +3031,9 @@ function joinSquadron(prize, encounter) {
     if (pieces.length > 0) combatant.pieces = pieces;
   }
   refreshStatus(combatant);
-  escorts = [...escorts, { ...joined, combat: combatant }];
-  supplyByHull = { ...supplyByHull, [prize.id]: supplySeconds(prize.days ?? 0) };
-  world = { ...world, escorts: escorts.map(({ combat, ...rest }) => rest) };
+  state.escorts = [...escorts, { ...joined, combat: combatant }];
+  state.supplyByHull = { ...supplyByHull, [prize.id]: supplySeconds(prize.days ?? 0) };
+  state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
   saveGame();
 }
 
@@ -3041,44 +3041,44 @@ function joinSquadron(prize, encounter) {
 function handOverCommand() {
   const next = nextCommandShip(allies());
   if (!next) return false;
-  const previousName = runtimeShip.name;
+  const previousName = state.runtimeShip.name;
   // The captain that was lost follows the same rule as an escort (S117): she is gone, or
   // she waits in a yard as a wreck. Either way the next hull in line takes over.
-  const previousCaptainId = runtimeShip?.id;
-  fleet = setCaptain(loseHull(fleet, runtimeShip.id, playerCombat?.status), next.id);
-  runtimeShip = captainShip(fleet);
-  playerCombat = next.combat;
-  escorts = escorts.filter((escort) => escort.id !== next.id);
+  const previousCaptainId = state.runtimeShip?.id;
+  state.fleet = setCaptain(loseHull(state.fleet, state.runtimeShip.id, state.playerCombat?.status), next.id);
+  state.runtimeShip = captainShip(state.fleet);
+  state.playerCombat = next.combat;
+  state.escorts = state.escorts.filter((escort) => escort.id !== next.id);
   // The new captain already carries her own reserve in the map (S132): it follows her from
   // the escort's row to the captain's by itself, because the map is keyed by hull id and
   // not by role. Only the lost captain's row goes.
-  delete supplyByHull[previousCaptainId];
-  world = {
+  delete state.supplyByHull[previousCaptainId];
+  state.world = {
     ...world,
     ship: {
       x: next.x, y: next.y, heading: next.heading, currentSpeedKn: next.currentSpeedKn,
-      speedKn: next.speedKn, turnFactor: shipTurnFactor(runtimeShip.hullId, runtimeShip.loadFraction),
+      speedKn: next.speedKn, turnFactor: shipTurnFactor(state.runtimeShip.hullId, state.runtimeShip.loadFraction),
       // The new captain brings her own hull, her own load and her own crew (S159): carrying
       // the lost one's over would have her rowing with another woman's men.
-      id: runtimeShip.id,
-      ...hullSpec(runtimeShip),
+      id: state.runtimeShip.id,
+      ...hullSpec(state.runtimeShip),
     },
-    escorts: escorts.map(({ combat, ...rest }) => rest),
+    escorts: state.escorts.map(({ combat, ...rest }) => rest),
   };
-  ui.trail = [];
+  state.ui.trail = [];
   pruneLostEscorts();
-  world = { ...world, escorts: escorts.map(({ combat, ...rest }) => rest) };
+  state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
   saveGame();
-  showBanner(t("sea.banner.commandHandover", { lost: previousName, name: runtimeShip.name }), "danger", 4000);
+  showBanner(t("sea.banner.commandHandover", { lost: previousName, name: state.runtimeShip.name }), "danger", 4000);
   return true;
 }
 
 /**
- * Drop the escorts that sank or struck and take them out of the fleet, with a
+ * Drop the state.escorts that sank or struck and take them out of the state.fleet, with a
  * warning on screen: losing a hull is meant to hurt (S36).
  */
 function pruneLostEscorts() {
-  const { survivors, lost } = pruneAllies(escorts);
+  const { survivors, lost } = pruneAllies(state.escorts);
   if (lost.length === 0) return;
   for (const gone of lost) {
     showBanner(t("sea.banner.escortLost", { name: gone.name }), "danger", 4000);
@@ -3087,17 +3087,17 @@ function pruneLostEscorts() {
     if (gone.combat?.status === "sunk") {
       showBanner(t("sea.banner.ownWreck", { name: gone.name }), "danger", 5000);
     }
-    fleet = loseHull(fleet, gone.id, gone.combat?.status);
+    state.fleet = loseHull(state.fleet, gone.id, gone.combat?.status);
     // A hull that left the squadron carries no reserve any more (S132): keeping hers in
     // the map would let the panel report a hull that is no longer there as the worst.
-    delete supplyByHull[gone.id];
+    delete state.supplyByHull[gone.id];
   }
-  escorts = survivors;
+  state.escorts = survivors;
   saveFleetState();
 }
 
 /**
- * Take a lost hull out of the fleet (S169).
+ * Take a lost hull out of the state.fleet (S169).
  *
  * The player's rule (verbatim): "barco nuestro hundido, no aparece en el astillero ... y
  * desaparece en el astillero". So there is no switch and no yard entry any more: a hull that
@@ -3110,7 +3110,7 @@ function pruneLostEscorts() {
 function loseHull(currentFleet, shipId, status) {
   const entry = (currentFleet?.ships ?? []).find((ship) => ship.id === shipId);
   if (entry && status === "sunk") leaveWreck(entry);
-  // A hull that leaves the fleet for good is the voyage's own doing, so the merge is
+  // A hull that leaves the state.fleet for good is the voyage's own doing, so the merge is
   // allowed to drop her from the stored sheet (S151).
   lostHullIds.add(shipId);
   return removeShip(currentFleet, shipId);
@@ -3119,48 +3119,48 @@ function loseHull(currentFleet, shipId, status) {
 /**
  * Put the wreck of one of our hulls into the water where she went down (S169-C).
  *
- * The entry is the same shape an enemy's wreck has, so the world model collects and pays it
+ * The entry is the same shape an enemy's wreck has, so the state.world model collects and pays it
  * with the rule it already has: any hull of the squadron that sails within `pickupRadiusM`
- * takes the gold. It lives in the sea save, so going back to a yard and sailing out again
+ * takes the state.gold. It lives in the sea save, so going back to a yard and sailing out again
  * neither revives it nor duplicates it (S169-D).
  *
  * The position is read from the hull that sank, which is where she was when she went under:
- * the captain from `world.ship`, an escort from her own row.
+ * the captain from `state.world.ship`, an escort from her own row.
  */
 function leaveWreck(entry) {
-  const place = entry.id === runtimeShip?.id
-    ? world.ship
-    : (world.escorts ?? []).find((escort) => escort.id === entry.id);
+  const place = entry.id === state.runtimeShip?.id
+    ? state.world.ship
+    : (state.world.escorts ?? []).find((escort) => escort.id === entry.id);
   if (!place) return;
   // The sea hands out the id, the same counter the spawner uses (S139): a wreck never takes
   // a number another encounter already has.
-  const id = Number.isFinite(world.nextId) ? world.nextId : 1;
+  const id = Number.isFinite(state.world.nextId) ? state.world.nextId : 1;
   const wreck = ownWreck(entry, place, zoneAtRadius(Math.hypot(place.x, place.y)), id);
   if (!wreck) return;
-  world = { ...world, nextId: id + 1, encounters: [...(world.encounters ?? []), wreck] };
+  state.world = { ...world, nextId: id + 1, encounters: [...(state.world.encounters ?? []), wreck] };
 }
 
 /**
- * A sunk or surrendered enemy becomes a wreck whose gold the world model pays out.
+ * A sunk or surrendered enemy becomes a wreck whose state.gold the state.world model pays out.
  *
- * A hull that struck her colours can be taken instead (S63): she joins the fleet as the
+ * A hull that struck her colours can be taken instead (S63): she joins the state.fleet as the
  * player's own and leaves no wreck behind, because the player has her. A hull that went
  * to the bottom is only ever a wreck.
  */
 function resolveDefeatedEnemies() {
   const zone = currentZone();
-  // The ids this pass finishes, applied AFTER the map (S139): `world` is reassigned here,
-  // and writing `world.encounters` from inside the map would land on the object the
+  // The ids this pass finishes, applied AFTER the map (S139): `state.world` is reassigned here,
+  // and writing `state.world.encounters` from inside the map would land on the object the
   // reassignment replaced, losing the record and bringing the enemy back.
   const finished = [];
   const beatenEnemies = [];
-  const resolved = world.encounters.map((encounter) => {
+  const resolved = state.world.encounters.map((encounter) => {
     if (encounter.type !== "enemy" || !encounter.combat) return encounter;
     const status = encounter.combat.status;
     if (status !== "sunk" && status !== "surrendered") return encounter;
 
-    // Beating a hostile is a victory, and victories grow the yard's battery (S74).
-    victories += 1;
+    // Beating a hostile is a victory, and state.victories grow the yard's battery (S74).
+    state.victories += 1;
     // The same victory is what clears a level now (S150).
     beatenEnemies.push(encounter);
 
@@ -3171,7 +3171,7 @@ function resolveDefeatedEnemies() {
     // Taking her is a boarding, and a boarding needs soldiers (S160-B). The player asked for
     // it in those words: "Sí: la captura pasa a exigir soldados". A hull with no soldiers
     // aboard loots the prize and sails on, exactly as she did before the rule existed.
-    const boarding = status === "surrendered" ? canBoard(playerCombat, encounter.combat) : null;
+    const boarding = status === "surrendered" ? canBoard(state.playerCombat, encounter.combat) : null;
     const prize = status === "surrendered" && boarding?.allowed ? captureableShip(encounter) : null;
     if (status === "surrendered" && !prize) {
       // Say why the prize was not taken, or the player loses a ship and never learns why.
@@ -3189,16 +3189,16 @@ function resolveDefeatedEnemies() {
       }
     }
     if (prize) {
-      fleet = withPrize(fleet, { ...prize, yardId: null });
+      state.fleet = withPrize(state.fleet, { ...prize, yardId: null });
       // The fight is over for good (S139): remember her id, or the zone's top-up puts the
       // same surrendered hull back and she is captured again on the next frame.
       finished.push(encounter.id);
       // She joins the squadron on the spot (S139): the live escort list is built when the
-      // sea loads, so without this she was saved to the fleet and never drawn until the
+      // sea loads, so without this she was saved to the state.fleet and never drawn until the
       // player sailed back to a yard and the sea reloaded.
       joinSquadron(prize, encounter);
       saveFleetState();
-      showBanner(t("sea.banner.captured", { name: prize.name }), "gold", 4000);
+      showBanner(t("sea.banner.captured", { name: prize.name }), "state.gold", 4000);
       return null;
     }
 
@@ -3206,7 +3206,7 @@ function resolveDefeatedEnemies() {
     finished.push(encounter.id);
     showBanner(
       status === "sunk" ? t("sea.banner.sunk") : t("sea.banner.surrendered"),
-      "gold",
+      "state.gold",
       3500,
     );
     return {
@@ -3219,17 +3219,17 @@ function resolveDefeatedEnemies() {
       zoneId: zone.id,
     };
   }).filter(Boolean);
-  world = { ...world, encounters: resolved };
-  for (const id of finished) world = markDefeated(world, id);
-  // The level counts victories, not an empty sea (S150). A hull that struck is one too.
-  for (const beaten of beatenEnemies) world = recordVictory(world, beaten);
+  state.world = { ...world, encounters: resolved };
+  for (const id of finished) state.world = markDefeated(state.world, id);
+  // The level counts state.victories, not an empty sea (S150). A hull that struck is one too.
+  for (const beaten of beatenEnemies) state.world = recordVictory(state.world, beaten);
 }
 
 /**
  * Take what a defeated enemy was carrying (S115).
  *
  * The hold goes into the captain's hold, which is the same hold that weighs her down and
- * is sold in a yard (S114): the loot is cargo, not gold, so the player has to carry it
+ * is sold in a yard (S114): the loot is cargo, not state.gold, so the player has to carry it
  * home and find a market for it. Whatever does not fit stays in the water and the crew is
  * told, because silently dropping it would read as the game eating the prize.
  */
@@ -3239,10 +3239,10 @@ function resolveDefeatedEnemies() {
  * warning names the cause and where to fix it.
  */
 function warnIfDry() {
-  if (dryWarned || !playerCombat) return;
-  if (!isOutOfAmmo(playerCombat)) return;
-  dryWarned = true;
-  showBanner(t("sea.banner.dry", { name: runtimeShip.name }), "danger", 5000);
+  if (state.dryWarned || !state.playerCombat) return;
+  if (!isOutOfAmmo(state.playerCombat)) return;
+  state.dryWarned = true;
+  showBanner(t("sea.banner.dry", { name: state.runtimeShip.name }), "danger", 5000);
 }
 
 function collectCargoFrom(encounter, status) {
@@ -3250,17 +3250,17 @@ function collectCargoFrom(encounter, status) {
   const spoils = defeatedHold(carried, status);
   if (!spoils || spoils.cargoKg <= 0) return;
 
-  const awarded = awardHold(runtimeShip, spoils);
-  runtimeShip = awarded.ship;
-  // The hull the player sails is a fleet entry too, so her hold is written where the
+  const awarded = awardHold(state.runtimeShip, spoils);
+  state.runtimeShip = awarded.ship;
+  // The hull the player sails is a state.fleet entry too, so her hold is written where the
   // market will read it (S118). The voyage loaded this hold itself, so it is one of the
   // two things the merge is allowed to write over the yard's sheet (S151): a prize taken
   // aboard is a real change of the voyage, and a hold bought in port is not.
-  seaHoldsChanged.add(runtimeShip.id);
-  fleet = {
+  seaHoldsChanged.add(state.runtimeShip.id);
+  state.fleet = {
     ...fleet,
-    ships: fleet.ships.map((ship) =>
-      ship.id === runtimeShip.id ? { ...ship, manifest: runtimeShip.manifest, cargoKg: runtimeShip.cargoKg } : ship,
+    ships: state.fleet.ships.map((ship) =>
+      ship.id === state.runtimeShip.id ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg } : ship,
     ),
   };
   saveFleetState();
@@ -3268,7 +3268,7 @@ function collectCargoFrom(encounter, status) {
     t(status === "sunk" ? "sea.banner.cargoSalvaged" : "sea.banner.cargoTaken", {
       kg: fmtInt.format(spoils.cargoKg - awarded.leftKg),
     }),
-    "gold",
+    "state.gold",
     3500,
   );
   if (awarded.leftKg > 0) {
@@ -3281,31 +3281,31 @@ function collectCargoFrom(encounter, status) {
  * the captain's clock gives up (S67, S132).
  *
  * The supply is the shipyard's `days` of provisions turned into the clock the sea runs on,
- * per hull: each one burns only her own. The wages are the fleet's own per-day upkeep,
- * charged once for the whole fleet and off the captain's clock, because the player decided
- * the whole fleet pays (S-F).
+ * per hull: each one burns only her own. The wages are the state.fleet's own per-day upkeep,
+ * charged once for the whole state.fleet and off the captain's clock, because the player decided
+ * the whole state.fleet pays (S-F).
  *
  * Running out is reported once per hull, naming her, and it does not sink the ship: it is
  * a warning that she is on short rations and has to go back to a shipyard.
  */
 function burnVoyageSupply(dt) {
-  const result = burnReserves(supplyByHull, dt);
-  supplyByHull = result.reserves;
-  const owed = wagesFor(result.daysSpent, runtimeShip?.id, fleetUpkeep(fleet));
-  if (owed > 0) gold = Math.max(0, gold - owed);
+  const result = burnReserves(state.supplyByHull, dt);
+  state.supplyByHull = result.reserves;
+  const owed = wagesFor(result.daysSpent, state.runtimeShip?.id, fleetUpkeep(state.fleet));
+  if (owed > 0) state.gold = Math.max(0, state.gold - owed);
   if (result.dried.length > 0) {
     showBanner(t("sea.banner.noSupply", { name: hullName(result.dried[0]) }), "danger", 4000);
   }
 }
 
 function showGameOver() {
-  if (gameOverShown) return;
-  gameOverShown = true;
-  const sunk = playerCombat.status === "sunk";
+  if (state.gameOverShown) return;
+  state.gameOverShown = true;
+  const sunk = state.playerCombat.status === "sunk";
   els.gameoverTitle.textContent = t(sunk ? "sea.gameOver.sunk" : "sea.gameOver.surrendered", {
-    name: runtimeShip.name,
+    name: state.runtimeShip.name,
   });
-  els.gameoverGold.textContent = t("sea.gameOver.purse", { gold: fmtInt.format(gold) });
+  els.gameoverGold.textContent = t("sea.gameOver.purse", { gold: fmtInt.format(state.gold) });
   els.gameoverOverlay.classList.remove("is-hidden");
 }
 
@@ -3313,19 +3313,19 @@ els.gameoverBack.addEventListener("click", () => {
   try {
     // S175: the player asked for this in her own words — "en el astillero no hay ningun
     // barco hundido". Every hull of the squadron went down, not only the one under the
-    // helm, so every hull whose condition is at zero leaves the fleet here. Removing only
-    // the captain left her escorts behind as unusable wrecks in the yard list.
-    const alive = (fleet?.ships ?? []).filter((ship) => (Number(ship?.condition?.hull) || 0) > 0);
-    const remaining = alive.some((ship) => ship.id === fleet?.captainId)
+    // helm, so every hull whose condition is at zero leaves the state.fleet here. Removing only
+    // the captain left her state.escorts behind as unusable wrecks in the yard list.
+    const alive = (state.fleet?.ships ?? []).filter((ship) => (Number(ship?.condition?.hull) || 0) > 0);
+    const remaining = alive.some((ship) => ship.id === state.fleet?.captainId)
       ? { ...fleet, ships: alive }
-      : removeShip({ ...fleet, ships: alive }, fleet?.captainId);
+      : removeShip({ ...fleet, ships: alive }, state.fleet?.captainId);
     localStorage.setItem(FLEET_KEY, serializeFleet(remaining));
     localStorage.removeItem(SHIP_KEY);
     // S180: the voyage dies, the purse does not. The player reported it (verbatim): "despues
     // de que se hunde la capitana, los doblones desaparecen". Removing the whole record took
-    // the gold with it — 50,000 came back as the 12,000 of a new game — because the purse
+    // the state.gold with it — 50,000 came back as the 12,000 of a new game — because the purse
     // lives in that same record. What a lost voyage erases is the sea; the fort and the
-    // markets the player built in the shipyard stay as they were.
+    // state.markets the player built in the shipyard stay as they were.
     localStorage.setItem(GAME_KEY, JSON.stringify(purseAfterLoss(readGameRecord())));
   } catch {
     /* nothing to remove */
@@ -3334,7 +3334,7 @@ els.gameoverBack.addEventListener("click", () => {
 });
 
 function drawFx(ctx) {
-  for (const event of fx) {
+  for (const event of state.fx) {
     const life = Math.max(0, event.ttl / event.ttl0);
     if (event.type === "tracer") {
       ctx.strokeStyle = `rgba(224,168,21,${life})`;
@@ -3364,9 +3364,9 @@ function drawFx(ctx) {
 }
 
 function tickFx(dt) {
-  for (const event of fx) event.ttl -= dt;
-  for (let i = fx.length - 1; i >= 0; i -= 1) {
-    if (fx[i].ttl <= 0) fx.splice(i, 1);
+  for (const event of state.fx) event.ttl -= dt;
+  for (let i = state.fx.length - 1; i >= 0; i -= 1) {
+    if (state.fx[i].ttl <= 0) state.fx.splice(i, 1);
   }
 }
 
@@ -3382,8 +3382,8 @@ let duelSignature = null;
 
 /** True when an abyss squadron is close enough to be fighting the yard (S74). */
 function fortInFight() {
-  if (!world || !fortCombat) return false;
-  return world.encounters.some(
+  if (!state.world || !state.fortCombat) return false;
+  return state.world.encounters.some(
     (encounter) =>
       encounter.type === "enemy" &&
       encounter.combat?.status === "fighting" &&
@@ -3393,19 +3393,19 @@ function fortInFight() {
 }
 
 function updateDuelPanel() {
-  if (!world || !els.duelRoster) return;
+  if (!state.world || !els.duelRoster) return;
 
   const own = [];
-  if (playerCombat) {
+  if (state.playerCombat) {
     own.push({
-      id: runtimeShip?.id ?? "captain",
-      name: runtimeShip?.name ?? t("sea.target.captain"),
-      x: world.ship.x,
-      y: world.ship.y,
-      combat: playerCombat,
+      id: state.runtimeShip?.id ?? "captain",
+      name: state.runtimeShip?.name ?? t("sea.target.captain"),
+      x: state.world.ship.x,
+      y: state.world.ship.y,
+      combat: state.playerCombat,
     });
   }
-  for (const escort of escorts) {
+  for (const escort of state.escorts) {
     if (!escort.combat) continue;
     own.push({ id: escort.id, name: escort.name, x: escort.x, y: escort.y, combat: escort.combat });
   }
@@ -3413,11 +3413,11 @@ function updateDuelPanel() {
   // The yard fights as one of ours (S74), so her hull and her garrison read in the same
   // panel as the ships in the fight. A yard the enemy holds is theirs now (S93): she
   // belongs on the other side of the roster, not this one.
-  if (fortCombat && !portClosed(fortCombat) && fortInFight()) {
-    own.push({ id: "fort", name: t("sea.fort.name"), x: 0, y: 0, combat: fortCombat });
+  if (state.fortCombat && !portClosed(state.fortCombat) && fortInFight()) {
+    own.push({ id: "fort", name: t("sea.fort.name"), x: 0, y: 0, combat: state.fortCombat });
   }
 
-  const hostile = world.encounters
+  const hostile = state.world.encounters
     // A hostile the player cannot see is not in her panel (S167-E). One already firing at
     // her stays visible whatever the fog says (S167-G): a fight is not a place to hide.
     .filter((encounter) => encounter.type === "enemy" && encounter.combat && encounterVisible(encounter))
@@ -3442,7 +3442,7 @@ function updateDuelPanel() {
     ours: own,
     theirs: hostile,
     engageRadiusM: COMBAT.engageRadiusM,
-    ship: world.ship,
+    ship: state.world.ship,
   });
 
   if (!duelVisible(roster)) {
@@ -3514,17 +3514,17 @@ function updateDuelPanel() {
 }
 
 /**
- * Signature of the fleet list: the hull ids, their names and their hull condition.
+ * Signature of the state.fleet list: the hull ids, their names and their hull condition.
  * The list is rebuilt only when it changes, because rebuilding it every frame would
  * throw away the button the player is about to click (S24).
  */
 let portFleetSignature = null;
 
-/** Rebuild the list of damaged fleet ships with one repair button each (S24). */
+/** Rebuild the list of damaged state.fleet ships with one repair button each (S24). */
 function renderPortFleet(ships) {
   const container = els.portFleet;
   if (!container) return;
-  const signature = ships.map((ship) => `${ship.id}:${ship.name}:${ship.condition?.hull ?? 100}:${repairCost(ship)}`).join("|") + `:${gold}`;
+  const signature = ships.map((ship) => `${ship.id}:${ship.name}:${ship.condition?.hull ?? 100}:${repairCost(ship)}`).join("|") + `:${state.gold}`;
   if (signature === portFleetSignature) return;
   portFleetSignature = signature;
   container.textContent = "";
@@ -3549,10 +3549,10 @@ function renderPortFleet(ships) {
     button.className = "port-ship-button";
     button.dataset.shipId = ship.id;
     const cost = repairCost(ship);
-    button.textContent = t("sea.port.fleetButton", { gold: fmtInt.format(priceWithPurse(cost, gold)) });
+    button.textContent = t("sea.port.fleetButton", { gold: fmtInt.format(priceWithPurse(cost, state.gold)) });
     const offer = partialRepairOffer(cost);
     if (offer) button.textContent += ` · ${offer}`;
-    button.disabled = gold <= 0 && cost > 0;
+    button.disabled = state.gold <= 0 && cost > 0;
     button.classList.toggle("is-short", button.disabled);
     button.addEventListener("click", () => repairFleetShipAtPort(ship.id));
 
@@ -3564,14 +3564,14 @@ function renderPortFleet(ships) {
 /** The repair offer only exists while the hull is inside the home port (S22, S24). */
 function updatePortPanel() {
   if (!els.portPanel) return;
-  const docked = inHomePort() && !gameOver && playerCombat;
+  const docked = inHomePort() && !state.gameOver && state.playerCombat;
   els.portPanel.classList.toggle("is-hidden", !docked);
   if (!docked) return;
-  const cost = repairCost(liveRepairShip(runtimeShip));
+  const cost = repairCost(liveRepairShip(state.runtimeShip));
   els.portCost.textContent =
     cost === 0
-      ? t("sea.port.repairNoDamage", { name: runtimeShip.name })
-      : t("sea.port.repairCost", { gold: fmtInt.format(priceWithPurse(cost, gold)) });
+      ? t("sea.port.repairNoDamage", { name: state.runtimeShip.name })
+      : t("sea.port.repairCost", { gold: fmtInt.format(priceWithPurse(cost, state.gold)) });
   const offer = partialRepairOffer(cost);
   if (offer) els.portCost.textContent += ` · ${offer}`;
   // The price is a share of the hull's value, so the player can see what it follows (S40).
@@ -3580,7 +3580,7 @@ function updatePortPanel() {
       share: fmtInt.format(REPAIR.shareOfPrice * 100),
     });
   }
-  els.portCost.classList.toggle("is-short", cost > 0 && gold <= 0);
+  els.portCost.classList.toggle("is-short", cost > 0 && state.gold <= 0);
   renderPortFleet(damagedFleetShips(liveRepairFleet()));
 }
 
