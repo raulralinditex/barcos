@@ -1,0 +1,19 @@
+src/ui/styles.css
+  s_2723239b23fbc1::t_3fad3e6b7eade0 2771-2837
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0d6644d43686c4f0c3643585b5e702148b2a69d4",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
