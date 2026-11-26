@@ -2541,7 +2541,7 @@ function fleetRow(ship, captain, otherCaptains = []) {
   const targets = handoverTargets(localFleet(), ship.id, ship.yardId ?? null);
   const handover = !isCaptain && targets.length > 0
     ? `<select class="fleet-move" data-move="${ship.id}" aria-label="${t("fleet.move", { name: ship.name })}" title="${t("fleet.move", { name: ship.name })}">
-            <option value="">${t("fleet.move.placeholder")}</option>
+            <option value="">⇄</option>
             ${targets.map((entry) => `<option value="${entry.id}">${entry.name}</option>`).join("")}
           </select>`
     : "";
@@ -2556,7 +2556,7 @@ function fleetRow(ship, captain, otherCaptains = []) {
             <span class="fleet-name">${ship.name}</span>
             <span class="fleet-hull">${ship.hullName}</span>
           </button>
-          ${isCaptain ? `<span class="fleet-tag" title="${t("fleet.isCaptain")}">${t("fleet.captain")}</span>` : `<button class="fleet-captain-button" type="button" data-captain="${ship.id}" title="${t("fleet.promote")}">${t("shipyard.refit.captain")}</button>`}
+          ${isCaptain ? `<span class="fleet-tag" title="${t("fleet.isCaptain")}">${t("fleet.captain")}</span>` : `<button class="fleet-captain-button" type="button" data-captain="${ship.id}" title="${t("fleet.promote")}" aria-label="${t("fleet.promote")}">★</button>`}
           ${handover}
         </li>`;
 }

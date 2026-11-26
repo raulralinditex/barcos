@@ -327,6 +327,7 @@ h3 {
    under it, so the player reads who answers to whom before handing a hull over. */
 .fleet-captain-block {
   list-style: none;
+  min-width: 0;
   margin: 0 0 10px;
   padding: 6px 8px 4px;
   border: 1px solid rgba(169, 149, 95, 0.35);
@@ -361,13 +362,18 @@ h3 {
 
 .fleet-captain-hulls {
   list-style: none;
+  min-width: 0;
   margin: 0;
   padding: 0;
 }
 
+/* The row's controls keep their size and the ship's name gives way, so nothing runs past
+   the panel's edge and the list never grows a horizontal scrollbar. */
 .fleet-move {
   font: inherit;
   font-size: 10.5px;
+  flex-shrink: 0;
+  white-space: nowrap;
   max-width: 92px;
   padding: 1px 2px;
   border: 1px solid rgba(169, 149, 95, 0.4);
@@ -378,14 +384,17 @@ h3 {
 
 .fleet-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .fleet-ship {
   flex: 1;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 14px 1fr auto;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 6px;
   padding: 2px 4px;
@@ -435,6 +444,8 @@ h3 {
 
 .fleet-captain-button, #new-ship-btn {
   cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 3px 6px;
   font-size: 11px;
   border: 1px solid var(--ink-soft);
