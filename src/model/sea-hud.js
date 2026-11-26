@@ -4,6 +4,64 @@
  * `ui/sea.js` only applies them.
  */
 
+/**
+ * The steps of sail one tap of an arrow (or of W/S) sets, and the steps of the clock T
+ * cycles through (S183, S31). Four steps of sail and four steps of time, so the two
+ * ladders are the same length and the arrows can climb both without a special case.
+ */
+export const THROTTLE_STEP = 0.25;
+export const THROTTLE_TAPS = Math.round(1 / THROTTLE_STEP);
+export const TIME_SCALES = [1, 2, 4, 8];
+
+/** A sail or clock reading that is not a number falls back instead of throwing (S183). */
+const sailOf = (value) => {
+  const sail = Number(value);
+  return Number.isFinite(sail) ? Math.min(1, Math.max(0, sail)) : 0;
+};
+const clockOf = (value) => {
+  const scale = Number(value);
+  return TIME_SCALES.includes(scale) ? scale : 1;
+};
+
+/**
+ * What one tap of an arrow does (S183). The arrows carry two ladders: sail first, and the
+ * clock once the sail has no more room in that direction.
+ *
+ * - Up: below full sail, one more step of sail; at full sail, one notch more time.
+ * - Down: above x1, one notch less time; at x1, one step less sail.
+ *
+ * `sailOnly` is the W/S case (S183-F): those keys stop at the end of the sail and never
+ * touch the clock. `repeat` is a held key (S183-E): a held key sets sail but never moves
+ * the clock, so leaning on the up arrow cannot run the game up to x8 by accident.
+ *
+ * Returns the sail and the clock to use; the caller redraws and, when the clock moved,
+ * shows the same notice T shows.
+ */
+export function throttleOnTap({ direction, throttle, timeScale, sailOnly = false, repeat = false } = {}) {
+  const sail = sailOf(throttle);
+  const scale = clockOf(timeScale);
+  const up = direction === "up";
+  const down = direction === "down";
+  if (!up && !down) return { throttle: sail, timeScale: scale };
+
+  const atSailEnd = up ? sail >= 1 : sail <= 0;
+  if (!atSailEnd) {
+    // Up sets sail before it touches the clock; down unwinds the clock first, so the sail
+    // only gives way once the game is back in real time (S183-A, S183-C).
+    if (down && scale > TIME_SCALES[0] && !sailOnly && !repeat) {
+      return { throttle: sail, timeScale: TIME_SCALES[TIME_SCALES.indexOf(scale) - 1] };
+    }
+    const next = up ? Math.min(1, sail + THROTTLE_STEP) : Math.max(0, sail - THROTTLE_STEP);
+    return { throttle: next, timeScale: scale };
+  }
+  if (sailOnly || repeat) return { throttle: sail, timeScale: scale };
+
+  const index = TIME_SCALES.indexOf(scale);
+  const nextIndex = up ? index + 1 : index - 1;
+  if (nextIndex < 0 || nextIndex >= TIME_SCALES.length) return { throttle: sail, timeScale: scale };
+  return { throttle: sail, timeScale: TIME_SCALES[nextIndex] };
+}
+
 export const BAR_SCALE = {
   /**
    * The shortest a condition bar gets, as a share of the longest. There is no floor:

@@ -79,7 +79,7 @@ import {
   squadronStatus,
 } from "../model/squadron.js";
 import { createEscort, prizeJoiningSquadron } from "../model/formation.js";
-import { hasEnemyInGunshot, hullBarShare, timeScaleOnEngage } from "../model/sea-hud.js";
+import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlag } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
 import { conditionShare, dangerLabel, duelRoster, duelVisible } from "../model/duel-panel.js";
@@ -586,7 +586,8 @@ function saveGame() {
 
 /* ---------------------------------------------------------------- input */
 
-const THROTTLE_STEP = 0.25;
+/* The sail step and the clock steps live in the model (S183): the arrows and the HUD
+   must agree on them, and a test pins the ladder without a browser. */
 
 /**
  * Whether the captain is moored at a shipyard (S22, S112). The yards are data now, so
@@ -777,8 +778,6 @@ function updatePortArrival() {
  * step that many times longer, so reloads, drift and pick-up radii behave exactly as
  * they do at normal speed.
  */
-const TIME_SCALES = [1, 2, 4, 8];
-
 function nextTimeScale(current) {
   const index = TIME_SCALES.indexOf(current);
   return TIME_SCALES[(index + 1) % TIME_SCALES.length];
@@ -816,6 +815,29 @@ function toggleTimeWarp() {
 }
 
 /**
+ * One tap of the arrows, or of W/S (S183). The model decides what the tap means, so the
+ * two ladders stay in one place; here we only apply the result and say what changed.
+ *
+ * The clock moving is the only thing the player needs told, and it is told the same way T
+ * tells it (S183-G): the badge repaints and the banner announces the multiplier.
+ */
+function applyThrottleTap(direction, sailOnly, repeat) {
+  const before = ui.timeScale;
+  const next = throttleOnTap({
+    direction,
+    throttle: ui.throttle,
+    timeScale: ui.timeScale,
+    sailOnly,
+    repeat,
+  });
+  ui.throttle = next.throttle;
+  if (next.timeScale === before) return;
+  ui.timeScale = next.timeScale;
+  renderTimeBadge();
+  showBanner(t("sea.banner.timeWarp", { scale: ui.timeScale }), "info", 1500);
+}
+
+/**
  * Load the guns with the round a key stands for (S65, S127). The guns that cannot fire it
  * keep the round they already had, and the banner says how many of each, so the player can
  * see that a 32-pounder did not follow the order.
@@ -844,9 +866,11 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
   }
   if (key === "arrowup" || key === "w") {
-    ui.throttle = Math.min(1, ui.throttle + THROTTLE_STEP);
+    // The arrows carry two ladders (S183): sail first, and the clock once the sail is full.
+    // W is sail only (S183-F): it stops at the top and never touches the clock.
+    applyThrottleTap("up", key === "w", event.repeat);
   } else if (key === "arrowdown" || key === "s") {
-    ui.throttle = Math.max(0, ui.throttle - THROTTLE_STEP);
+    applyThrottleTap("down", key === "s", event.repeat);
   } else if (key === "c") {
     // One key cycles the helm through the squadrons afloat (S155-D/E): the sea shows every
     // captain, and the mouse picks one, but the keyboard has to be able to as well.
