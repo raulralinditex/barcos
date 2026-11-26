@@ -1462,7 +1462,7 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
   if (value === null) return;
   const text = fmtInt.format(value);
   ctx.save();
-  ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+  ctx.font = "600 11px state.ui-sans-serif, system-state.ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const width = ctx.measureText(text).width + 10;
@@ -1480,7 +1480,7 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
   ctx.restore();
 }
 
-/** World metres to screen pixels, without the camera translation. */
+/** World metres to screen pixels, without the state.camera translation. */
 function toScreen(x, y) {
   const view = viewCenter();
   return {
@@ -1490,7 +1490,7 @@ function toScreen(x, y) {
 }
 
 /**
- * Screen pixels back to world metres (S155-E). The camera always looks at the squadron under
+ * Screen pixels back to state.world metres (S155-E). The state.camera always looks at the squadron under
  * the helm, so this is the inverse of `toScreen` and the only way a click can name a point of
  * the sea.
  */
@@ -1512,16 +1512,16 @@ function toWorld(px, py) {
 const CAPTAIN_CLICK_RADIUS_M = 90;
 
 function squadronAtPointer(event) {
-  if (!world || !els.canvas) return null;
+  if (!state.world || !els.canvas) return null;
   const rect = els.canvas.getBoundingClientRect();
   const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
-  return nearestSquadron(world, at, CAPTAIN_CLICK_RADIUS_M);
+  return nearestSquadron(state.world, at, CAPTAIN_CLICK_RADIUS_M);
 }
 
 /**
  * The reach of a click on an anchor, in metres (S163-G).
  *
- * The anchor is drawn 110 m across, which is 44 px at the camera's 0.4 px/m. A yard has no
+ * The anchor is drawn 110 m across, which is 44 px at the state.camera's 0.4 px/m. A yard has no
  * hurry and no helm to take, so the reach is generous on purpose: the player aims at a mark
  * on a moving sea, and the sea has nothing else at an anchor to confuse it with.
  */
@@ -1534,7 +1534,7 @@ let hoveredYardId = null;
  * The room a shipyard opens on when entered from the water (S163-D).
  *
  * From the sea a captain may well be far from the yard she is looking at, and the only room
- * that works without a hull tied up there is the one that buys one. Opening on the fleet, as
+ * that works without a hull tied up there is the one that buys one. Opening on the state.fleet, as
  * the shipyard does when the player walks in, would greet her with a list of actions every
  * one of which is refused.
  */
@@ -1542,7 +1542,7 @@ const SHIPYARD_ENTRY_SCREEN = "flota";
 
 /** The shipyard whose anchor the pointer is over, or null (S163-G). */
 function yardAtPointer(event) {
-  if (!world || !els.canvas) return null;
+  if (!state.world || !els.canvas) return null;
   const rect = els.canvas.getBoundingClientRect();
   const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
   return nearestShipyard(at, YARD_CLICK_RADIUS_M);
@@ -1560,7 +1560,7 @@ function yardAtPointer(event) {
  * as it stands. Nothing is moved: a visit does not sail the captain anywhere (S163-C).
  */
 function enterShipyard(yard) {
-  if (!world || !yard) return false;
+  if (!state.world || !yard) return false;
   saveGame();
   // The yard on screen travels in the hash, so the shipyard opens on the one that was
   // clicked instead of falling back to the captain's own water (S163-A).
@@ -1575,7 +1575,7 @@ function enterShipyard(yard) {
  * into a shipyard was to sail into the home port and let the arrival rule fire.
  */
 els.canvas?.addEventListener("mousemove", (event) => {
-  if (!world || !els.canvas) return;
+  if (!state.world || !els.canvas) return;
   const yard = yardAtPointer(event);
   hoveredYardId = yard?.id ?? null;
   els.canvas.style.cursor = yard ? "pointer" : "";
@@ -1606,7 +1606,7 @@ els.canvas?.addEventListener("click", (event) => {
  * wins over the order when both could fire.
  */
 els.canvas?.addEventListener("dblclick", (event) => {
-  if (!world || gameOver) return;
+  if (!state.world || state.gameOver) return;
   const picked = squadronAtPointer(event);
   if (picked) {
     chooseSquadron(picked.id);
@@ -1614,9 +1614,9 @@ els.canvas?.addEventListener("dblclick", (event) => {
   }
   const rect = els.canvas.getBoundingClientRect();
   const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
-  const order = destinationOrder(at, world.ship);
+  const order = destinationOrder(at, state.world.ship);
   if (!order) return;
-  activeOrder = order;
+  state.activeOrder = order;
   showBanner(t("sea.banner.destination", { distance: fmtInt.format(Math.round(order.distanceM)) }), "info", 2200);
 });
 
@@ -1625,24 +1625,24 @@ els.canvas?.addEventListener("dblclick", (event) => {
  * press abandons the order, and with no buoy left the sea says so instead of doing nothing.
  */
 function toggleCollectOrder() {
-  if (!world || gameOver) return;
-  if (activeOrder?.kind === ORDER.pickUp) {
-    activeOrder = clearOrder();
-    showBanner(t("sea.banner.collectOff", { name: runtimeShip.name }), "info", 2000);
+  if (!state.world || state.gameOver) return;
+  if (state.activeOrder?.kind === ORDER.pickUp) {
+    state.activeOrder = clearOrder();
+    showBanner(t("sea.banner.collectOff", { name: state.runtimeShip.name }), "info", 2000);
     return;
   }
-  const order = pickUpOrder(world.ship, world.encounters);
+  const order = pickUpOrder(state.world.ship, state.world.encounters);
   if (!order) {
     showBanner(t("sea.banner.collectNone"), "info", 2000);
     return;
   }
-  activeOrder = order;
-  showBanner(t("sea.banner.collectOn", { name: runtimeShip.name }), "info", 2400);
+  state.activeOrder = order;
+  showBanner(t("sea.banner.collectOn", { name: state.runtimeShip.name }), "info", 2400);
 }
 
 /** True when the enemy is close enough to be fought, which is what "a tiro" means (S21). */
 function inGunshot(encounter) {
-  return Math.hypot(encounter.x - world.ship.x, encounter.y - world.ship.y) <= COMBAT.engageRadiusM;
+  return Math.hypot(encounter.x - state.world.ship.x, encounter.y - state.world.ship.y) <= COMBAT.engageRadiusM;
 }
 
 function drawBar(ctx, x, y, share, color, { backdrop = null, width = BAR.width, trail = null } = {}) {
@@ -1721,7 +1721,7 @@ function drawBlock(ctx, rows, centreX, centreY, width) {
 
 /** One lost-tramo state per condition bar, kept with its combatant (S52). */
 const trailStates = new WeakMap();
-/** World seconds that passed since the last frame was drawn: the tramo follows the world clock. */
+/** World seconds that passed since the last frame was drawn: the tramo follows the state.world clock. */
 let frameWorldDt = 0;
 
 /** Step and return the lost-tramo state of one condition bar of `combatant`. */
@@ -1788,10 +1788,10 @@ function drawBarsFor(ctx, combatant, x, y, distanceM, heading, scale, widthShare
  * the range of the nearest target, so both sides of a duel are on the same footing.
  */
 function drawShipBars(ctx) {
-  if (!world) return;
+  if (!state.world) return;
 
   const targets = [];
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     if (!encounterVisible(encounter)) continue;
     if (encounter.type !== "enemy" || !encounter.combat) continue;
     if (encounter.combat.status !== "fighting") continue;
@@ -1799,7 +1799,7 @@ function drawShipBars(ctx) {
     targets.push({
       combatant: encounter.combat,
       at: toScreen(encounter.x, encounter.y),
-      distance: Math.hypot(encounter.x - world.ship.x, encounter.y - world.ship.y),
+      distance: Math.hypot(encounter.x - state.world.ship.x, encounter.y - state.world.ship.y),
       heading: encounter.heading ?? 0,
       toughness: encounter.combat.hullToughness ?? 1,
     });
@@ -1817,32 +1817,32 @@ function drawShipBars(ctx) {
     targets.push({
       combatant: occupiedBar,
       at: toScreen(0, 0),
-      distance: Math.hypot(world.ship.x, world.ship.y),
+      distance: Math.hypot(state.world.ship.x, state.world.ship.y),
       heading: 0,
-      toughness: fortCombat.hullToughness ?? 1,
+      toughness: state.fortCombat.hullToughness ?? 1,
     });
   }
 
   const nearest = targets.reduce((best, t) => Math.min(best, t.distance), Infinity);
   const gunRange = Number.isFinite(nearest) ? nearest : 0;
   const owned = [];
-  if (playerCombat) {
+  if (state.playerCombat) {
     owned.push({
-      combatant: playerCombat,
-      at: toScreen(world.ship.x, world.ship.y),
+      combatant: state.playerCombat,
+      at: toScreen(state.world.ship.x, state.world.ship.y),
       distance: gunRange,
-      heading: world.ship.heading ?? 0,
-      toughness: playerCombat.hullToughness ?? 1,
+      heading: state.world.ship.heading ?? 0,
+      toughness: state.playerCombat.hullToughness ?? 1,
     });
   }
-  // The escorts carry the same bars as the captain, but only while they are in the
+  // The state.escorts carry the same bars as the captain, but only while they are in the
   // fight (S54): in a tight formation their blocks would pile up under the captain's.
   // Only the enemies actually fighting count: combat is raised for the ones the captain
   // has engaged, and an escort answers nothing else (S54).
-  const hostiles = world.encounters.filter(
+  const hostiles = state.world.encounters.filter(
     (encounter) => encounter.type === "enemy" && encounter.combat?.status === "fighting",
   );
-  for (const escort of escorts) {
+  for (const escort of state.escorts) {
     if (!escort.combat) continue;
     if (!hasEnemyInGunshot(escort, hostiles, COMBAT.engageRadiusM)) continue;
     owned.push({
@@ -1884,7 +1884,7 @@ function drawShipBars(ctx) {
 
 function drawEncounters(ctx) {
   const now = performance.now();
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     // What she has not lit is not hers to see (S167-E).
     if (!encounterVisible(encounter)) continue;
     if (encounter.type === "treasure") {
@@ -1909,7 +1909,7 @@ function drawEncounters(ctx) {
   }
 }
 
-/** A defeated enemy: a broken hull with its gold still aboard. */
+/** A defeated enemy: a broken hull with its state.gold still aboard. */
 function drawWreck(ctx, encounter) {
   const now = performance.now();
   const pulse = 20 + Math.sin(now / 300 + encounter.id) * 4;
@@ -1984,7 +1984,7 @@ function drawFlag(ctx, countryId, { x = -10, y = 0, size = 26 } = {}) {
  * A yard the enemy holds flies none, because it is not hers to fly (S93).
  */
 function drawYardFlag(ctx, yard) {
-  if (yard.home && fortCombat && fortHeldByEnemy(fortCombat)) return;
+  if (yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat)) return;
   const x = yard.x + yard.mooringM * 0.42;
   const y = yard.y - yard.mooringM * 0.42;
   ctx.save();
@@ -2038,7 +2038,7 @@ function drawEnemySail(ctx, encounter) {
 }
 
 function drawWake(ctx) {
-  const trail = ui.trail;
+  const trail = state.ui.trail;
   if (trail.length < 2) return;
   ctx.beginPath();
   ctx.moveTo(trail[0].x, trail[0].y);
@@ -2064,9 +2064,9 @@ function drawWake(ctx) {
  * instead of guessing from a hull that looks like the others.
  */
 function drawRangeCircles(ctx) {
-  if (!playerCombat || !world) return;
-  drawRangeArcs(ctx, playerCombat, world.ship.x, world.ship.y, world.ship.heading ?? 0, { captain: true });
-  for (const escort of escorts) {
+  if (!state.playerCombat || !state.world) return;
+  drawRangeArcs(ctx, state.playerCombat, state.world.ship.x, state.world.ship.y, state.world.ship.heading ?? 0, { captain: true });
+  for (const escort of state.escorts) {
     if (!escort.combat) continue;
     drawRangeArcs(ctx, escort.combat, escort.x, escort.y, escort.heading ?? 0, { captain: false });
   }
@@ -2102,9 +2102,9 @@ function drawRangeArcs(ctx, combatant, x, y, heading, { captain }) {
 }
 
 function drawPlayerShip(ctx) {
-  const ship = world.ship;
-  const hull = hullById(runtimeShip.hullId);
-  const flag = flagFor({ hullId: runtimeShip.hullId, isFleet: true, captainHullId: runtimeShip.hullId, country: playerCountry });
+  const ship = state.world.ship;
+  const hull = hullById(state.runtimeShip.hullId);
+  const flag = flagFor({ hullId: state.runtimeShip.hullId, isFleet: true, captainHullId: state.runtimeShip.hullId, country: playerCountry });
   // S186: one rule for the whole sea, ours and theirs alike.
   const { length: len, beam } = shipDrawSize(hull);
 
@@ -2145,14 +2145,14 @@ function drawPlayerShip(ctx) {
     ctx.stroke();
   }
 
-  // The captain flies her own colours, and the fleet follows them (S72).
+  // The captain flies her own colours, and the state.fleet follows them (S72).
   drawFlag(ctx, flag, { x: -len * 0.3, size: 26 });
   ctx.restore();
 }
 
 /** Draw an allied hull at its actual position and heading, without a player rudder. */
 function drawEscortShip(ctx, escort, { active = true } = {}) {
-  const ship = fleet.ships.find((entry) => entry.id === escort.id);
+  const ship = state.fleet.ships.find((entry) => entry.id === escort.id);
   const hull = hullById(ship?.hullId);
   // S186: one rule for the whole sea, ours and theirs alike.
   const { length: len, beam } = shipDrawSize(hull);
@@ -2182,8 +2182,8 @@ function drawEscortShip(ctx, escort, { active = true } = {}) {
     ctx.lineTo(len * t, beam * 0.34);
     ctx.stroke();
   }
-  // Every hull in the fleet flies the captain's colours (S72).
-  const captainHull = captainShip(fleet)?.hullId ?? runtimeShip.hullId;
+  // Every hull in the state.fleet flies the captain's colours (S72).
+  const captainHull = captainShip(state.fleet)?.hullId ?? state.runtimeShip.hullId;
   drawFlag(ctx, flagFor({ hullId: ship?.hullId, isFleet: true, captainHullId: captainHull, country: playerCountry }), {
     x: -len * 0.3,
     size: 22,
@@ -2194,13 +2194,13 @@ function drawEscortShip(ctx, escort, { active = true } = {}) {
 /**
  * The captain a click on the chart names, or null (S164-A).
  *
- * The chart has its own geometry: it is centred on the sea's origin, not on the camera, and
+ * The chart has its own geometry: it is centred on the sea's origin, not on the state.camera, and
  * it is drawn with its own scale. So the click is converted back through that geometry
  * instead of the screen's `toWorld`, which would read a chart click as a point of the sea
- * near the camera.
+ * near the state.camera.
  */
 function minimapAtPointer(event) {
-  if (!world || !els.minimap) return null;
+  if (!state.world || !els.minimap) return null;
   const rect = els.minimap.getBoundingClientRect();
   const size = els.minimap.width;
   const center = size / 2;
@@ -2225,10 +2225,10 @@ function minimapAtPointer(event) {
  * keyboard does (see `recenterOnCaptain`).
  */
 els.minimap?.addEventListener("click", (event) => {
-  if (!world || gameOver) return;
+  if (!state.world || state.gameOver) return;
   const point = minimapAtPointer(event);
   if (!point) return;
-  camera = clampCamera(point, WORLD.radiusM);
+  state.camera = clampCamera(point, WORLD.radiusM);
   showBanner(t("sea.banner.camera"), "info", 1400);
 });
 
@@ -2239,16 +2239,16 @@ els.minimap?.addEventListener("click", (event) => {
  * player is steering, which is also where it starts after a reload.
  */
 function recenterOnCaptain() {
-  if (!world) return false;
-  if (isFollowingCaptain({ camera })) return false;
-  camera = null;
-  showBanner(t("sea.banner.cameraBack", { name: runtimeShip?.name ?? "" }), "info", 1600);
+  if (!state.world) return false;
+  if (isFollowingCaptain({ camera: state.camera })) return false;
+  state.camera = null;
+  showBanner(t("sea.banner.cameraBack", { name: state.runtimeShip?.name ?? "" }), "info", 1600);
   return true;
 }
 
 /** The chart says it responds: the cursor changes over a captain (S164-E). */
 els.minimap?.addEventListener("mousemove", () => {
-  if (!world || !els.minimap) return;
+  if (!state.world || !els.minimap) return;
   // The whole chart is clickable now (S166): it always says so.
   els.minimap.style.cursor = "pointer";
 });
@@ -2299,12 +2299,12 @@ function drawMinimap() {
   // A yard the enemy holds is the one mark on this chart that has to say more than
   // "here" (S123): she is the objective of a siege, and her garrison is what the fight is
   // against. Drawn at real size it would be a single dot, so her mark and her bar are
-  // drawn in screen units, after undoing the world scale, or they would shrink with the
+  // drawn in screen units, after undoing the state.world scale, or they would shrink with the
   // chart and be unreadable.
   const markPx = 1 / scale;
   for (const yard of SHIPYARDS) {
     if (!yardKnown(yard)) continue;
-    const held = yard.home && fortCombat && fortHeldByEnemy(fortCombat);
+    const held = yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat);
     ctx.beginPath();
     ctx.arc(yard.x, yard.y, 120, 0, Math.PI * 2);
     ctx.fillStyle = held ? "#d0503c" : "#a9955f";
@@ -2313,20 +2313,20 @@ function drawMinimap() {
     if (!held) continue;
     // The garrison, as a bar over the yard: how much fight the occupiers have left.
     // Sized in screen pixels (46 × 6 on a 170 px chart) and lifted nine pixels over the
-    // dot, because the world scale would turn a readable bar into a sliver.
+    // dot, because the state.world scale would turn a readable bar into a sliver.
     const w = 46 * markPx;
     const h = 6 * markPx;
     const gap = 3 * markPx;
     const left = yard.x - w / 2;
     const top = yard.y - 9 * markPx - h;
-    const share = Math.max(0, Math.min(100, fortOccupierCondition(fortCombat))) / 100;
+    const share = Math.max(0, Math.min(100, fortOccupierCondition(state.fortCombat))) / 100;
     ctx.fillStyle = "rgba(12,20,30,0.85)";
     ctx.fillRect(left - gap, top - gap, w + gap * 2, h + gap * 2);
     ctx.fillStyle = "#d0503c";
     ctx.fillRect(left, top, w * share, h);
   }
 
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     // The chart is a map of what the player knows (S167-E): a sail she has not lit is not
     // on it, exactly as she is not on the water.
     if (!encounterVisible(encounter)) continue;
@@ -2337,21 +2337,21 @@ function drawMinimap() {
     ctx.fill();
   }
 
-  // the escorts, smaller and in their own colour (S42)
-  for (const escort of escorts) {
+  // the state.escorts, smaller and in their own colour (S42)
+  for (const escort of state.escorts) {
     drawMinimapHull(ctx, escort, "#8fd0ff");
   }
-  // Every other command on the chart (S155-C): her escorts and her captain, so the player can
+  // Every other command on the chart (S155-C): her state.escorts and her captain, so the player can
   // see where the squadron she is not steering is without leaving the one she has.
-  for (const squadron of squadrons) {
+  for (const squadron of state.squadrons) {
     for (const escort of squadron.escorts ?? []) drawMinimapHull(ctx, escort, "#6fa8c8");
     if (squadron.ship) drawMinimapHull(ctx, squadron.ship, "#b6e2ff");
   }
 
   // player arrow
   ctx.save();
-  ctx.translate(world.ship.x, world.ship.y);
-  ctx.rotate(world.ship.heading);
+  ctx.translate(state.world.ship.x, state.world.ship.y);
+  ctx.rotate(state.world.ship.heading);
   ctx.beginPath();
   ctx.moveTo(220, 0);
   ctx.lineTo(-140, -120);
