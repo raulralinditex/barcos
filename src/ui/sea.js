@@ -354,6 +354,73 @@ let announcedLevel = 1;
 /** A cleared level whose banner is waiting for the current one to finish (S140-G). */
 let pendingLevel = null;
 
+/**
+ * S191: the bridge the split walks over.
+ *
+ * These accessors are not a second copy of anything: each one reads and writes the very same
+ * binding declared above, so `state.gold` and `gold` are one variable, not two. That is what
+ * makes the migration safe to do a section at a time: a section can be moved to take `state`
+ * while every other section keeps using the bare names, and nothing can drift.
+ *
+ * When every section reads through `state`, the declarations above move into
+ * `./sea-state.js` and this block is replaced by `const state = createSeaState()`.
+ */
+const state = {
+  get camera() { return camera; },
+  set camera(value) { camera = value; },
+  get fleet() { return fleet; },
+  set fleet(value) { fleet = value; },
+  get runtimeShip() { return runtimeShip; },
+  set runtimeShip(value) { runtimeShip = value; },
+  get ui() { return ui; },
+  set ui(value) { ui = value; },
+  get world() { return world; },
+  set world(value) { world = value; },
+  get gold() { return gold; },
+  set gold(value) { gold = value; },
+  get goldEarned() { return goldEarned; },
+  set goldEarned(value) { goldEarned = value; },
+  get markets() { return markets; },
+  set markets(value) { markets = value; },
+  get marketElapsedS() { return marketElapsedS; },
+  set marketElapsedS(value) { marketElapsedS = value; },
+  get goldSynced() { return goldSynced; },
+  set goldSynced(value) { goldSynced = value; },
+  get playerCombat() { return playerCombat; },
+  set playerCombat(value) { playerCombat = value; },
+  get supplyByHull() { return supplyByHull; },
+  set supplyByHull(value) { supplyByHull = value; },
+  get dryWarned() { return dryWarned; },
+  set dryWarned(value) { dryWarned = value; },
+  get fortCombat() { return fortCombat; },
+  set fortCombat(value) { fortCombat = value; },
+  get victories() { return victories; },
+  set victories(value) { victories = value; },
+  get escorts() { return escorts; },
+  set escorts(value) { escorts = value; },
+  get gameOver() { return gameOver; },
+  set gameOver(value) { gameOver = value; },
+  get gameOverAt() { return gameOverAt; },
+  set gameOverAt(value) { gameOverAt = value; },
+  get gameOverShown() { return gameOverShown; },
+  set gameOverShown(value) { gameOverShown = value; },
+  get fx() { return fx; },
+  set fx(value) { fx = value; },
+  get squadrons() { return squadrons; },
+  set squadrons(value) { squadrons = value; },
+  get captainCombat() { return captainCombat; },
+  set captainCombat(value) { captainCombat = value; },
+  get activeOrder() { return activeOrder; },
+  set activeOrder(value) { activeOrder = value; },
+  get wasInPort() { return wasInPort; },
+  set wasInPort(value) { wasInPort = value; },
+  get announcedLevel() { return announcedLevel; },
+  set announcedLevel(value) { announcedLevel = value; },
+  get pendingLevel() { return pendingLevel; },
+  set pendingLevel(value) { pendingLevel = value; },
+};
+
+
 /** The provision days the shipyard sheet gives one hull (S132). */
 function shipDays(shipId) {
   return (fleet?.ships ?? []).find((ship) => ship.id === shipId)?.days ?? 0;
@@ -3555,8 +3622,8 @@ function drawWindRose(now) {
     ctx.stroke();
   }
 
-  const timeS = world?.timeS ?? 0;
-  const seed = world?.seed ?? 0;
+  const timeS = state.world?.timeS ?? 0;
+  const seed = state.world?.seed ?? 0;
   const current = windAt(seed, timeS);
   const forecast = windForecast(seed, timeS);
 
