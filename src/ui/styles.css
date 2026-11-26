@@ -2768,3 +2768,70 @@ input[type="number"] {
   color: #ffd98a;
   font-style: italic;
 }
+
+/* Built at run time from templates (app.js renders `fleet-bar-row is-${segment}`, and
+   catalogue-editor.js renders `catalogue-badge is-${...}`). A literal grep cannot see them,
+   which is how these were removed as dead code and had to come back. */
+.fleet-bar-row {
+  display: grid;
+  grid-template-columns: 62px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.fleet-bar-row > span:first-child {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+}
+
+.fleet-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.25s ease;
+}
+
+.fleet-bar-fill.is-hull { background: #a13c2c; }
+
+.fleet-bar-fill.is-rigging { background: #6b5b95; }
+
+.fleet-bar-fill.is-crew { background: #2f6b47; }
+
+.fleet-bar-fill.is-morale { background: #b8860b; }
+
+.catalogue-badge {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.catalogue-badge.is-new {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.catalogue-badge.is-historical {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+/* Built at run time: showBanner() renders `banner-${kind}`. Not dead code. */
+.banner-gold {
+  background: rgba(224, 168, 21, 0.92);
+  color: #2c1f04;
+}
+
+.banner-danger {
+  background: rgba(161, 60, 44, 0.92);
+  color: #fff2ee;
+}
+
+.banner-info {
+  background: rgba(23, 54, 93, 0.92);
+  color: #eaf1fa;
+}
