@@ -14,12 +14,20 @@ const build = (hullId, name) => toRuntimeShip(buildShip({
 }, 12000), { name });
 
 const captain = build("galeon-pequeno", "Captain");
+captain.yardId = "puerto-casa";
 const escort = build("zabra", "Escort");
 escort.id = `${escort.id}-escort`;
-const fleet = { captainId: captain.id, ships: [captain, { ...escort, sails: false }] };
+// Both hulls are moored at the home port (S184-B). The check this smoke clicks only exists
+// for a hull the yard lists, and `shipsAvailableAtYard` (`fleet.js:77-82`) leaves a hull
+// with `sails: false` out of the captain's squadron: with `yardId: null` she is at sea and
+// unmarked, so the yard draws no row and no check. Moored and unmarked, the row is there and
+// its check is the control that puts her to sea.
+const fleet = { captainId: captain.id, ships: [captain, { ...escort, sails: false, yardId: "puerto-casa" }] };
 const world = {
   v: 1, seed: 2, rngState: 2, nextId: 900, gold: 0, timeS: 0,
-  ship: { x: 700, y: 700, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn },
+  // The sea save agrees with the fleet sheet (S130): a captain seeded in open water is
+  // reconciled to `yardId: null` on the yard's boot, so the home port would not list her.
+  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn },
   encounters: [],
 };
 
@@ -56,21 +64,41 @@ async function snapshot(page) {
   return page.evaluate(() => {
     window.dispatchEvent(new Event("beforeunload"));
     const saved = JSON.parse(JSON.parse(localStorage.getItem("barcos:game:v1")).world);
-    const ctx = document.querySelector("#sea-canvas").getContext("2d");
-    // First escort starts 120 m astern, 48 screen pixels to the left.
-    const sample = (x, y) => {
-      const p = ctx.getImageData(x - 9, y - 9, 18, 18).data;
-      let hullPixels = 0;
-      for (let i = 0; i < p.length; i += 4) {
-        if (p[i] === 60 && p[i + 1] === 90 && p[i + 2] === 122) hullPixels++;
+    const canvas = document.querySelector("#sea-canvas");
+    const ctx = canvas.getContext("2d");
+    // A hull's fill is `#3c5a7a`, but counting that exact colour over the whole canvas does
+    // not tell two scenes apart: the bars, the flags and the antialiasing put the same ink
+    // elsewhere, and both scenes came out at 68 px. What this smoke is really about is "is
+    // she on screen", so it samples the band where the escort is drawn (120 m astern, 48 px
+    // to the left of the captain at PX_PER_M 0.4) and returns the pixels of that band.
+    // The captain sits at the centre; the escort is 120 m astern of her, which at PX_PER_M
+    // 0.4 is 48 px to the left. The band starts left of the captain's own hull so the two
+    // counts cannot be the same hull.
+    // The captain sits at the centre; the escort is 120 m astern, which at PX_PER_M 0.4 is
+    // 48 px to the left. Two separate windows, so neither count can be the other hull.
+    const row = Math.round(canvas.height / 2);
+    const mid = Math.round(canvas.width / 2);
+    const HULL = [60, 90, 122];
+    const countHull = (from, to) => {
+      const band = ctx.getImageData(from, row - 20, to - from, 40).data;
+      let n = 0;
+      for (let i = 0; i < band.length; i += 4) {
+        // A little tolerance: the hull is filled and stroked, and the seam is antialiased.
+        if (
+          Math.abs(band[i] - HULL[0]) <= 6 &&
+          Math.abs(band[i + 1] - HULL[1]) <= 6 &&
+          Math.abs(band[i + 2] - HULL[2]) <= 6
+        ) {
+          n += 1;
+        }
       }
-      return hullPixels;
+      return n;
     };
     return {
       captain: saved.ship,
       escorts: saved.escorts,
-      captainPixels: sample(700, 450),
-      escortPixels: sample(652, 450),
+      captainPixels: countHull(mid - 20, mid + 30),
+      escortPixels: countHull(mid - 110, mid - 30),
     };
   });
 }

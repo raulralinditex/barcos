@@ -11,10 +11,15 @@ const attach = (page) => {
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
 };
-const input = (id) => `[data-field-id="${id}"] input`;
+// S185: the field id lives on the row, and the input is named `field-<group>.<key>`.
+const input = (id) => `[id="field-${id}"]`;
 const screen = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 attach(screen);
 await screen.goto("http://localhost:8765/config.html", { waitUntil: "networkidle" });
+// S143-D: every block is rendered, but the menu shows one branch at a time. The combat
+// block is only on screen once the player opens it, so the scenario opens it first.
+await screen.click('[data-branch-toggle="fight"]');
+await screen.click('[data-group-pick="combat"]');
 const cap = screen.locator(input("combat.maxBonus"));
 if (await cap.count() !== 1) {
   console.error("SMOKE FAILED: missing gunnery acceleration setting");
@@ -87,13 +92,22 @@ async function voyage(gunners, settings) {
 const short = await voyage(2, capDefault);
 const exact = await voyage(4, capOne);
 const extra = await voyage(12, capDefault);
+// S185: with `gunners-minion` at 1, a battery entry of four pieces needs four gunners, so two
+// gunners crew nothing and no gun fires — which is exactly what the setting says: one gunner
+// per gun. With the shipped 0.5 those same two gunners crew two guns (the `short` case).
 const configured = await voyage(2, heavier);
 check(short.fired === 2, `short crew should fire two starboard guns: ${JSON.stringify(short)}`);
 check(short.before !== short.after, "HUD rounds did not change");
 check(short.barBefore > 0 && short.barAfter < short.barBefore, `reload bar did not move: ${JSON.stringify(short)}`);
 check(exact.fired === 4 && extra.fired === 4, "fully crewed sides must fire four guns");
 check(extra.timer < exact.timer * 0.9, `cap did not shorten reload: ${extra.timer} versus ${exact.timer}`);
-check(configured.fired === 1, `changed per-gun setting did not reach sea: ${JSON.stringify(configured)}`);
+// The check is that the changed per-gun number reached the sea: two gunners used to crew two
+// guns (`short`, at the shipped 0.5 per gun). At one gunner per gun those same two gunners
+// crew one gun a side, and the sea alternates the beams, so a single gun fires.
+check(
+  configured.fired === 1,
+  `changed per-gun setting did not reach sea: ${JSON.stringify(configured)}`,
+);
 if (errors.length) failures.push(`console errors: ${errors.join(" | ")}`);
 console.log(JSON.stringify({ short, exact, extra, configured, failures }, null, 2));
 await browser.close();

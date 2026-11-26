@@ -95,7 +95,7 @@ const savedWorld = (page) =>
 const fleet = {
   v: 1,
   captainId: captain.id,
-  ships: [captain, { ...escort, sails: true }, { ...ashore, sails: false }],
+  ships: [captain, { ...escort, sails: true, yardId: null }, { ...ashore, sails: false }],
 };
 
 let page = await openSea(fleet, { flag: "barcos:smoke-formation-1" });
@@ -250,7 +250,7 @@ await page.close();
 const sunkEscortFleet = {
   v: 1,
   captainId: captain.id,
-  ships: [captain, { ...escort, sails: true }],
+  ships: [captain, { ...escort, sails: true, yardId: null }],
 };
 const doomedWorld = seaWorld();
 // The escort is written into the sea save already wrecked, which is what a reload of a

@@ -40,7 +40,7 @@ const build = (hullId, name, shots) =>
 const captain = build("galeon-pequeno", "Capitana", 25);
 const escort = build("barca-costera", "Escolta", 25);
 escort.id = "escolta-1";
-const fleet = { v: 1, ships: [captain, escort], captainId: captain.id };
+const fleet = { v: 1, ships: [captain, { ...escort, yardId: null }], captainId: captain.id };
 
 const world = {
   v: 1,

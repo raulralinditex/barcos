@@ -26,10 +26,15 @@ try {
     await page.reload({ waitUntil: "networkidle" });
 
     const add = page.locator("#launch-btn");
+    // S98/S105: the footer shows only what the room needs, and "Zarpar" belongs to the Flota
+    // room. The screen opens on Comprar, where the button exists but is hidden — reading it
+    // from here was reading a control the player cannot see.
+    await page.click('.screen-tab[data-screen="flota"]');
+    await page.waitForTimeout(150);
     const sail = page.locator("#set-sail-btn");
     check((await add.textContent())?.trim() === expectations[language].add, `${language}: add button label`);
-    const hasSail = await sail.count() === 1;
-    check(hasSail, `${language}: set-sail button exists`);
+    const hasSail = (await sail.count()) === 1 && (await sail.isVisible());
+    check(hasSail, `${language}: set-sail button is not on screen in the fleet room`);
     check(await page.locator("#sail-dialog").count() === 0, `${language}: launch dialog must be removed`);
     if (hasSail) {
       check((await sail.textContent())?.trim() === expectations[language].sail, `${language}: sail button label`);
@@ -51,6 +56,10 @@ try {
     });
     check(!layout.overflow && !layout.overlap, `${language}: topbar layout at ${width}px`);
 
+    // The name field and the add button live in the Comprar room, so the visit to the fleet
+    // room ends here: the scenario buys from where the player buys.
+    await page.click('.screen-tab[data-screen="comprar"]');
+    await page.waitForTimeout(150);
     await page.fill("#ship-name", "Golden Hind");
     const price = await page.evaluate(() => Number(document.querySelector("#price-total").textContent.replace(/\D/g, "")));
     check(!(await add.isDisabled()), `${language}: affordable ship can be added`);
@@ -131,16 +140,50 @@ try {
   await fleetPage.click('.screen-tab[data-screen="comprar"]');
   await fleetPage.fill("#ship-name", "Avispa");
   await fleetPage.click("#launch-btn");
-  check((await fleetPage.locator(".fleet-item.is-captain .fleet-name").textContent()) === "Avispa", "second purchase becomes captain");
+  // S179: one captain per yard. A hull bought where a captain already commands is added to
+  // her, it does not take the yard's command: "se suma a la capitana del astillero".
+  const captains = await fleetPage.locator(".fleet-item.is-captain .fleet-name").allTextContents();
+  check(
+    captains.length === 1 && captains[0] === "Golden Hind",
+    `the yard must keep one captain, Golden Hind, got ${JSON.stringify(captains)}`,
+  );
+  const bought = await fleetPage.evaluate(() =>
+    JSON.parse(localStorage.getItem("barcos:fleet:v1")).ships.map((ship) => [ship.name, ship.commandId]),
+  );
+  check(
+    bought.length === 2 && bought[0][1] === bought[1][1],
+    `the second purchase must join the yard's captain, fleet reads ${JSON.stringify(bought)}`,
+  );
   // The fleet strip lives in the Flota room (S105).
   await fleetPage.click('.screen-tab[data-screen="flota"]');
   await fleetPage.waitForTimeout(150);
-  await fleetPage.locator(".fleet-item").first().locator(".fleet-check").uncheck();
+  // The captain's own check is `disabled` ("the captain always sails"), so the hull whose
+  // sailing can be turned off is the one that is not the captain. `.first()` picked the
+  // captain and waited 30 s on a control that cannot be clicked.
+  await fleetPage.locator(".fleet-item:not(.is-captain)").first().locator(".fleet-check").uncheck();
   const selected = await fleetPage.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")));
-  check(selected.ships[0].sails === false && selected.captainId === selected.ships[1].id, "fleet checkbox and captain are saved");
+  // S179: the yard's captain is the one who commands herself, whichever order she sits in the
+  // array. The check that was turned off belongs to the hull that is not her, and the captain
+  // does not change because a hull was left ashore.
+  const commanded = selected.ships.find((ship) => ship.commandId === ship.id);
+  const ashore = selected.ships.filter((ship) => ship.commandId !== ship.id);
+  check(
+    selected.captainId === commanded?.id,
+    `the fleet's captain must be the one who commands herself, got ${selected.captainId}`,
+  );
+  check(
+    ashore.length === 1 && ashore[0].sails === false,
+    `the hull left ashore must be the one that is not the captain, got ${JSON.stringify(ashore)}`,
+  );
   await fleetPage.click('.screen-tab[data-screen="flota"]');
   await Promise.all([fleetPage.waitForURL("**/sea.html"), fleetPage.click("#set-sail-btn")]);
-  check((await fleetPage.locator("#hud-ship-name").textContent()).startsWith("Avispa"), "sailing uses the selected captain");
+  // S179/S183: the hull that sails is the yard's captain, which after this purchase is Golden
+  // Hind (the first one bought there). Avispa is hers and stays ashore with the check off.
+  const sailing = (await fleetPage.locator("#hud-ship-name").textContent())?.trim() ?? "";
+  check(
+    sailing.startsWith("Golden Hind"),
+    `the yard's captain must be the one that sails, the sea reads "${sailing}"`,
+  );
   const world = await fleetPage.evaluate(() => {
     window.dispatchEvent(new Event("beforeunload"));
     return JSON.parse(JSON.parse(localStorage.getItem("barcos:game:v1")).world);

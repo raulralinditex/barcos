@@ -407,6 +407,10 @@ second.id = `${second.id}-consort`;
 second.name = "Consort";
 second.condition = { hull: 35, rigging: 60, crew: 70, morale: 55 };
 second.crewAlive = { marino: 24, artillero: 7, soldado: 18 };
+// She is one of the captain's hulls at sea (fleet.js: a hull sails when `sails !== false`
+// and `yardOf` is null). Without `yardId: null` the fleet sheet leaves her moored at the
+// home yard and the sea never puts her in the squadron.
+second.yardId = null;
 
 page = await newSeaFleet({ ships: [captain, second], gold: 5000 });
 const listed = await page.evaluate(() => {
@@ -490,6 +494,7 @@ await page.close();
 
 const soundSecond = build();
 soundSecond.id = `${soundSecond.id}-sound`;
+soundSecond.yardId = null;
 page = await newSeaFleet({ ships: [captain, soundSecond], gold: 5000 });
 const soundListed = await page.locator("#port-panel button[data-ship-id]").count();
 check(soundListed === 0, `a sound fleet ship is offered for repair (${soundListed} buttons)`);
@@ -501,6 +506,7 @@ const poorSecond = build();
 poorSecond.id = `${poorSecond.id}-poor`;
 poorSecond.condition = { hull: 20, rigging: 40, crew: 70, morale: 50 };
 poorSecond.crewAlive = { marino: 20, artillero: 6, soldado: 14 };
+poorSecond.yardId = null;
 page = await newSeaFleet({ ships: [captain, poorSecond], gold: 10 });
 const poorFleetButton = page.locator(`#port-panel button[data-ship-id="${poorSecond.id}"]`);
 const fleetOffer = await poorFleetButton.textContent();

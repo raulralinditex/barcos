@@ -39,6 +39,10 @@ const build = (hullId, name) =>
   );
 
 const captain = build("galeon-pequeno", "Capitana");
+// Moored at the home yard (S163-E): this smoke reloads the yard page, so the captain has to
+// belong to a yard. `yardOf` reads a missing `yardId` by POSITION, and a page with no sea
+// save puts her at the origin, which is outside every yard.
+captain.yardId = "puerto-casa";
 const fleet = { v: 1, captainId: captain.id, ships: [captain] };
 
 const failures = [];

@@ -43,7 +43,7 @@ const build = (hullId, name) =>
 const captain = build("zabra", "Captain");
 const escort = build("galeon-pequeno", "Escort");
 escort.id = `${escort.id}-escort`;
-const fleet = { v: 1, captainId: captain.id, ships: [captain, { ...escort, sails: true }] };
+const fleet = { v: 1, captainId: captain.id, ships: [captain, { ...escort, sails: true, yardId: null }] };
 
 const enemy = (x, y, hullId = "patache") => ({
   id: 901,

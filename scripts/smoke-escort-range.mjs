@@ -17,8 +17,11 @@ page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 // Instrument the canvas so the smoke can count the range arcs the sea actually strokes.
 await page.addInitScript(() => {
   localStorage.setItem("barcos:lang:v1", "es");
+  // A hull is at sea when `sails !== false` and `yardOf` is null (fleet.js). `yardOf` reads
+  // an undefined `yardId` as the home yard, so the fixture has to say "at sea" explicitly or
+  // the escorts never leave port and the arcs are only the captain's.
   const mk = (id, name, sails) => ({
-    id, name, hullId: "galeon-pequeno", hullName: "Galeón pequeño", sails,
+    id, name, hullId: "galeon-pequeno", hullName: "Galeón pequeño", sails, yardId: null,
     condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
     crewAlive: { marino: 34, artillero: 10, soldado: 26 },
     crew: { marino: 34, artillero: 10, soldado: 26 },

@@ -20,14 +20,24 @@ const makeShip = (id, name, qty, cargoKg, marino, days, hull, rigging) => {
 };
 const a = makeShip("hull-a", "Alba", 2, 4000, 34, 40, 45, 58);
 const b = makeShip("hull-b", "Brisa", 3, 6000, 38, 45, 83, 91);
+// The captain is moored at the home yard (S163-E): the fleet list of the yard shows the hulls
+// moored there, and `yardOf` reads a missing `yardId` by POSITION. This smoke never writes a sea
+// save, so without an explicit yard she is "at sea" at the origin and the yard lists only B.
+a.yardId = "puerto-casa";
+b.yardId = "puerto-casa";
 const view = (ship) => ({
   id: ship.id, name: ship.name, batteries: ship.batteries, crew: ship.crew,
   crewAlive: ship.crewAlive, cargoKg: ship.cargoKg, days: ship.days, condition: ship.condition,
 });
 const before = [view(a), view(b)];
+// The sea save agrees with the fleet sheet (S163-E/S130): `reconcileCaptainPosition`
+// (`fleet.js:50-68`) reads the saved position and rewrites the captain's `yardId` with the
+// yard she is floating at, or with `null` when she is in open water. A captain seeded at
+// (2200,1200) is therefore "at sea" however explicit her `yardId` is, and the yard lists
+// only B. She is moored at the home port, which is where this smoke's yard work happens.
 const world = {
   v: 1, seed: 424242, rngState: 424242, nextId: 900, gold: 0, timeS: 0,
-  ship: { x: 2200, y: 1200, heading: 0, currentSpeedKn: 0, speedKn: a.speedKn },
+  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: a.speedKn },
   escorts: [{ id: b.id, x: 2000, y: 1100, heading: 1.2, currentSpeedKn: 0, speedKn: b.speedKn }],
   encounters: [],
 };
@@ -56,6 +66,10 @@ const setup = async (game = initialGame) => {
     if (sessionStorage.getItem("two-hulls-seeded")) return;
     sessionStorage.setItem("two-hulls-seeded", "1");
     localStorage.setItem("barcos:lang:v1", "es");
+    // This smoke saves each refit with the button (`#launch-btn`), so the scenario is the
+    // manual refit: with the automatic one on (the shipped default, `REFIT.autoSave: 1`)
+    // every change saves itself and the button is not on screen at all (`app.js:1246`).
+    localStorage.setItem("barcos:settings:v1", JSON.stringify({ "refit.autoSave": 0 }));
     localStorage.setItem("barcos:fleet:v1", JSON.stringify({ v: 1, ships: [a, b], captainId: a.id }));
     localStorage.setItem("barcos:game:v1", JSON.stringify(game));
     localStorage.setItem("barcos:config:v1", JSON.stringify({ ...b, shipName: b.name }));

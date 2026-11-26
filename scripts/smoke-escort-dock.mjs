@@ -36,7 +36,7 @@ const escort = build("zabra", "Escort");
 escort.id = `${escort.id}-escort`;
 const hurt = { hull: 40, rigging: 55, crew: 100, morale: 100 };
 escort.condition = { ...hurt };
-const fleet = { v: 1, captainId: captain.id, ships: [captain, { ...escort, sails: true }] };
+const fleet = { v: 1, captainId: captain.id, ships: [captain, { ...escort, sails: true, yardId: null }] };
 
 // The sea save of the last voyage: it still carries the escort's old damage.
 const seaSave = {
