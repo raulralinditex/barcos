@@ -79,7 +79,7 @@ import {
   squadronStatus,
 } from "../model/squadron.js";
 import { createEscort, prizeJoiningSquadron } from "../model/formation.js";
-import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
+import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlag } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
 import { conditionShare, dangerLabel, duelRoster, duelVisible } from "../model/duel-panel.js";
@@ -1297,9 +1297,8 @@ function drawOtherCaptains(ctx) {
  */
 function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
   const hull = hullById(hullId);
-  const lengthRatio = hull ? Math.min(1.5, Math.max(0.7, hull.lengthM / 25)) : 1;
-  const len = 70 * lengthRatio;
-  const beam = 26 * lengthRatio;
+  // S186: one rule for the whole sea, ours and theirs alike.
+  const { length: len, beam } = shipDrawSize(hull);
 
   ctx.save();
   ctx.translate(ship.x, ship.y);
@@ -1932,15 +1931,25 @@ function drawYardFlag(ctx, yard) {
 }
 
 function drawEnemySail(ctx, encounter) {
+  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
+  // was a fixed polygon whatever she was, so a patache looked like a ship of the line.
+  const { length: len, beam } = shipDrawSize(hullById(encounter.hullId));
+  // The fixed polygon this replaces was 46 px forward, 46 aft and 20 px abeam; those shares
+  // of the old 70 x 26 reference keep the silhouette the player already knows.
+  const bow = len * 0.657;
+  const stern = len * 0.657;
+  const side = beam * 0.769;
+  const mast = beam * 1;
+
   ctx.save();
   ctx.translate(encounter.x, encounter.y);
   ctx.rotate(encounter.heading ?? encounter.drift.heading);
 
   ctx.beginPath();
-  ctx.moveTo(46, 0);
-  ctx.lineTo(-34, -20);
-  ctx.lineTo(-46, 0);
-  ctx.lineTo(-34, 20);
+  ctx.moveTo(bow, 0);
+  ctx.lineTo(-stern * 0.74, -side);
+  ctx.lineTo(-stern, 0);
+  ctx.lineTo(-stern * 0.74, side);
   ctx.closePath();
   ctx.fillStyle = "#20242c";
   ctx.fill();
@@ -1949,8 +1958,8 @@ function drawEnemySail(ctx, encounter) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(0, -26);
-  ctx.lineTo(0, 26);
+  ctx.moveTo(0, -mast);
+  ctx.lineTo(0, mast);
   ctx.strokeStyle = "#3a4048";
   ctx.lineWidth = 5;
   ctx.stroke();
@@ -2029,9 +2038,8 @@ function drawPlayerShip(ctx) {
   const ship = world.ship;
   const hull = hullById(runtimeShip.hullId);
   const flag = flagFor({ hullId: runtimeShip.hullId, isFleet: true, captainHullId: runtimeShip.hullId, country: playerCountry });
-  const lengthRatio = hull ? Math.min(1.5, Math.max(0.7, hull.lengthM / 25)) : 1;
-  const len = 70 * lengthRatio;
-  const beam = 26 * lengthRatio;
+  // S186: one rule for the whole sea, ours and theirs alike.
+  const { length: len, beam } = shipDrawSize(hull);
 
   ctx.save();
   ctx.translate(ship.x, ship.y);
@@ -2079,9 +2087,8 @@ function drawPlayerShip(ctx) {
 function drawEscortShip(ctx, escort, { active = true } = {}) {
   const ship = fleet.ships.find((entry) => entry.id === escort.id);
   const hull = hullById(ship?.hullId);
-  const lengthRatio = hull ? Math.min(1.5, Math.max(0.7, hull.lengthM / 25)) : 1;
-  const len = 70 * lengthRatio;
-  const beam = 26 * lengthRatio;
+  // S186: one rule for the whole sea, ours and theirs alike.
+  const { length: len, beam } = shipDrawSize(hull);
 
   ctx.save();
   ctx.translate(escort.x, escort.y);

@@ -62,6 +62,46 @@ export function throttleOnTap({ direction, throttle, timeScale, sailOnly = false
   return { throttle: sail, timeScale: TIME_SCALES[nextIndex] };
 }
 
+/**
+ * How big a hull is drawn on the sea (S186).
+ *
+ * The sea used to size our hulls with `min(1.5, max(0.7, lengthM / 25))`, written out three
+ * times, and the enemy was a fixed polygon that ignored her hull: a patache was painted the
+ * size of a ship of the line. One rule now, and both sides use it, so the size of a sail says
+ * what the hull is worth.
+ *
+ * Length is the honest measure of size and it is what the player already sees on our ships,
+ * so the change is not a new yardstick: it is the old one, moved where the enemy can reach it.
+ */
+export const SHIP_DRAW = {
+  /** The length that is drawn at scale 1, in metres (the old `/ 25`). */
+  referenceLengthM: 25,
+  /** No hull is drawn smaller than this share of the reference. */
+  minScale: 0.7,
+  /** Nor bigger: a hull is a hull, not a wall. */
+  maxScale: 1.5,
+  /** The drawn length of the reference hull, in pixels; every hull scales from it. */
+  lengthPx: 70,
+  /** The drawn beam of the reference hull, in pixels. */
+  beamPx: 26,
+};
+
+/**
+ * The drawing scale of one hull, from her length (S186). A hull whose length cannot be read
+ * is drawn at the reference size instead of vanishing or throwing.
+ */
+export function shipDrawScale(hull) {
+  const length = Number(hull?.lengthM);
+  if (!Number.isFinite(length) || length <= 0) return 1;
+  return Math.min(SHIP_DRAW.maxScale, Math.max(SHIP_DRAW.minScale, length / SHIP_DRAW.referenceLengthM));
+}
+
+/** The length and beam, in pixels, one hull is drawn with (S186). */
+export function shipDrawSize(hull) {
+  const scale = shipDrawScale(hull);
+  return { scale, length: SHIP_DRAW.lengthPx * scale, beam: SHIP_DRAW.beamPx * scale };
+}
+
 export const BAR_SCALE = {
   /**
    * The shortest a condition bar gets, as a share of the longest. There is no floor:

@@ -2539,25 +2539,23 @@ function fleetRow(ship, captain, otherCaptains = []) {
   // across the sea, and offering it left the player with a select that reset itself and no
   // explanation — which is what she reported as "no funciona".
   const targets = handoverTargets(localFleet(), ship.id, ship.yardId ?? null);
-  const handover = !isCaptain && targets.length > 0
-    ? `<select class="fleet-move" data-move="${ship.id}" aria-label="${t("fleet.move", { name: ship.name })}" title="${t("fleet.move", { name: ship.name })}">
-            <option value="">⇄</option>
-            ${targets.map((entry) => `<option value="${entry.id}">${entry.name}</option>`).join("")}
-          </select>`
+  // Handing a hull over is a drag (S187): the player picks the row up and drops it on the
+  // captain she wants it to answer to. The old select is gone, so the row carries the ids the
+  // drop needs and nothing else: `draggable` only when there is somewhere to hand her to.
+  const canMove = !isCaptain && targets.length > 0;
+  const drop = canMove
+    ? ` draggable="true" data-handover="${ship.id}" title="${t("fleet.move", { name: ship.name })}"`
     : "";
   return `
-        <li class="fleet-item${isCaptain ? " is-captain" : ""}${sails ? " is-sailing" : ""}${ship.id === refitId ? " is-refitting" : ""}" data-ship-id="${ship.id}">
+        <li class="fleet-item${isCaptain ? " is-captain" : ""}${sails ? " is-sailing" : ""}${ship.id === refitId ? " is-refitting" : ""}${canMove ? " is-movable" : ""}" data-ship-id="${ship.id}"${drop}>
           <input class="fleet-check" type="checkbox" data-sail="${ship.id}"
             ${sails ? "checked" : ""} ${isCaptain ? "disabled" : ""}
             aria-label="${t("fleet.sails", { name: ship.name })}"
             title="${isCaptain ? t("fleet.sailsCaptain") : t("fleet.sails", { name: ship.name })}" />
           <button class="fleet-ship" type="button" data-refit="${ship.id}" title="${t("shipyard.refit.select")}">
-            <span class="fleet-mark">${isCaptain ? "⚓" : "·"}</span>
             <span class="fleet-name">${ship.name}</span>
-            <span class="fleet-hull">${ship.hullName}</span>
           </button>
           ${isCaptain ? `<span class="fleet-tag" title="${t("fleet.isCaptain")}">${t("fleet.captain")}</span>` : `<button class="fleet-captain-button" type="button" data-captain="${ship.id}" title="${t("fleet.promote")}" aria-label="${t("fleet.promote")}">★</button>`}
-          ${handover}
         </li>`;
 }
 
@@ -2588,7 +2586,7 @@ function renderFleetByCaptain(local) {
         .map((ship) => fleetRow(ship, leading, here))
         .join("");
       return `
-        <li class="fleet-captain-block" data-captain-block="${squadron.captain.id}">
+        <li class="fleet-captain-block" data-captain-block="${squadron.captain.id}" data-drop-captain="${squadron.captain.id}">
           <div class="fleet-captain-head">
             <span class="fleet-captain-mark">⚓</span>
             <span class="fleet-captain-name">${squadron.captain.name}</span>
@@ -2950,24 +2948,6 @@ els.fortGunBtn.addEventListener("click", () => {
  * checks existed sails with everything, which is what it used to do.
  */
 els.fleetList.addEventListener("change", (event) => {
-  // Handing a hull to another captain of the same yard (S155-H). The model refuses the move
-  // when the two are not in the same place, so an illegal request leaves the fleet untouched.
-  const move = event.target.closest("[data-move]");
-  if (move) {
-    const shipId = move.dataset.move;
-    const captainId = move.value;
-    if (!shipId || !captainId) return;
-    const before = fleet;
-    fleet = withShipCommand(fleet, shipId, captainId);
-    if (fleet === before) {
-      // The model refused it: the panel goes back to the truth instead of showing a move.
-      move.value = "";
-      return;
-    }
-    saveFleet();
-    renderFleet();
-    return;
-  }
   const check = event.target.closest("[data-sail]");
   if (!check) return;
   const shipId = check.dataset.sail;
@@ -2980,6 +2960,70 @@ els.fleetList.addEventListener("change", (event) => {
   }
   fleet = withShipSailing(fleet, shipId, check.checked);
   if (!check.checked) fleet = withShipYard(fleet, shipId, screenShipyard()?.id);
+  saveFleet();
+  renderFleet();
+});
+
+/* ---------------------------------------------------------------- handover by drag (S187) */
+
+/**
+ * Handing a hull to another captain, with the mouse (S187). The player asked (verbatim):
+ * "vamos a hacer que la funcionalidad la podamos hacer con el raton, cogiendo un barco (con
+ * el boton presionado) y pasandolo al panel de la otra capitana elimina el boton 'pasar a'".
+ *
+ * A row is picked up and dropped on another captain's block. The model still decides:
+ * `withShipCommand` refuses a move between hulls that are not in the same yard, and here the
+ * refusal is silent on purpose — the row simply goes back where it was, because the drag
+ * never promised anything the fleet could not do (`handoverTargets` only made it draggable
+ * when there was somewhere to go).
+ */
+let draggingShipId = null;
+
+els.fleetList.addEventListener("dragstart", (event) => {
+  const row = event.target.closest("[data-handover]");
+  if (!row) return;
+  draggingShipId = row.dataset.handover;
+  row.classList.add("is-dragging");
+  // Firefox refuses a drag with no data on it; the id is the data.
+  event.dataTransfer?.setData("text/plain", draggingShipId);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+});
+
+els.fleetList.addEventListener("dragend", () => {
+  draggingShipId = null;
+  for (const row of els.fleetList.querySelectorAll(".is-dragging, .is-drop-target")) {
+    row.classList.remove("is-dragging", "is-drop-target");
+  }
+});
+
+/* The block of the captain under the pointer is the target. Marking it as the drag moves is
+   what tells the player where the hull would land. */
+els.fleetList.addEventListener("dragover", (event) => {
+  if (!draggingShipId) return;
+  const block = event.target.closest("[data-drop-captain]");
+  if (!block) return;
+  // Only a captain that can actually receive her lights up: the model refuses the rest.
+  const targets = handoverTargets(localFleet(), draggingShipId, localFleet().ships.find((s) => s.id === draggingShipId)?.yardId ?? null);
+  if (!targets.some((captain) => captain.id === block.dataset.dropCaptain)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  for (const other of els.fleetList.querySelectorAll(".is-drop-target")) {
+    if (other !== block) other.classList.remove("is-drop-target");
+  }
+  block.classList.add("is-drop-target");
+});
+
+els.fleetList.addEventListener("drop", (event) => {
+  const block = event.target.closest("[data-drop-captain]");
+  if (!block || !draggingShipId) return;
+  event.preventDefault();
+  const shipId = draggingShipId;
+  const captainId = block.dataset.dropCaptain;
+  draggingShipId = null;
+  const before = fleet;
+  fleet = withShipCommand(fleet, shipId, captainId);
+  // The model refused it: nothing moves and the panel stays as it was.
+  if (fleet === before) return;
   saveFleet();
   renderFleet();
 });

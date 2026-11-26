@@ -369,17 +369,20 @@ h3 {
 
 /* The row's controls keep their size and the ship's name gives way, so nothing runs past
    the panel's edge and the list never grows a horizontal scrollbar. */
-.fleet-move {
-  font: inherit;
-  font-size: 10.5px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  max-width: 92px;
-  padding: 1px 2px;
-  border: 1px solid rgba(169, 149, 95, 0.4);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ink-soft);
+/* S187: handing a hull over is a drag now, not a select. A row that can be moved says so
+   with the cursor, and the captain's block lights up while she is held over it. */
+.fleet-item.is-movable {
+  cursor: grab;
+}
+
+.fleet-item.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.fleet-captain-block.is-drop-target {
+  border-color: rgba(224, 168, 21, 0.85);
+  background: rgba(224, 168, 21, 0.08);
 }
 
 .fleet-item {
@@ -392,9 +395,11 @@ h3 {
 
 .fleet-ship {
   flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
+  /* S188: the row shows the hull's name and nothing else. The anchor glyph and the hull type
+     are gone, so the name has the whole width and never collapses to nothing (which is what
+     `minmax(0, 1fr)` did to it while the type was still there). */
+  min-width: 60px;
+  display: flex;
   align-items: baseline;
   gap: 6px;
   padding: 2px 4px;
@@ -457,15 +462,6 @@ h3 {
 .fleet-item.is-captain .fleet-name {
   font-weight: 600;
   color: var(--navy);
-}
-
-.fleet-mark {
-  color: var(--gold);
-}
-
-.fleet-hull {
-  font-size: 10.5px;
-  color: var(--ink-soft);
 }
 
 .fleet-tag {

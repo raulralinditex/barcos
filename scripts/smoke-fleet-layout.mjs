@@ -10,8 +10,10 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  * line as the ship name. The name column could wrap, the controls could not give way, so the
  * controls ran past the right edge of the panel and the list gained a horizontal scrollbar.
  *
- * The claims, measured through the screen, for every `.fleet-captain-button` and every
- * `.fleet-move` inside `#fleet-list`:
+ * S187/S188: the "Pasar a…" select is gone (handing a hull over is a drag now) and the row
+ * shows only the hull's name, so the controls left to measure are the "Capitana" button and
+ * the sail check. The claims, measured through the screen, for every one of them inside
+ * `#fleet-list`:
  *   1. the control's box lies inside the list's visible box (1 px tolerance);
  *   2. the list has no horizontal overflow (`scrollWidth <= clientWidth`).
  *
@@ -101,7 +103,7 @@ try {
       left: listBox.left + list.clientLeft,
       right: listBox.left + list.clientLeft + list.clientWidth,
     };
-    const controls = [...list.querySelectorAll(".fleet-captain-button, .fleet-move")].map(
+    const controls = [...list.querySelectorAll(".fleet-captain-button, .fleet-check")].map(
       (node) => {
         const box = node.getBoundingClientRect();
         return {
@@ -113,11 +115,14 @@ try {
         };
       },
     );
+    // S188: the name is what the row shows, so it must be readable and not collapsed.
+    const nameBox = list.querySelector(".fleet-name")?.getBoundingClientRect();
     return {
       listWidth: list.clientWidth,
       scrollWidth: list.scrollWidth,
       visible,
       controls,
+      nameWidth: nameBox ? Math.round(nameBox.width) : 0,
     };
   });
 
@@ -129,8 +134,13 @@ try {
       "fixture: no .fleet-captain-button was rendered — the reproduction is wrong",
     );
     check(
-      measured.controls.some((c) => c.cls.includes("fleet-move")),
-      "fixture: no .fleet-move was rendered — the reproduction is wrong",
+      measured.controls.some((c) => c.cls.includes("fleet-check")),
+      "fixture: no .fleet-check was rendered — the reproduction is wrong",
+    );
+    // S188: the name is what the row shows, and it must be readable, not collapsed to 0 px.
+    check(
+      measured.nameWidth >= 40,
+      `the hull's name collapsed to ${measured.nameWidth} px — the row must show it`,
     );
     for (const control of measured.controls) {
       const overflowsRight = control.right > measured.visible.right + 1;
@@ -161,5 +171,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `SMOKE OK: the Capitana and Pasar a… controls stay inside the fleet panel, and the list does not scroll sideways (width ${width})`,
+  `SMOKE OK: the fleet row's controls stay inside the panel, the name is readable and the list does not scroll sideways (width ${width})`,
 );

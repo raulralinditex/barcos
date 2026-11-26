@@ -97,11 +97,23 @@ check(
 
 /* --------------------------------------------- 2: hand the escort to the other captain */
 
-const move = blockA.locator(`select[data-move="${escort.id}"]`);
+// S187: handing a hull over is a drag now. The row of a hull that can move carries
+// `data-handover`, and the captain's block is the target.
+const move = blockA.locator(`.fleet-item[data-handover="${escort.id}"]`);
 check(await move.count() === 1, "S155-H: a hull under a captain offers no way to be handed over");
 
 if ((await move.count()) === 1) {
-  await move.selectOption(captainB.id);
+  await page.evaluate(([shipId, captainId]) => {
+    const row = document.querySelector(`.fleet-item[data-handover="${shipId}"]`);
+    const block = document.querySelector(`[data-drop-captain="${captainId}"]`);
+    const dataTransfer = new DataTransfer();
+    const fire = (target, type) =>
+      target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    fire(row, "dragstart");
+    fire(block, "dragover");
+    fire(block, "drop");
+    fire(row, "dragend");
+  }, [escort.id, captainB.id]);
   await page.waitForTimeout(500);
 
   const afterA = await blockA.locator(".fleet-item").evaluateAll((rows) =>
@@ -135,7 +147,7 @@ if ((await move.count()) === 1) {
 
 /* --------------------------------------------- 3: a captain is never handed over */
 
-const captainMove = await blockA.locator(`select[data-move="${captainA.id}"]`).count();
+const captainMove = await blockA.locator(`.fleet-item[data-handover="${captainA.id}"]`).count();
 check(captainMove === 0, "S155-H: a captain must not offer to be handed to another captain");
 
 await page.screenshot({ path: "/tmp/fleet-squadrons.png" });

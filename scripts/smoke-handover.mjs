@@ -61,10 +61,22 @@ try {
     base("Gamma", "esc", { yardId: "puerto-casa", commandId: "capA", sails: false }),
   ];
   const page = await openFleet(home, "handover-home");
-  const select = page.locator('.fleet-item[data-ship-id="esc"] [data-move]');
+  // S187: the control is the drag now, not a select. `data-handover` marks a hull that can
+  // be moved; the captain's block is where she lands.
+  const select = page.locator('.fleet-item[data-ship-id="esc"][data-handover]');
   check((await select.count()) === 1, "S178: two captains in the same yard must offer the control");
   if (await select.count()) {
-    await select.selectOption("capB");
+    await page.evaluate(() => {
+      const row = document.querySelector('.fleet-item[data-ship-id="esc"][data-handover]');
+      const block = document.querySelector('[data-drop-captain="capB"]');
+      const dataTransfer = new DataTransfer();
+      const fire = (target, type) =>
+        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+      fire(row, "dragstart");
+      fire(block, "dragover");
+      fire(block, "drop");
+      fire(row, "dragend");
+    });
     await page.waitForTimeout(400);
     const after = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("barcos:fleet:v1")).ships.map((s) => `${s.id}:${s.commandId}`));
@@ -85,7 +97,7 @@ try {
     base("Gamma", "esc", { yardId: "puerto-casa", commandId: "capA", sails: false }),
   ];
   const seaPage = await openFleet(atSea, "handover-sea");
-  const seaSelect = await seaPage.locator('.fleet-item[data-ship-id="esc"] [data-move]').count();
+  const seaSelect = await seaPage.locator('.fleet-item[data-ship-id="esc"][data-handover]').count();
   check(
     seaSelect === 0,
     "S178: a captain at sea must not be offered — the model refuses that move and the control just resets",
