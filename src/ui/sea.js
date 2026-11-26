@@ -1029,7 +1029,7 @@ function resizeCanvas() {
 
 
 function drawSea(ctx) {
-  const zone = zoneAtRadius(Math.hypot(world.ship.x, world.ship.y));
+  const zone = zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
   const paint = ZONE_PAINT[zone.id] ?? ZONE_PAINT.costera;
 
   const width = window.innerWidth;
@@ -1049,7 +1049,7 @@ function drawSea(ctx) {
   ctx.scale(PX_PER_M, PX_PER_M);
   ctx.translate(-view.x, -view.y);
 
-  // zone boundary rings and the edge of the known world
+  // zone boundary rings and the edge of the known state.world
   for (const band of ZONE_BANDS) {
     ctx.beginPath();
     ctx.arc(0, 0, band.maxRadiusM, 0, Math.PI * 2);
@@ -1066,7 +1066,7 @@ function drawSea(ctx) {
   ctx.stroke();
 
   // A taken yard flies a warning instead of the anchor (S74).
-  if (portClosed(fortCombat)) {
+  if (portClosed(state.fortCombat)) {
     ctx.beginPath();
     ctx.arc(0, 0, 150, 0, Math.PI * 2);
     ctx.strokeStyle = "rgba(161,60,44,0.85)";
@@ -1111,7 +1111,7 @@ function drawSea(ctx) {
     ctx.fillStyle = "#a9955f";
     ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.font = "600 90px ui-sans-serif, system-ui, sans-serif";
+    ctx.font = "600 90px state.ui-sans-serif, system-state.ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("⚓", yard.x, yard.y + 32);
     drawYardFlag(ctx, yard);
@@ -1119,7 +1119,7 @@ function drawSea(ctx) {
 
   // A yard the enemy holds flies her colours over the anchor (S93): the player has to be
   // able to see, from the water, that the harbour she is sailing into is not hers.
-  if (fortCombat && fortHeldByEnemy(fortCombat)) {
+  if (state.fortCombat && fortHeldByEnemy(state.fortCombat)) {
     ctx.beginPath();
     ctx.arc(0, 0, 190, 0, Math.PI * 2);
     ctx.strokeStyle = "rgba(161,60,44,0.9)";
@@ -1128,7 +1128,7 @@ function drawSea(ctx) {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = "#a13c2c";
-    ctx.font = "600 120px ui-sans-serif, system-ui, sans-serif";
+    ctx.font = "600 120px state.ui-sans-serif, system-state.ui, sans-serif";
     ctx.fillText("⚔", 0, 44);
   }
 
@@ -1143,12 +1143,12 @@ function drawSea(ctx) {
   ctx.restore();
 
   // The fog goes over the sea and under the HUD (S167-B): it is a veil on the water, not a
-  // panel. It is drawn after the world restore so it can be painted in screen space, cell by
+  // panel. It is drawn after the state.world restore so it can be painted in screen space, cell by
   // cell, and it only covers water the player has not lit.
   drawFog(ctx);
 
   // The floating bars are drawn in screen space, so a bar stays readable at any
-  // camera scale instead of shrinking with the hull it belongs to (S21).
+  // state.camera scale instead of shrinking with the hull it belongs to (S21).
   drawShipBars(ctx);
 
   // Keep allied hulls visible even when the captain's stern bars overlap their station.
@@ -1157,8 +1157,8 @@ function drawSea(ctx) {
   ctx.translate(width / 2, height / 2);
   ctx.scale(PX_PER_M, PX_PER_M);
   ctx.translate(-viewEscorts.x, -viewEscorts.y);
-  for (const escort of escorts) drawEscortShip(ctx, escort);
-  for (const squadron of squadrons) {
+  for (const escort of state.escorts) drawEscortShip(ctx, escort);
+  for (const squadron of state.squadrons) {
     for (const escort of squadron.escorts ?? []) drawEscortShip(ctx, escort, { active: false });
   }
   ctx.restore();
@@ -1172,13 +1172,13 @@ function drawSea(ctx) {
  * holes in the veil are exactly the cells the voyage has lit.
  *
  * The veil is drawn in SCREEN space, cell by cell, from the same grid the save uses: the
- * world is 5200 m across and a cell is 200 m, so the whole chart is 52 cells wide and the
+ * state.world is 5200 m across and a cell is 200 m, so the whole chart is 52 cells wide and the
  * loop is cheap. Only cells inside the known sea are painted, and the ones the player has
  * discovered are skipped — that is what makes the veil a map of her voyage rather than a
  * rectangle of paint over the screen.
  */
 function drawFog(ctx) {
-  if (!world || !fogEnabled()) return;
+  if (!state.world || !fogEnabled()) return;
   const layer = fogLayer();
   if (!layer.mask.n) return;
   const { mask, canvas } = layer;
@@ -1197,16 +1197,16 @@ function drawFog(ctx) {
 
 /** Whether a shipyard lies in water the player has lit (S167-E); always, with the fog off. */
 function yardKnown(yard) {
-  if (!world || !fogEnabled()) return true;
-  return isDiscovered(world.discovered, yard);
+  if (!state.world || !fogEnabled()) return true;
+  return isDiscovered(state.world.discovered, yard);
 }
 
 /**
- * The fog over the minimap (S167-B). The canvas is already in world metres here, so each
+ * The fog over the minimap (S167-B). The canvas is already in state.world metres here, so each
  * undiscovered cell is one rectangle of the same grid the sea veil uses.
  */
 function drawMinimapFog(ctx) {
-  if (!world || !fogEnabled()) return;
+  if (!state.world || !fogEnabled()) return;
   const layer = fogLayer();
   if (!layer.mask.n) return;
   const { mask, canvas } = layer;
@@ -1214,7 +1214,7 @@ function drawMinimapFog(ctx) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.globalAlpha = 0.9;
-  // The chart canvas is already in world metres here, so the layer lands where its cells are.
+  // The chart canvas is already in state.world metres here, so the layer lands where its cells are.
   ctx.drawImage(canvas, mask.x0 * mask.cellM, mask.y0 * mask.cellM, mask.n * mask.cellM, mask.n * mask.cellM);
   ctx.restore();
 }
@@ -1227,22 +1227,22 @@ function drawMinimapFog(ctx) {
  */
 function engagedWithFleet(encounter) {
   if (encounter?.combat?.status !== "fighting") return false;
-  const hulls = [world.ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
+  const hulls = [state.world.ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
   return hulls.some((hull) => Math.hypot(hull.x - encounter.x, hull.y - encounter.y) <= COMBAT.engageRadiusM);
 }
 
 /**
  * The fog as a small image, one pixel per cell, rebuilt only when it changes (S167).
  *
- * The mask is computed in the model and painted here. It changes when the fleet lights more
+ * The mask is computed in the model and painted here. It changes when the state.fleet lights more
  * sea or when a hostile in the fight moves, so the key is the count of lit cells (discovery
  * only grows, so the same count is the same sea) plus where each hostile sits to the nearest
- * 50 m. Everything else, including every frame the camera moves, reuses the same image.
+ * 50 m. Everything else, including every frame the state.camera moves, reuses the same image.
  */
 let fogLayerCache = { key: "", canvas: null, mask: { n: 0 } };
 
 function fogLayer() {
-  const known = normaliseDiscovered(world.discovered);
+  const known = normaliseDiscovered(state.world.discovered);
   const holes = engagedHostiles();
   const key = `${known.cells.length}|${holes.map((hole) => `${Math.round(hole.x / 50)},${Math.round(hole.y / 50)}`).join(";")}`;
   if (fogLayerCache.key === key && fogLayerCache.canvas) return fogLayerCache;
@@ -1265,19 +1265,19 @@ function fogLayer() {
 
 /** The hostiles already in the fight with the fleet: the fog opens a clearing around each. */
 function engagedHostiles() {
-  if (!world) return [];
-  return world.encounters.filter((encounter) => encounter.type === "enemy" && engagedWithFleet(encounter));
+  if (!state.world) return [];
+  return state.world.encounters.filter((encounter) => encounter.type === "enemy" && engagedWithFleet(encounter));
 }
 
 /** The nearest enemy the player can actually see (S167-E), for the proximity warning. */
 function nearestVisibleEnemy() {
-  if (!world) return null;
+  if (!state.world) return null;
   let best = null;
   let bestDistance = Infinity;
-  for (const encounter of world.encounters) {
+  for (const encounter of state.world.encounters) {
     if (encounter.type !== "enemy") continue;
     if (!encounterVisible(encounter)) continue;
-    const distance = Math.hypot(encounter.x - world.ship.x, encounter.y - world.ship.y);
+    const distance = Math.hypot(encounter.x - state.world.ship.x, encounter.y - state.world.ship.y);
     if (distance < bestDistance) {
       best = encounter;
       bestDistance = distance;
@@ -1316,16 +1316,16 @@ function encounterVisible(encounter) {
  * of inferring it from the wake.
  */
 function drawDestinationMark(ctx) {
-  if (!activeOrder || !Number.isFinite(activeOrder.x) || !Number.isFinite(activeOrder.y)) return;
+  if (!state.activeOrder || !Number.isFinite(state.activeOrder.x) || !Number.isFinite(state.activeOrder.y)) return;
   const now = performance.now();
   const pulse = 0.6 + 0.4 * Math.sin(now / 320);
   ctx.save();
-  ctx.translate(activeOrder.x, activeOrder.y);
-  ctx.strokeStyle = activeOrder.kind === ORDER.pickUp
+  ctx.translate(state.activeOrder.x, state.activeOrder.y);
+  ctx.strokeStyle = state.activeOrder.kind === ORDER.pickUp
     ? `rgba(224,168,21,${0.5 + 0.5 * pulse})`
     : `rgba(143,208,255,${0.5 + 0.5 * pulse})`;
   ctx.lineWidth = 8;
-  // A crossing: two strokes, drawn in world units so it keeps its size relative to the sea.
+  // A crossing: two strokes, drawn in state.world units so it keeps its size relative to the sea.
   const arm = 70;
   ctx.beginPath();
   ctx.moveTo(-arm, -arm);
@@ -1350,11 +1350,11 @@ function drawDestinationMark(ctx) {
  */
 function drawOtherCaptains(ctx) {
   const now = performance.now();
-  for (const squadron of squadrons) {
+  for (const squadron of state.squadrons) {
     const ship = squadron.ship;
     if (!ship || !Number.isFinite(ship.x) || !Number.isFinite(ship.y)) continue;
-    const record = (fleet?.ships ?? []).find((entry) => entry.id === squadron.id) ?? null;
-    drawHullShape(ctx, ship, record?.hullId ?? runtimeShip.hullId, { ring: true, now });
+    const record = (state.fleet?.ships ?? []).find((entry) => entry.id === squadron.id) ?? null;
+    drawHullShape(ctx, ship, record?.hullId ?? state.runtimeShip.hullId, { ring: true, now });
   }
 }
 
@@ -1393,8 +1393,8 @@ function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
     ctx.stroke();
   }
 
-  // Every hull in the fleet flies the captain's colours (S72).
-  const captainHull = captainShip(fleet)?.hullId ?? runtimeShip.hullId;
+  // Every hull in the state.fleet flies the captain's colours (S72).
+  const captainHull = captainShip(state.fleet)?.hullId ?? state.runtimeShip.hullId;
   drawFlag(ctx, flagFor({ hullId, isFleet: true, captainHullId: captainHull, country: playerCountry }), {
     x: -len * 0.3,
     size: 22,
@@ -1402,7 +1402,7 @@ function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
   ctx.restore();
 
   if (!ring) return;
-  // A captain the player is not steering: a pulsing ring in the fleet's colour, so a sea with
+  // A captain the player is not steering: a pulsing ring in the state.fleet's colour, so a sea with
   // three commands is readable at a glance instead of three identical hulls.
   const pulse = 0.5 + 0.5 * Math.sin(now / 420);
   ctx.save();
