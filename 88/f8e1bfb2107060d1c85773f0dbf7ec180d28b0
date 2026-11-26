@@ -1,0 +1,23 @@
+src/model/sea-hud.js
+  s_2723239b23fbc1::t_0f07fd68cb5677 7-64
+src/ui/sea.js
+  s_2723239b23fbc1::t_e106bd4bbb803e 82,589-590,817-839,869-871,873
+odd/tasks/vela-y-tiempo-con-flechas.md
+  s_2723239b23fbc1::t_e5e9f4651c773d 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "88f8e1bfb2107060d1c85773f0dbf7ec180d28b0",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
