@@ -1,0 +1,31 @@
+odd/tasks/capitana-zarpa-de-su-astillero.md
+  s_b775d46569269d::t_57eedaa8082517 59-60
+scripts/smoke-fleet-layout.mjs
+  s_dd206ad18e8e74::t_635b8441a1e222 1-165
+src/ui/styles.css
+  s_dd206ad18e8e74::t_f1475b24b06cd3 330,365,370-371,375-376,387,390,395,397,447-448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a2a454eb4fde56cb730faa2b1990780f8fc13396",
+  "prompts": {},
+  "sessions": {
+    "s_b775d46569269d": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a213dd-0184-7479-8b9d-ce921f75608f",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_dd206ad18e8e74": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2174a-f630-7721-be75-9c9b8d0fabbc",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
