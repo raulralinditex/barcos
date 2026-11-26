@@ -816,14 +816,14 @@ function repairFleetShipAtPort(shipId) {
 /**
  * Arriving at the home port opens the shipyard, but it no longer repairs anything
  * (S86): repairing is the player's decision, one hull at a time, with the button each
- * hull carries in the fleet panel. What is left here is the arrival itself — save the
+ * hull carries in the state.fleet panel. What is left here is the arrival itself — save the
  * voyage and go to the shipyard, where the repair buttons are.
  */
 function updatePortArrival() {
   const inPort = inHomePort();
-  const arrived = inPort && !wasInPort;
-  wasInPort = inPort;
-  if (!arrived || gameOver || !playerCombat) return false;
+  const arrived = inPort && !state.wasInPort;
+  state.wasInPort = inPort;
+  if (!arrived || state.gameOver || !state.playerCombat) return false;
 
   // Nothing is spent and no hull is touched: the shop asks, the player answers.
   try {
@@ -832,7 +832,7 @@ function updatePortArrival() {
     /* storage disabled: continue to the shipyard */
   }
   saveGame();
-  // Arriving at the yard opens her fleet (S154): the captain comes back to look at her
+  // Arriving at the yard opens her state.fleet (S154): the captain comes back to look at her
   // squadron. The hash is the room's name, the same one config.html redirects with.
   window.location.href = "./index.html#flota";
   return true;
@@ -840,7 +840,7 @@ function updatePortArrival() {
 
 /**
  * Time warp (S31): the key cycles the simulation through ×1, ×2, ×4 and ×8 so the
- * long stretch between two objectives does not have to be waited out. The world is
+ * long stretch between two objectives does not have to be waited out. The state.world is
  * advanced in the same small steps as real time, once per multiplier, instead of one
  * step that many times longer, so reloads, drift and pick-up radii behave exactly as
  * they do at normal speed.
@@ -853,7 +853,7 @@ function nextTimeScale(current) {
 /** Redraw the ×N badge and its accessible label for the active multiplier. */
 function renderTimeBadge() {
   if (!els.timeBadge) return;
-  const scale = ui.timeScale;
+  const scale = state.ui.timeScale;
   els.timeBadge.textContent = t("sea.time.badge", { scale });
   els.timeBadge.setAttribute("aria-label", t("sea.time.now", { scale }));
   els.timeBadge.classList.toggle("is-hidden", scale === 1);
@@ -864,21 +864,21 @@ function renderTimeBadge() {
  * pressing T again in the middle of the fight is the player's call.
  */
 function dropTimeOnEngage() {
-  const engaged = world.encounters.some(
+  const engaged = state.world.encounters.some(
     (encounter) => encounter.type === "enemy" && encounter.combat?.status === "fighting",
   );
-  const next = timeScaleOnEngage(ui.timeScale, ui.wasEngaged, engaged);
-  ui.wasEngaged = engaged;
+  const next = timeScaleOnEngage(state.ui.timeScale, state.ui.wasEngaged, engaged);
+  state.ui.wasEngaged = engaged;
   if (!next.dropped) return;
-  ui.timeScale = next.timeScale;
+  state.ui.timeScale = next.timeScale;
   renderTimeBadge();
   showBanner(t("sea.banner.timeEngage"), "danger", 3000);
 }
 
 function toggleTimeWarp() {
-  ui.timeScale = nextTimeScale(ui.timeScale);
+  state.ui.timeScale = nextTimeScale(state.ui.timeScale);
   renderTimeBadge();
-  showBanner(t("sea.banner.timeWarp", { scale: ui.timeScale }), "info", 1500);
+  showBanner(t("sea.banner.timeWarp", { scale: state.ui.timeScale }), "info", 1500);
 }
 
 /**
@@ -889,19 +889,19 @@ function toggleTimeWarp() {
  * tells it (S183-G): the badge repaints and the banner announces the multiplier.
  */
 function applyThrottleTap(direction, sailOnly, repeat) {
-  const before = ui.timeScale;
+  const before = state.ui.timeScale;
   const next = throttleOnTap({
     direction,
-    throttle: ui.throttle,
-    timeScale: ui.timeScale,
+    throttle: state.ui.throttle,
+    timeScale: state.ui.timeScale,
     sailOnly,
     repeat,
   });
-  ui.throttle = next.throttle;
+  state.ui.throttle = next.throttle;
   if (next.timeScale === before) return;
-  ui.timeScale = next.timeScale;
+  state.ui.timeScale = next.timeScale;
   renderTimeBadge();
-  showBanner(t("sea.banner.timeWarp", { scale: ui.timeScale }), "info", 1500);
+  showBanner(t("sea.banner.timeWarp", { scale: state.ui.timeScale }), "info", 1500);
 }
 
 /**
@@ -910,12 +910,12 @@ function applyThrottleTap(direction, sailOnly, repeat) {
  * see that a 32-pounder did not follow the order.
  *
  * The order is the whole squadron's (S127): when the captain changes ammunition every
- * escort that can fire that round changes with her, because the fleet is one command.
+ * escort that can fire that round changes with her, because the state.fleet is one command.
  */
 function chooseAmmunition(key) {
   const ammoId = ammoKeyAmmoId(key);
-  if (!ammoId || !playerCombat) return;
-  const result = setFleetAmmo(playerCombat, escorts, ammoId);
+  if (!ammoId || !state.playerCombat) return;
+  const result = setFleetAmmo(state.playerCombat, state.escorts, ammoId);
   if (result.switched === 0 && result.kept === 0) return;
   const name = localisedAmmo(ammoId, t).name;
   showBanner(
@@ -939,7 +939,7 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "arrowdown" || key === "s") {
     applyThrottleTap("down", key === "s", event.repeat);
   } else if (key === "c") {
-    // One key cycles the helm through the squadrons afloat (S155-D/E): the sea shows every
+    // One key cycles the helm through the state.squadrons afloat (S155-D/E): the sea shows every
     // captain, and the mouse picks one, but the keyboard has to be able to as well.
     event.preventDefault();
     if (!event.repeat) cycleSquadron();
@@ -966,36 +966,36 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     repairAtPort();
   }
-  ui.keys.add(key);
+  state.ui.keys.add(key);
 });
 
 window.addEventListener("keyup", (event) => {
-  ui.keys.delete(event.key.toLowerCase());
+  state.ui.keys.delete(event.key.toLowerCase());
 });
 
 function readInput() {
-  const left = ui.keys.has("arrowleft") || ui.keys.has("a");
-  const right = ui.keys.has("arrowright") || ui.keys.has("d");
+  const left = state.ui.keys.has("arrowleft") || state.ui.keys.has("a");
+  const right = state.ui.keys.has("arrowright") || state.ui.keys.has("d");
   // Taking the wheel ends whatever order was live (S155-F): the player is sailing now, and a
   // destination that kept steering under her hands would be a second captain on the same hull.
   const steering = left || right;
-  if (steering && activeOrder) {
-    activeOrder = clearOrder();
+  if (steering && state.activeOrder) {
+    state.activeOrder = clearOrder();
     showBanner(t("sea.banner.orderCancelled"), "info", 1800);
   }
   // An order sets the helm and the sail; the helm keys still win when they are held.
-  if (activeOrder && !steering) {
-    const steered = steerTowards(world.ship, activeOrder);
-    const sailFactor = playerCombat ? speedFactor(playerCombat) : 1;
-    const helmFactor = playerCombat ? maneuverFactor(playerCombat) : 1;
+  if (state.activeOrder && !steering) {
+    const steered = steerTowards(state.world.ship, state.activeOrder);
+    const sailFactor = state.playerCombat ? speedFactor(state.playerCombat) : 1;
+    const helmFactor = state.playerCombat ? maneuverFactor(state.playerCombat) : 1;
     return { turn: steered.turn * helmFactor, throttle: steered.throttle * sailFactor };
   }
   // A shredded rig or a skeleton crew must be felt at the helm, not just in the HUD.
-  const sailFactor = playerCombat ? speedFactor(playerCombat) : 1;
-  const helmFactor = playerCombat ? maneuverFactor(playerCombat) : 1;
+  const sailFactor = state.playerCombat ? speedFactor(state.playerCombat) : 1;
+  const helmFactor = state.playerCombat ? maneuverFactor(state.playerCombat) : 1;
   return {
     turn: ((right ? 1 : 0) - (left ? 1 : 0)) * helmFactor,
-    throttle: ui.throttle * sailFactor,
+    throttle: state.ui.throttle * sailFactor,
   };
 }
 
