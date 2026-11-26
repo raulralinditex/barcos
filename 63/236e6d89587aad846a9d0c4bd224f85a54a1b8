@@ -1,0 +1,19 @@
+src/ui/sea.js
+  s_2723239b23fbc1::t_d29dbd31cab74a 357-423,3625-3626
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "63236e6d89587aad846a9d0c4bd224f85a54a1b8",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
