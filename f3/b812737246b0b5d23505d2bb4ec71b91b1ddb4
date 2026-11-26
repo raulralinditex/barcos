@@ -1,0 +1,43 @@
+src/i18n/terms.js
+  s_2723239b23fbc1::t_b3a512e141427e 56-58
+src/model/boarding.js
+  s_2723239b23fbc1::t_2a76140f877798 21
+src/model/catalogue-storage.js
+  s_2723239b23fbc1::t_25db5f0062452f 11
+src/model/combat.js
+  s_2723239b23fbc1::t_e5213b9408d32b 19
+src/model/fort.js
+  s_2723239b23fbc1::t_432c889bd64f1d 13
+src/model/levels.js
+  s_2723239b23fbc1::t_9f5b0fb28954f8 53
+src/model/oars.js
+  s_2723239b23fbc1::t_99afe55135344d 238
+src/model/repair.js
+  s_2723239b23fbc1::t_e3456777824ca3 307
+src/model/seaworthy.js
+  s_2723239b23fbc1::t_932a2602d8a720 198,203
+src/model/ship-model.js
+  s_2723239b23fbc1::t_e7680a2db5544a 24
+src/model/world.js
+  s_2723239b23fbc1::t_f610392aea13b7 27,335,349,354
+src/ui/app.js
+  s_2723239b23fbc1::t_823608e3150a13 39
+src/ui/sea.js
+  s_2723239b23fbc1::t_ffede59d492b9a 64,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f3b812737246b0b5d23505d2bb4ec71b91b1ddb4",
+  "prompts": {},
+  "sessions": {
+    "s_2723239b23fbc1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21752-924c-700a-b059-1a45f191427c",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
