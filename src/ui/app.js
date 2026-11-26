@@ -2304,6 +2304,9 @@ function sailingCaptainId() {
  */
 function canSailOut() {
   const captain = captainShip(fleet);
+  // With no fleet there is nobody to sail (S189). `captainYard` reads a missing captain as
+  // "not moored", which made the empty fleet look like a captain already under way.
+  if (!captain) return false;
   // Under way there is nothing to refuse: she goes back to the voyage she was on (S163-F).
   if (captainIsUnderWay()) return true;
   const local = localFleet();
@@ -2316,6 +2319,7 @@ function canSailOut() {
 els.setSailBtn.addEventListener("click", () => {
   sailOut();
 });
+
 
 /**
  * Escape in the shipyard (S157).
@@ -2484,7 +2488,10 @@ function renderFleet() {
   // A visit reads the yard but does not sail from it (S133-C): the captain is elsewhere. The
   // hull that would sail is the captain of THIS yard (S183-C), not the fleet's own captain.
   const underWay = captainIsUnderWay();
-  els.setSailBtn.disabled = !underWay && (visitingYard() || !local.ships.some((ship) => ship.id === sailingCaptainId()));
+  // S189: the button says what the action will do. `sailOut` already refuses an empty fleet,
+  // but a control that looks pressable and then does nothing is the screen lying. The same
+  // guard the Escape key uses decides, so the two can never disagree.
+  els.setSailBtn.disabled = !canSailOut();
   els.setSailBtn.title = !underWay && visitingYard() ? visitReason() : "";
   renderFort();
   // Country remains locked by the whole fleet, not just this yard.
