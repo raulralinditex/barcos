@@ -1843,6 +1843,28 @@ input[type="number"] {
   border: 1px solid rgba(224, 168, 21, 0.5);
 }
 
+/* S213: the formation badge. It reads as a state, like the time badge beside it, and it turns
+   amber when the squadron is in battle formation, which is the one that changes the fight. */
+.hud-formation {
+  padding: 6px 12px;
+  border: 1px solid rgba(201, 189, 164, 0.35);
+  border-radius: 999px;
+  background: rgba(12, 26, 45, 0.72);
+  color: var(--sand, #e8e2d4);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.hud-formation.is-battle {
+  border-color: rgba(224, 168, 21, 0.7);
+  color: var(--gold-bright, #e0a815);
+}
+
+.hud-formation:empty {
+  display: none;
+}
+
 /* ---------- sea: repair at the home port ---------- */
 
 .hud-port {

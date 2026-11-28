@@ -192,6 +192,10 @@ export const en = {
   "erase.confirm": "Erase everything",
 
   /* ---------------------------------------------------------------- sea HUD */
+  "sea.formation.navegacion": "Navigation",
+  "sea.formation.combate": "Battle",
+  "sea.formation.title": "{name} formation (F to change)",
+  "sea.banner.formation": "{name} formation",
   "sea.gold": "Doubloons",
   "sea.voyage.title": "Voyage",
   "sea.voyage.supplies": "Supplies (days)",

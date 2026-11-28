@@ -66,14 +66,76 @@ export function formationOffset(index) {
   };
 }
 
-/** The station in world coordinates for a captain at `captain` with heading `heading`. */
-export function escortStation(captain, index) {
+/**
+ * The formations a squadron can sail in (S213).
+ *
+ * The player asked for one (verbatim): "lo que quiero es una tecla que al apretar, la capitana
+ * reduzca la velocidad y el resto de la flota le adelante hasta alcanzar la misma distancia que
+ * tenia a la capitana, adelantada a ella, esto sera una formacion de combate, implementalo de tal
+ * forma que mas adelante podamos tener mas formaciones de combate diferente". So the list is a
+ * datum, not code: a formation is an id, the key its banner and HUD read, the station of each
+ * hull, and how much sail the captain keeps. Adding one is adding an entry here.
+ *
+ * `station(index)` answers the offset in the captain's own frame, the same shape
+ * `formationOffset` already returns: x negative is astern, y across her keel.
+ *
+ * `captainSpeedShare` is how much of her sail the captain keeps. Navigation is 1: she leads and
+ * the squadron follows. Battle is less than 1, because the point of the formation is that the
+ * squadron can pass her — a hull cannot overtake a captain who is already at full speed.
+ */
+export const FORMATIONS = [
+  {
+    id: "navegacion",
+    nameKey: "sea.formation.navegacion",
+    station: (index) => formationOffset(index),
+    captainSpeedShare: 1,
+  },
+  {
+    id: "combate",
+    nameKey: "sea.formation.combate",
+    // The same stations, mirrored through the captain: every hull keeps the distance it had and
+    // the beam it was on, but rides AHEAD of her instead of astern. That is the whole point —
+    // the player put it plainly (verbatim): "hasta alcanzar la misma distancia que tenia a la
+    // capitana, adelantada a ella".
+    station: (index) => {
+      const offset = formationOffset(index);
+      return { x: -offset.x, y: offset.y };
+    },
+    // She shortens sail so the squadron can pass her. A captain at full speed could never be
+    // overtaken, and the formation would be a drawing instead of an order.
+    captainSpeedShare: 0.6,
+  },
+];
+
+/** The formation a squadron sails in when nothing was chosen, or when the id is unknown. */
+export const DEFAULT_FORMATION_ID = FORMATIONS[0].id;
+
+/** One formation by id, tolerating a missing or broken value (an older save, a typo). */
+export function formationById(id) {
+  return FORMATIONS.find((formation) => formation.id === id) ?? FORMATIONS[0];
+}
+
+/** The formation after `id` in the list, wrapping: the key that cycles them (S213-B). */
+export function nextFormation(id) {
+  const index = FORMATIONS.findIndex((formation) => formation.id === id);
+  const at = index === -1 ? 0 : index;
+  return FORMATIONS[(at + 1) % FORMATIONS.length];
+}
+
+/** The station of escort `index` in a given formation. */
+export function stationIn(formation, index) {
+  return formationById(formation).station(index);
+}
+
+/** The station in world coordinates for a captain at `captain` with heading `heading`. *//** The station in world coordinates for a captain at `captain` with heading `heading`. */
+export function escortStation(captain, index, formation = DEFAULT_FORMATION_ID) {
   const base = {
     x: Number.isFinite(captain?.x) ? captain.x : 0,
     y: Number.isFinite(captain?.y) ? captain.y : 0,
     heading: Number.isFinite(captain?.heading) ? captain.heading : 0,
   };
-  const offset = formationOffset(index);
+  // S213: the station comes from the formation the squadron is sailing in.
+  const offset = stationIn(formation, index);
   const cos = Math.cos(base.heading);
   const sin = Math.sin(base.heading);
   return {

@@ -189,6 +189,10 @@ export const es = {
   "erase.confirm": "Borrar todo",
 
   /* ---------------------------------------------------------------- sea HUD */
+  "sea.formation.navegacion": "Navegación",
+  "sea.formation.combate": "Combate",
+  "sea.formation.title": "Formación {name} (F para cambiarla)",
+  "sea.banner.formation": "Formación de {name}",
   "sea.gold": "Doblones",
   "sea.voyage.title": "Travesía",
   "sea.voyage.supplies": "Suministros (días)",

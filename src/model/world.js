@@ -12,7 +12,7 @@
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
-import { createEscort, escortStation, stepEscort } from "./formation.js";
+import { createEscort, escortStation, formationById, stepEscort } from "./formation.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { referenceSpeedKn } from "./ship-model.js";
 import {
@@ -734,6 +734,8 @@ function squadronStation(captain, index) {
  * treasures under the pickup radius, and keep encounter density matched to the
  * zone the ship is sailing in.
  */
+const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
+
 export function updateWorld(world, input = {}, dt = 0) {
   const timeS = (world.timeS ?? 0) + dt;
   // The wind the ship feels right now; the caller may override it (tests, replay).
@@ -744,9 +746,15 @@ export function updateWorld(world, input = {}, dt = 0) {
   const oars = oarRecord(world, input, wind, dt);
   // `rigging` carries the captain's combat state, so her shredded sails slow her too
   // (S89); a caller that knows nothing about combat sails with a whole rig.
+  // S213-D: the formation decides how much sail the captain keeps. In battle she shortens it so
+  // the squadron can pass her; in navigation she leads at whatever the helm asks for.
+  const formation = formationById(world.formation);
+  const helm = formation.captainSpeedShare < 1
+    ? { ...input, throttle: clamp01(Number(input.throttle) || 0) * formation.captainSpeedShare }
+    : input;
   const ship = stepShip(
     world.ship,
-    { ...input, wind, oars: oars.forHull(world.ship), rigging: input.rigging ?? world.playerCombat },
+    { ...helm, wind, oars: oars.forHull(world.ship), rigging: input.rigging ?? world.playerCombat },
     dt,
   );
 
@@ -755,7 +763,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   const escorts = (world.escorts ?? []).map((escort, index) =>
     stepEscort(
       escort,
-      escortStation(ship, index),
+      escortStation(ship, index, formation.id),
       { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars.forHull(escort) },
       dt,
     ),
@@ -1232,6 +1240,9 @@ export function serializeWorld(world) {
     // The squadrons that are not holding the helm, with their own positions and their own
     // standing orders (S155-D). The active one is `ship`/`escorts` above, as it always was.
     activeId: typeof world.activeId === "string" ? world.activeId : null,
+    // S213: the formation the squadron is sailing in. It rides with the voyage, so a reload
+    // keeps the order the player gave.
+    formation: formationById(world.formation).id,
     order: normaliseOrder(world.order),
     squadrons: (Array.isArray(world.squadrons) ? world.squadrons : [])
       .filter(isSquadron)
@@ -1301,6 +1312,7 @@ export function deserializeWorld(json) {
       // A save written before the sea held several commands has none: the squadron in
       // `ship`/`escorts` is the whole sea, which is exactly what that save was (S155).
       activeId: typeof data.activeId === "string" ? data.activeId : null,
+      formation: formationById(data.formation).id,
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
         ? data.squadrons.filter(isSquadron).map((squadron) => ({

@@ -84,7 +84,13 @@ import {
   pruneAllies,
   squadronStatus,
 } from "../model/squadron.js";
-import { createEscort, prizeJoiningSquadron } from "../model/formation.js";
+import {
+  FORMATIONS,
+  createEscort,
+  formationById,
+  nextFormation,
+  prizeJoiningSquadron,
+} from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlag } from "../model/flag.js";
@@ -224,6 +230,7 @@ const els = {
   duelOurs: $("#duel-ours"),
   duelTheirs: $("#duel-theirs"),
   timeBadge: $("#time-badge"),
+  formationBadge: $("#formation-badge"),
   portPanel: $("#port-panel"),
   portCost: $("#port-cost"),
   portFleet: $("#port-fleet"),
@@ -819,6 +826,40 @@ function toggleTimeWarp() {
 }
 
 /**
+ * Cycle the squadron's formation (S213).
+ *
+ * The player asked for it (verbatim): "lo que quiero es una tecla que al apretar, la capitana
+ * reduzca la velocidad y el resto de la flota le adelante ... esto sera una formacion de
+ * combate, implementalo de tal forma que mas adelante podamos tener mas formaciones". The list
+ * lives in the model, so a new formation needs no change here: this only moves to the next one
+ * and says which.
+ *
+ * Nothing is moved by hand: the station changes and every hull sails to her new one, exactly as
+ * she already sails to the old one when she falls behind (S213-F).
+ */
+function cycleFormation() {
+  if (!state.world) return;
+  const next = nextFormation(state.world.formation);
+  state.world = { ...state.world, formation: next.id };
+  saveGame();
+  renderFormationBadge();
+  showBanner(t("sea.banner.formation", { name: t(next.nameKey) }), "info", 2200);
+}
+
+/**
+ * The badge that names the formation in force (S213). It sits with the time badge, because both
+ * answer the same question: in what state is the squadron sailing.
+ */
+function renderFormationBadge() {
+  if (!els.formationBadge) return;
+  const formation = formationById(state.world?.formation);
+  els.formationBadge.textContent = t(formation.nameKey);
+  els.formationBadge.title = t("sea.formation.title", { name: t(formation.nameKey) });
+  els.formationBadge.classList.toggle("is-battle", formation.id !== FORMATIONS[0].id);
+}
+
+/**
+ * One tap of the arrows, or of W/S (S183)./**
  * One tap of the arrows, or of W/S (S183). The model decides what the tap means, so the
  * two ladders stay in one place; here we only apply the result and say what changed.
  *
@@ -896,6 +937,10 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     // The middle of a fight is exactly when the round has to change (S65).
     if (!event.repeat) chooseAmmunition(key);
+  } else if (key === "f") {
+    event.preventDefault();
+    // S213: one key cycles the formations the squadron can sail in.
+    if (!event.repeat && !state.watcher) cycleFormation();
   } else if (key === "t") {
     event.preventDefault();
     if (!event.repeat) toggleTimeWarp();
@@ -4366,6 +4411,7 @@ function boot() {
     state.gameOverAt = 0;
   }
   renderTimeBadge();
+  renderFormationBadge();
   // Opening inside is not an arrival; leaving and returning arms the next one.
   state.wasInPort = inHomePort();
   setInterval(saveGame, 3000);
