@@ -1,0 +1,43 @@
+scripts/smoke-fleet-squadrons.mjs
+  s_dac21c7b7d28f8::t_d34a3f04e08fbf 44-47,77,98,152,154-192
+sea.html
+  s_dac21c7b7d28f8::t_6f44ccfab90396 17-20
+src/i18n/en.js
+  s_dac21c7b7d28f8::t_d10a699365ef8e 203-205,748
+src/i18n/es.js
+  s_dac21c7b7d28f8::t_80a1a885a5df10 200-202,745
+src/model/fleet.js
+  s_dac21c7b7d28f8::t_3dc783bab79fe2 363-366,369,375-415
+src/model/loss.js
+  s_dac21c7b7d28f8::t_425ba567c2308e 24-63,84-87
+src/model/seaworthy.js
+  s_dac21c7b7d28f8::t_8263cb2ef44ac9 174-215
+src/ui/app.js
+  s_dac21c7b7d28f8::t_fdfc55ef05c589 60,64,2507-2509,2767-2774,2776-2795,2800-2802,2805-2817,3017-3024
+src/ui/sea.js
+  s_dac21c7b7d28f8::t_b19ba1d391d48b 133,209-210,3779-3791
+src/ui/styles.css
+  s_dac21c7b7d28f8::t_f7fd7930ff2014 965-973
+test/demote-captain.test.js
+  s_dac21c7b7d28f8::t_ddadc457733a73 1-84
+test/purse-survives-loss.test.js
+  s_dac21c7b7d28f8::t_e57666171ca332 20,66-109
+test/seaworthy.test.js
+  s_dac21c7b7d28f8::t_f60002e0a07f3d 22,24-25,258-296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "917ef4eed33835e2adb4340ef65e03b0bbbfce1f",
+  "prompts": {},
+  "sessions": {
+    "s_dac21c7b7d28f8": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21e6c-ac09-700b-b074-0e0c16f44b46",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
