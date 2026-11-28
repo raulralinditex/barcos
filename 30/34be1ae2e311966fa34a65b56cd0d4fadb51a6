@@ -1,0 +1,35 @@
+odd/tasks/formaciones-de-combate.md
+  s_dac21c7b7d28f8::t_19be7553acb491 1-48
+sea.html
+  s_dac21c7b7d28f8::t_b325e641cd8250 99-101
+src/i18n/en.js
+  s_dac21c7b7d28f8::t_a3987c0c150b7d 195-198
+src/i18n/es.js
+  s_dac21c7b7d28f8::t_19c9b8c1521ff3 192-195
+src/model/formation.js
+  s_dac21c7b7d28f8::t_3623edb2efa74d 69-131,137-138
+src/model/world.js
+  s_dac21c7b7d28f8::t_79a966c2b27e9a 15,737-738,749-754,757,766,1243-1245,1315
+src/ui/sea.js
+  s_dac21c7b7d28f8::t_1ba8c7ff0724ac 87-93,233,829-862,940-943,4414
+src/ui/styles.css
+  s_dac21c7b7d28f8::t_69b960f3e0d955 1846-1867
+test/formation-modes.test.js
+  s_dac21c7b7d28f8::t_376ea06f14412e 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3034be1ae2e311966fa34a65b56cd0d4fadb51a6",
+  "prompts": {},
+  "sessions": {
+    "s_dac21c7b7d28f8": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a21e6c-ac09-700b-b074-0e0c16f44b46",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
