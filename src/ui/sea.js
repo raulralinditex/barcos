@@ -5,7 +5,7 @@
  * keyboard and autosaves. Spanish labels (S10), English identifiers (S10).
  */
 
-import { SHIPYARDS, ammoById, hullById, pieceById } from "../data/naval-data.js";
+import { HULLS, SHIPYARDS, ammoById, hullById, pieceById } from "../data/naval-data.js";
 import { createAppTranslator } from "../i18n/index.js";
 import { localisedAmmo, localisedHull, localisedZone } from "../i18n/terms.js";
 import { compassPoint, windAt, windForecast } from "../model/wind.js";
@@ -37,13 +37,19 @@ import {
   wreckPrize,
 } from "../model/combat.js";
 import {
+  captainAtHelm,
+  watcherStand,
   captainShip,
+  captainYardId,
+  departYard,
   deserializeFleet,
   fleetUpkeep,
   mergeSeaFleet,
+  moorSquadron,
+  reconcileCaptainPosition,
   removeShip,
   withLiveCondition,
-  shipsSailingAtSea,
+  commandSailingWith,
   shipsAvailableAtYard,
   serializeFleet,
   setCaptain,
@@ -62,7 +68,7 @@ import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets } from "../model/commerce.js";
 import { ownWreck } from "../model/sinking.js";
-import { purseAfterLoss } from "../model/loss.js";
+import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
 import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
@@ -79,6 +85,7 @@ import {
   squadronStatus,
 } from "../model/squadron.js";
 import { createEscort, prizeJoiningSquadron } from "../model/formation.js";
+import { createSeaState } from "./sea-state.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlag } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
@@ -172,11 +179,10 @@ const MINIMAP_RADIUS = 85;
  * the player looks at her ship. A point means the player clicked the chart and is looking at
  * that piece of sea while her hull keeps sailing wherever it was.
  */
-let camera = null;
 
 /** The point the sea is drawn around right now. */
 function viewCenter() {
-  return cameraFor({ ship: world?.ship, camera });
+  return cameraFor({ ship: state.world?.ship, camera: state.camera });
 }
 
 const ZONE_PAINT = {
@@ -213,6 +219,8 @@ const els = {
   banner: $("#banner"),
   duelPanel: $("#duel-panel"),
   duelRoster: $("#duel-roster"),
+  duelOurs: $("#duel-ours"),
+  duelTheirs: $("#duel-theirs"),
   timeBadge: $("#time-badge"),
   portPanel: $("#port-panel"),
   portCost: $("#port-cost"),
@@ -273,157 +281,22 @@ function loadSavedGame() {
 }
 
 const loaded = loadFleet();
-// `fleet` is reassigned whenever the condition of a hull changes (S22, S23).
-let fleet = loaded.fleet;
 const { legacyShip } = loaded;
-let runtimeShip = captainShip(fleet);
 
-const ui = {
-  /** Simulation steps per frame: 1, 2, 4 or 8, cycled by the time-warp key (S31). */
-  timeScale: 1,
-  /** Automatic fire (S47): the shipyard check, read once when the sea opens. */
-  autoFire: true,
-  /** Whether an enemy was engaged on the last step, so S43 acts only on the edge. */
-  wasEngaged: false,
-  throttle: 0,
-  rudder: 0,
-  keys: new Set(),
-  trail: [],
-  bannerUntil: 0,
-  lastEnemyWarning: 0,
-};
-
-let world = null;
-let gold = 0;
-let goldEarned = 0;
-let markets = {};
-// What the sea has not yet applied to the stored record (S151): the clock the ports recover
-// on, and the purse as the sea last agreed it with that record.
-let marketElapsedS = 0;
-let goldSynced = 0;
-let playerCombat = null;
 /**
- * The crew's reserve of every hull at sea, in seconds of game time, keyed by hull id
- * (S67, S132). Each hull carries her own `days` of provisions expressed in the clock the
- * sea runs on, and burns only her own: a hull moored at a shipyard is not in the map at
- * all, so she cannot spend a drop. The model in ../model/supply.js owns the rules; this
- * is only the live copy.
- */
-let supplyByHull = {};
-/** Whether the player has been told her guns are dry (S121). */
-let dryWarned = false;
-/**
- * The shipyard as a combatant (S74). She is built at boot and kept in the save, so her
- * damage and her garrison survive a reload, like a hull's.
- */
-let fortCombat = null;
-/** Victories the player has won, which is what grows the yard's battery (S74). */
-let victories = 0;
-/** The escorts at sea: `{ id, name, x, y, heading, currentSpeedKn, speedKn, combat }` (S36). */
-let escorts = [];
-let gameOver = false;
-let gameOverAt = 0;
-let gameOverShown = false;
-const fx = [];
-/**
- * The squadrons that are not holding the helm, as the sea screen keeps them (S155-D).
+ * S191: the sea's live state, in one object (see ./sea-state.js).
  *
- * Each one is `{ id, name, ship, escorts, order }`: her own captain hull, her own formation
- * and the standing orders she was last given. `world.squadrons` is the same list as the
- * model sees it; this is the live copy that carries each captain's combatant, exactly as
- * `escorts` carries the active squadron's.
+ * Every section reads and writes it through `state`, so a section can be moved out of this
+ * file by handing it the object instead of 30 loose module bindings.
  */
-let squadrons = [];
-/**
- * The combatant of every captain afloat, keyed by hull id (S155-C). The active captain's
- * lives in `playerCombat`, as it always has; the others live here, so a second command is a
- * fighting command and not a drawing on the water.
- */
-let captainCombat = new Map();
-/**
- * What the active squadron was ordered to do besides the helm (S155-F/G): a destination she
- * is sailing to, or the pick-up mode that chases the golden buoys. `null` means the helm is
- * the player's and the order is over. Toggling the helm cancels it, which is the rule the
- * player was promised: taking the wheel ends the order.
- */
-let activeOrder = null;
-// The initial position is seeded at boot, so only movement into port counts.
-let wasInPort = false;
-/** The level the sea is showing, so a clear is announced once (S140-G). */
-let announcedLevel = 1;
-/** A cleared level whose banner is waiting for the current one to finish (S140-G). */
-let pendingLevel = null;
-
-/**
- * S191: the bridge the split walks over.
- *
- * These accessors are not a second copy of anything: each one reads and writes the very same
- * binding declared above, so `state.gold` and `gold` are one variable, not two. That is what
- * makes the migration safe to do a section at a time: a section can be moved to take `state`
- * while every other section keeps using the bare names, and nothing can drift.
- *
- * When every section reads through `state`, the declarations above move into
- * `./sea-state.js` and this block is replaced by `const state = createSeaState()`.
- */
-const state = {
-  get camera() { return camera; },
-  set camera(value) { camera = value; },
-  get fleet() { return fleet; },
-  set fleet(value) { fleet = value; },
-  get runtimeShip() { return runtimeShip; },
-  set runtimeShip(value) { runtimeShip = value; },
-  get ui() { return ui; },
-  set ui(value) { ui = value; },
-  get world() { return world; },
-  set world(value) { world = value; },
-  get gold() { return gold; },
-  set gold(value) { gold = value; },
-  get goldEarned() { return goldEarned; },
-  set goldEarned(value) { goldEarned = value; },
-  get markets() { return markets; },
-  set markets(value) { markets = value; },
-  get marketElapsedS() { return marketElapsedS; },
-  set marketElapsedS(value) { marketElapsedS = value; },
-  get goldSynced() { return goldSynced; },
-  set goldSynced(value) { goldSynced = value; },
-  get playerCombat() { return playerCombat; },
-  set playerCombat(value) { playerCombat = value; },
-  get supplyByHull() { return supplyByHull; },
-  set supplyByHull(value) { supplyByHull = value; },
-  get dryWarned() { return dryWarned; },
-  set dryWarned(value) { dryWarned = value; },
-  get fortCombat() { return fortCombat; },
-  set fortCombat(value) { fortCombat = value; },
-  get victories() { return victories; },
-  set victories(value) { victories = value; },
-  get escorts() { return escorts; },
-  set escorts(value) { escorts = value; },
-  get gameOver() { return gameOver; },
-  set gameOver(value) { gameOver = value; },
-  get gameOverAt() { return gameOverAt; },
-  set gameOverAt(value) { gameOverAt = value; },
-  get gameOverShown() { return gameOverShown; },
-  set gameOverShown(value) { gameOverShown = value; },
-  get fx() { return fx; },
-  set fx(value) { fx = value; },
-  get squadrons() { return squadrons; },
-  set squadrons(value) { squadrons = value; },
-  get captainCombat() { return captainCombat; },
-  set captainCombat(value) { captainCombat = value; },
-  get activeOrder() { return activeOrder; },
-  set activeOrder(value) { activeOrder = value; },
-  get wasInPort() { return wasInPort; },
-  set wasInPort(value) { wasInPort = value; },
-  get announcedLevel() { return announcedLevel; },
-  set announcedLevel(value) { announcedLevel = value; },
-  get pendingLevel() { return pendingLevel; },
-  set pendingLevel(value) { pendingLevel = value; },
-};
-
+const state = createSeaState({
+  fleet: loaded.fleet,
+  runtimeShip: captainShip(loaded.fleet),
+});
 
 /** The provision days the shipyard sheet gives one hull (S132). */
 function shipDays(shipId) {
-  return (fleet?.ships ?? []).find((ship) => ship.id === shipId)?.days ?? 0;
+  return (state.fleet?.ships ?? []).find((ship) => ship.id === shipId)?.days ?? 0;
 }
 
 /**
@@ -467,13 +340,13 @@ function readGameRecord() {
 
 /* ---------------------------------------------------------------- persistence */
 
-/** Write the state.fleet back after it changed (a lost escort, a repair). */
+/** Write the fleet back after it changed (a lost escort, a repair). */
 function saveFleetState() {
   writeFleetSave();
 }
 
 /**
- * The only place the sea writes the state.fleet sheet (S151).
+ * The only place the sea writes the fleet sheet (S151).
  *
  * The page's `state.fleet` is a copy taken when the sea opened, and writing it whole erased
  * whatever the yard bought afterwards: the player watched her hold empty itself and the
@@ -486,7 +359,14 @@ function writeFleetSave() {
     const stored = deserializeFleet(localStorage.getItem(FLEET_KEY), legacyShip);
     const live = withLiveCondition(state.fleet, [
       { id: state.runtimeShip?.id, combat: state.playerCombat },
-      ...escorts.map((escort) => ({ id: escort.id, combat: escort.combat })),
+      ...state.escorts.map((escort) => ({ id: escort.id, combat: escort.combat })),
+      // S203: every other command afloat brings her damage home too. This used to be the helm's
+      // squadron only, so the shipyard quoted and listed a stale condition for every captain the
+      // player was not steering, and a hull beaten down to 30 % read as untouched.
+      ...state.squadrons.flatMap((squadron) => [
+        { id: squadron.id, combat: state.captainCombat.get(squadron.id) },
+        ...(squadron.escorts ?? []).map((escort) => ({ id: escort.id, combat: escort.combat })),
+      ]),
     ]);
     state.fleet = mergeSeaFleet(stored, live, {
       removed: [...lostHullIds],
@@ -504,7 +384,7 @@ function writeFleetSave() {
  * Settle the two figures the yard also writes into the sea save (S151).
  *
  * The purse and the ports' stock live in the same record the yard edits. The sea only ever
- * moves them by what it did — state.gold earned or spent on the voyage, and the clock that lets a
+ * moves them by what it did — gold earned or spent on the voyage, and the clock that lets a
  * port recover — so it applies those movements to the record as it stands now instead of
  * writing the figures it remembered from when it opened. Otherwise a purchase made in the
  * yard while the sea was alive was refunded and the port's stock rolled back.
@@ -530,7 +410,7 @@ function saveGame() {
   if (state.gameOver) return;
   try {
     settleSharedGameFigures();
-    state.world = { ...world, gold: state.goldEarned };
+    state.world = { ...state.world, gold: state.goldEarned };
     const payload = {
       gold: state.gold,
       markets: state.markets,
@@ -544,8 +424,8 @@ function saveGame() {
       victories: state.victories,
       fort: state.fortCombat
         ? {
-            condition: { ...fortCombat.condition },
-            crew: { ...fortCombat.crew },
+            condition: { ...state.fortCombat.condition },
+            crew: { ...state.fortCombat.crew },
             status: state.fortCombat.status,
             // The player's investment rides with the save (S100): bought guns reload
             // with her, because the combatant is rebuilt from the save on boot.
@@ -554,8 +434,8 @@ function saveGame() {
             // come back half-broken, or the player would retake her for free on reload.
             occupation: state.fortCombat.occupation
               ? {
-                  condition: { ...fortCombat.occupation.condition },
-                  crew: { ...fortCombat.occupation.crew },
+                  condition: { ...state.fortCombat.occupation.condition },
+                  crew: { ...state.fortCombat.occupation.crew },
                   initialCrew: state.fortCombat.occupation.initialCrew,
                   crewDamagePool: state.fortCombat.occupation.crewDamagePool,
                 }
@@ -573,7 +453,7 @@ function saveGame() {
                   crew: escort.combat.crew,
                   // Her racks ride with her (S122). Without this an escort came out of a
                   // fight dry, the yard sold her the rounds back, and the next voyage
-                  // re-rigged her out of the state.fleet sheet as if nothing had happened: the
+                  // re-rigged her out of the fleet sheet as if nothing had happened: the
                   // rearm was paid for and forgotten.
                   pieces: (escort.combat.pieces ?? []).map((p) => ({
                     pieceId: p.pieceId,
@@ -586,9 +466,9 @@ function saveGame() {
               ]),
             ),
             player: {
-              condition: state.playerCombat.condition,
-              crew: state.playerCombat.crew,
-              pieces: state.playerCombat.pieces.map((p) => ({
+              condition: state.playerCombat?.condition ?? {},
+              crew: state.playerCombat?.crew ?? {},
+              pieces: (state.playerCombat?.pieces ?? []).map((p) => ({
                 // The round chosen in the fight survives a reload (S65): it is the
                 // player's order, not a detail of the last volley.
                 pieceId: p.pieceId,
@@ -621,7 +501,7 @@ function saveGame() {
                 ),
               ),
               ...Object.fromEntries(
-                [...captainCombat.entries()].map(([id, combat]) => [
+                [...state.captainCombat.entries()].map(([id, combat]) => [
                   id,
                   {
                     condition: combat.condition,
@@ -640,12 +520,17 @@ function saveGame() {
         : undefined,
     };
     localStorage.setItem(GAME_KEY, JSON.stringify(payload));
-    // The damage also lives on the hull itself, so it survives the way back to the
-    // shipyard and a change of captain (S23). Every hull, not only the captain (S90): an
-    // escort's damage used to stay in the sea save alone, so the shipyard quoted her
-    // repair from a stale sheet. The hold of a hull the sea loaded rides with her too
-    // (S114), but only that one: see `writeFleetSave` for why the sheet is merged (S151).
-    writeFleetSave();
+    // S207-G: a watched sea never writes the fleet sheet. Watching cannot move a hull, moor her
+    // or kill her, and the sheet has to come out byte-identical to what the shipyard wrote. The
+    // sea's own save above is the sea's business and is still written.
+    if (!state.watcher) {
+      // The damage also lives on the hull itself, so it survives the way back to the
+      // shipyard and a change of captain (S23). Every hull, not only the captain (S90): an
+      // escort's damage used to stay in the sea save alone, so the shipyard quoted her
+      // repair from a stale sheet. The hold of a hull the sea loaded rides with her too
+      // (S114), but only that one: see `writeFleetSave` for why the sheet is merged (S151).
+      writeFleetSave();
+    }
   } catch {
     /* storage disabled: the voyage continues in memory */
   }
@@ -662,40 +547,42 @@ function saveGame() {
  * a row, and the repair and the arrival open at her without touching this file.
  */
 function inHomePort() {
-  return world ? Boolean(currentShipyard({ x: world.ship.x, y: world.ship.y })) : false;
+  return state.world ? Boolean(currentShipyard({ x: state.world.ship.x, y: state.world.ship.y })) : false;
 }
 
 /** The yard the captain is moored at right now, or null at sea (S112). */
 function mooredShipyard() {
-  return world ? currentShipyard({ x: world.ship.x, y: world.ship.y }) : null;
+  return state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }) : null;
 }
 
 /** Quote and repair the actual combatants, not their last saved fleet copies. */
 function liveRepairShip(ship) {
   if (!ship) return ship;
-  const combat = ship.id === runtimeShip?.id
-    ? playerCombat
-    : escorts.find((escort) => escort.id === ship.id)?.combat;
+  const combat = ship.id === state.runtimeShip?.id
+    ? state.playerCombat
+    : state.escorts.find((escort) => escort.id === ship.id)?.combat;
   return combat ? { ...ship, condition: combat.condition, crewAlive: combat.crew } : ship;
 }
 
 function liveRepairFleet() {
   const yardId = mooredShipyard()?.id;
-  return { ...fleet, ships: shipsAvailableAtYard(fleet, yardId, yardId).map(liveRepairShip) };
+  // The port panel is the SEA's, not a shipyard screen: here the squadron under way is what
+  // the player came to repair, so she is listed beside the hulls tied up at that yard.
+  return { ...state.fleet, ships: shipsAvailableAtYard(state.fleet, yardId, yardId).map(liveRepairShip) };
 }
 
 function repairFleetShipFromLive(shipId) {
-  const ship = (fleet?.ships ?? []).find((entry) => entry.id === shipId);
-  if (!ship) return repairFleetShip(fleet, shipId, gold);
+  const ship = (state.fleet?.ships ?? []).find((entry) => entry.id === shipId);
+  if (!ship) return repairFleetShip(state.fleet, shipId, state.gold);
   const live = liveRepairShip(ship);
-  const source = withShipCondition(fleet, shipId, { condition: live.condition, crewAlive: live.crewAlive });
-  return repairFleetShip(source, shipId, gold);
+  const source = withShipCondition(state.fleet, shipId, { condition: live.condition, crewAlive: live.crewAlive });
+  return repairFleetShip(source, shipId, state.gold);
 }
 
 /** Describe a partial offer as a share of the remaining damage, not condition. */
 function partialRepairOffer(cost) {
-  return gold > 0 && gold < cost
-    ? t("sea.port.partial", { gold: fmtInt.format(gold), percent: fmtOne.format(gold / cost * 100) })
+  return state.gold > 0 && state.gold < cost
+    ? t("sea.port.partial", { gold: fmtInt.format(state.gold), percent: fmtOne.format(state.gold / cost * 100) })
     : "";
 }
 
@@ -712,22 +599,22 @@ function repairResultText(result, name, fullKey) {
  * fleet entry, so the fix has to be written back there and not only in memory.
  */
 function repairAtPort() {
-  if (!world || gameOver || !playerCombat) return;
+  if (!state.world || state.gameOver || !state.playerCombat) return;
   if (!inHomePort()) {
     showBanner(t("sea.banner.repairAway"), "info", 2000);
     return;
   }
   // A yard in enemy hands takes the repairs with her (S74).
-  if (portClosed(fortCombat)) {
+  if (portClosed(state.fortCombat)) {
     showBanner(t("sea.banner.portClosed"), "danger", 3000);
     return;
   }
 
-  const result = repairShip(liveRepairShip(runtimeShip), gold);
+  const result = repairShip(liveRepairShip(state.runtimeShip), state.gold);
   if (!result.repaired) {
     showBanner(
       result.reason === "no-damage"
-        ? t("sea.port.repairNoDamage", { name: runtimeShip.name })
+        ? t("sea.port.repairNoDamage", { name: state.runtimeShip.name })
         : t("sea.port.repairShort", { gold: fmtInt.format(result.missing ?? 0) }),
       result.reason === "no-damage" ? "info" : "danger",
       2600,
@@ -735,21 +622,21 @@ function repairAtPort() {
     return;
   }
 
-  gold = result.gold;
+  state.gold = result.gold;
   // The repaired sheet is the new truth: keep the same hull in the fleet, with
   // its condition and surviving crew written into its own entry (S23).
-  Object.assign(runtimeShip, result.ship);
-  playerCombat.condition = { ...result.ship.condition };
-  playerCombat.crew = { ...result.ship.crewAlive };
-  playerCombat.crewDamagePool = 0;
-  fleet = withShipCondition(fleet, runtimeShip.id, {
+  Object.assign(state.runtimeShip, result.ship);
+  state.playerCombat.condition = { ...result.ship.condition };
+  state.playerCombat.crew = { ...result.ship.crewAlive };
+  state.playerCombat.crewDamagePool = 0;
+  state.fleet = withShipCondition(state.fleet, state.runtimeShip.id, {
     condition: result.ship.condition,
     crewAlive: result.ship.crewAlive,
   });
 
   saveGame();
   showBanner(
-    repairResultText(result, runtimeShip.name, "sea.port.repairDone"),
+    repairResultText(result, state.runtimeShip.name, "sea.port.repairDone"),
     "gold",
     3200,
   );
@@ -762,9 +649,9 @@ function repairAtPort() {
  * reach the escort too or it would come back damaged on the next boot.
  */
 function healEscortFromFleet(shipId) {
-  const escort = escorts.find((entry) => entry.id === shipId);
+  const escort = state.escorts.find((entry) => entry.id === shipId);
   if (!escort?.combat) return;
-  const ship = (fleet?.ships ?? []).find((entry) => entry.id === shipId);
+  const ship = (state.fleet?.ships ?? []).find((entry) => entry.id === shipId);
   if (!ship) return;
   escort.combat.condition = { ...ship.condition };
   escort.combat.crew = { ...ship.crewAlive };
@@ -778,8 +665,8 @@ function healEscortFromFleet(shipId) {
  * ship's own fleet entry, never on the ship the player is sailing.
  */
 function repairFleetShipAtPort(shipId) {
-  if (!world || gameOver || !playerCombat || !inHomePort()) return;
-  if (portClosed(fortCombat)) {
+  if (!state.world || state.gameOver || !state.playerCombat || !inHomePort()) return;
+  if (portClosed(state.fortCombat)) {
     showBanner(t("sea.banner.portClosed"), "danger", 3000);
     return;
   }
@@ -798,8 +685,8 @@ function repairFleetShipAtPort(shipId) {
     return;
   }
 
-  fleet = result.fleet;
-  gold = result.gold;
+  state.fleet = result.fleet;
+  state.gold = result.gold;
   healEscortFromFleet(shipId);
   saveGame();
   showBanner(
@@ -816,13 +703,20 @@ function repairFleetShipAtPort(shipId) {
 /**
  * Arriving at the home port opens the shipyard, but it no longer repairs anything
  * (S86): repairing is the player's decision, one hull at a time, with the button each
- * hull carries in the state.fleet panel. What is left here is the arrival itself — save the
+ * hull carries in the fleet panel. What is left here is the arrival itself — save the
  * voyage and go to the shipyard, where the repair buttons are.
  */
 function updatePortArrival() {
+  // S207-D: the watcher is not sailing into a port, so arriving cannot take her anywhere.
+  if (state.watcher) return false;
   const inPort = inHomePort();
   const arrived = inPort && !state.wasInPort;
   state.wasInPort = inPort;
+  // S192: mooring is not an event that opens the yard, it is a fact about where the squadron
+  // is. A captain who ties up at any yard brings her squadron in with her, whether the yard
+  // opens on screen or she just passes through her mooring ring. The player settled it
+  // (verbatim): "Sí: al atracar se amarran allí".
+  if (arrived) moorAtQuay();
   if (!arrived || state.gameOver || !state.playerCombat) return false;
 
   // Nothing is spent and no hull is touched: the shop asks, the player answers.
@@ -832,15 +726,56 @@ function updatePortArrival() {
     /* storage disabled: continue to the shipyard */
   }
   saveGame();
-  // Arriving at the yard opens her state.fleet (S154): the captain comes back to look at her
+  // Arriving at the yard opens her fleet (S154): the captain comes back to look at her
   // squadron. The hash is the room's name, the same one config.html redirects with.
   window.location.href = "./index.html#flota";
   return true;
 }
 
 /**
+ * Tie the captain and the hulls that sailed with her up at the yard she has reached (S192).
+ *
+ * The fleet sheet is what the shipyard reads, so this writes it there and keeps the sea's own
+ * copy in step. `state.escorts` is the authority for who came in: it is exactly what the sea
+ * held afloat beside her, so a hull the sea never had cannot be moored by this. Returns true
+ * when the sheet changed, so a caller can tell "moored" from "already there".
+ */
+function moorAtQuay() {
+  if (state.gameOver) return false;
+  // S207-G: watching does not moor anybody. The player came to look at the water, not to tie a
+  // squadron up, and the fleet sheet has to come out exactly as the shipyard wrote it.
+  if (state.watcher) return false;
+  // S204: every squadron that reaches a quay ties up there, not only the one under the helm.
+  // `mooredShipyard` reads the helmsman's position, so a parked captain who crossed a port's
+  // ring was never moored: she kept `yardId: null`, no shipyard listed her, and she could be
+  // neither repaired nor sailed out again. The rule is a fact about each squadron: the hull
+  // that is inside a yard's ring is the one that ties up, with her own escorts.
+  const moored = [];
+  const lines = [
+    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts },
+    ...state.squadrons.map((squadron) => ({
+      captainId: squadron.id,
+      hull: squadron.ship,
+      escorts: squadron.escorts ?? [],
+    })),
+  ];
+  for (const line of lines) {
+    if (!line.captainId || !line.hull) continue;
+    const yard = currentShipyard({ x: line.hull.x, y: line.hull.y });
+    if (!yard) continue;
+    const next = moorSquadron(state.fleet, yard.id, line.captainId, line.escorts.map((escort) => escort.id));
+    if (next.ships.every((ship, index) => ship === (state.fleet?.ships ?? [])[index])) continue;
+    state.fleet = next;
+    moored.push(line.captainId);
+  }
+  if (moored.length === 0) return false;
+  writeFleetSave();
+  return true;
+}
+
+/**
  * Time warp (S31): the key cycles the simulation through ×1, ×2, ×4 and ×8 so the
- * long stretch between two objectives does not have to be waited out. The state.world is
+ * long stretch between two objectives does not have to be waited out. The world is
  * advanced in the same small steps as real time, once per multiplier, instead of one
  * step that many times longer, so reloads, drift and pick-up radii behave exactly as
  * they do at normal speed.
@@ -910,7 +845,7 @@ function applyThrottleTap(direction, sailOnly, repeat) {
  * see that a 32-pounder did not follow the order.
  *
  * The order is the whole squadron's (S127): when the captain changes ammunition every
- * escort that can fire that round changes with her, because the state.fleet is one command.
+ * escort that can fire that round changes with her, because the fleet is one command.
  */
 function chooseAmmunition(key) {
   const ammoId = ammoKeyAmmoId(key);
@@ -939,7 +874,7 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "arrowdown" || key === "s") {
     applyThrottleTap("down", key === "s", event.repeat);
   } else if (key === "c") {
-    // One key cycles the helm through the state.squadrons afloat (S155-D/E): the sea shows every
+    // One key cycles the helm through the squadrons afloat (S155-D/E): the sea shows every
     // captain, and the mouse picks one, but the keyboard has to be able to as well.
     event.preventDefault();
     if (!event.repeat) cycleSquadron();
@@ -974,6 +909,9 @@ window.addEventListener("keyup", (event) => {
 });
 
 function readInput() {
+  // S207-D: a watched sea is steered by nobody. The hull on screen is a hull tied up at a yard,
+  // and the keys belong to the sea's own controls (time, camera), never to a helm.
+  if (state.watcher) return {};
   const left = state.ui.keys.has("arrowleft") || state.ui.keys.has("a");
   const right = state.ui.keys.has("arrowright") || state.ui.keys.has("d");
   // Taking the wheel ends whatever order was live (S155-F): the player is sailing now, and a
@@ -1049,7 +987,7 @@ function drawSea(ctx) {
   ctx.scale(PX_PER_M, PX_PER_M);
   ctx.translate(-view.x, -view.y);
 
-  // zone boundary rings and the edge of the known state.world
+  // zone boundary rings and the edge of the known world
   for (const band of ZONE_BANDS) {
     ctx.beginPath();
     ctx.arc(0, 0, band.maxRadiusM, 0, Math.PI * 2);
@@ -1143,12 +1081,12 @@ function drawSea(ctx) {
   ctx.restore();
 
   // The fog goes over the sea and under the HUD (S167-B): it is a veil on the water, not a
-  // panel. It is drawn after the state.world restore so it can be painted in screen space, cell by
+  // panel. It is drawn after the world restore so it can be painted in screen space, cell by
   // cell, and it only covers water the player has not lit.
   drawFog(ctx);
 
   // The floating bars are drawn in screen space, so a bar stays readable at any
-  // state.camera scale instead of shrinking with the hull it belongs to (S21).
+  // camera scale instead of shrinking with the hull it belongs to (S21).
   drawShipBars(ctx);
 
   // Keep allied hulls visible even when the captain's stern bars overlap their station.
@@ -1172,7 +1110,7 @@ function drawSea(ctx) {
  * holes in the veil are exactly the cells the voyage has lit.
  *
  * The veil is drawn in SCREEN space, cell by cell, from the same grid the save uses: the
- * state.world is 5200 m across and a cell is 200 m, so the whole chart is 52 cells wide and the
+ * world is 5200 m across and a cell is 200 m, so the whole chart is 52 cells wide and the
  * loop is cheap. Only cells inside the known sea are painted, and the ones the player has
  * discovered are skipped — that is what makes the veil a map of her voyage rather than a
  * rectangle of paint over the screen.
@@ -1202,7 +1140,7 @@ function yardKnown(yard) {
 }
 
 /**
- * The fog over the minimap (S167-B). The canvas is already in state.world metres here, so each
+ * The fog over the minimap (S167-B). The canvas is already in world metres here, so each
  * undiscovered cell is one rectangle of the same grid the sea veil uses.
  */
 function drawMinimapFog(ctx) {
@@ -1214,7 +1152,7 @@ function drawMinimapFog(ctx) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.globalAlpha = 0.9;
-  // The chart canvas is already in state.world metres here, so the layer lands where its cells are.
+  // The chart canvas is already in world metres here, so the layer lands where its cells are.
   ctx.drawImage(canvas, mask.x0 * mask.cellM, mask.y0 * mask.cellM, mask.n * mask.cellM, mask.n * mask.cellM);
   ctx.restore();
 }
@@ -1227,17 +1165,17 @@ function drawMinimapFog(ctx) {
  */
 function engagedWithFleet(encounter) {
   if (encounter?.combat?.status !== "fighting") return false;
-  const hulls = [state.world.ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
+  const hulls = [state.world.ship, ...state.escorts, ...state.squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
   return hulls.some((hull) => Math.hypot(hull.x - encounter.x, hull.y - encounter.y) <= COMBAT.engageRadiusM);
 }
 
 /**
  * The fog as a small image, one pixel per cell, rebuilt only when it changes (S167).
  *
- * The mask is computed in the model and painted here. It changes when the state.fleet lights more
+ * The mask is computed in the model and painted here. It changes when the fleet lights more
  * sea or when a hostile in the fight moves, so the key is the count of lit cells (discovery
  * only grows, so the same count is the same sea) plus where each hostile sits to the nearest
- * 50 m. Everything else, including every frame the state.camera moves, reuses the same image.
+ * 50 m. Everything else, including every frame the camera moves, reuses the same image.
  */
 let fogLayerCache = { key: "", canvas: null, mask: { n: 0 } };
 
@@ -1293,16 +1231,16 @@ function nearestVisibleEnemy() {
  * and in water she has lit it depends on the rule she picked in the settings.
  */
 function encounterVisible(encounter) {
-  if (!world || !fogEnabled()) return true;
+  if (!state.world || !fogEnabled()) return true;
   // A hostile already in the fight is never hidden (S167-G). This is the one place that says
   // so, so the sea, the chart, the panel, the warning and the guns cannot disagree: with a
   // small reveal radius the panel listed a sail that was shooting at the player while the
   // water where she lay was painted over.
   if (engagedWithFleet(encounter)) return true;
-  const fleet = [world.ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
+  const fleet = [state.world.ship, ...state.escorts, ...state.squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])];
   return isVisible({
     enabled: true,
-    known: world.discovered,
+    known: state.world.discovered,
     rule: visibilityRule(),
     hull: encounter,
     fleet,
@@ -1325,7 +1263,7 @@ function drawDestinationMark(ctx) {
     ? `rgba(224,168,21,${0.5 + 0.5 * pulse})`
     : `rgba(143,208,255,${0.5 + 0.5 * pulse})`;
   ctx.lineWidth = 8;
-  // A crossing: two strokes, drawn in state.world units so it keeps its size relative to the sea.
+  // A crossing: two strokes, drawn in world units so it keeps its size relative to the sea.
   const arm = 70;
   ctx.beginPath();
   ctx.moveTo(-arm, -arm);
@@ -1393,7 +1331,7 @@ function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
     ctx.stroke();
   }
 
-  // Every hull in the state.fleet flies the captain's colours (S72).
+  // Every hull in the fleet flies the captain's colours (S72).
   const captainHull = captainShip(state.fleet)?.hullId ?? state.runtimeShip.hullId;
   drawFlag(ctx, flagFor({ hullId, isFleet: true, captainHullId: captainHull, country: playerCountry }), {
     x: -len * 0.3,
@@ -1402,7 +1340,7 @@ function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
   ctx.restore();
 
   if (!ring) return;
-  // A captain the player is not steering: a pulsing ring in the state.fleet's colour, so a sea with
+  // A captain the player is not steering: a pulsing ring in the fleet's colour, so a sea with
   // three commands is readable at a glance instead of three identical hulls.
   const pulse = 0.5 + 0.5 * Math.sin(now / 420);
   ctx.save();
@@ -1480,7 +1418,7 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
   ctx.restore();
 }
 
-/** World metres to screen pixels, without the state.camera translation. */
+/** World metres to screen pixels, without the camera translation. */
 function toScreen(x, y) {
   const view = viewCenter();
   return {
@@ -1490,7 +1428,7 @@ function toScreen(x, y) {
 }
 
 /**
- * Screen pixels back to state.world metres (S155-E). The state.camera always looks at the squadron under
+ * Screen pixels back to world metres (S155-E). The camera always looks at the squadron under
  * the helm, so this is the inverse of `toScreen` and the only way a click can name a point of
  * the sea.
  */
@@ -1521,7 +1459,7 @@ function squadronAtPointer(event) {
 /**
  * The reach of a click on an anchor, in metres (S163-G).
  *
- * The anchor is drawn 110 m across, which is 44 px at the state.camera's 0.4 px/m. A yard has no
+ * The anchor is drawn 110 m across, which is 44 px at the camera's 0.4 px/m. A yard has no
  * hurry and no helm to take, so the reach is generous on purpose: the player aims at a mark
  * on a moving sea, and the sea has nothing else at an anchor to confuse it with.
  */
@@ -1534,7 +1472,7 @@ let hoveredYardId = null;
  * The room a shipyard opens on when entered from the water (S163-D).
  *
  * From the sea a captain may well be far from the yard she is looking at, and the only room
- * that works without a hull tied up there is the one that buys one. Opening on the state.fleet, as
+ * that works without a hull tied up there is the one that buys one. Opening on the fleet, as
  * the shipyard does when the player walks in, would greet her with a list of actions every
  * one of which is refused.
  */
@@ -1721,7 +1659,7 @@ function drawBlock(ctx, rows, centreX, centreY, width) {
 
 /** One lost-tramo state per condition bar, kept with its combatant (S52). */
 const trailStates = new WeakMap();
-/** World seconds that passed since the last frame was drawn: the tramo follows the state.world clock. */
+/** World seconds that passed since the last frame was drawn: the tramo follows the world clock. */
 let frameWorldDt = 0;
 
 /** Step and return the lost-tramo state of one condition bar of `combatant`. */
@@ -1835,7 +1773,7 @@ function drawShipBars(ctx) {
       toughness: state.playerCombat.hullToughness ?? 1,
     });
   }
-  // The state.escorts carry the same bars as the captain, but only while they are in the
+  // The escorts carry the same bars as the captain, but only while they are in the
   // fight (S54): in a tight formation their blocks would pile up under the captain's.
   // Only the enemies actually fighting count: combat is raised for the ones the captain
   // has engaged, and an escort answers nothing else (S54).
@@ -1909,7 +1847,7 @@ function drawEncounters(ctx) {
   }
 }
 
-/** A defeated enemy: a broken hull with its state.gold still aboard. */
+/** A defeated enemy: a broken hull with its gold still aboard. */
 function drawWreck(ctx, encounter) {
   const now = performance.now();
   const pulse = 20 + Math.sin(now / 300 + encounter.id) * 4;
@@ -2145,7 +2083,7 @@ function drawPlayerShip(ctx) {
     ctx.stroke();
   }
 
-  // The captain flies her own colours, and the state.fleet follows them (S72).
+  // The captain flies her own colours, and the fleet follows them (S72).
   drawFlag(ctx, flag, { x: -len * 0.3, size: 26 });
   ctx.restore();
 }
@@ -2182,7 +2120,7 @@ function drawEscortShip(ctx, escort, { active = true } = {}) {
     ctx.lineTo(len * t, beam * 0.34);
     ctx.stroke();
   }
-  // Every hull in the state.fleet flies the captain's colours (S72).
+  // Every hull in the fleet flies the captain's colours (S72).
   const captainHull = captainShip(state.fleet)?.hullId ?? state.runtimeShip.hullId;
   drawFlag(ctx, flagFor({ hullId: ship?.hullId, isFleet: true, captainHullId: captainHull, country: playerCountry }), {
     x: -len * 0.3,
@@ -2194,10 +2132,10 @@ function drawEscortShip(ctx, escort, { active = true } = {}) {
 /**
  * The captain a click on the chart names, or null (S164-A).
  *
- * The chart has its own geometry: it is centred on the sea's origin, not on the state.camera, and
+ * The chart has its own geometry: it is centred on the sea's origin, not on the camera, and
  * it is drawn with its own scale. So the click is converted back through that geometry
  * instead of the screen's `toWorld`, which would read a chart click as a point of the sea
- * near the state.camera.
+ * near the camera.
  */
 function minimapAtPointer(event) {
   if (!state.world || !els.minimap) return null;
@@ -2299,7 +2237,7 @@ function drawMinimap() {
   // A yard the enemy holds is the one mark on this chart that has to say more than
   // "here" (S123): she is the objective of a siege, and her garrison is what the fight is
   // against. Drawn at real size it would be a single dot, so her mark and her bar are
-  // drawn in screen units, after undoing the state.world scale, or they would shrink with the
+  // drawn in screen units, after undoing the world scale, or they would shrink with the
   // chart and be unreadable.
   const markPx = 1 / scale;
   for (const yard of SHIPYARDS) {
@@ -2313,7 +2251,7 @@ function drawMinimap() {
     if (!held) continue;
     // The garrison, as a bar over the yard: how much fight the occupiers have left.
     // Sized in screen pixels (46 × 6 on a 170 px chart) and lifted nine pixels over the
-    // dot, because the state.world scale would turn a readable bar into a sliver.
+    // dot, because the world scale would turn a readable bar into a sliver.
     const w = 46 * markPx;
     const h = 6 * markPx;
     const gap = 3 * markPx;
@@ -2337,11 +2275,11 @@ function drawMinimap() {
     ctx.fill();
   }
 
-  // the state.escorts, smaller and in their own colour (S42)
+  // the escorts, smaller and in their own colour (S42)
   for (const escort of state.escorts) {
     drawMinimapHull(ctx, escort, "#8fd0ff");
   }
-  // Every other command on the chart (S155-C): her state.escorts and her captain, so the player can
+  // Every other command on the chart (S155-C): her escorts and her captain, so the player can
   // see where the squadron she is not steering is without leaving the one she has.
   for (const squadron of state.squadrons) {
     for (const escort of squadron.escorts ?? []) drawMinimapHull(ctx, escort, "#6fa8c8");
@@ -2416,7 +2354,10 @@ function pushFx(type, x, y, x2, y2, ttl) {
 }
 
 function playerMaxRangeM() {
-  return Math.max(0, ...playerCombat.pieces.map((p) => pieceById(p.pieceId).rangeM));
+  // S206: a helm with no combatant has no guns, and that is a range of zero, not a crash.
+  const pieces = state.playerCombat?.pieces ?? [];
+  if (pieces.length === 0) return 0;
+  return Math.max(0, ...pieces.map((p) => pieceById(p.pieceId)?.rangeM ?? 0));
 }
 
 /**
@@ -2438,9 +2379,9 @@ function playerMaxRangeM() {
 function occupiedFortCombatant() {
   if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return null;
   return {
-    ...fortCombat,
+    ...state.fortCombat,
     status: "fighting",
-    condition: { ...fortCombat.condition, crew: fortOccupierCondition(state.fortCombat) },
+    condition: { ...state.fortCombat.condition, crew: fortOccupierCondition(state.fortCombat) },
   };
 }
 
@@ -2459,13 +2400,15 @@ function hitOccupiedFort(damage) {
   damageOccupiedFort(state.fortCombat, damage);
   if (!fortHeldByEnemy(state.fortCombat)) {
     // The occupiers broke: the yard is ours again and the port reopens (S93).
-    showBanner(t("sea.banner.fortRetaken"), "state.gold", 5000);
+    showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
     saveGame();
   }
 }
 
 /** Fire one side's guns at the nearest enemy that side bears on. */
 function firePlayerBroadside(side, { auto = false } = {}) {
+  // S207-D: nobody fires for a hull nobody commands.
+  if (state.watcher) return;
   if (!state.playerCombat || state.gameOver || state.playerCombat.status !== "fighting") return;
 
   // Only what the player can see is a target (S167-E): a gun does not aim at a sail the
@@ -2482,7 +2425,7 @@ function firePlayerBroadside(side, { auto = false } = {}) {
   // The yard the enemy holds is not a sail: there is no combatant to create and no
   // drifting position to read. Her damage goes through her own rule (S93).
   const isFort = target.id === "fort";
-  const targetCombat = isFort ? fortCombat : ensureEnemyCombat(target);
+  const targetCombat = isFort ? state.fortCombat : ensureEnemyCombat(target);
   if (!targetCombat) return;
   const { volley } = fireBroadside(state.playerCombat, side, targetDistance, rnd);
   if (volley.length === 0) {
@@ -2502,13 +2445,13 @@ function firePlayerBroadside(side, { auto = false } = {}) {
   }
 }
 
-/** With the shipyard check on, the captain's guns answer by themselves, like the state.escorts' (S47). */
+/** With the shipyard check on, the captain's guns answer by themselves, like the escorts' (S47). */
 function playerAutoFire() {
-  if (!state.ui.autoFire) return;
+  if (!state.ui.autoFire || state.watcher) return;
   for (const side of ["babor", "estribor"]) firePlayerBroadside(side, { auto: true });
 }
 
-/** Copy the positions the state.world computed back onto the state.escorts that carry combat. */
+/** Copy the positions the world computed back onto the escorts that carry combat. */
 function syncEscortsFromWorld() {
   for (const escort of state.escorts) {
     const moved = (state.world.escorts ?? []).find((entry) => entry.id === escort.id);
@@ -2520,9 +2463,36 @@ function syncEscortsFromWorld() {
   }
 }
 
+/**
+ * Copy the positions the world computed back onto every squadron that is not under the helm (S199-A).
+ *
+ * The model steps every squadron afloat (`stepSquadron`), but only the escorts of the squadron
+ * under the helm were copied back into the screen's own list. So a second captain sailed in the
+ * model and stood still on the water: the player watched her frozen while the enemies chased and
+ * shot at a hull that was not drawn there, and the same stale snapshot was written back into the
+ * world on the next helm switch, teleporting her to where she had been a while ago.
+ */
+function syncSquadronsFromWorld() {
+  for (const squadron of state.squadrons) {
+    const moved = (state.world.squadrons ?? []).find((entry) => entry.id === squadron.id);
+    if (!moved) continue;
+    squadron.ship = moved.ship;
+    squadron.order = moved.order ?? squadron.order;
+    for (const escort of squadron.escorts ?? []) {
+      const place = (moved.escorts ?? []).find((entry) => entry.id === escort.id);
+      if (!place) continue;
+      escort.x = place.x;
+      escort.y = place.y;
+      escort.heading = place.heading;
+      escort.currentSpeedKn = place.currentSpeedKn;
+    }
+  }
+}
+
 /** The whole line: the captain first, then every escort still at sea (S36). */
 function allies() {
-  const line = [{ id: state.runtimeShip.id, name: state.runtimeShip.name, ...world.ship, combat: state.playerCombat }];
+  if (!state.runtimeShip || !state.world?.ship) return [];
+  const line = [{ id: state.runtimeShip.id, name: state.runtimeShip.name, ...state.world.ship, combat: state.playerCombat }];
   for (const escort of state.escorts) {
     line.push({ id: escort.id, name: escort.name, ...escort, combat: escort.combat });
   }
@@ -2556,11 +2526,15 @@ function restorePieces(pieces, saved) {
  * The active captain is `state.playerCombat`; the others are in `state.captainCombat`. A squadron whose
  * combatant was never built is skipped instead of crashing the sea: the enemies aim at
  * hulls that can take the damage.
+ *
+ * This is the list every rule about captains reads, and `alliedHulls` is built FROM it rather
+ * than beside it (S199-B). Before, the two were separate loops and they drifted: the captains'
+ * guns read the hull list, which carries no captain flag, and the second captain never fired.
  */
 function captainsAfloat() {
   const line = [];
   if (state.playerCombat) {
-    line.push({ id: state.runtimeShip.id, name: state.runtimeShip.name, ...world.ship, combat: state.playerCombat, active: true });
+    line.push({ id: state.runtimeShip.id, name: state.runtimeShip.name, ...state.world.ship, combat: state.playerCombat, active: true });
   }
   for (const squadron of state.squadrons) {
     const combat = state.captainCombat.get(squadron.id);
@@ -2577,14 +2551,14 @@ function captainsAfloat() {
  * able to shoot at any of them, and each command answers for herself: the player asked to
  * see them all at sea, and a squadron that could be shot at but never fired would be a
  * worse lie than not showing her.
+ *
+ * The captains come from `captainsAfloat` (S199-B): one list of captains for the whole screen,
+ * so a rule about them cannot be written against a list that does not contain them.
  */
 function alliedHulls() {
   const line = allies();
+  line.push(...captainsAfloat().filter((captain) => !captain.active));
   for (const squadron of state.squadrons) {
-    const combat = state.captainCombat.get(squadron.id);
-    if (combat) {
-      line.push({ id: squadron.id, name: squadron.name, ...squadron.ship, combat });
-    }
     for (const escort of squadron.escorts ?? []) {
       if (escort.combat) line.push({ id: escort.id, name: escort.name, ...escort, combat: escort.combat });
     }
@@ -2607,6 +2581,8 @@ function captainCombatOf(id) {
  * line, which is why no hull can be held twice.
  */
 function chooseSquadron(id) {
+  // S207-D: a watcher has no helm to take.
+  if (state.watcher) return false;
   if (!state.world) return false;
   const chosen = afloatSquadrons(state.world).find((squadron) => squadron.id === id);
   const previousId = state.world.activeId ?? state.runtimeShip?.id;
@@ -2622,7 +2598,7 @@ function chooseSquadron(id) {
   const parked = {
     id: previousId,
     name: previousShip?.name ?? state.runtimeShip?.name ?? previousId,
-    ship: { ...world.ship },
+    ship: { ...state.world.ship },
     escorts: state.escorts.map((escort) => ({ ...escort })),
     order: { throttle: state.ui.throttle, turn: 0 },
   };
@@ -2630,7 +2606,7 @@ function chooseSquadron(id) {
 
   // The incoming squadron leaves the parked list and takes the helm with her own combatant.
   const incoming = state.squadrons.find((squadron) => squadron.id === chosen.id) ?? null;
-  state.squadrons = [...squadrons.filter((squadron) => squadron.id !== chosen.id), parked];
+  state.squadrons = [...state.squadrons.filter((squadron) => squadron.id !== chosen.id), parked];
   state.runtimeShip = (state.fleet?.ships ?? []).find((ship) => ship.id === chosen.id) ?? state.runtimeShip;
   state.playerCombat = state.captainCombat.get(chosen.id) ?? null;
   state.captainCombat.delete(chosen.id);
@@ -2638,7 +2614,7 @@ function chooseSquadron(id) {
 
   // The model swaps the two records; the sea then carries the parked list it just built.
   state.world = withActiveSquadron(state.world, chosen.id);
-  state.world = { ...world, squadrons: state.squadrons.map(stripSquadron) };
+  state.world = { ...state.world, squadrons: state.squadrons.map(stripSquadron) };
 
   // The helm keeps the sail the squadron had when she was last steered.
   state.ui.throttle = Math.max(0, Math.min(1, Number(incoming?.order?.throttle) || 0));
@@ -2649,7 +2625,7 @@ function chooseSquadron(id) {
   return true;
 }
 
-/** A squadron as the state.world model carries it: positions and orders, no live combatant. */
+/** A squadron as the world model carries it: positions and orders, no live combatant. */
 function stripSquadron(squadron) {
   return {
     id: squadron.id,
@@ -2659,7 +2635,7 @@ function stripSquadron(squadron) {
   };
 }
 
-/** Cycle the helm through the state.squadrons afloat (S155-E), for the keyboard. */
+/** Cycle the helm through the squadrons afloat (S155-E), for the keyboard. */
 function cycleSquadron() {
   if (!state.world) return;
   const afloat = afloatSquadrons(state.world);
@@ -2680,7 +2656,7 @@ function escortsFire() {
   // a squadron that takes fire and never answers it.
   const lines = [
     { escorts: state.escorts, quiet: false },
-    ...squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
+    ...state.squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
   ];
   for (const line of lines) {
     for (const escort of line.escorts) {
@@ -2709,17 +2685,25 @@ function escortsFire() {
     }
   }
 
-  // The captains fire too (S155-C): each with her own guns and her own rounds, at whatever
-  // bears, exactly as the hull under the helm does when the yard's auto-fire is on.
+  // The captains fire too (S155-C, S200): each with her own guns and her own rounds, at
+  // whatever bears, exactly as the hull under the helm does when the yard's auto-fire is on.
+  //
+  // The player reported it (verbatim): "cuando tengo dos capitanas, y una no esta activa, no
+  // responde al fuego enemigo". `captainsAfloat` already named her, but this loop reads
+  // `alliedHulls`, which is every HULL of every command — and a hull is not a captain: her
+  // entries carry no `active` flag and no combat of their own beyond the escort record, so the
+  // filter found nobody and the second captain took fire without ever answering it.
   for (const captain of captainsAfloat().filter((entry) => !entry.active)) {
+    if (!captain.combat || captain.combat.status !== "fighting") continue;
+    // What bears is decided by the guns of the hull, not by the nearest sail (S200-B): the
+    // same rule the captain under the helm uses, so both captains shoot where they can.
+    const seen = targets.filter((target) => target.id === "fort" || encounterVisible(target));
     for (const side of ["babor", "estribor"]) {
-      const target = targetForSide(captain, targets, side, playerMaxRangeM(), []);
-      if (!target) continue;
+      const hit = targetForSide(captain, seen, side, playerMaxRangeM(), []);
+      if (!hit) continue;
+      const { target, distance } = hit;
       const isFort = target.id === "fort";
       if (isFort && !fortHeldByEnemy(state.fortCombat)) continue;
-      const distance = Math.hypot(captain.x - target.x, captain.y - target.y);
-      const bearing = sideForBearing(captain.heading ?? 0, Math.atan2(target.y - captain.y, target.x - captain.x));
-      if (!bearing) continue;
       const { volley } = fireBroadside(captain.combat, side, distance, rnd);
       for (const shot of volley) {
         pushFx("tracer", captain.x, captain.y, target.x, target.y, 0.3);
@@ -2750,7 +2734,7 @@ function deckFireVolley() {
   if (targets.length === 0) return;
   const lines = [
     { hulls: allies(), quiet: false },
-    ...squadrons.map((squadron) => ({ hulls: squadron.escorts ?? [], quiet: true })),
+    ...state.squadrons.map((squadron) => ({ hulls: squadron.escorts ?? [], quiet: true })),
   ];
   for (const line of lines) {
     for (const hull of line.hulls) {
@@ -2781,7 +2765,7 @@ function deckFireVolley() {
  */
 function dropDisengagedTargets() {
   state.world.encounters = state.world.encounters.map((encounter) => {
-    // Only a hull the state.world actually released: an enemy that still has combat for any
+    // Only a hull the world actually released: an enemy that still has combat for any
     // other reason (a saved voyage, a seeded sea) keeps it.
     if (encounter.type !== "enemy" || !encounter.wasEngaged || encounter.engaged) return encounter;
     if (!encounter.combat) return encounter;
@@ -2793,7 +2777,7 @@ function dropDisengagedTargets() {
 /**
  * The shipyard's own fight (S74, S126). She is a static hull and a coastal defence as well
  * as a siege objective: she fires at fighting hostiles in range, regardless of birth zone,
- * while abyss state.squadrons fire back. Enemies carry the zone where they were born, and those
+ * while abyss squadrons fire back. Enemies carry the zone where they were born, and those
  * born near the port are coastal; gating her fire by assault zone left her silent against
  * them forever. Her damage and her garrison live in the save, like a hull's.
  */
@@ -2885,12 +2869,16 @@ function occupiedFortFire(dt) {
 
 /** Enemies inside the engage radius think, move and shoot. */
 function processCombat(dt, now) {
-  if (!state.playerCombat || state.gameOver) return;
-  tickCombatant(state.playerCombat, dt);
-  for (const escort of state.escorts) tickCombatant(escort.combat, dt);
-  // Every other command on the water fights too (S155-C): her captain and her state.escorts reload
+  if (state.gameOver) return;
+  // S206: the guard is per combatant, not per screen. It used to return outright when the
+  // captain under the helm had no combatant built, which froze the fire, the reloads and the
+  // fight of EVERY squadron on the water. Taking the helm of a hull whose combatant the sea has
+  // not built yet is enough to leave that field null.
+  if (state.playerCombat) tickCombatant(state.playerCombat, dt);
+  for (const escort of state.escorts) if (escort.combat) tickCombatant(escort.combat, dt);
+  // Every other command on the water fights too (S155-C): her captain and her escorts reload
   // on the same clock as ours, because the enemies can shoot at them.
-  for (const combat of state.captainCombat.values()) tickCombatant(combat, dt);
+  for (const combat of state.captainCombat.values()) if (combat) tickCombatant(combat, dt);
   for (const squadron of state.squadrons) {
     for (const escort of squadron.escorts ?? []) if (escort.combat) tickCombatant(escort.combat, dt);
   }
@@ -2907,11 +2895,11 @@ function processCombat(dt, now) {
   // A yard the enemy holds answers the player who came for her (S93).
   occupiedFortFire(dt);
 
-  // The state.fleet loses a hull for good when it sinks or strikes (S36).
+  // The fleet loses a hull for good when it sinks or strikes (S36).
   pruneLostEscorts();
 
   // The yard fights as a static hull (S74): she fires at whatever hostile is in range and
-  // takes the fire of the state.squadrons that came for her.
+  // takes the fire of the squadrons that came for her.
   updateFortCombat(dt);
 
   for (const encounter of state.world.encounters) {
@@ -2943,7 +2931,7 @@ function processCombat(dt, now) {
     const aimedAt = nearest ?? {
       id: state.runtimeShip.id,
       name: state.runtimeShip.name,
-      ...world.ship,
+      ...state.world.ship,
       combat: state.playerCombat,
     };
     // The enemy hull feels the same wind the captain feels (S57).
@@ -3002,6 +2990,11 @@ function processCombat(dt, now) {
   // not the end, and the next hull in line takes over. Only when every hull of every
   // squadron is gone does the sinking screen come up (S155-C): a captain still afloat on the
   // same sea is still a game.
+  // S207-F: watching is not losing. A watched sea has no squadron of the player's, so `over`
+  // is true from the first frame — and `showGameOver` erases the fleet sheet. That is how
+  // "go to the sea without setting sail" emptied the shipyard's fleet: nobody was sailing, so
+  // the sea decided the voyage had been lost.
+  if (state.watcher) return;
   const status = squadronStatus(alliedHulls());
   if (status.over && !state.gameOver) {
     state.gameOver = true;
@@ -3013,7 +3006,7 @@ function processCombat(dt, now) {
 }
 
 /**
- * Put a hull that just joined the state.fleet into the live squadron (S139), with her own guns
+ * Put a hull that just joined the fleet into the live squadron (S139), with her own guns
  * and crew and her own supply reserve: a prize that fights alongside the captain has to
  * carry what she captured, not a fresh hull's allowance.
  */
@@ -3031,16 +3024,43 @@ function joinSquadron(prize, encounter) {
     if (pieces.length > 0) combatant.pieces = pieces;
   }
   refreshStatus(combatant);
-  state.escorts = [...escorts, { ...joined, combat: combatant }];
-  state.supplyByHull = { ...supplyByHull, [prize.id]: supplySeconds(prize.days ?? 0) };
-  state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
+  state.escorts = [...state.escorts, { ...joined, combat: combatant }];
+  state.supplyByHull = { ...state.supplyByHull, [prize.id]: supplySeconds(prize.days ?? 0) };
+  state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
   saveGame();
 }
 
 /** Promote the first fighting escort without moving her or rebuilding her combatant. */
 function handOverCommand() {
+  // S205-B: the next hull in line is searched on the whole water, not only in the squadron
+  // under the helm. `allies()` is the helmsman's line, so a fleet whose active squadron was
+  // wiped while another captain still floated found no one to take over: no helm and no
+  // game-over screen either, because the sea was not over.
+  //
+  // Her own escorts come first, which is the rule S117 wrote. With none left, another captain
+  // afloat takes the helm: that is a squadron switch, not a promotion, so the lost captain's
+  // hull is buried and the chosen command becomes the one the player steers.
   const next = nextCommandShip(allies());
-  if (!next) return false;
+  if (!next) {
+    // S205-B only applies to a captain who is actually LOST. A helm with no combatant yet — the
+    // boot builds it a few lines later, and a switch can leave it null for a frame — is not a
+    // dead captain, and burying her here took a living hull off the fleet sheet at every boot.
+    const lostStatus = state.playerCombat?.status;
+    if (lostStatus !== "sunk" && lostStatus !== "surrendered") return false;
+    const afloat = state.squadrons.find((squadron) => {
+      const combat = state.captainCombat.get(squadron.id);
+      return Boolean(combat) && combat.status === "fighting";
+    });
+    if (!afloat) return false;
+    // Bury the lost captain on the sheet, then hand the helm to the squadron that is still
+    // fighting. `chooseSquadron` moves the records; it refuses an id that is not afloat.
+    const lostCaptainId = state.runtimeShip?.id ?? null;
+    state.fleet = loseHull(state.fleet, lostCaptainId, state.playerCombat?.status);
+    delete state.supplyByHull[lostCaptainId];
+    state.playerCombat = null;
+    saveGame();
+    return chooseSquadron(afloat.id);
+  }
   const previousName = state.runtimeShip.name;
   // The captain that was lost follows the same rule as an escort (S117): she is gone, or
   // she waits in a yard as a wreck. Either way the next hull in line takes over.
@@ -3054,7 +3074,7 @@ function handOverCommand() {
   // not by role. Only the lost captain's row goes.
   delete state.supplyByHull[previousCaptainId];
   state.world = {
-    ...world,
+    ...state.world,
     ship: {
       x: next.x, y: next.y, heading: next.heading, currentSpeedKn: next.currentSpeedKn,
       speedKn: next.speedKn, turnFactor: shipTurnFactor(state.runtimeShip.hullId, state.runtimeShip.loadFraction),
@@ -3067,20 +3087,28 @@ function handOverCommand() {
   };
   state.ui.trail = [];
   pruneLostEscorts();
-  state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
+  state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
   saveGame();
   showBanner(t("sea.banner.commandHandover", { lost: previousName, name: state.runtimeShip.name }), "danger", 4000);
   return true;
 }
 
 /**
- * Drop the state.escorts that sank or struck and take them out of the state.fleet, with a
+ * Drop the escorts that sank or struck and take them out of the fleet, with a
  * warning on screen: losing a hull is meant to hurt (S36).
  */
 function pruneLostEscorts() {
+  // S205-A: every squadron loses her dead, not only the one under the helm. This pruned
+  // `state.escorts` alone, so a hull of a parked command that went down stayed on the fleet
+  // sheet and kept being drawn as a ghost: no shipyard listed her and nothing removed her.
   const { survivors, lost } = pruneAllies(state.escorts);
-  if (lost.length === 0) return;
-  for (const gone of lost) {
+  const parked = state.squadrons.map((squadron) => {
+    const split = pruneAllies(squadron.escorts ?? []);
+    return { squadron, survivors: split.survivors, lost: split.lost };
+  });
+  const allLost = [...lost, ...parked.flatMap((entry) => entry.lost)];
+  if (allLost.length === 0) return;
+  for (const gone of allLost) {
     showBanner(t("sea.banner.escortLost", { name: gone.name }), "danger", 4000);
     // S169-C: a hull that went to the bottom leaves her wreck in the water, and the crew is
     // told where: a prize nobody knows about is a prize nobody collects.
@@ -3093,11 +3121,12 @@ function pruneLostEscorts() {
     delete state.supplyByHull[gone.id];
   }
   state.escorts = survivors;
+  for (const entry of parked) entry.squadron.escorts = entry.survivors;
   saveFleetState();
 }
 
 /**
- * Take a lost hull out of the state.fleet (S169).
+ * Take a lost hull out of the fleet (S169).
  *
  * The player's rule (verbatim): "barco nuestro hundido, no aparece en el astillero ... y
  * desaparece en el astillero". So there is no switch and no yard entry any more: a hull that
@@ -3110,7 +3139,7 @@ function pruneLostEscorts() {
 function loseHull(currentFleet, shipId, status) {
   const entry = (currentFleet?.ships ?? []).find((ship) => ship.id === shipId);
   if (entry && status === "sunk") leaveWreck(entry);
-  // A hull that leaves the state.fleet for good is the voyage's own doing, so the merge is
+  // A hull that leaves the fleet for good is the voyage's own doing, so the merge is
   // allowed to drop her from the stored sheet (S151).
   lostHullIds.add(shipId);
   return removeShip(currentFleet, shipId);
@@ -3119,31 +3148,37 @@ function loseHull(currentFleet, shipId, status) {
 /**
  * Put the wreck of one of our hulls into the water where she went down (S169-C).
  *
- * The entry is the same shape an enemy's wreck has, so the state.world model collects and pays it
+ * The entry is the same shape an enemy's wreck has, so the world model collects and pays it
  * with the rule it already has: any hull of the squadron that sails within `pickupRadiusM`
- * takes the state.gold. It lives in the sea save, so going back to a yard and sailing out again
+ * takes the gold. It lives in the sea save, so going back to a yard and sailing out again
  * neither revives it nor duplicates it (S169-D).
  *
  * The position is read from the hull that sank, which is where she was when she went under:
  * the captain from `state.world.ship`, an escort from her own row.
  */
 function leaveWreck(entry) {
+  // S205-A: a hull of a parked command leaves her wreck where SHE went down, not nowhere. The
+  // lookup only knew the helmsman and her escorts, so every other command's dead were lost
+  // without a trace, and the prize the sea pays for a wreck was never placed.
   const place = entry.id === state.runtimeShip?.id
     ? state.world.ship
-    : (state.world.escorts ?? []).find((escort) => escort.id === entry.id);
+    : (state.world.escorts ?? []).find((escort) => escort.id === entry.id)
+      ?? state.squadrons
+        .flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])
+        .find((hull) => hull?.id === entry.id);
   if (!place) return;
   // The sea hands out the id, the same counter the spawner uses (S139): a wreck never takes
   // a number another encounter already has.
   const id = Number.isFinite(state.world.nextId) ? state.world.nextId : 1;
   const wreck = ownWreck(entry, place, zoneAtRadius(Math.hypot(place.x, place.y)), id);
   if (!wreck) return;
-  state.world = { ...world, nextId: id + 1, encounters: [...(state.world.encounters ?? []), wreck] };
+  state.world = { ...state.world, nextId: id + 1, encounters: [...(state.world.encounters ?? []), wreck] };
 }
 
 /**
- * A sunk or surrendered enemy becomes a wreck whose state.gold the state.world model pays out.
+ * A sunk or surrendered enemy becomes a wreck whose gold the world model pays out.
  *
- * A hull that struck her colours can be taken instead (S63): she joins the state.fleet as the
+ * A hull that struck her colours can be taken instead (S63): she joins the fleet as the
  * player's own and leaves no wreck behind, because the player has her. A hull that went
  * to the bottom is only ever a wreck.
  */
@@ -3159,7 +3194,7 @@ function resolveDefeatedEnemies() {
     const status = encounter.combat.status;
     if (status !== "sunk" && status !== "surrendered") return encounter;
 
-    // Beating a hostile is a victory, and state.victories grow the yard's battery (S74).
+    // Beating a hostile is a victory, and victories grow the yard's battery (S74).
     state.victories += 1;
     // The same victory is what clears a level now (S150).
     beatenEnemies.push(encounter);
@@ -3194,11 +3229,11 @@ function resolveDefeatedEnemies() {
       // same surrendered hull back and she is captured again on the next frame.
       finished.push(encounter.id);
       // She joins the squadron on the spot (S139): the live escort list is built when the
-      // sea loads, so without this she was saved to the state.fleet and never drawn until the
+      // sea loads, so without this she was saved to the fleet and never drawn until the
       // player sailed back to a yard and the sea reloaded.
       joinSquadron(prize, encounter);
       saveFleetState();
-      showBanner(t("sea.banner.captured", { name: prize.name }), "state.gold", 4000);
+      showBanner(t("sea.banner.captured", { name: prize.name }), "gold", 4000);
       return null;
     }
 
@@ -3206,7 +3241,7 @@ function resolveDefeatedEnemies() {
     finished.push(encounter.id);
     showBanner(
       status === "sunk" ? t("sea.banner.sunk") : t("sea.banner.surrendered"),
-      "state.gold",
+      "gold",
       3500,
     );
     return {
@@ -3219,9 +3254,9 @@ function resolveDefeatedEnemies() {
       zoneId: zone.id,
     };
   }).filter(Boolean);
-  state.world = { ...world, encounters: resolved };
+  state.world = { ...state.world, encounters: resolved };
   for (const id of finished) state.world = markDefeated(state.world, id);
-  // The level counts state.victories, not an empty sea (S150). A hull that struck is one too.
+  // The level counts victories, not an empty sea (S150). A hull that struck is one too.
   for (const beaten of beatenEnemies) state.world = recordVictory(state.world, beaten);
 }
 
@@ -3229,7 +3264,7 @@ function resolveDefeatedEnemies() {
  * Take what a defeated enemy was carrying (S115).
  *
  * The hold goes into the captain's hold, which is the same hold that weighs her down and
- * is sold in a yard (S114): the loot is cargo, not state.gold, so the player has to carry it
+ * is sold in a yard (S114): the loot is cargo, not gold, so the player has to carry it
  * home and find a market for it. Whatever does not fit stays in the water and the crew is
  * told, because silently dropping it would read as the game eating the prize.
  */
@@ -3252,13 +3287,13 @@ function collectCargoFrom(encounter, status) {
 
   const awarded = awardHold(state.runtimeShip, spoils);
   state.runtimeShip = awarded.ship;
-  // The hull the player sails is a state.fleet entry too, so her hold is written where the
+  // The hull the player sails is a fleet entry too, so her hold is written where the
   // market will read it (S118). The voyage loaded this hold itself, so it is one of the
   // two things the merge is allowed to write over the yard's sheet (S151): a prize taken
   // aboard is a real change of the voyage, and a hold bought in port is not.
   seaHoldsChanged.add(state.runtimeShip.id);
   state.fleet = {
-    ...fleet,
+    ...state.fleet,
     ships: state.fleet.ships.map((ship) =>
       ship.id === state.runtimeShip.id ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg } : ship,
     ),
@@ -3268,7 +3303,7 @@ function collectCargoFrom(encounter, status) {
     t(status === "sunk" ? "sea.banner.cargoSalvaged" : "sea.banner.cargoTaken", {
       kg: fmtInt.format(spoils.cargoKg - awarded.leftKg),
     }),
-    "state.gold",
+    "gold",
     3500,
   );
   if (awarded.leftKg > 0) {
@@ -3281,14 +3316,16 @@ function collectCargoFrom(encounter, status) {
  * the captain's clock gives up (S67, S132).
  *
  * The supply is the shipyard's `days` of provisions turned into the clock the sea runs on,
- * per hull: each one burns only her own. The wages are the state.fleet's own per-day upkeep,
- * charged once for the whole state.fleet and off the captain's clock, because the player decided
- * the whole state.fleet pays (S-F).
+ * per hull: each one burns only her own. The wages are the fleet's own per-day upkeep,
+ * charged once for the whole fleet and off the captain's clock, because the player decided
+ * the whole fleet pays (S-F).
  *
  * Running out is reported once per hull, naming her, and it does not sink the ship: it is
  * a warning that she is on short rations and has to go back to a shipyard.
  */
 function burnVoyageSupply(dt) {
+  // S207-D: nobody is sailing, so nobody eats. The hull on screen is not the player's command.
+  if (state.watcher) return;
   const result = burnReserves(state.supplyByHull, dt);
   state.supplyByHull = result.reserves;
   const owed = wagesFor(result.daysSpent, state.runtimeShip?.id, fleetUpkeep(state.fleet));
@@ -3313,19 +3350,27 @@ els.gameoverBack.addEventListener("click", () => {
   try {
     // S175: the player asked for this in her own words — "en el astillero no hay ningun
     // barco hundido". Every hull of the squadron went down, not only the one under the
-    // helm, so every hull whose condition is at zero leaves the state.fleet here. Removing only
-    // the captain left her state.escorts behind as unusable wrecks in the yard list.
-    const alive = (state.fleet?.ships ?? []).filter((ship) => (Number(ship?.condition?.hull) || 0) > 0);
-    const remaining = alive.some((ship) => ship.id === state.fleet?.captainId)
-      ? { ...fleet, ships: alive }
-      : removeShip({ ...fleet, ships: alive }, state.fleet?.captainId);
+    // helm, so every lost hull leaves the fleet here.
+    //
+    // S193: what decides is the COMBAT, not the sheet. The sheet only holds what the last
+    // autosave wrote, and the sea stops saving the moment the voyage is over, so the captain
+    // who sank was still on it with a hull above zero. She then read as a hull in perfect
+    // condition in the shipyard: the Sail button came up enabled on an empty yard and the sea
+    // rebuilt her afloat beside it. The statuses are the record of what actually happened.
+    const lost = allies()
+      .filter((hull) => hull.combat?.status === "sunk" || hull.combat?.status === "surrendered")
+      .map((hull) => hull.id);
+    // Every hull whose live combat is gone leaves, and so does any the sheet already marks as
+    // lost; the union is what the yard must not list.
+    const fromSheet = combatLostIds(readGameRecord()?.combat);
+    const remaining = withoutLostHulls(state.fleet, [...new Set([...lost, ...fromSheet])]);
     localStorage.setItem(FLEET_KEY, serializeFleet(remaining));
     localStorage.removeItem(SHIP_KEY);
     // S180: the voyage dies, the purse does not. The player reported it (verbatim): "despues
     // de que se hunde la capitana, los doblones desaparecen". Removing the whole record took
-    // the state.gold with it — 50,000 came back as the 12,000 of a new game — because the purse
+    // the gold with it — 50,000 came back as the 12,000 of a new game — because the purse
     // lives in that same record. What a lost voyage erases is the sea; the fort and the
-    // state.markets the player built in the shipyard stay as they were.
+    // markets the player built in the shipyard stay as they were.
     localStorage.setItem(GAME_KEY, JSON.stringify(purseAfterLoss(readGameRecord())));
   } catch {
     /* nothing to remove */
@@ -3458,7 +3503,8 @@ function updateDuelPanel() {
   if (signature === duelSignature) return;
   duelSignature = signature;
 
-  els.duelRoster.textContent = "";
+  els.duelOurs.textContent = "";
+  els.duelTheirs.textContent = "";
   for (const entry of roster) {
     const row = document.createElement("div");
     row.className = `duel-row is-${entry.side}`;
@@ -3509,18 +3555,19 @@ function updateDuelPanel() {
     }
 
     row.append(head, bars);
-    els.duelRoster.append(row);
+    // S194: each hull goes to the column of her own side, so the two lines never mix.
+    (entry.side === "theirs" ? els.duelTheirs : els.duelOurs).append(row);
   }
 }
 
 /**
- * Signature of the state.fleet list: the hull ids, their names and their hull condition.
+ * Signature of the fleet list: the hull ids, their names and their hull condition.
  * The list is rebuilt only when it changes, because rebuilding it every frame would
  * throw away the button the player is about to click (S24).
  */
 let portFleetSignature = null;
 
-/** Rebuild the list of damaged state.fleet ships with one repair button each (S24). */
+/** Rebuild the list of damaged fleet ships with one repair button each (S24). */
 function renderPortFleet(ships) {
   const container = els.portFleet;
   if (!container) return;
@@ -3633,10 +3680,10 @@ function drawWindRose(now) {
   drawWindArrow(ctx, cx, cy, forecast, radius, "#9fc7e8", 0.82, true);
 
   // the hull, so the player can read the wind against their own heading
-  if (world?.ship) {
+  if (state.world?.ship) {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(world.ship.heading ?? 0);
+    ctx.rotate(state.world.ship.heading ?? 0);
     ctx.beginPath();
     ctx.moveTo(11, 0);
     ctx.lineTo(-7, -6);
@@ -3704,7 +3751,7 @@ function hullName(id) {
 function updateHud() {
   const zone = zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
   // The title names the captain under the helm, and says so when the sea holds more than one
-  // command (S155-D): with several state.squadrons afloat the player has to know whose helm she has.
+  // command (S155-D): with several squadrons afloat the player has to know whose helm she has.
   const afloatCount = afloatSquadrons(state.world).length;
   els.name.textContent = afloatCount > 1
     ? t("sea.squadron.title", {
@@ -3826,35 +3873,36 @@ function frame(now) {
     if (state.activeOrder && !state.gameOver) {
       if (state.activeOrder.kind === ORDER.pickUp) {
         // A pick-up is re-aimed on every tick, not only when the hull reaches a buoy: the
-        // buoy is collected the moment the state.world pays it, and waiting for the arrival check
+        // buoy is collected the moment the world pays it, and waiting for the arrival check
         // left the captain stopped on the buoy she had just collected.
         const next = orderProgress(state.world.ship, state.activeOrder, state.world.encounters);
         if (!next) {
           state.activeOrder = clearOrder();
           state.ui.throttle = 0;
-          showBanner(t("sea.banner.collectDone", { name: state.runtimeShip.name }), "state.gold", 3000);
+          showBanner(t("sea.banner.collectDone", { name: state.runtimeShip.name }), "gold", 3000);
         } else {
           state.activeOrder = next;
         }
       } else if (orderDone(state.world.ship, state.activeOrder)) {
         state.activeOrder = clearOrder();
         state.ui.throttle = 0;
-        showBanner(t("sea.banner.destinationDone", { name: state.runtimeShip.name }), "state.gold", 3000);
+        showBanner(t("sea.banner.destinationDone", { name: state.runtimeShip.name }), "gold", 3000);
       }
     }
-    // The ports recover on the state.world clock; the elapsed time is applied to the record the
+    // The ports recover on the world clock; the elapsed time is applied to the record the
     // yard last wrote when the sea saves (S151).
     state.marketElapsedS += Math.max(0, state.world.timeS - previousTime);
-    // The voyage eats the crew's reserve (S67). It runs on the state.world clock, so a
+    // The voyage eats the crew's reserve (S67). It runs on the world clock, so a
     // fast-forward burns it faster, exactly like everything else the sea does.
     if (!state.gameOver) burnVoyageSupply(dt);
     // Copy the newly calculated positions before synchronizing survivors for the next step.
     syncEscortsFromWorld();
+    syncSquadronsFromWorld();
     // An enemy that gave up the chase is no longer a target (S58), so the panel, the bars
     // and the auto-fire stop reading it before this tick's combat pass runs.
     dropDisengagedTargets();
     processCombat(dt, now);
-    state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
+    state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
     dropTimeOnEngage();
     tickFx(dt);
   }
@@ -3862,12 +3910,12 @@ function frame(now) {
   // The level banner waits its turn, so the capture or the wreck of the same moment is
   // read first (S140-G).
   if (state.pendingLevel !== null && now >= state.ui.bannerUntil) {
-    showBanner(t("sea.banner.level", { level: state.pendingLevel }), "state.gold", 4500);
+    showBanner(t("sea.banner.level", { level: state.pendingLevel }), "gold", 4500);
     state.pendingLevel = null;
   }
   if (state.goldEarned > before) {
     state.gold += state.goldEarned - before;
-    showBanner(t("sea.banner.treasure", { gold: fmtInt.format(state.goldEarned - before) }), "state.gold");
+    showBanner(t("sea.banner.treasure", { gold: fmtInt.format(state.goldEarned - before) }), "gold");
   }
 
   // wake trail, thinned to keep it cheap
@@ -3896,7 +3944,7 @@ function frame(now) {
 
   if (state.gameOver && !state.gameOverShown && now - state.gameOverAt > 1400) showGameOver();
 
-  // The lost tramo of the bars runs on the state.world's clock, so it follows the fast-forward (S52).
+  // The lost tramo of the bars runs on the world's clock, so it follows the fast-forward (S52).
   frameWorldDt = dt * state.ui.timeScale;
 
   const ctx = els.canvas.getContext("2d");
@@ -3912,10 +3960,89 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+/**
+ * Take the captain out of the yard her sheet names, and into the voyage (S192).
+ *
+ * Mooring is what the shipyard writes when she ties up (S192). The sea is the other half of
+ * that rule: opening the water means she has left that quay, so her sheet is departed exactly
+ * as the set-sail button departs it — she and the hulls marked to sail with her, anchored at
+ * the yard she left. A captain already under way has no yard on her sheet and nothing moves,
+ * so reloading a voyage in progress is untouched.
+ *
+ * The sea save's position decides whether she is really at that quay. A sheet that names a
+ * yard while she floats in open water is a stale sheet, not an arrival: reconciling against
+ * the position first is what stops this from teleporting a captain who is genuinely at sea
+ * back to the yard the sheet remembers.
+ *
+ * This has to run before the world is built, because the world reads the fleet to decide who
+ * is afloat.
+ */
+/**
+ * S192: the squadron tied up at a quay is moored there, from the first frame.
+ *
+ * Mooring is a fact about where the squadron is, not an event that only fires when the hull
+ * crosses the ring. A sea that opens with the captain already inside a port radius is a
+ * squadron at that quay, so her sheet says so and the shipyard can list her. Without this a
+ * save seeded (or left) inside the port radius had her afloat and moored nowhere: no yard
+ * listed her, and she could not be repaired or refitted.
+ *
+ * Only a captain the sheet does not already place is touched, so a squadron already moored
+ * somewhere else is never moved by opening the water.
+ */
+function moorSavedYard(fleet, position) {
+  const reconciled = reconcileCaptainPosition(fleet, position);
+  const captain = captainShip(reconciled);
+  if (!captain || captain.yardId !== null) return reconciled;
+  const yard = position && Number.isFinite(position.x) && Number.isFinite(position.y)
+    ? currentShipyard({ x: position.x, y: position.y })
+    : null;
+  if (!yard) return reconciled;
+  return moorSquadron(reconciled, yard.id, captain.id);
+}
+
+function departSavedYard(fleet, position) {
+  // An explicit `null` is the sea (S163-E); a missing or real yard is a quay she may be at.
+  const reconciled = reconcileCaptainPosition(fleet, position);
+  const captain = captainShip(reconciled);
+  if (!captain || captain.yardId === null) return reconciled;
+  const yardId = captainYardId(reconciled);
+  if (!yardId) return reconciled;
+  const departed = departYard(reconciled, yardId, captain.id);
+  return departed.departure ? departed : reconciled;
+}
+
+/**
+ * The hull a watched sea stands on when the fleet has nothing to lend (S207).
+ *
+ * The world is written over a `world.ship` and cannot be built without one, so an empty fleet
+ * still needs a shape. It is the catalogue's cheapest class, marked so nobody can mistake her for
+ * the player's command: she carries no combatant, and the HUD says the sea is being watched.
+ */
+function watcherHullFallback() {
+  const hull = [...HULLS].sort((a, b) => (a.priceGold ?? 0) - (b.priceGold ?? 0))[0] ?? null;
+  if (!hull) return null;
+  return {
+    id: "watcher-hull",
+    name: hull.name ?? hull.id,
+    hullId: hull.id,
+    hullName: hull.name,
+    country: hull.country,
+    speedKn: 0,
+    loadFraction: 0,
+    capacityKg: Math.max(0, (hull.displacementKg ?? 0) - (hull.lightMassKg ?? 0)),
+    paidGold: hull.priceGold ?? 0,
+    sails: false,
+    yardId: (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null,
+    condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
+    crew: {}, crewAlive: {}, batteries: [],
+    days: 0, cargoKg: 0, ballastKg: 0, equipmentKg: 0, reserveKg: 0,
+  };
+}
+
 function boot() {
   // The tuning settings are applied before anything reads a constant (S33): the
-  // state.world, the wind and the combat model all read them live from here on. The catalogue
-  // comes with them, so a saved state.fleet can resolve a hull the player created (S83).
+  // world, the wind and the combat model all read them live from here on. The catalogue
+  // comes with them, so a saved fleet can resolve a hull the player created (S83).
   bootSettings();
   bindGameTime(GAME_TIME);
   bootCatalogue();
@@ -3936,27 +4063,62 @@ function boot() {
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;
 
   const worldSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  // S192: the sea is the voyage, so a sheet that still says the captain is moored is a
+  // squadron that has not departed yet. Mooring is what the shipyard writes when she ties up,
+  // and this is the other half of that rule: the sea takes her out of that yard and puts her
+  // on the water with the hulls she sails with. Without it a hull moored by the new rule could
+  // never reach the sea again, and the escort who sailed with her would stay behind.
+  //
+  // A captain who is genuinely under way has no yard here and nothing is departed, so an
+  // ordinary reload of a voyage in progress is untouched.
+  // S192: a sea that opens inside a port radius is a squadron at that quay, so she is moored
+  // there before the world is built and the shipyard can list her.
+  // S207-G: watching does not depart anybody. `departSavedYard` takes the captain off the quay
+  // she is tied up at, which is the one thing "go to the sea without setting sail" must not do.
+  // The decision is taken first, from the sheet as the shipyard wrote it, and the water is only
+  // rearranged when the player is really sailing.
+  const stand = watcherStand(state.fleet, {
+    hullFallback: watcherHullFallback(),
+    activeId: savedWorld?.activeId ?? null,
+  });
+  state.watcher = stand.watcher;
+  if (!state.watcher) {
+    state.fleet = moorSavedYard(state.fleet, savedWorld?.ship ?? savedGame?.ship ?? null);
+    state.fleet = departSavedYard(state.fleet, savedWorld?.ship ?? savedGame?.ship ?? null);
+  }
+  // Her own live record follows the sheet, and the sea save says which captain was holding
+  // the helm (S201-A). Taking another captain's helm and reloading used to open on the fleet's
+  // own captain: she appeared on the other one's water and the real one was gone from the sea.
+  // A save written before the sea held several commands names nobody, and that voyage was the
+  // fleet captain's, so `captainAtHelm` falls back to her exactly as before.
+  state.runtimeShip = captainAtHelm(state.fleet, savedWorld?.activeId ?? null);
+  // S207: the player asked for a way to the water that is not an order (verbatim):
+  // "necesitamos un boton en el astillero para ir al mar sin tener que zarpar", and settled the
+  // reading: the sea opens even with nobody afloat. The sea is written over a `world.ship`, so a
+  // watched sea still carries one — a hull the fleet owns, tied up at a yard, steered by nobody.
+  // `watcherStand` answered both halves above: whether this is a watch, and which hull stands in.
+  if (state.watcher) state.runtimeShip = stand.ship;
   // A saved sea carries her own mode (S172); a brand new one is born in the mode the player
   // picked at the restart button, or the shipped one when she picked nothing.
   state.world = savedWorld ?? createWorld(worldSeed, state.runtimeShip, 0, state.fleet, readChosenMode());
   // A command that has just put to sea is placed at the yard it sailed from (S183-D), and a
   // command the sea has never held is added instead of staying invisible until a reload. The
-  // state.fleet sheet is the authority here: a `stationYardId` left on a hull by her departure is
+  // fleet sheet is the authority here: a `stationYardId` left on a hull by her departure is
   // spent by this placement, and `writeFleetSave` drops it on the way back.
   state.world = withAfloatSquadrons(state.world, state.fleet);
-  // Old game records can have a position but no serialized state.world.
+  // Old game records can have a position but no serialized world.
   if (!savedWorld && Number.isFinite(savedGame?.ship?.x) && Number.isFinite(savedGame?.ship?.y)) {
-    state.world = { ...world, ship: { ...world.ship, ...savedGame.ship } };
+    state.world = { ...state.world, ship: { ...state.world.ship, ...savedGame.ship } };
   }
 
   // A new captain keeps the sea's location, but sails at her own speed and turn rate.
   // Her identity comes with that too (S159): a save written before the oars existed carries
   // no `id` and no `hullId`, so the captain who loaded it would never row a stroke. The
-  // state.fleet sheet knows who she is, and it is the authority for her hull and her crew.
+  // fleet sheet knows who she is, and it is the authority for her hull and her crew.
   state.world = {
-    ...world,
+    ...state.world,
     ship: {
-      ...world.ship,
+      ...state.world.ship,
       speedKn: state.runtimeShip.speedKn,
       turnFactor: shipTurnFactor(state.runtimeShip.hullId, state.runtimeShip.loadFraction),
       id: state.runtimeShip.id,
@@ -3969,15 +4131,15 @@ function boot() {
   // The reserves are seeded once the squadron is built, below (S132): each hull needs her
   // own id before her own `days` can be read.
 
-  // The yard (S74). Her damage, garrison and the player's state.victories come from the save,
+  // The yard (S74). Her damage, garrison and the player's victories come from the save,
   // so a captured or battered yard is still that after a reload.
   state.victories = Math.max(0, Math.floor(Number(savedGame?.victories) || 0));
   const savedFort = savedGame?.fort;
   // Bought guns travel with the fort state (S100): a reinforced yard stays reinforced.
   state.fortCombat = createFortCombatant({ victories: state.victories, boughtGuns: savedFort?.boughtGuns });
   if (savedFort && typeof savedFort === "object") {
-    state.fortCombat.condition = { ...fortCombat.condition, ...savedFort.condition };
-    state.fortCombat.crew = { ...fortCombat.crew, ...savedFort.crew };
+    state.fortCombat.condition = { ...state.fortCombat.condition, ...savedFort.condition };
+    state.fortCombat.crew = { ...state.fortCombat.crew, ...savedFort.crew };
     if (savedFort.status) state.fortCombat.status = savedFort.status;
     if (Number.isFinite(Number(savedFort.boughtGuns))) {
       state.fortCombat.boughtGuns = Math.max(0, Math.floor(Number(savedFort.boughtGuns)));
@@ -3995,18 +4157,19 @@ function boot() {
   }
   state.goldEarned = normaliseGold(state.world.gold);
 
-  // The hulls that put to sea with the captain (S35, S36): everything marked to sail.
-  state.escorts = shipsSailingAtSea(state.fleet)
-    .filter((ship) => ship.id !== state.runtimeShip?.id)
+  // The hulls that put to sea with the captain (S35, S36): her own command, afloat. Another
+  // captain's hulls are on the water too, and they are not hers to form up (S201-B) — the same
+  // rule the world writes when it builds the squadron under the helm.
+  state.escorts = commandSailingWith(state.fleet, state.runtimeShip?.id)
     .map((ship, index) => {
     const combatant = createPlayerCombatant(ship);
     const saved = savedGame?.combat?.escorts?.[ship.id];
     if (saved) {
-      // The sea save is fresher than the state.fleet sheet (S23): the damage from the last
+      // The sea save is fresher than the fleet sheet (S23): the damage from the last
       // voyage wins, or an escort would come back whole after being shot to pieces.
       combatant.condition = { ...combatant.condition, ...saved.condition };
       combatant.crew = { ...combatant.crew, ...saved.crew };
-      // Her rounds too (S122): the guns are rebuilt from the state.fleet sheet, which knows the
+      // Her rounds too (S122): the guns are rebuilt from the fleet sheet, which knows the
       // allowance she was built with and nothing about what the last fight spent.
       if (Array.isArray(saved.pieces)) {
         combatant.pieces = combatant.pieces.map((piece, index) => {
@@ -4025,7 +4188,7 @@ function boot() {
         });
       }
     }
-    // Neither a saved sea nor the state.fleet sheet may bring a lost hull back fighting.
+    // Neither a saved sea nor the fleet sheet may bring a lost hull back fighting.
     refreshStatus(combatant);
     const place = (state.world.escorts ?? []).find((entry) => entry.id === ship.id);
     const escort = createEscort(
@@ -4046,15 +4209,22 @@ function boot() {
       combat: combatant,
     };
   });
-  state.world = { ...world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
+  state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
 
   // The other commands on the water (S155-C): each captain builds her own combatant and her
-  // own state.escorts from the state.fleet sheet, and their damage comes back from the sea save, exactly
+  // own escorts from the fleet sheet, and their damage comes back from the sea save, exactly
   // as the active squadron's does. A save written before this rule has none of them.
+  //
+  // The captain under the helm is never one of them (S201-A): she is `state.world.ship`,
+  // `state.escorts` and `state.playerCombat`, so a record of her here as well would be a
+  // second hull of the same captain fighting for a helm she already holds. The old boot got
+  // away with it only because `runtimeShip` was always the fleet's captain, which is exactly
+  // what broke when the player steered another one.
   state.captainCombat = new Map();
   const savedOthers = savedGame?.combat?.squadrons;
   state.squadrons = (Array.isArray(state.world.squadrons) ? state.world.squadrons : [])
     .filter((squadron) => squadron && typeof squadron.id === "string" && squadron.ship)
+    .filter((squadron) => squadron.id !== state.runtimeShip?.id)
     .map((squadron) => {
       const record = (state.fleet?.ships ?? []).find((ship) => ship.id === squadron.id) ?? null;
       const saved = savedOthers?.[squadron.id];
@@ -4076,13 +4246,21 @@ function boot() {
           .map((escort) => {
             const hull = (state.fleet?.ships ?? []).find((ship) => ship.id === escort.id) ?? null;
             const combatant = hull ? createPlayerCombatant(hull) : null;
-            const stored = savedOthers?.escorts?.[escort.id];
+            // S202: a parked command's escorts live in `squadrons.escorts`, which is where the sea
+            // writes them. The boot used to read them from `squadrons[escort.id]`, a key the save
+            // never holds, so their damage, crew and spent rounds were silently dropped on every
+            // reload and the hull came back whole.
+            const stored = savedOthers?.escorts?.[escort.id] ?? savedOthers?.[escort.id];
             if (combatant && stored && typeof stored === "object") {
               combatant.condition = { ...combatant.condition, ...stored.condition };
               combatant.crew = { ...combatant.crew, ...stored.crew };
               combatant.pieces = restorePieces(combatant.pieces, stored.pieces);
-              refreshStatus(combatant);
             }
+            // S205-A: her status is derived, and a hull that comes back at zero hull or with
+            // her crew below the surrender line is already lost. Refreshing only when the save
+            // carried a record left a dead hull of a parked command `fighting` forever, so the
+            // prune never saw her and she stayed on the fleet sheet as a ghost.
+            if (combatant) refreshStatus(combatant);
             return { ...escort, name: hull?.name ?? escort.name ?? escort.id, combat: combatant };
           }),
         order: { throttle: Number(squadron.order?.throttle) || 0, turn: Number(squadron.order?.turn) || 0 },
@@ -4091,27 +4269,33 @@ function boot() {
 
   // The squadron's reserves (S132), one per hull that actually sailed: the captain first
   // and then every escort, each seeded from her own `days` of provisions. The sea save is
-  // fresher than the state.fleet sheet, as it is for damage and crew: a per-hull map wins, and an
-  // old save's single `supplyLeftS` lands on the captain and leaves the state.escorts to their
+  // fresher than the fleet sheet, as it is for damage and crew: a per-hull map wins, and an
+  // old save's single `supplyLeftS` lands on the captain and leaves the escorts to their
   // own days.
   state.supplyByHull = buildReserves(
-    [{ id: state.runtimeShip?.id, days: state.runtimeShip?.days }, ...escorts.map((escort) => ({ id: escort.id, days: shipDays(escort.id) }))],
+    [{ id: state.runtimeShip?.id, days: state.runtimeShip?.days }, ...state.escorts.map((escort) => ({ id: escort.id, days: shipDays(escort.id) }))],
     { byHull: savedGame?.supplyByHull, legacy: savedGame?.supplyLeftS },
   );
 
   // Restore the guns from the autosave, or rig the ship out of the shipyard sheet.
-  state.playerCombat = createPlayerCombatant(state.runtimeShip);
+  // S207: a watched sea has no combatant. The hull on screen is nobody's command, so she does not
+  // fire, does not take damage and does not need guns; `processCombat` already guards per
+  // combatant, so a null here does not freeze the rest of the sea.
+  state.playerCombat = state.watcher ? null : createPlayerCombatant(state.runtimeShip);
+  // S206: a save can carry `player: null` — the shipyard writes the combat record by slot, and a
+  // helm with no combatant leaves that field empty. Reading it as an object threw on the first
+  // `savedCombat.condition` and took the whole sea down with it.
   const savedCombat = savedGame?.combat?.player;
   if (savedCombat && typeof savedCombat === "object") {
-    // The sea save is the fresher of the two, because the state.fleet sheet is written
+    // The sea save is the fresher of the two, because the fleet sheet is written
     // every three seconds and the sea save right after combat (S23). Her damage and crew
     // count even when the guns state is gone: a refit drops the saved pieces (the new
-    // guns are rebuilt from the state.fleet sheet) but keeps her damage (S50).
-    state.playerCombat.condition = { ...playerCombat.condition, ...savedCombat.condition };
-    state.playerCombat.crew = { ...playerCombat.crew, ...savedCombat.crew };
+    // guns are rebuilt from the fleet sheet) but keeps her damage (S50).
+    state.playerCombat.condition = { ...state.playerCombat.condition, ...savedCombat.condition };
+    state.playerCombat.crew = { ...state.playerCombat.crew, ...savedCombat.crew };
   }
-  if (savedCombat && Array.isArray(savedCombat.pieces)) {
-    state.playerCombat.pieces = state.playerCombat.pieces.map((piece, index) => {
+  if (savedCombat && Array.isArray(savedCombat.pieces) && state.playerCombat) {
+    state.playerCombat.pieces = (state.playerCombat.pieces ?? []).map((piece, index) => {
       const saved = savedCombat.pieces[index];
       if (!saved) return piece;
       // The round the player chose in the fight comes back with the guns (S65), but only
@@ -4128,6 +4312,21 @@ function boot() {
     });
   }
   // Preserve a fractional repair only when it still agrees with the men aboard.
+  // S207: a watched sea has no combatant at all, so there is no crew to reconcile.
+  if (!state.playerCombat) {
+    applyStaticTranslations();
+    renderTimeBadge();
+    state.wasInPort = inHomePort();
+    setInterval(saveGame, 3000);
+    window.addEventListener("beforeunload", saveGame);
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    updateHud();
+    state.announcedLevel = Number.isFinite(state.world.level) ? state.world.level : 1;
+    state.pendingLevel = null;
+    requestAnimationFrame(frame);
+    return;
+  }
   const crewFromMen = Math.min(
     100,
     Math.round((100 * totalAboard(state.playerCombat.crew)) / state.playerCombat.initialCrew),
@@ -4144,8 +4343,10 @@ function boot() {
   }
 
   applyStaticTranslations();
-  const handedOver = handOverCommand();
-  if (!handedOver && squadronStatus(alliedHulls()).over) {
+  // S207-F: watching is not losing. With nobody afloat there is no squadron to lose, so the
+  // voyage is not declared over and no helm is handed over.
+  const handedOver = state.watcher ? true : handOverCommand();
+  if (!state.watcher && !handedOver && squadronStatus(alliedHulls()).over) {
     state.gameOver = true;
     state.gameOverAt = 0;
   }
@@ -4159,14 +4360,11 @@ function boot() {
   updateHud();
   state.announcedLevel = Number.isFinite(state.world.level) ? state.world.level : 1;
   state.pendingLevel = null;
-  if (!handedOver) showBanner(t("sea.banner.depart", { name: state.runtimeShip.name }), "info", 2800);
+  if (!handedOver && !state.watcher) showBanner(t("sea.banner.depart", { name: state.runtimeShip.name }), "info", 2800);
   requestAnimationFrame(frame);
 }
 
-if (state.runtimeShip) {
-  boot();
-} else {
-  // No ship in the water: the sea has nothing to sail. Back to the shipyard, to the
-  // room that buys one (S109).
-  window.location.replace("./index.html#comprar");
-}
+// S207: the sea opens even when nobody is afloat. This used to bounce the player back to the
+// shipyard, which is why "go to the sea" could not exist: every way in was an order to sail. A
+// watched sea builds a real world around a hull nobody steers (`watcherStand`).
+boot();

@@ -66,8 +66,12 @@ test("S174: the minimum crew is the shipyard's, role by role", () => {
   assert.equal(plan.crew.marino, hull.crewMin - 5);
   assert.equal(plan.crew.artillero, 2);
   assert.equal(plan.crew.soldado, 10);
-  // A role already at or above the minimum buys nobody.
-  const staffed = ship({ crew: { marino: 40, artillero: 9, soldado: 30 } });
+  // A role already at or above the minimum buys nobody. The minimum is measured against the
+  // men ABOARD (S198), so the fixture says how many are left, not only how many were hired.
+  const staffed = ship({
+    crew: { marino: 40, artillero: 9, soldado: 30 },
+    crewAlive: { marino: 40, artillero: 9, soldado: 30 },
+  });
   assert.deepEqual(seaworthyPlan(staffed).crew, { marino: 0, artillero: 0, soldado: 0 });
 });
 
@@ -147,7 +151,12 @@ test("S174: the price is the sum of what is bought, with the shipyard's own pric
 });
 
 test("S174: a seaworthy hull costs nothing, so the button is just a repair", () => {
-  const ready = ship({ crew: { marino: 30, artillero: 5, soldado: 15 }, days: 30, cargoKg: 40000 });
+  const ready = ship({
+    crew: { marino: 30, artillero: 5, soldado: 15 },
+    crewAlive: { marino: 30, artillero: 5, soldado: 15 },
+    days: 30,
+    cargoKg: 40000,
+  });
   const plan = seaworthyPlan(ready);
   assert.equal(plan.cost, 0, `a seaworthy hull must cost nothing, got ${plan.cost}`);
   assert.deepEqual(plan.crew, { marino: 0, artillero: 0, soldado: 0 });
@@ -189,4 +198,58 @@ test("S174: junk never throws and never invents a purchase", () => {
     const plan = seaworthyPlan(bad);
     assert.equal(plan.cost, 0, `junk must cost nothing: ${JSON.stringify(bad)}`);
   }
+});
+
+/* ------------------------------------- S198: the minimum is measured on the men aboard */
+
+test("S198-A: a hull with a full contract and an empty deck hires the minimum back", () => {
+  // The player reported it (verbatim): "en la reparacion, añade el minimo de artilleros y
+  // marinos a la reparacion". Her hull comes back from a fight with 5 of 25 mariners and none
+  // of her 4 gunners, and the old rule compared the minimum against the CONTRACT: it hired
+  // nobody, and the button left her sailing with the crew the shipyard itself calls an error.
+  const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 6 }, crewAlive: { marino: 5, artillero: 0, soldado: 0 } });
+  const plan = seaworthyPlan(thin);
+  assert.equal(plan.crew.marino, hull.crewMin - 5, "the mariners aboard are counted, not the ones hired");
+  assert.equal(plan.crew.artillero, 2, "two gunners, the shipyard's minimum");
+  assert.equal(plan.crew.soldado, 10, "ten soldiers, the shipyard's minimum");
+  assert.ok(plan.cost > 0, "and the men cost something");
+});
+
+test("S198-A: applying it puts those men on the deck, not only on the contract", () => {
+  const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 6 }, crewAlive: { marino: 5, artillero: 0, soldado: 0 } });
+  const after = applySeaworthy(thin, seaworthyPlan(thin));
+  assert.equal(after.crewAlive.marino, hull.crewMin, "the mariners are aboard");
+  assert.equal(after.crewAlive.artillero, 2);
+  assert.equal(after.crewAlive.soldado, 10);
+  // The contract does not grow beyond what she was rigged with: she pays the dead men back.
+  assert.equal(after.crew.marino, 25, "the contract is topped up to what she needs, never grown");
+  assert.equal(after.crew.artillero, 4);
+});
+
+test("S198-C: a deck above the minimum is never cut down to it", () => {
+  const staffed = ship({ crew: { marino: 40, artillero: 9, soldado: 30 }, crewAlive: { marino: 40, artillero: 9, soldado: 30 } });
+  assert.deepEqual(seaworthyPlan(staffed).crew, { marino: 0, artillero: 0, soldado: 0 });
+  const after = applySeaworthy(staffed, seaworthyPlan(staffed));
+  assert.equal(after.crewAlive.marino, 40, "what she has stays aboard");
+});
+
+test("S198-D: the plan never invents a minimum of rowers", () => {
+  // The shipyard's minimum is mariners, gunners and soldiers. A rower is not in it.
+  const staffed = ship({
+    crew: { marino: 25, artillero: 4, soldado: 10, remero: 0 },
+    crewAlive: { marino: 25, artillero: 4, soldado: 10, remero: 0 },
+    ballastKg: 20000,
+  });
+  const plan = seaworthyPlan(staffed);
+  assert.equal(plan.crew.remero, undefined, "no rower is hired by this rule");
+  assert.deepEqual(plan.crew, { marino: 0, artillero: 0, soldado: 0 }, "the crew is at the minimum");
+  assert.equal(plan.cost, 0, "and a hull that meets the minimum pays nothing");
+});
+
+test("S198-B: a full repair leaves the bought complement aboard, so the plan then buys no crew", () => {
+  // The complete repair already replaces the dead (S22/S23): the two rules compose, and the
+  // button does not charge twice for the same men.
+  const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 10 }, crewAlive: { marino: 5, artillero: 0, soldado: 0 } });
+  const repaired = { ...thin, crewAlive: { ...thin.crew } };
+  assert.deepEqual(seaworthyPlan(repaired).crew, { marino: 0, artillero: 0, soldado: 0 });
 });

@@ -427,9 +427,15 @@ export function withAfloatSquadrons(world, fleet) {
         .map((escort, index) => ({ ...escort, ...escortStation(ship, index) })),
     };
   });
+  // The command holding the helm is already `ship`/`escorts`; she is not a second squadron.
+  // A world written before it carried the captain's id still holds her, so the fleet's own
+  // captain answers for the helm when the world names nobody — the same rule `createWorld`
+  // writes. Without that fallback a hand-seeded or older world duplicated the helm at the
+  // anchor of the yard she had just left, and the duplicate stood as a hull on the sea.
+  const helmId = activeId ?? (typeof world.ship?.id === "string" ? world.ship.id : fleet?.captainId ?? null);
   for (const squadron of seaSquadrons(fleet)) {
     const id = squadron.captain.id;
-    if (id === (activeId ?? world.ship?.id)) continue;
+    if (id === helmId) continue;
     if (placed.some((entry) => entry?.id === id)) continue;
     const anchor = harbourAnchor(fleet, id);
     if (!anchor) continue;

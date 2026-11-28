@@ -130,19 +130,6 @@ h3 {
   font-size: 13px;
 }
 
-.yard-travel {
-  white-space: nowrap;
-  font-size: 12.5px;
-}
-
-.yard-visit-note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.35;
-  color: var(--ink-soft);
-}
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -1678,19 +1665,54 @@ input[type="number"] {
 /* ---------- combat: target panel ---------- */
 
 
-/* The duel panel (S73): every engaged hull, ours and theirs, with her three bars. */
+/* The duel panel (S73, S194): every engaged hull, ours and theirs, with her three bars. The
+   two sides sit in two columns so the player reads the fight without mixing the lines. */
 .hud-duel {
   bottom: 14px;
   left: 14px;
-  min-width: 230px;
-  max-width: 280px;
+  min-width: 380px;
+  max-width: 560px;
   max-height: 42vh;
   overflow-y: auto;
 }
 
 .duel-roster {
   display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+/* A side that has nobody in the fight keeps her column and her heading, so the panel does
+   not jump sideways the moment one side is cleared. */
+.duel-side {
+  display: grid;
   gap: 7px;
+  align-content: start;
+  min-width: 0;
+}
+
+.duel-side-title {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.duel-side-ours .duel-side-title { color: #9fd0a8; }
+.duel-side-theirs .duel-side-title { color: #e0a0a0; }
+
+.duel-rows {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  min-width: 0;
+}
+
+.duel-rows:empty::after {
+  content: "—";
+  opacity: 0.4;
+  font-size: 11px;
 }
 
 .duel-row {

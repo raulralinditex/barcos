@@ -60,6 +60,20 @@ function crewOf(ship) {
   return { marino: counts.marino, artillero: counts.artillero, soldado: counts.soldado };
 }
 
+/**
+ * The men actually aboard, which is what a minimum is measured against (S198-A).
+ *
+ * The contract says what she was rigged with; `crewAlive` says who is left after a fight. A
+ * hull that comes back with 5 of her 25 mariners and none of her 4 gunners has a full contract
+ * and an empty deck, and the rule that compared the minimum against the contract hired nobody.
+ * A save written before the living crew existed answers with the contract, which is what she
+ * had.
+ */
+function aliveOf(ship) {
+  const counts = crewCounts(ship?.crewAlive ?? ship?.crew ?? {});
+  return { marino: counts.marino, artillero: counts.artillero, soldado: counts.soldado };
+}
+
 /** The load fraction a hull would have with a given ballast, everything else unchanged. */
 function loadFractionWith(ship, hull, ballastKg) {
   const budget = computeBudget({
@@ -97,12 +111,23 @@ export function seaworthyPlan(ship) {
   const hull = hullById(ship.hullId);
   if (!hull) return empty;
 
-  // The crew: top each role up to the shipyard's minimum, never down.
-  const crew = crewOf(ship);
+  // The crew: the shipyard's minimum has to be ABOARD, not merely hired (S198-A). The player
+  // asked for it (verbatim): "en la reparacion, añade el minimo de artilleros y marinos a la
+  // reparacion". The contract is what she was rigged with, and it is not the deck: a hull with
+  // 25 mariners hired and 5 alive was quoted as needing nobody, so the button left her sailing
+  // short of the men the yard itself calls an error.
+  //
+  // The complement is what she keeps: the men hired join the contract, but it is only topped up
+  // to what the minimum needs, so a hull with a full contract and a thin deck pays for the dead
+  // men and not for a larger crew than she ever had (S198-C).
+  const contract = crewOf(ship);
+  const aboard = aliveOf(ship);
   const missing = {};
+  const complement = {};
   for (const role of ROLES) {
     const wanted = minimumFor(role, hull);
-    missing[role] = Math.max(0, wanted - (crew[role] ?? 0));
+    missing[role] = Math.max(0, wanted - (aboard[role] ?? 0));
+    complement[role] = Math.max(contract[role] ?? 0, (aboard[role] ?? 0) + missing[role]);
   }
 
   // The provisions: the target is 25 days, so the shortfall is measured from what she has.
@@ -111,12 +136,7 @@ export function seaworthyPlan(ship) {
 
   // The people the new provisions feed: the complement she would carry with the new men,
   // not the men alive today — a hired sailor eats from the day he signs on.
-  const people = totalCrew({
-    ...crewOf(ship),
-    marino: (crew.marino ?? 0) + missing.marino,
-    artillero: (crew.artillero ?? 0) + missing.artillero,
-    soldado: (crew.soldado ?? 0) + missing.soldado,
-  });
+  const people = totalCrew(complement);
 
   // The ballast: as much as takes her to the threshold, and no more. It is measured with
   // the crew and the provisions already bought, because those weigh too, and it stops at
@@ -126,12 +146,7 @@ export function seaworthyPlan(ship) {
   const target = SEAWORTHY.ballastTo;
   if (before.loadFraction < target) {
     const already = Number(ship.ballastKg) || 0;
-    const crewAfter = {
-      ...crewOf(ship),
-      marino: (crew.marino ?? 0) + missing.marino,
-      artillero: (crew.artillero ?? 0) + missing.artillero,
-      soldado: (crew.soldado ?? 0) + missing.soldado,
-    };
+    const crewAfter = complement;
     // Solve for the kg that reach the threshold: the mass she still needs, capped by the
     // room the hold has left once the new men and their provisions are aboard.
     const withNewCrew = loadFractionWith(
@@ -171,24 +186,29 @@ export function seaworthyCost(ship) {
  */
 export function applySeaworthy(ship, plan = seaworthyPlan(ship)) {
   if (!ship || typeof ship !== "object") return ship;
-  const crew = crewOf(ship);
-  const bought = {
-    ...(ship.crew ?? {}),
-    marino: (crew.marino ?? 0) + plan.crew.marino,
-    artillero: (crew.artillero ?? 0) + plan.crew.artillero,
-    soldado: (crew.soldado ?? 0) + plan.crew.soldado,
-  };
+  const contract = crewOf(ship);
   const alive = crewCounts(ship.crewAlive ?? ship.crew ?? {});
-  const crewAlive = {
-    ...(ship.crewAlive ?? ship.crew ?? {}),
-    marino: (alive.marino ?? 0) + plan.crew.marino,
-    artillero: (alive.artillero ?? 0) + plan.crew.artillero,
-    soldado: (alive.soldado ?? 0) + plan.crew.soldado,
-  };
+  const hired = (role) => Math.max(0, Math.floor(Number(plan.crew?.[role]) || 0));
+  // The men hired are aboard from the day they sign on (S174), and they join the contract. The
+  // contract is only topped up to what the deck needs, never beyond what she already had: a
+  // hull with 25 mariners hired and 5 alive pays the dead men back, she does not grow to 30 and
+  // start paying wages she never agreed to (S198-C).
+  const aboard = (role) => (alive[role] ?? 0) + hired(role);
+  const bought = (role) => Math.max(contract[role] ?? 0, aboard(role));
   return {
     ...ship,
-    crew: bought,
-    crewAlive,
+    crew: {
+      ...(ship.crew ?? {}),
+      marino: bought("marino"),
+      artillero: bought("artillero"),
+      soldado: bought("soldado"),
+    },
+    crewAlive: {
+      ...(ship.crewAlive ?? ship.crew ?? {}),
+      marino: aboard("marino"),
+      artillero: aboard("artillero"),
+      soldado: aboard("soldado"),
+    },
     days: Math.max(0, Math.floor(Number(ship.days) || 0)) + plan.days,
     ballastKg: (Number(ship.ballastKg) || 0) + plan.ballastKg,
   };

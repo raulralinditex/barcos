@@ -1,22 +1,20 @@
 import { chromium } from "playwright";
 import { SHIPYARDS } from "../src/data/naval-data.js";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
-import { fleetUpkeep } from "../src/model/fleet.js";
-import { voyageQuote } from "../src/model/voyage.js";
 
 /**
- * Browser smoke for S133: the title bar's shipyard selector, her editable name and the
- * automatic voyage she offers.
+ * Browser smoke for S133 and S192: the title bar's shipyard selector and her editable name.
  *
  *   S133-A  the selector lists every yard of `SHIPYARDS`, and changing it shows THAT yard's
  *           market;
  *   S133-B  a name edited in the selector is stored per yard id and survives a reload;
- *   S133-C  a yard the captain is not moored at is a read-only visit: her market is on show
- *           and the buy button is disabled;
- *   S133-D  the voyage button quotes first, then moves the captain — and only her — while
- *           the moored hull stays home and the purse drops by the quoted gold.
+ *   S192-A  a yard lists the hulls moored at her and no others: another yard's hull never
+ *           shows, and the squadron at sea is in no yard at all;
+ *   S192-B  a yard the captain is not moored at is no longer read-only: her market trades for
+ *           the hulls tied up there;
+ *   S192-E  there is no voyage button and no quote: to be in another yard you sail to her.
  *
- * Prices and the quote come from the model, never from a magic number.
+ * Prices come from the model, never from a magic number.
  */
 
 const build = (name, id) => ({
@@ -44,18 +42,12 @@ const build = (name, id) => ({
 });
 
 const captain = build("Capitana", "captain");
-const spare = build("Queda", "spare");
+// The second commander is tied up at the OTHER yard, which is what S192-A/C/D measure.
+const spare = { ...build("Queda", "spare"), yardId: "cala-del-abismo", commandId: "spare" };
 const fleet = { v: 1, captainId: captain.id, ships: [captain, spare] };
 const GOLD = 50000;
 const HOME = "puerto-casa";
 const ABYSS = "cala-del-abismo";
-
-const expected = voyageQuote(HOME, ABYSS, {
-  speedKn: captain.speedKn,
-  supplyDays: captain.days,
-  gold: GOLD,
-  upkeep: fleetUpkeep(fleet),
-});
 
 const browser = await chromium.launch();
 const errors = [];
@@ -86,10 +78,6 @@ await page.addInitScript(
 await page.goto("http://localhost:8765/index.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(400);
 
-const purse = async () =>
-  Number.parseFloat(
-    String(await page.locator("#gold-value").textContent()).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""),
-  );
 const options = () =>
   page.locator("#yard-select option").evaluateAll((list) => list.map((option) => ({ value: option.value, label: option.textContent })));
 const savedFleet = () => page.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")));
@@ -120,12 +108,19 @@ check(
 const buyButtons = page.locator(".market-row .market-buy");
 check((await buyButtons.count()) > 0, "S133-A: the visited yard must paint her board");
 check(
-  await buyButtons.first().isDisabled(),
-  "S133-C: a visit must not buy, so the buy button is disabled",
+  await page.locator("#yard-travel-btn").count() === 0,
+  "S192-E: the voyage button must be gone from the title bar",
 );
-check(await page.locator("#yard-visit-note").isVisible(), "S133-C: a visit must say why the actions are closed");
-check(await page.locator("#yard-travel-btn").isVisible(), "S133-C: a visit must offer the voyage");
-check(await page.locator("#set-sail-btn").isDisabled(), "S133-C: a visit must not sail from that yard");
+check(
+  await page.locator("#yard-visit-note").count() === 0,
+  "S192-B: the visit note must be gone, because a visit is no longer refused",
+);
+// S192-A: the yard on screen lists what is tied up at HER, not the fleet of another port.
+const abyssFleet = await page.locator("#fleet-list .fleet-item").evaluateAll((rows) => rows.map((row) => row.dataset.shipId));
+check(
+  JSON.stringify(abyssFleet) === JSON.stringify(["spare"]),
+  `S192-A: the visited yard must list only her own hull, it lists ${JSON.stringify(abyssFleet)}`,
+);
 
 /* ------------------------------------------- S133-B: the name is edited in the selector */
 
@@ -169,89 +164,51 @@ check(
   "S133-B: the shipped name must come back",
 );
 
-/* --------------------------------- S137: the button ships hidden, the setting shows it */
+/* ------------------------- S192-B: a yard she is not moored at still trades for her hulls */
 
-const hidden = await browser.newPage({ viewport: { width: 1600, height: 1000 }, locale: "es-AR" });
-hidden.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
-await hidden.addInitScript(
-  ([fleetJson, gold]) => {
-    if (localStorage.getItem("barcos:fleet:v1")) return;
-    localStorage.setItem("barcos:lang:v1", "es");
-    localStorage.setItem("barcos:fleet:v1", fleetJson);
-    localStorage.setItem("barcos:game:v1", JSON.stringify({ gold, ship: { x: 0, y: 0, heading: 0 } }));
-  },
-  [JSON.stringify(fleet), GOLD],
-);
-await hidden.goto("http://localhost:8765/index.html", { waitUntil: "networkidle" });
-await hidden.waitForTimeout(400);
-await hidden.click('.screen-tab[data-screen="mercado"]');
-await hidden.selectOption("#yard-select", ABYSS);
-await hidden.waitForTimeout(350);
-check(
-  await hidden.locator("#yard-travel-btn").isHidden(),
-  "S137: the voyage button must be hidden by default",
-);
-check(
-  await hidden.locator("#yard-visit-note").isVisible(),
-  "S137: hiding the button must not hide the reason the visit is read-only",
-);
-await hidden.close();
-
-/* --------------------------------------- S133-D/E: the voyage quotes, then moves the captain */
-
-const before = await purse();
+// The captain sits at HOME and a spare hull sits at ABYSS. S192-B: the yard on screen trades
+// for the hulls tied up at HER, so the spare's hold is the one the market reads, and the
+// buttons are open because she is there.
 await page.selectOption("#yard-select", ABYSS);
-await page.waitForTimeout(250);
-const travel = page.locator("#yard-travel-btn");
-check(await travel.isEnabled(), "S133-E: a voyage the captain can pay for must be offered");
-await travel.click();
-await page.waitForTimeout(250);
-check((await purse()) === before, "S133-E: the first press reports the quote and charges nothing");
-const quoted = await page.locator("#purchase-notice").textContent();
+await page.waitForTimeout(300);
+const spareListed = await page.locator("#fleet-list .fleet-item").evaluateAll((rows) => rows.map((row) => row.dataset.shipId));
 check(
-  quoted.includes(String(expected.days)) && quoted.includes(String(expected.gold)),
-  `S133-E: the quote must name ${expected.days} days and ${expected.gold} gold, it reads "${quoted}"`,
+  JSON.stringify(spareListed) === JSON.stringify(["spare"]),
+  `S192-A: the visited yard must list only her own hull, it lists ${JSON.stringify(spareListed)}`,
 );
 check(
-  (await travel.textContent())?.includes("Confirmar"),
-  "S133-E: after quoting, the button must ask to confirm",
+  !(await page.locator(".market-row .market-buy").first().isDisabled()),
+  "S192-B: a visited yard must trade for the hull tied up there",
 );
 
-await travel.click();
-await page.waitForTimeout(500);
-const after = await purse();
+/* ------------------------------ S192-A: another yard's hull never shows in this one */
+
+await page.selectOption("#yard-select", HOME);
+await page.waitForTimeout(300);
+const homeListed = await page.locator("#fleet-list .fleet-item").evaluateAll((rows) => rows.map((row) => row.dataset.shipId));
 check(
-  after === before - expected.gold,
-  `S133-E: arriving must charge the quoted ${expected.gold} gold, purse went ${before} -> ${after}`,
-);
-const arrived = await savedFleet();
-check(
-  arrived.ships.find((ship) => ship.id === "captain")?.yardId === ABYSS,
-  "S133-D: the captain must be moored at the destination",
-);
-check(
-  arrived.ships.find((ship) => ship.id === "spare")?.yardId === HOME,
-  "S133-D: every other hull must stay where she was",
-);
-check(
-  (await page.locator("#yard-select").inputValue()) === ABYSS,
-  "S133-E: after arriving the destination is the current yard",
-);
-check(
-  !(await buyButtons.first().isDisabled()),
-  "S133-E: at her own yard the market must be open again",
-);
-check(
-  (await page.locator("#yard-visit-note").isHidden()),
-  "S133-E: at her own yard there is no visit note",
+  JSON.stringify(homeListed) === JSON.stringify(["captain"]),
+  `S192-A: a yard must list only her own hulls, it lists ${JSON.stringify(homeListed)}`,
 );
 
-// The arrival is written to the sea save too, so a reload keeps her there.
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForTimeout(400);
+/* ------------------------------- S192-C: the yard on screen sails the commander moored there */
+
+await page.selectOption("#yard-select", ABYSS);
+await page.waitForTimeout(300);
 check(
-  (await page.locator("#yard-select").inputValue()) === ABYSS,
-  "S133-E: the destination must survive a reload",
+  await page.locator("#set-sail-btn").isEnabled(),
+  "S192-C: a yard holding a commander must be able to put to sea",
+);
+await page.click("#set-sail-btn");
+await page.waitForTimeout(700);
+const sailed = await savedFleet();
+check(
+  sailed.ships.find((ship) => ship.id === "spare")?.yardId === null,
+  `S192-C: the commander of the visited yard must sail, her yard is ${JSON.stringify(sailed.ships.find((ship) => ship.id === "spare")?.yardId)}`,
+);
+check(
+  sailed.ships.find((ship) => ship.id === "captain")?.yardId === HOME,
+  "S192-D: the other commander must stay tied up at her own yard",
 );
 
 check(errors.length === 0, `console errors: ${errors.join(" | ")}`);
@@ -262,5 +219,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `SMOKE OK: S133 selector (${SHIPYARDS.length} yards), rename, read-only visit and voyage (${expected.days} days, ${expected.gold} gold)`,
+  `SMOKE OK: S133 selector (${SHIPYARDS.length} yards) and rename, S192 a yard lists only her own hulls, trades for them and sails them`,
 );

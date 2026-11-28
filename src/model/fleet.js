@@ -47,7 +47,27 @@ export function withShipYard(fleet, shipId, yardId) {
   return { ...fleet, ships: ships.map((ship) => ship.id === shipId ? { ...ship, yardId } : ship) };
 }
 
-/** The sea's observed position overrides only the captain's saved mooring (S130). */
+/**
+ * The sea's observed position settles the captain's mooring only when the sheet has none (S196).
+ *
+ * The sea save is the fresher record while a voyage is on, and that is why this rule exists:
+ * a captain who sailed home is moored at home, and one who reached another yard is moored
+ * there. But it is a record of where she was the last time the sea wrote, and the sheet is
+ * written after it — by a repair, by a refit, by a promotion. Reading the position as the only
+ * truth undid every one of those writes.
+ *
+ * The player reported it (verbatim): "estando en el astillero 'ensenada abierta' despues de
+ * reparar el barco, este aparecio en otro astillero 'Puerto de casa'", and then "el mismo
+ * barco, cuando le hago capitana, vuelvee al astillero origen". Repairing and promoting both
+ * ran through here, and a sea save still holding her at the home port teleported her back.
+ *
+ * The rule is ownership, the same one the sea's autosave uses (S151): the sea owns where she
+ * floats, so the position settles the mooring. What it must not do is contradict the sheet, and
+ * the shipyard is the other half of that rule — every write that moors or moves her also writes
+ * the sea save's position (`syncSeaMooring` in `app.js`), so a repair or a promotion cannot leave
+ * the two records disagreeing and the position teleport her back on the next screen change
+ * (S196).
+ */
 export function reconcileCaptainPosition(fleet, position, { freshlyBought = null } = {}) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return fleet;
   const captain = captainShip(fleet);
@@ -67,18 +87,48 @@ export function reconcileCaptainPosition(fleet, position, { freshlyBought = null
   };
 }
 
-/** Hulls actually moored at this yard, independent of their sailing checks. */
-export function shipsAtYard(fleet, yardId) {
-  if (!shipyardById(yardId)) return [];
-  return (fleet?.ships ?? []).filter((ship) => yardOf(ship) === yardId);
+/**
+ * The position the sea save has to hold so the two records agree about the captain (S196).
+ *
+ * The sea owns where she floats, and `reconcileCaptainPosition` lets that position settle her
+ * mooring, which is right: a captain who really sailed home has a sheet that still names the
+ * yard she left, and the position is what brings her in (S163-E). The shipyard is the other half
+ * of the rule: every write that moors her, repairs her, refits her or promotes her writes the
+ * sheet alone, so the position went on saying she was at the home port and the next screen
+ * change teleported her back. The player reported it (verbatim): "estando en el astillero
+ * 'ensenada abierta' despues de reparar el barco, este aparecio en otro astillero 'Puerto de
+ * casa'", and then "el mismo barco, cuando le hago capitana, vuelvee al astillero origen".
+ *
+ * So the shipyard asks this: the anchor of the yard the sheet names, or null when the sheet
+ * leaves her at sea — in which case the sea's own position is already the truth and nothing has
+ * to be written. A fleet with no captain, or a captain whose yard is unknown, answers null.
+ */
+export function seaPositionFor(fleet) {
+  const captain = captainShip(fleet);
+  const yard = shipyardById(captain?.yardId);
+  if (!yard || !Number.isFinite(yard.x) || !Number.isFinite(yard.y)) return null;
+  return { x: yard.x, y: yard.y, heading: 0 };
 }
 
-/** Locals plus the captain's sailing squadron when she visits this yard. */
+/**
+ * The hulls the port on the water shows for repair: the ones tied up at this yard, plus the
+ * squadron that is sailing with the captain when the yard is her own.
+ *
+ * This is the SEA's port panel, not a shipyard screen. S192-A narrowed what a SHIPYARD lists
+ * to the hulls moored at her; the repair panel on the water is a different surface, and there
+ * the squadron under way is exactly what the player came to have fixed.
+ */
 export function shipsAvailableAtYard(fleet, yardId, captainYardId) {
   if (!shipyardById(yardId)) return [];
   return (fleet?.ships ?? []).filter((ship) => yardOf(ship) === yardId ||
     (yardId === captainYardId && yardOf(ship) === null &&
       (ship.id === fleet?.captainId || ship.sails !== false)));
+}
+
+/** Hulls actually moored at this yard, independent of their sailing checks. */
+export function shipsAtYard(fleet, yardId) {
+  if (!shipyardById(yardId)) return [];
+  return (fleet?.ships ?? []).filter((ship) => yardOf(ship) === yardId);
 }
 
 /**
@@ -160,6 +210,78 @@ export function squadronOf(fleet, captainId) {
 }
 
 /**
+ * The captain who holds the helm (S201-A).
+ *
+ * The sea save names her in `activeId`, and that is the record of who the player was steering
+ * when she left. The fleet's own captain is not the answer: taking another captain's helm and
+ * reloading used to put the fleet's captain on the other one's water and drop the real one off
+ * the sea entirely.
+ *
+ * A name that is not a captain of this fleet, or one who is tied up at a yard, names nobody:
+ * she cannot be steering a hull that is not on the water. A save written before the sea held
+ * several commands carries no `activeId` at all, and that voyage was the fleet captain's, so
+ * the fallback keeps it exactly as it was.
+ */
+export function captainAtHelm(fleet, activeId = null) {
+  const named = typeof activeId === "string"
+    ? captains(fleet).find((captain) => captain.id === activeId) ?? null
+    : null;
+  if (named && yardOf(named) === null) return named;
+  return captainShip(fleet);
+}
+
+/**
+ * Who stands in for the player when there is nobody to steer (S207).
+ *
+ * The sea is written over a `world.ship`: `updateWorld` steps her, the fog measures from her,
+ * the spawner centres on her. So a sea with no captain still needs a hull — a real one, moored
+ * at a shipyard, that nobody steers. This answers two things at once, because they are the same
+ * question asked twice: is the screen watching instead of sailing, and which hull does the model
+ * see.
+ *
+ * The player asked for the door (verbatim): "necesitamos un boton en el astillero para ir al mar
+ * sin tener que zarpar", and settled the reading (verbatim of the option): "Entra al mar aunque
+ * no haya nadie a flote". A watcher steers nothing: no helm, no orders, no fire.
+ *
+ * `activeId` is the helm the sea save recorded (S201-A); without it the fleet's own captain is
+ * assumed. `watcher` is true when that captain is tied up at a yard, or when the fleet has none at
+ * all. A captain who is afloat is the helm, and this answers `watcher: false` with her.
+ *
+ * The stand-in hull is a hull the fleet actually owns, moored at a yard, so the model sees a real
+ * ship and the screen draws what is there. With an empty fleet there is nothing to borrow, and the
+ * answer is still a hull of the catalogue's cheapest class: the world cannot exist without one, and
+ * a made-up hull is honest about being nobody's. `null` is never returned.
+ */
+export function watcherStand(fleet, { hullFallback = null, activeId = null } = {}) {
+  // The helm is the one the sea save names (S201-A), not the fleet's own captain: a fleet whose
+  // captain is tied up but whose OTHER captain is afloat is being sailed, not watched.
+  const helm = captainAtHelm(fleet, activeId);
+  const moored = helm && yardOf(helm) !== null ? helm : null;
+  if (helm && !moored) return { watcher: false, ship: null };
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships.filter((ship) => ship && typeof ship.id === "string") : [];
+  // A hull of the fleet that is tied up somewhere is what the player is looking at.
+  const parked = moored ?? ships.find((ship) => yardOf(ship) !== null) ?? null;
+  if (parked) return { watcher: true, ship: parked };
+  // Nothing moored and nobody afloat: an empty fleet, or every hull at sea. A hull is still
+  // needed for the world to exist, and the caller supplies the shape it wants.
+  return { watcher: true, ship: ships[0] ?? hullFallback };
+}
+
+/**
+ * The hulls that sail in one captain's formation (S201-B).
+ *
+ * A formation is a command's own business: her captain and the hulls that answer to her and
+ * are afloat, in fleet order, with the captain left out because she is the one the sea steers
+ * directly. Every other captain's hulls are on the water too, and they are not hers to form
+ * up — the same rule the world writes when it builds the squadron under the helm.
+ */
+export function commandSailingWith(fleet, captainId) {
+  const own = new Set((squadronOf(fleet, captainId)?.ships ?? []).map((ship) => ship.id));
+  if (own.size === 0) return [];
+  return shipsSailingAtSea(fleet).filter((ship) => ship.id !== captainId && own.has(ship.id));
+}
+
+/**
  * The squadrons that are actually afloat (S155-C).
  *
  * The sea shows every captain at once, so it needs the list of squadrons that can be seen
@@ -177,6 +299,46 @@ export function seaSquadrons(fleet) {
       ...squadron,
       ships: squadron.ships.filter((ship) => yardOf(ship) === null),
     }));
+}
+
+/**
+ * Moor a captain and her squadron at the yard she has just reached (S192).
+ *
+ * The new rule of the shipyard is that a yard shows only the hulls moored at HER (S192-A),
+ * and every action works on those hulls. That exposed a gap the old widening had hidden: a
+ * captain and her squadron kept `yardId: null` — "at sea" — while they were tied up, so
+ * under the new rule they vanished from every yard forever: no repair, no refit, no sailing
+ * out again. The player settled it (verbatim): "Sí: al atracar se amarran allí".
+ *
+ * Who moors is exactly the squadron that arrived: the captain, and the hulls that sailed
+ * with her. `escortIds` is what the sea actually held afloat beside her, and it is the
+ * authority when it is given — a hull the sea never had is not there to moor. Without it the
+ * fleet sheet answers, which is what the shipyard knows: her own command, marked to sail.
+ *
+ * Nothing else ever moves. A hull already moored somewhere is never taken from her yard, and
+ * a hull still at sea stays there: this only brings home what actually came in.
+ */
+export function moorSquadron(fleet, yardId, captainId, escortIds = null) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  if (!shipyardById(yardId)) return { ...fleet, ships };
+  const captain = ships.find((ship) => ship && ship.id === captainId) ?? null;
+  if (!captain) return { ...fleet, ships };
+  // A hull that answers to another captain is not hers to bring in.
+  const mine = (ship) => (ship.commandId ?? fleet?.captainId) === captain.id;
+  const named = Array.isArray(escortIds)
+    ? new Set(escortIds.filter((id) => typeof id === "string"))
+    : null;
+  const squadron = (ship) => ship.id === captain.id || (mine(ship) &&
+    (named ? named.has(ship.id) : ship.sails !== false));
+  const moored = ships.map((ship) => {
+    if (!ship || !squadron(ship)) return ship;
+    // Already tied up somewhere: her own yard keeps her, wherever she is.
+    if (yardOf(ship) !== null) return ship;
+    return { ...ship, yardId };
+  });
+  // Unchanged is the same fleet, so a caller can tell "moored" from "already there" by identity.
+  if (moored.every((ship, index) => ship === ships[index])) return { ...fleet, ships };
+  return { ...fleet, ships: moored };
 }
 
 /** A captain at sea is not moored at a shipyard. */

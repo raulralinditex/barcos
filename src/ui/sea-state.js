@@ -49,8 +49,13 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
 
     /** The fleet sheet, reassigned whenever a hull's condition changes (S22, S23). */
     fleet,
-    /** The hull the player is sailing. */
+    /** The hull the player is sailing, or the parked hull she is only looking at (S207). */
     runtimeShip,
+    /**
+     * Whether the sea is being WATCHED instead of sailed (S207): nobody is afloat, so nothing is
+     * steered, ordered or fired, and the fleet sheet is never written. The world still runs.
+     */
+    watcher: false,
 
     /** The screen's own controls and per-frame readings. */
     ui: createSeaUi(),

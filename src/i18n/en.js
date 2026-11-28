@@ -51,6 +51,7 @@ export const en = {
   "fleet.sails": "Sails with the captain: {name}",
   "fleet.sailsCaptain": "The captain always sails",
   "fleet.setSail": "Set sail",
+  "fleet.goToSea": "Go to sea",
   "shipyard.autofire": "Automatic fire",
   "shipyard.autofireHint": "The captain fires by herself when a target is in range. Q and E still fire by hand.",
 
@@ -278,6 +279,9 @@ export const en = {
   "sea.gameOver.back": "Back to the shipyard",
   "sea.fort.name": "Shipyard",
   "sea.duel.title": "The fight",
+  // S194: the two columns of the fight panel.
+  "sea.duel.ours": "Ours",
+  "sea.duel.theirs": "The enemy",
   "sea.duel.distance": "{distance} m",
   /* S142: the danger number of a hull, next to her name and over her at sea. */
   "sea.danger.title": "Danger {danger}",
@@ -707,12 +711,6 @@ export const en = {
   "shipyard.yard.rename": "Rename the shipyard",
   "shipyard.yard.namePlaceholder": "Shipyard name",
   "shipyard.yard.renamed": "The shipyard is now called {name}.",
-  "shipyard.yard.visitNote": "You are visiting {name}: selling, refitting, repairing and sailing need the captain there. Buying a hull you can.",
-  "shipyard.yard.travel": "Sail to {name}",
-  "shipyard.yard.travelConfirm": "Confirm the voyage to {name}",
-  "shipyard.yard.travelQuote": "Voyage to {name}: {distance} m, {days} days, {supply} supply days and {gold} doubloons of wages. Press again to sail.",
-  "shipyard.yard.travelShort": "Cannot sail: {supply} supply days and {gold} doubloons short.",
-  "shipyard.yard.arrived": "The captain is at {name}: {days} supply days and {gold} doubloons.",
   "market.standingCheaper": "{name} is the cheapest of your shipyards.",
   "market.standingDearer": "{name} is the dearest of your shipyards.",
   "market.saleBest": "{name} sells best at this shipyard.",

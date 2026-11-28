@@ -75,6 +75,12 @@ export function applyRefit(ship, config, gold) {
     applied: true, quote, gold: purse - quote.net,
     ship: {
       ...rebuilt, id: ship.id, country: ship.country, sails: ship.sails,
+      // Where she is and whose command she answers to are not part of a loadout (S197-B). The
+      // rebuilt hull has neither field, and the boot resolves a missing `yardId` to the home
+      // port and a missing `commandId` to the fleet's captain: the player reformed a hull in a
+      // visited yard and found her back at the home port, no longer a captain of her own.
+      ...(ship.yardId !== undefined ? { yardId: ship.yardId } : {}),
+      ...(ship.commandId !== undefined ? { commandId: ship.commandId } : {}),
       ...(keepsHold ? { manifest: aboard.manifest } : {}),
       condition: { ...ship.condition }, crewAlive,
       // The stored value is the base one: her cargo is priced where it is measured, not

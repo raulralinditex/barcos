@@ -60,13 +60,15 @@ test("S130 D / S182: a departure sails the captain's own hulls and leaves the re
   assert.equal(fleet.ships[0].yardId, home, "the input fleet is not mutated");
 });
 
-test("S130 F/G: only local or visiting traveling hulls are available, and a remote selection cannot trade", () => {
+test("S192-A: a yard offers the hulls tied up at her, and a selection there cannot trade for a hull at another yard", () => {
   const fleet = { captainId: "captain", ships: [ship("captain", { yardId: null }), ship("escort", { yardId: null, sails: true }), ship("home", { yardId: home, sails: false }), ship("remote", { yardId: away, sails: true })] };
-  const local = fleetModel.shipsAvailableAtYard(fleet, home, home);
-  assert.deepEqual(ids(local), ["captain", "escort", "home"]);
-  assert.deepEqual(ids(fleetModel.shipsAvailableAtYard(fleet, home, away)), ["home"]);
+  // S192-A replaced the old window: a yard no longer widens with the captain's sailing
+  // squadron, because the player asked for a yard to show only what is tied up there.
+  const local = fleetModel.shipsAtYard(fleet, home);
+  assert.deepEqual(ids(local), ["home"]);
+  assert.deepEqual(ids(fleetModel.shipsAtYard(fleet, away)), ["remote"]);
   const scoped = { ...fleet, ships: local };
-  assert.equal(fleetModel.tradingShip(scoped, "remote").id, "captain");
+  assert.equal(fleetModel.tradingShip(scoped, "remote").id, "home");
   assert.equal(fleetModel.tradingShip(scoped, "home").id, "home");
 });
 

@@ -134,3 +134,23 @@ export function wagesFor(daysSpent, captainId, upkeep) {
   if (!Number.isFinite(daily) || daily <= 0) return 0;
   return days * daily;
 }
+
+/**
+ * The reserves after a refit changed one hull's days of provisions (S195-B).
+ *
+ * The sea keeps its own per-hull reserve and it is the fresher record (S132), so it wins over
+ * the fleet sheet when the water opens. That is right for a voyage, and wrong for a refit: the
+ * player bought days at the shipyard, the sheet says so, and the reserve still held the old
+ * number, so the next boot handed her back the provisions she had just replaced.
+ *
+ * A refit's days ARE the new reserve. Every other hull keeps hers untouched.
+ */
+export function reservesAfterRefit(game, shipId, days) {
+  const record = game && typeof game === "object" ? game : {};
+  const byHull = record.byHull && typeof record.byHull === "object" && !Array.isArray(record.byHull)
+    ? { ...record.byHull }
+    : {};
+  if (typeof shipId !== "string" || shipId.length === 0) return byHull;
+  byHull[shipId] = supplySeconds(days);
+  return byHull;
+}

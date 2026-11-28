@@ -13,8 +13,13 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  * The claims that matter, measured through the screen and the saves:
  *   1. a captain under way has no yard, so every yard she opens is a visit;
  *   2. in a visit she can still buy a hull, and it is moored at the yard she bought it at;
- *   3. the market refuses her, and says why;
+ *   3. the market trades for the hulls tied up at that yard, not for the one under way (S192-B);
  *   4. Escape takes her back to the sea without moving her or losing anything.
+ *
+ * S192 replaced claim 3. A visit used to be read-only: the player asked for the opposite
+ * (verbatim) — "todo lo del astillero propio, pero con los barcos estacionados en ese
+ * astillero" — so what the market answers to now is whether a hull of THAT yard is tied up
+ * there, and the captain under way is not.
  */
 
 const ship = toRuntimeShip(
@@ -139,22 +144,24 @@ check(
   `S163-D: a hull bought at a yard must be moored there, her yardId is ${JSON.stringify(bought.yardId)}`,
 );
 
-/* ------------------------- 3: the market refuses her, and says why */
+/* ------------------------- 3: the market answers for the hulls of that yard (S192-B) */
 
 await page.locator('.screen-tab[data-screen="mercado"]').click();
 await page.waitForTimeout(600);
 const buys = page.locator("[data-buy]");
 const buyCount = await buys.count();
-check(buyCount > 0, "S163-D: the market board must still be on show in a visit");
+check(buyCount > 0, "S192-B: the market board must still be on show in a visit");
+// The hull bought a moment ago is tied up at this yard, so she is the one the market reads
+// and the trade is open. The captain under way is in no yard, so she is not offered here.
+const marketShip = await page.locator("#market-ship").evaluate((el) => el.value ?? null);
+check(
+  marketShip !== null && after.ships.some((entry) => entry.id === marketShip && entry.yardId === "cala-del-abismo"),
+  `S192-B: the market must read a hull tied up at this yard, it reads ${JSON.stringify(marketShip)}`,
+);
 if (buyCount > 0) {
   check(
-    await buys.first().isDisabled(),
-    "S163-D: the market must refuse a captain who is not tied up at that yard",
-  );
-  const title = await buys.first().getAttribute("title");
-  check(
-    Boolean(title && title.trim().length > 0),
-    "S163-D: the refused market must say why, its title is empty",
+    !(await buys.first().isDisabled()),
+    "S192-B: a visit must trade for the hull tied up at that yard",
   );
 }
 

@@ -28,11 +28,22 @@
       </dl>
     </div>
 
-    <!-- The duel panel (S73): every engaged hull, ours and theirs, each with her three
-         condition bars, so both sides of the fight read side by side. -->
+    <!-- The duel panel (S73, S194): every engaged hull, ours and theirs, each with her three
+         condition bars. The player asked for the two sides in two columns (verbatim): "ponme
+         los barcos en dos columnas diferentes en vez de una sola, una para los barcos mios y
+         otra para los enemigos y que este panel se vea solo cuando estamos en combate". -->
     <div id="duel-panel" class="hud hud-duel is-hidden">
       <div class="hud-title" data-i18n="sea.duel.title">El combate</div>
-      <div id="duel-roster" class="duel-roster"></div>
+      <div id="duel-roster" class="duel-roster">
+        <div class="duel-side duel-side-ours">
+          <div class="duel-side-title" data-i18n="sea.duel.ours">Los míos</div>
+          <div id="duel-ours" class="duel-rows"></div>
+        </div>
+        <div class="duel-side duel-side-theirs">
+          <div class="duel-side-title" data-i18n="sea.duel.theirs">Los enemigos</div>
+          <div id="duel-theirs" class="duel-rows"></div>
+        </div>
+      </div>
     </div>
 
     <div id="gameover-overlay" class="gameover-overlay is-hidden">

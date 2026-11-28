@@ -49,6 +49,7 @@ export const es = {
   "fleet.sails": "Zarpa con la capitana: {name}",
   "fleet.sailsCaptain": "La capitana siempre zarpa",
   "fleet.setSail": "Zarpar",
+  "fleet.goToSea": "Ir al mar",
   "shipyard.autofire": "Disparo automático",
   "shipyard.autofireHint": "La capitana dispara sola cuando hay un blanco a tiro. Q y E siguen disparando a mano.",
 
@@ -275,6 +276,9 @@ export const es = {
   "sea.gameOver.back": "Volver al astillero",
   "sea.fort.name": "Astillero",
   "sea.duel.title": "El combate",
+  // S194: the two columns of the fight panel.
+  "sea.duel.ours": "Los míos",
+  "sea.duel.theirs": "Los enemigos",
   "sea.duel.distance": "{distance} m",
   /* S142: the danger number of a hull, next to her name and over her at sea. */
   "sea.danger.title": "Peligro {danger}",
@@ -704,12 +708,6 @@ export const es = {
   "shipyard.yard.rename": "Cambiar el nombre del astillero",
   "shipyard.yard.namePlaceholder": "Nombre del astillero",
   "shipyard.yard.renamed": "El astillero ahora se llama {name}.",
-  "shipyard.yard.visitNote": "Estás de visita en {name}: vender, reformar, reparar y zarpar necesitan que la capitana esté allí. Comprar un buque sí podés.",
-  "shipyard.yard.travel": "Viajar a {name}",
-  "shipyard.yard.travelConfirm": "Confirmar viaje a {name}",
-  "shipyard.yard.travelQuote": "Viaje a {name}: {distance} m, {days} días, {supply} días de suministro y {gold} doblones de jornales. Volvé a pulsar para zarpar.",
-  "shipyard.yard.travelShort": "No se puede zarpar: faltan {supply} días de suministro y {gold} doblones.",
-  "shipyard.yard.arrived": "La capitana está en {name}: {days} días de suministro y {gold} doblones.",
   "market.standingCheaper": "{name} es lo más barato de tus astilleros.",
   "market.standingDearer": "{name} es lo más caro de tus astilleros.",
   "market.saleBest": "En {name} te pagan lo mejor de tus astilleros.",

@@ -125,8 +125,17 @@ test("S73: with nobody fighting the panel is empty and hidden", () => {
   assert.equal(duelVisible(null), false);
 });
 
-test("S73: with somebody fighting the panel shows", () => {
+test("S194: a captain alone on an empty sea is not a fight, so the panel stays hidden", () => {
+  // The player asked for it (verbatim): "que este panel se vea solo cuando estamos en
+  // combate". Her own hull is always in the roster — she is afloat and her combat says so —
+  // so counting rows kept the panel on screen for the whole voyage.
   const roster = duelRoster({ ours: [hull("cap", 0, 0)], theirs: [], ship });
+  assert.equal(roster.length, 1, "her own hull is still listed");
+  assert.equal(duelVisible(roster), false, "with no enemy in it there is no fight to show");
+});
+
+test("S73/S194: with an enemy in the fight the panel shows", () => {
+  const roster = duelRoster({ ours: [hull("cap", 0, 0)], theirs: [hull("foe", 0, 100)], ship });
   assert.equal(duelVisible(roster), true);
 });
 

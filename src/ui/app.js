@@ -47,16 +47,16 @@ import {
   captainYardId,
   deserializeFleet,
   departYard,
-  fleetUpkeep,
   isEmptyFleet,
+  moorSquadron,
   reconcileCaptainPosition,
   serializeFleet,
   shipsAtYard,
-  shipsAvailableAtYard,
   setCaptain,
   squadrons,
   tradingShip,
   handoverTargets,
+  seaPositionFor,
   withShipCommand,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
@@ -65,6 +65,7 @@ import { buildShip, toRuntimeShip } from "../model/shipyard.js";
 import { repaintSettingsForLanguage } from "./settings-tab.js";
 import { showsBuilderPanels } from "../model/fleet-panels.js";
 import { applyRefit, configFromShip, quoteRefit, REFIT } from "../model/refit.js";
+import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js";
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, buyFortGun, fortBoughtGuns, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
@@ -84,14 +85,13 @@ import {
   withHold,
   withStock,
 } from "../model/commerce.js";
-import { GAME_TIME, burnSupply, daysOfSupply, supplySeconds } from "../model/game-time.js";
-import { currentShipyard, deserializeWorld, shipyardZone } from "../model/world.js";
+import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
+import { currentShipyard, deserializeWorld, serializeWorld, shipyardZone } from "../model/world.js";
 // S171: the progress the shipyard shows is the mode's answer, not a rule of its own. The
 // saved record names its mode; a record with none plays the shipped one, as it always did.
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
 import { COMMODITIES, SHIPYARDS, shipyardById } from "../data/naval-data.js";
 // S133: the yard selector of the title bar, the editable names and the automatic voyage.
-import { arriveAt, voyageButtonVisible, voyageQuote } from "../model/voyage.js";
 import {
   parseYardNames,
   serialiseYardNames,
@@ -100,6 +100,10 @@ import {
 } from "../model/shipyard-names.js";
 import { rearmQuote, rearmShip } from "../model/rearm.js";
 import { REARM } from "../model/rearm.js";
+// S193: a hull the combat says went down is not in the fleet, whatever the sheet still holds.
+import { lostHullIds, withoutLostHulls } from "../model/loss.js";
+// S195-B: a refit that changes the days of provisions moves the sea's reserve with them.
+import { reservesAfterRefit } from "../model/supply.js";
 // S159-H: a hull with no banks of oars is offered no rowers at all.
 import { crewRolesForHull, withoutUnseatableRowers } from "../model/oars.js";
 
@@ -240,6 +244,7 @@ const els = {
   newShipBtn: $("#new-ship-btn"),
   launchBtn: $("#launch-btn"),
   setSailBtn: $("#set-sail-btn"),
+  goToSeaBtn: $("#go-to-sea-btn"),
   fortState: $("#fort-state"),
   fortHull: $("#fort-hull"),
   fortCrew: $("#fort-crew"),
@@ -277,8 +282,6 @@ const els = {
   brandWater: $("#brand-water"),
   yardRenameBtn: $("#yard-rename-btn"),
   yardNameInput: $("#yard-name-input"),
-  yardTravelBtn: $("#yard-travel-btn"),
-  yardVisitNote: $("#yard-visit-note"),
   dockDialog: $("#dock-dialog"),
   dockList: $("#dock-list"),
   dockNote: $("#dock-note"),
@@ -638,8 +641,11 @@ function liveSupplyDays(shipId) {
 function renderSupply(ship) {
   const hull = ship?.hull ?? hullById(state.hullId);
   const cargoMax = ship?.budget.cargoMaxKg ?? 0;
-  // A ship already in the fleet shows what the sea left her (S132), read-only: restocking is
-  // the Repair button's job. A new purchase keeps its editable days.
+  // S195-A: a hull in the fleet shows what the sea left her as the STARTING value, and the
+  // player can raise it. It used to be read-only, which left no way at all to add provisions:
+  // the Repair button only tops up to SEAWORTHY.supplyDays and only from below, so a hull
+  // with 36 days could never reach 45. The player reported it (verbatim): "no puedo añadir
+  // dias de suministro en aparejo/carga".
   const afloat = refitId !== null ? liveSupplyDays(refitId) : null;
   const fields = [
     {
@@ -649,7 +655,6 @@ function renderSupply(ship) {
       step: 5,
       max: 180,
       note: afloat === null ? t("supply.daysNote", { kg: fmtOne.format(4.5) }) : t("supply.daysAfloatNote"),
-      readOnly: afloat !== null,
     },
     {
       key: "cargoKg",
@@ -1212,8 +1217,6 @@ function stableJson(value) {
  */
 function autoSaveRefit() {
   if (!(REFIT.autoSave > 0) || !refitId) return false;
-  // A refit is a presence action (S133-C): a visit shows the hull, it does not touch her.
-  if (visitingYard()) return false;
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return false;
   const quote = quoteRefit(target, currentConfig(), state.gold);
@@ -1394,7 +1397,11 @@ function layoutBuilderPanels(screen) {
 
 function showScreen(next) {
   if (!SCREENS.includes(next)) return;
-  if (reconcileSavedCaptain()) renderFleet();
+  // S192: the position decides where she is, so the reconciliation runs first and the mooring
+  // reads the sheet it just settled: a captain who has tied up is moored there from now on.
+  const moved = reconcileSavedCaptain();
+  const moored = moorSavedSquadron();
+  if (moved || moored) renderFleet();
   activeScreen = next;
   for (const tab of document.querySelectorAll(".screen-tab")) {
     const on = tab.dataset.screen === next;
@@ -1429,6 +1436,9 @@ function showScreen(next) {
   els.priceStrip.style.display = editing ? "" : "none";
   syncLaunchButton();
   els.setSailBtn.style.display = next === "flota" ? "" : "none";
+  // S207-A: the way to the water is always there. Setting sail belongs to the fleet room, but
+  // going to look at the sea is not a fleet action.
+  els.goToSeaBtn.style.display = "";
   els.verdictIssues.style.display = editing ? "" : "none";
   // The ship+rig panels stand in read-only rooms too (S105): her banner, her verdict
   // chips and her button states must not leak the mode the room came from, so the
@@ -1438,7 +1448,6 @@ function showScreen(next) {
   if (next === "mercado") ensureMarketSelection();
   // The title bar's selector and the voyage offer belong to every room (S133-A).
   renderYardSelector();
-  renderYardTravel();
   if (next !== "configuracion") render();
   // The yard's room repaints on entry: her state may have changed at sea since the
   // last look (S100).
@@ -1533,37 +1542,6 @@ function yardName(yard) {
   return yardDisplayName(yard, yardNames, t);
 }
 
-/**
- * True while the screen is only visiting a yard (S133-C): her data is on show, but every
- * action that needs the captain's presence is disabled, because she is moored elsewhere.
- */
-function visitingYard() {
-  const shown = screenShipyard();
-  if (!shown) return false;
-  const moored = captainYard();
-  // A captain under way is moored nowhere, so every yard on screen is a visit (S163-B).
-  // The old test demanded `moored` to be truthy, which made a captain at sea read as
-  // "present" in every yard on the chart and enabled actions on a hull that was not there.
-  if (!moored) return true;
-  return shown.id !== moored.id;
-}
-
-/** The reason a presence action is refused right now, in the player's language. */
-function visitReason() {
-  return t("shipyard.yard.visitNote", { name: yardName(screenShipyard()) });
-}
-
-/**
- * Refuse a presence action while the screen is a visit, saying why (S133-C). Returns true
- * when the action was refused, so a handler can return on it.
- */
-function refuseVisit() {
-  if (!visitingYard()) return false;
-  els.purchaseNotice.classList.add("is-error");
-  els.purchaseNotice.textContent = visitReason();
-  return true;
-}
-
 /** The list of yards in the title bar, with the yard on screen selected (S133-A). */
 function renderYardSelector() {
   if (!els.yardSelect) return;
@@ -1635,140 +1613,16 @@ function renderLevelChip() {
  */
 function renderYardRooms() {
   renderYardSelector();
-  renderYardTravel();
   renderFleet();
   renderFort();
   renderMarket();
   render();
 }
 
-/** The captain's live supply, in days, as the shipyard knows it (S133-D). */
-function captainSupplyDays() {
-  const captain = captainShip(fleet);
-  const days = Number(captain?.days);
-  return Number.isFinite(days) && days > 0 ? days : 0;
-}
-
-/** What the voyage to the yard on screen would cost (S133-D), or null with no voyage. */
-function voyageToShownYard() {
-  const to = screenShipyard();
-  const from = captainYard();
-  if (!to || !from || to.id === from.id) return null;
-  return voyageQuote(from.id, to.id, {
-    speedKn: captainShip(fleet)?.speedKn ?? 0,
-    supplyDays: captainSupplyDays(),
-    gold: state.gold,
-    upkeep: fleetUpkeep(fleet),
-  });
-}
-
-/** The voyage that has been quoted but not yet charged (S133-E). */
-let quotedVoyageTo = null;
-
-/**
- * The visit note and the voyage button (S133-C, S133-E): the button reports the quote
- * before charging anything, and only the second press spends the supply and the gold.
- */
-function renderYardTravel() {
-  if (!els.yardTravelBtn || !els.yardVisitNote) return;
-  const visiting = visitingYard();
-  const quote = visiting ? voyageToShownYard() : null;
-  const target = screenShipyard();
-  els.yardVisitNote.classList.toggle("is-hidden", !visiting);
-  if (visiting) els.yardVisitNote.textContent = visitReason();
-  // S137: the voyage button is optional and ships hidden. A hidden button is not a
-  // forbidden voyage: nothing else changes, the visit note still says why actions close.
-  els.yardTravelBtn.classList.toggle("is-hidden", !quote || !voyageButtonVisible());
-  if (!quote) {
-    quotedVoyageTo = null;
-    return;
-  }
-  const name = yardName(target);
-  const quoted = quotedVoyageTo === target.id;
-  els.yardTravelBtn.disabled = !quote.canMake;
-  els.yardTravelBtn.textContent = quoted
-    ? t("shipyard.yard.travelConfirm", { name })
-    : t("shipyard.yard.travel", { name });
-  if (!quoted) els.yardTravelBtn.title = "";
-  if (quoted) {
-    els.yardTravelBtn.title = quote.canMake
-      ? t("shipyard.yard.travelQuote", {
-          name,
-          distance: gold(quote.distanceM),
-          days: gold(quote.days),
-          supply: gold(quote.supplyDays),
-          gold: gold(quote.gold),
-        })
-      : t("shipyard.yard.travelShort", {
-          supply: gold(quote.supplyShort),
-          gold: gold(quote.goldShort),
-        });
-  }
-}
-
-/**
- * Move the captain to the yard on screen and charge what the quote said (S133-D, S133-E).
- *
- * The sea save is the record of where she is and what she carries, so the arrival is
- * written there too: the position (or the next boot would read her back at the old yard),
- * the purse, and the captain's own supply. Every other hull keeps her mooring.
- */
-function sailToShownYard() {
-  const target = screenShipyard();
-  const quote = voyageToShownYard();
-  if (!target || !quote || !quote.canMake) return false;
-  const captain = captainShip(fleet);
-  const result = arriveAt(fleet, target.id, quote);
-  if (!result || !captain) return false;
-
-  fleet = {
-    ...result.fleet,
-    ships: result.fleet.ships.map((ship) => ship.id === captain.id
-      ? { ...ship, days: Math.max(0, (Number(ship.days) || 0) - result.supplyDaysSpent) }
-      : ship),
-  };
-  state.gold = Math.max(0, state.gold - result.goldSpent);
-  saveFleet();
-
-  // The sea's per-hull reserve is the live supply (S132): spend the same days there, or
-  // the next voyage would sail with the reserve the captain left the old yard with.
-  const game = readFortSave() ?? {};
-  const patch = { gold: state.gold, ship: { ...(game.ship ?? {}), x: target.x, y: target.y, heading: 0 } };
-  const reserves = game.supplyByHull && typeof game.supplyByHull === "object" ? { ...game.supplyByHull } : null;
-  if (reserves && Object.prototype.hasOwnProperty.call(reserves, captain.id)) {
-    const burned = burnSupply(reserves[captain.id], supplySeconds(result.supplyDaysSpent));
-    reserves[captain.id] = burned.secondsLeft;
-    patch.supplyByHull = reserves;
-    if (Number(game.supplyLeftS) >= 0 && game.supplyLeftS !== undefined) patch.supplyLeftS = burned.secondsLeft;
-  }
-  if (typeof game.world === "string") {
-    try {
-      const world = JSON.parse(game.world);
-      world.ship = { ...(world.ship ?? {}), x: target.x, y: target.y, heading: 0 };
-      patch.world = JSON.stringify(world);
-    } catch {
-      /* a broken sea save is left alone: the arrival still lives on the fleet sheet */
-    }
-  }
-  writeFortSave({}, patch);
-
-  quotedVoyageTo = null;
-  els.goldValue.textContent = gold(state.gold);
-  els.purchaseNotice.classList.remove("is-error");
-  els.purchaseNotice.textContent = t("shipyard.yard.arrived", {
-    name: yardName(target),
-    days: gold(result.supplyDaysSpent),
-    gold: gold(result.goldSpent),
-  });
-  renderYardRooms();
-  return true;
-}
-
 if (els.yardSelect) {
   els.yardSelect.addEventListener("change", (event) => {
     const yard = shipyardById(event.target.value);
     viewedYardId = yard?.id ?? null;
-    quotedVoyageTo = null;
     els.purchaseNotice.classList.remove("is-error");
     els.purchaseNotice.textContent = "";
     // The refit editor is a room of the yard on screen: a hull of another yard must not
@@ -1809,7 +1663,6 @@ function commitYardRename() {
   els.purchaseNotice.classList.remove("is-error");
   els.purchaseNotice.textContent = t("shipyard.yard.renamed", { name: yardName(yard) });
   renderYardSelector();
-  renderYardTravel();
   renderMarket();
 }
 
@@ -1835,42 +1688,6 @@ if (els.yardNameInput) {
   });
 }
 
-if (els.yardTravelBtn) {
-  els.yardTravelBtn.addEventListener("click", () => {
-    const target = screenShipyard();
-    if (!target) return;
-    const quote = voyageToShownYard();
-    if (!quote) return;
-    // First press quotes; the second one charges (S133-E).
-    if (quotedVoyageTo !== target.id) {
-      quotedVoyageTo = target.id;
-      renderYardTravel();
-      els.purchaseNotice.classList.remove("is-error");
-      els.purchaseNotice.textContent = quote.canMake
-        ? t("shipyard.yard.travelQuote", {
-            name: yardName(target),
-            distance: gold(quote.distanceM),
-            days: gold(quote.days),
-            supply: gold(quote.supplyDays),
-            gold: gold(quote.gold),
-          })
-        : t("shipyard.yard.travelShort", {
-            supply: gold(quote.supplyShort),
-            gold: gold(quote.goldShort),
-          });
-      return;
-    }
-    if (!sailToShownYard()) {
-      els.purchaseNotice.classList.add("is-error");
-      els.purchaseNotice.textContent = t("shipyard.yard.travelShort", {
-        supply: gold(quote.supplyShort),
-        gold: gold(quote.goldShort),
-      });
-      quotedVoyageTo = null;
-      renderYardTravel();
-    }
-  });
-}
 
 /** Persist only a real change, before any room reads its local fleet. */
 /**
@@ -1892,19 +1709,65 @@ function reconcileSavedCaptain() {
 }
 
 /**
+ * Tie the captain and her squadron up at the yard the sea says she has reached (S192).
+ *
+ * The sea moors her on arrival, but the shipyard can be opened without a frame of the sea
+ * ever running (a reload straight into `index.html`), and it is the shipyard that reads the
+ * sheet. So the same model rule runs here, from the same two records: the sea save's position
+ * names the yard, and `state.escorts`-equivalent is the fleet's own squadron, which is who
+ * sailed with her. The player settled it (verbatim): "Sí: al atracar se amarran allí".
+ *
+ * Only her own squadron moves: the model leaves every hull already moored somewhere, and
+ * every hull still at sea, exactly where she was.
+ */
+function dropLostHulls() {
+  const lost = lostHullIds(readFortSave()?.combat);
+  if (lost.length === 0) return false;
+  const next = withoutLostHulls(fleet, lost);
+  if (next.ships.length === fleet.ships.length) return false;
+  fleet = next;
+  saveFleet();
+  return true;
+}
+
+function moorSavedSquadron() {
+  const captain = captainShip(fleet);
+  if (!captain) return false;
+  // The yard is the one her own sheet names (S196-B): `reconcileCaptainPosition` has already
+  // settled it against the sea save, and a hull moored at a real yard is tied up there. The
+  // position used to win outright, so a squadron moored at a visited yard was dragged to
+  // whatever port the stale sea save remembered, right after a repair or a promotion wrote it.
+  const yardId = captainYardId(fleet);
+  if (!yardId) return false;
+  const next = moorSquadron(fleet, yardId, captain.id);
+  if (next === fleet) return false;
+  fleet = next;
+  if (refitId && !localFleet().ships.some((ship) => ship.id === refitId)) refitId = null;
+  saveFleet();
+  return true;
+}
+
+/**
  * The selected hull, which is the one whose hold the market reads and writes. The
  * selection is the fleet's own (`refitId`), so the market, the fleet list and the rig
  * panel always talk about the same hull; with no usable selection it is the captain.
  */
+/**
+ * The hulls of the yard on screen, and no others (S192-A).
+ *
+ * The player asked for it in those words (verbatim): "la flota que esta en un astillero, solo
+ * se vera en ese astillero, si vas de visita no se vera ni habra flotas estacionadas en otros
+ * astilleros, en ningun panel del astillero de visita". The window is the yard on screen, so
+ * the list, the market picker, the rig editor and every captain's block read exactly the
+ * hulls moored there: another yard's fleet is not hers to show, and the squadron under way is
+ * not moored anywhere, so no yard lists her.
+ *
+ * It used to widen that window with the captain's own squadron whenever the yard on screen
+ * was her own, which is what made a visit read as a list of somebody else's hulls.
+ */
 function localFleet() {
   const yard = screenShipyard();
-  // The visitors' window is the yard the captain is moored at (S130): a visit to another
-  // yard shows her own moored hulls, never the squadron that is sailing elsewhere.
-  const mooredAt = captainYard();
-  // With the captain under way there is no yard of her own, and the window is the yard on
-  // screen alone: only the hulls moored there. The sea squadron is never listed at a yard.
-  if (!mooredAt) return yard ? { ...fleet, ships: shipsAtYard(fleet, yard.id) } : fleet;
-  return { ...fleet, ships: shipsAvailableAtYard(fleet, yard?.id, mooredAt.id) };
+  return yard ? { ...fleet, ships: shipsAtYard(fleet, yard.id) } : fleet;
 }
 
 function marketShip() {
@@ -1922,7 +1785,6 @@ function ensureMarketSelection() {
  * and the purse to the shared game save, which is the only record of gold (S32).
  */
 function marketBuy(commodityId, units = 1) {
-  if (refuseVisit()) return;
   const ship = marketShip();
   const yard = screenShipyard();
   const zone = yard ? shipyardZone(yard) : null;
@@ -1950,7 +1812,6 @@ function marketBuy(commodityId, units = 1) {
 
 /** Sell every unit of one commodity the captain is carrying (S118). */
 function marketSell(commodityId) {
-  if (refuseVisit()) return;
   const ship = marketShip();
   const yard = screenShipyard();
   const zone = yard ? shipyardZone(yard) : null;
@@ -2058,10 +1919,9 @@ function renderMarket() {
   const board = zone ? marketBoardNow(yard.id, markets[yard.id]) : [];
   quotedYardId = yard?.id ?? null;
   marketQuotes = new Map(board.map((row) => [row.id, row]));
-  // A visit trades nothing (S133-C): her board is on show, but the buttons need the
-  // captain's presence, and they say so instead of silently failing.
-  const visiting = visitingYard();
-  const disabled = visiting ? ` disabled title="${visitReason().replace(/"/g, "&quot;")}"` : "";
+  // S192-B: the board trades for the hulls moored at this yard, own or visited. Nothing here
+  // is gated by whose yard it is any more, so the buttons answer to stock and room alone.
+  const disabled = "";
   // Where this yard stands on each good, against the rest of her own markets (S135).
   const standing = (commodityId) => priceStanding(commodityId, yard.id, markets);
   const standingTitle = (commodityId) => {
@@ -2095,8 +1955,8 @@ function renderMarket() {
           <span class="market-stock">${gold(stock)}</span>
           <span class="market-yard-stock">${t("market.yardStock", { units: gold(Math.floor(row.stock)) })}</span>
           <span class="market-actions">
-            <button class="btn market-buy" type="button" data-buy="${row.id}" ${room > 0 && !visiting ? "" : "disabled"}${disabled}>${t("market.buyOne")}</button>
-            <button class="btn market-sell" type="button" data-sell="${row.id}" ${stock > 0 && !visiting ? "" : "disabled"}${disabled}>${t("market.sellAll")}</button>
+            <button class="btn market-buy" type="button" data-buy="${row.id}" ${room > 0 ? "" : "disabled"}${disabled}>${t("market.buyOne")}</button>
+            <button class="btn market-sell" type="button" data-sell="${row.id}" ${stock > 0 ? "" : "disabled"}${disabled}>${t("market.sellAll")}</button>
           </span>
         </li>`;
     })
@@ -2131,7 +1991,6 @@ for (const tab of document.querySelectorAll(".screen-tab")) {
 // that would be taken apart, and she is not at that quay. The guard is here because
 // `saveRefit` does not check it.
 els.launchBtn.addEventListener("click", () => {
-  if (refitId && refuseVisit()) return;
   launch();
 });
 
@@ -2243,8 +2102,15 @@ function sailOut() {
     window.location.href = "./sea.html";
     return true;
   }
-  // A visit does not sail (S133-C): the voyage to that yard is the travel button's job.
-  if (!sailsFromHere && refuseVisit()) return false;
+  // S192-C: a yard sails the commander moored at her, whatever yard she is and whoever the
+  // fleet's own captain is. The player asked for it in those words (verbatim): "podran zarpar
+  // los barcos que esten estacionados en ese astillero". What is still refused is a yard with
+  // nobody moored at it: there is no commander there to take to sea.
+  if (!sailsFromHere) {
+    els.purchaseNotice.classList.add("is-error");
+    els.purchaseNotice.textContent = t("fleet.yardEmpty");
+    return false;
+  }
   const game = (() => {
     try {
       return JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
@@ -2273,12 +2139,16 @@ function sailOut() {
 }
 
 /**
- * The captain the set-sail button sails (S183-C).
+ * The commander the set-sail button sails (S183-C, S192-C).
  *
- * The hull the player picked, when she is a captain moored at the yard on screen; otherwise
- * the yard's own captain, and otherwise the fleet's. The model refuses a hull that is not a
- * captain of that yard, so this only has to answer who the player means: the selection when
- * it is a captain of this yard, else the fleet's own captain.
+ * The hull the player picked, when she commands a squadron moored at the yard on screen;
+ * otherwise the yard's own commander, and otherwise the fleet's. The model refuses a hull that
+ * is not a commander of that yard, so this only has to answer who the player means: the
+ * selection when it is a commander of this yard, else whoever commands here.
+ *
+ * S192-D: a yard can hold more than one commander, and each one is hers to sail. The pick is
+ * what tells them apart; without a pick the fleet's own commander sails when she is moored
+ * here, and otherwise the first of this yard's, which is the only order the fleet has.
  */
 function sailingCaptainId() {
   const yard = screenShipyard()?.id ?? null;
@@ -2289,8 +2159,8 @@ function sailingCaptainId() {
   // The hull the player picked, when she commands this yard.
   const picked = ships.find((ship) => ship.id === refitId);
   if (atYard(picked)) return picked.id;
-  // Without a pick, the fleet's own captain sails when she is moored here, which is the rule
-  // S182 wrote; otherwise the captain of THIS yard sails (S183-C). Falling back to the first
+  // Without a pick, the fleet's own commander sails when she is moored here, which is the rule
+  // S182 wrote; otherwise the commander of THIS yard sails (S183-C). Falling back to the first
   // captain in fleet order sailed another yard's captain, because array order is not a rule.
   const own = ships.find((ship) => atYard(ship) && ship.id === fleet.captainId);
   if (own) return own.id;
@@ -2309,14 +2179,38 @@ function canSailOut() {
   // Under way there is nothing to refuse: she goes back to the voyage she was on (S163-F).
   if (captainIsUnderWay()) return true;
   const local = localFleet();
-  // S183-C: what the button needs is a captain of THIS yard to sail, not the fleet's captain
-  // standing on this quay. A yard whose captain is not the fleet's own can put to sea.
+  // S192-C: what the button needs is a commander of THIS yard to sail, not the fleet's captain
+  // standing on this quay, and not this yard being the captain's own. The player asked for it
+  // in those words (verbatim): "podran zarpar los barcos que esten estacionados en ese
+  // astillero". A yard with nobody moored at her still has nothing to sail.
   const sailing = sailingCaptainId();
-  return !visitingYard() && local.ships.some((ship) => ship.id === sailing);
+  return local.ships.some((ship) => ship.id === sailing);
 }
 
 els.setSailBtn.addEventListener("click", () => {
   sailOut();
+});
+
+/**
+ * Go to the sea without setting sail (S207).
+ *
+ * The player asked for it (verbatim): "necesitamos un boton en el astillero para ir al mar sin
+ * tener que zarpar". Setting sail is an ORDER: it departs the captain from the yard, spends her
+ * `stationYardId` and leaves the squadron afloat. Looking at the water is not an order, so this
+ * writes the sheet exactly as it is and opens the sea.
+ *
+ * Nothing here touches the fleet: no `departYard`, no `withShipYard`, no mooring. The only thing
+ * it writes is the shared figures the sea reads on boot (`savePurse`), because the sea has always
+ * been opened through it and a stale purse would show the player a different gold than the yard.
+ *
+ * The sea opens in watcher mode when nobody is afloat: `sea.js` decides that from the fleet it
+ * reads, so this button does not have to know.
+ */
+els.goToSeaBtn?.addEventListener("click", () => {
+  saveFleet();
+  saveConfig();
+  savePurse();
+  window.location.href = "./sea.html";
 });
 
 
@@ -2410,28 +2304,23 @@ function renderFort() {
   });
 
   // The yard's own room (S100): a taken yard sells nothing; a whole one offers nothing
-  // to fix, and a capped battery offers nothing to buy. A visit (S133-C) offers neither,
-  // because both need the captain's presence.
-  const visiting = visitingYard();
+  // to fix, and a capped battery offers nothing to buy. S192-B dropped the yard-presence
+  // gate: the fort on screen is that yard's, so her own room answers for her.
   const quote = fortRepairQuote({ condition: { hull: condition.hull, crew: condition.crew }, status });
   const headroom = fortGunHeadroom(fort ?? {}, { victories });
-  els.fortRepairBtn.disabled = visiting || taken || !quote.repairable || state.gold < quote.cost;
-  els.fortGunBtn.disabled = visiting || taken || headroom <= 0 || state.gold < fortGunCost();
-  els.fortRepairBtn.title = visiting ? visitReason() : "";
-  els.fortGunBtn.title = visiting ? visitReason() : "";
+  els.fortRepairBtn.disabled = taken || !quote.repairable || state.gold < quote.cost;
+  els.fortGunBtn.disabled = taken || headroom <= 0 || state.gold < fortGunCost();
   els.fortGunBtn.textContent = headroom <= 0
     ? t("shipyard.fort.gunsCapped")
     : t("shipyard.fort.buyGunPlain", { gold: gold(fortGunCost()) });
   els.fortRepairBtn.textContent = quote.repairable
     ? t("shipyard.fort.repair", { gold: gold(priceWithPurse(quote.cost, state.gold)) })
     : t("shipyard.fort.repairPlain");
-  els.fortUpgradeNote.textContent = visiting
-    ? visitReason()
-    : taken
-      ? t("shipyard.fort.takenNote")
-      : bought > 0
-        ? t(bought === 1 ? "shipyard.fort.bought.one" : "shipyard.fort.bought.many", { count: bought })
-        : "";
+  els.fortUpgradeNote.textContent = taken
+    ? t("shipyard.fort.takenNote")
+    : bought > 0
+      ? t(bought === 1 ? "shipyard.fort.bought.one" : "shipyard.fort.bought.many", { count: bought })
+      : "";
 }
 
 /**
@@ -2443,14 +2332,45 @@ function writeRackedRounds(shipId, live) {
   if (!live || !Array.isArray(live.pieces)) return;
   const record = readFortSave();
   if (!record?.combat) return;
-  const combat = record.combat;
-  const isCaptain = fleet.captainId === shipId;
-  const patched = isCaptain
-    ? { ...combat, player: { ...combat.player, pieces: live.pieces } }
-    : { ...combat, escorts: { ...combat.escorts, [shipId]: { ...combat.escorts?.[shipId], pieces: live.pieces } } };
+  // S202: which slot of the save holds her is one rule, and it is not `fleet.captainId ===
+  // shipId`. A captain the player took the helm of and left parked is under `squadrons`, so the
+  // old answer looked her up as an escort, found nothing, and the rearm was lost.
+  const patched = withCombatRecord(record.combat, shipId, { pieces: live.pieces }, seaCombatContext());
   // The first argument of `writeFortSave` is the FORT patch; a top-level field of the
   // sea save goes in the second one, or the racks would be written under `fort.combat`.
   writeFortSave({}, { combat: patched });
+}
+
+/**
+ * The ids that decide which slot of the sea save belongs to a hull (S202).
+ *
+ * The fleet's own captain and the captain under the helm are two different questions, and the
+ * save is keyed by the second. The helm is read from the sea save itself: the shipyard may be
+ * open while another captain is the one afloat, and `fleet.captainId` cannot answer that.
+ */
+/**
+ * The same sea save with one hull's saved guns gone (S50). A refit rebuilds her battery from
+ * the fleet sheet, so the rounds the last fight spent must not come back with it.
+ */
+function withoutCombatPieces(combat, shipId) {
+  const slot = combatRecordOf(combat, shipId, seaCombatContext());
+  if (!slot) return combat;
+  const next = withCombatRecord(combat, shipId, {}, seaCombatContext());
+  const record = combatRecordOf(next, shipId, seaCombatContext());
+  if (record) delete record.pieces;
+  return next;
+}
+
+function seaCombatContext() {
+  let activeId = null;
+  try {
+    const game = readFortSave();
+    const saved = game?.world ? deserializeWorld(game.world) : null;
+    activeId = typeof saved?.activeId === "string" ? saved.activeId : null;
+  } catch {
+    activeId = null;
+  }
+  return { captainId: fleet?.captainId ?? null, activeId, ships: fleet?.ships ?? [] };
 }
 
 /**
@@ -2466,8 +2386,7 @@ function readLiveCombat(shipId) {
   const game = readFortSave();
   const combat = game?.combat;
   if (!combat) return null;
-  const isCaptain = fleet.captainId === shipId;
-  const saved = isCaptain ? combat.player : combat.escorts?.[shipId];
+  const saved = combatRecordOf(combat, shipId, seaCombatContext());
   if (!saved || !Array.isArray(saved.pieces)) return null;
   return { pieces: saved.pieces };
 }
@@ -2478,20 +2397,56 @@ function saveFleet() {
   } catch {
     /* the fleet still exists for this session */
   }
+  syncSeaMooring();
+}
+
+/**
+ * Keep the sea save's position agreeing with where the sheet says the captain is (S196).
+ *
+ * The two records answer the same question — where is she — and the sea's autosave is the
+ * fresher one while a voyage is on, which is why `reconcileCaptainPosition` lets the position
+ * settle her mooring. The shipyard then moors her, repairs her, refits her or promotes her and
+ * writes only the sheet, so the position went on saying she was at the home port and the next
+ * screen change teleported her back. The player reported exactly that (verbatim): "estando en
+ * el astillero 'ensenada abierta' despues de reparar el barco, este aparecio en otro astillero
+ * 'Puerto de casa'", and then "el mismo barco, cuando le hago capitana, vuelvee al astillero
+ * origen".
+ *
+ * The fix is not to make the sheet win over the position: a captain who really sailed home has
+ * a sheet that still says she is at the yard she left, and the position is what brings her in
+ * (S163-E). The fix is that the two records never disagree, so every write of the sheet also
+ * moves the position to the yard it names — and clears it when the sheet says she is at sea.
+ *
+ * Only the captain is placed, because the sea save holds one position for the fleet: her yard's
+ * anchor is the water she is in. Nothing is written when there is no sea save at all (a player
+ * who never sailed) or when the sheet has no captain.
+ */
+function syncSeaMooring() {
+  const at = seaPositionFor(fleet);
+  const record = readFortSave();
+  // A hull the sheet leaves at sea is not placed anywhere: her position is the sea's business.
+  if (!at || !record || typeof record !== "object") return;
+  const sea = record.world ? deserializeWorld(record.world) : null;
+  if (sea) {
+    const moved = { ...sea, ship: { ...sea.ship, ...at } };
+    writeFortSave({}, { world: serializeWorld(moved) });
+    return;
+  }
+  writeFortSave({}, { ship: { ...(record.ship ?? {}), ...at } });
 }
 
 /** Redraw the fleet strip: every owned hull, with the captain marked. */
 function renderFleet() {
   const captain = captainShip(fleet);
   const local = localFleet();
-  // A visit reads the yard but does not sail from it (S133-C): the captain is elsewhere. The
-  // hull that would sail is the captain of THIS yard (S183-C), not the fleet's own captain.
+  // S192-C: the hull that would sail is the commander of THIS yard (S183-C), not the fleet's
+  // own captain, and a yard she is not moored at is no longer a reason to refuse it.
   const underWay = captainIsUnderWay();
   // S189: the button says what the action will do. `sailOut` already refuses an empty fleet,
   // but a control that looks pressable and then does nothing is the screen lying. The same
   // guard the Escape key uses decides, so the two can never disagree.
   els.setSailBtn.disabled = !canSailOut();
-  els.setSailBtn.title = !underWay && visitingYard() ? visitReason() : "";
+  els.setSailBtn.title = "";
   renderFort();
   // Country remains locked by the whole fleet, not just this yard.
   renderCountry();
@@ -2644,15 +2599,15 @@ function renderFleetDetail() {
     els.fleetBars.append(row);
   }
 
-  // Repair and sell, priced and gated exactly as they were on the row.
-  const visiting = visitingYard();
+  // Repair and sell, priced and gated exactly as they were on the row. S192-B: the hull on
+  // show is moored at this yard, so the yard serves her whoever owns her.
   const cost = repairCost(ship);
   // S174: the button also makes her seaworthy — the minimum crew, 25 days of provisions and
   // the ballast she needs to stop floating high. It is one service with one price, so the
   // player sees the whole bill before paying it.
   const seaworthy = seaworthyPlan(ship);
   const total = cost + seaworthy.cost;
-  els.fleetRepairBtn.disabled = visiting || !(total > 0);
+  els.fleetRepairBtn.disabled = !(total > 0);
   els.fleetRepairBtn.textContent = total > 0
     ? t("fleet.repair", { gold: gold(priceWithPurse(total, state.gold)) })
     : t("fleet.repairNone");
@@ -2667,7 +2622,7 @@ function renderFleetDetail() {
   const rearm = rearmQuote(ship, liveCombat);
   if (els.fleetRearmBtn) {
     els.fleetRearmBtn.hidden = !rearm.rearmable;
-    els.fleetRearmBtn.disabled = visiting || !rearm.rearmable || state.gold < rearm.cost;
+    els.fleetRearmBtn.disabled = !rearm.rearmable || state.gold < rearm.cost;
     els.fleetRearmBtn.textContent = rearm.rearmable
       ? t("fleet.rearm", { gold: gold(priceWithPurse(rearm.cost, state.gold)), rounds: fmtInt.format(rearm.rounds) })
       : "";
@@ -2678,7 +2633,7 @@ function renderFleetDetail() {
 
   const canSell = canSellShip(fleet, ship.id) &&
     (ship.id !== fleet.captainId || local.ships.some((entry) => entry.id !== ship.id));
-  els.fleetSellBtn.disabled = visiting || !canSell;
+  els.fleetSellBtn.disabled = !canSell;
   els.fleetSellBtn.textContent = t("shipyard.sell", { gold: gold(salePrice(ship)) });
   els.fleetSellBtn.title = canSell
     ? t("shipyard.sellTitle", { name: ship.name, gold: gold(salePrice(ship)) })
@@ -2803,7 +2758,6 @@ els.fleetList.addEventListener("click", (event) => {
 // on arrival, so this button is where a damaged hull is put right. It acts on the hull
 // the fleet list has selected.
 els.fleetRearmBtn?.addEventListener("click", () => {
-  if (refuseVisit()) return;
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return;
   const live = readLiveCombat(target.id);
@@ -2829,7 +2783,6 @@ els.fleetRearmBtn?.addEventListener("click", () => {
 });
 
 els.fleetRepairBtn.addEventListener("click", () => {
-  if (refuseVisit()) return;
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return;
   const captain = captainShip(fleet);
@@ -2880,7 +2833,6 @@ els.fleetRepairBtn.addEventListener("click", () => {
 // Selling pays a share of the hull's value and takes her out of the fleet (S62). The last
 // hull is refused by the model, and the button is already disabled in that case.
 els.fleetSellBtn.addEventListener("click", () => {
-  if (refuseVisit()) return;
   const local = localFleet();
   const target = local.ships.find((entry) => entry.id === refitId);
   if (!target) return;
@@ -2914,7 +2866,6 @@ els.newShipBtn.addEventListener("click", () => {
 // Repairing the fort charges her quote against the purse and writes both back to the
 // sea save, her only record.
 els.fortRepairBtn.addEventListener("click", () => {
-  if (refuseVisit()) return;
   const record = readFortSave();
   const fort = record?.fort && typeof record.fort === "object" ? { ...record.fort } : null;
   if (!fort) return;
@@ -2933,7 +2884,6 @@ els.fortRepairBtn.addEventListener("click", () => {
 // One purchase arms both sides (S100): the count rides with the fort save, and the sea
 // rebuilds her battery from it on the next boot.
 els.fortGunBtn.addEventListener("click", () => {
-  if (refuseVisit()) return;
   const record = readFortSave();
   const fort = record?.fort && typeof record.fort === "object" ? { ...record.fort } : {};
   const result = buyFortGun(fort, state.gold);
@@ -3079,21 +3029,32 @@ function savePurse(patchedShip = null, isCaptain = false, { refit = false, promo
     const { [promoteTo]: nextPlayer, ...escorts } = combat.escorts ?? {};
     if (player) escorts[promoteFrom] = player;
     patchedCombat = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
-  } else if (patch && isCaptain && combat?.player) {
-    const player = refit ? { ...combat.player, crew: patch.crew } : { ...combat.player, ...patch };
-    if (refit) delete player.pieces;
-    patchedCombat = { ...combat, player };
-  } else if (patch && !isCaptain && combat?.escorts?.[patchedShip.id]) {
-    const escort = combat.escorts[patchedShip.id];
-    patchedCombat = {
-      ...combat,
-      escorts: { ...combat.escorts, [patchedShip.id]: { ...escort, ...(refit ? { crew: patch.crew } : patch) } },
-    };
+  } else if (patch && combat) {
+    // S202-B: the repaired hull's condition has to land in the slot the sea reads her from. The
+    // old rule knew `player` and `escorts` only, so a captain who was not the fleet's own was
+    // patched under an escort key nobody reads, and came back damaged on the next voyage.
+    // A repair keeps her guns; a refit replaces her crew and drops the spent ones (S50).
+    const slot = refit ? { crew: patch.crew } : patch;
+    if (combatRecordOf(combat, patchedShip.id, seaCombatContext())) {
+      patchedCombat = withCombatRecord(combat, patchedShip.id, slot, seaCombatContext());
+      if (refit) patchedCombat = withoutCombatPieces(patchedCombat, patchedShip.id);
+    }
   }
+  // S195-B: a refit's days of provisions are the sea's new reserve for her. The reserve is the
+  // fresher record (S132) and wins over the sheet when the water opens, so without this the
+  // player bought 90 days, the sheet said 90, and the next boot gave her the old 10 back.
+  const reserves = refit && patchedShip
+    ? reservesAfterRefit({ byHull: record.supplyByHull }, patchedShip.id, patchedShip.days)
+    : null;
   try {
     localStorage.setItem(
       GAME_KEY,
-      JSON.stringify({ ...record, gold: state.gold, ...(patchedCombat ? { combat: patchedCombat } : {}) }),
+      JSON.stringify({
+        ...record,
+        gold: state.gold,
+        ...(patchedCombat ? { combat: patchedCombat } : {}),
+        ...(reserves ? { supplyByHull: reserves } : {}),
+      }),
     );
   } catch {
     /* the purse still lives in memory for this session */
@@ -3323,7 +3284,6 @@ function repaintForLanguage() {
   renderPieceSelect();
   // The title bar speaks the new language too (S133-F).
   renderYardSelector();
-  renderYardTravel();
   renderMarket();
   renderFleet();
   render();
@@ -3366,7 +3326,12 @@ applyStaticTranslations();
 if (els.langSelect) els.langSelect.value = translator.language;
 loadConfig();
 loadGold();
+dropLostHulls();
 reconcileSavedCaptain();
+// S192: the same rule the sea applies on arrival. A reload that opens the shipyard without
+// a frame of the sea ever running still has to find the squadron tied up where the sea left
+// her, or the yard would list nobody.
+moorSavedSquadron();
 const captain = captainShip(fleet);
 // The boot fills the editor with the captain but leaves the room to the entry rule
 // below (S109): landing on the fleet was the boot's side effect, not a decision.

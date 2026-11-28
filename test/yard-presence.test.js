@@ -13,7 +13,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { captainYardId, reconcileCaptainPosition, shipsAvailableAtYard } from "../src/model/fleet.js";
+import { captainYardId, reconcileCaptainPosition, shipsAtYard } from "../src/model/fleet.js";
 import { SHIPYARDS } from "../src/data/naval-data.js";
 
 const HOME = (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0]).id;
@@ -51,23 +51,36 @@ test("S163-E: a fleet with no captain has no yard, and does not throw", () => {
   assert.equal(captainYardId(null), null);
 });
 
-test("S163-D: visiting a yard shows her own hulls and none of the squadron at sea", () => {
-  // The captain is sailing, so a yard on screen shows only what is actually tied up there.
-  const visiting = shipsAvailableAtYard(fleet(), OTHER, captainYardId(fleet()));
+test("S192-A: a yard shows the hulls moored at her and none of the squadron at sea", () => {
+  // The captain is sailing, so she is moored nowhere and no yard lists her. S192-A replaced
+  // the old window, which widened with the captain's own squadron: the player asked for a
+  // yard to show only what is tied up there, own or visited.
+  const visiting = shipsAtYard(fleet(), OTHER);
   assert.deepEqual(
     visiting.map((ship) => ship.id),
     ["moored"],
-    `a visiting screen must show only her own hulls, it showed ${JSON.stringify(visiting.map((s) => s.id))}`,
+    `a yard must show only her own hulls, it showed ${JSON.stringify(visiting.map((s) => s.id))}`,
   );
 });
 
-test("S163-D: the yard the captain IS moored at also offers her own hull", () => {
+test("S192-A: the yard the captain IS moored at shows only what is tied up there", () => {
   const moored = fleet({ yardId: OTHER });
-  const local = shipsAvailableAtYard(moored, OTHER, captainYardId(moored));
-  assert.ok(
-    local.some((ship) => ship.id === "cap"),
-    "the yard she is tied up at must offer the captain's own hull",
+  const local = shipsAtYard(moored, OTHER);
+  assert.deepEqual(
+    local.map((ship) => ship.id),
+    ["cap", "moored"],
+    "a yard lists every hull tied up at her, and only those",
   );
+});
+
+test("S192-A: another yard's hulls never show in the yard on screen", () => {
+  const moored = fleet({ yardId: HOME });
+  assert.deepEqual(
+    shipsAtYard(moored, HOME).map((ship) => ship.id),
+    ["cap"],
+    "the hull tied up at the other yard is not listed here",
+  );
+  assert.deepEqual(shipsAtYard(moored, OTHER).map((ship) => ship.id), ["moored"]);
 });
 
 /* ------------------------------------------- the anchor is a target (S163-G) */

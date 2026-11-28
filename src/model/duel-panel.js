@@ -80,9 +80,16 @@ export function duelRoster(input) {
   return [...own, ...enemy];
 }
 
-/** Whether the panel should be on screen at all (S73): somebody is in the fight. */
+/**
+ * Whether the panel should be on screen at all (S73, S194): there is a fight.
+ *
+ * The player asked for it (verbatim): "que este panel se vea solo cuando estamos en combate".
+ * Her own hull is always in the roster — she is afloat and her combat says so — so counting
+ * rows was never the question: a captain alone on an empty sea counted as a fight and the
+ * panel sat on screen all voyage. A fight is an enemy in it.
+ */
 export function duelVisible(roster) {
-  return Array.isArray(roster) && roster.length > 0;
+  return Array.isArray(roster) && roster.some((entry) => entry?.side === "theirs");
 }
 
 /**
