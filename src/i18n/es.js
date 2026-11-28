@@ -191,6 +191,9 @@ export const es = {
   "erase.confirm": "Borrar todo",
 
   /* ---------------------------------------------------------------- sea HUD */
+  "sea.banner.yardTaken": "¡{yard} es tuya! El puerto trabaja para vos",
+  "sea.banner.conquestWon": "¡Conquista completa! Todos los astilleros son tuyos",
+  "sea.banner.yardLost": "El enemigo recuperó {yard}",
   "sea.formation.navegacion": "Navegación",
   "sea.formation.combate": "Combate",
   "sea.formation.title": "Formación {name} (F para cambiarla)",

@@ -17,6 +17,10 @@
 
 import { SHIPYARDS } from "../../data/naval-data.js";
 
+/** The owners a yard can have. Kept here so the mode does not import the map record. */
+const PLAYER = "player";
+const ENEMY = "enemy";
+
 export const id = "conquista";
 export const labelKey = "mode.conquest.name";
 export const descriptionKey = "mode.conquest.description";
@@ -51,23 +55,25 @@ export function mapYards(settings = CONQUEST) {
 export function startingOwnership(settings = CONQUEST) {
   const ids = mapYards(settings);
   const mine = Math.max(1, Math.floor(Number(settings?.startingYards) || CONQUEST.startingYards));
-  return Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? "player" : "enemy"]));
+  // The same shape the map record owns (`yards.js`): who holds each yard, and the forts that
+  // defend them. The first version wrote a flat `{id: owner}` and every rule that reads the map
+  // answered nothing.
+  return {
+    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? PLAYER : ENEMY])),
+    forts: {},
+  };
 }
 
 /** The yards the player owns, in map order. */
 export function ownedByPlayer(yards) {
-  const record = yards && typeof yards === "object" ? yards : {};
-  return Object.entries(record)
-    .filter(([, owner]) => owner === "player")
-    .map(([yardId]) => yardId);
+  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
+  return Object.keys(owners).filter((yardId) => owners[yardId] === PLAYER);
 }
 
 /** The yards still held by somebody else. */
 export function heldByEnemy(yards) {
-  const record = yards && typeof yards === "object" ? yards : {};
-  return Object.entries(record)
-    .filter(([, owner]) => owner === "enemy" || owner === "neutral")
-    .map(([yardId]) => yardId);
+  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
+  return Object.keys(owners).filter((yardId) => owners[yardId] !== PLAYER);
 }
 
 /**
@@ -75,10 +81,10 @@ export function heldByEnemy(yards) {
  * is not a victory — it is a save the mode has not seeded yet.
  */
 export function conquestWon(yards) {
-  const record = yards && typeof yards === "object" ? yards : {};
-  const entries = Object.entries(record);
-  if (entries.length === 0) return false;
-  return entries.every(([, owner]) => owner === "player");
+  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
+  const ids = Object.keys(owners);
+  if (ids.length === 0) return false;
+  return ids.every((yardId) => owners[yardId] === PLAYER);
 }
 
 /** How many hostiles one zone of water holds in this mode. */
@@ -120,9 +126,9 @@ export function advance() {
 
 /** How far into the map the player is: the yards she owns out of the ones the map holds. */
 export function progress(world) {
-  const yards = world?.yards && typeof world.yards === "object" ? world.yards : {};
-  const total = Object.keys(yards).length;
-  const mine = ownedByPlayer(yards).length;
+  const owners = world?.yards?.owners && typeof world.yards.owners === "object" ? world.yards.owners : {};
+  const total = Object.keys(owners).length;
+  const mine = Object.keys(owners).filter((yardId) => owners[yardId] === PLAYER).length;
   return { level: mine, done: mine, target: total };
 }
 

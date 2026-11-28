@@ -51,3 +51,18 @@ L6 (lo que falta para que el modo se JUEGUE, no sólo exista). El registro, el m
 - **El ajuste del número de astilleros** no está en la pantalla de ajustes, sólo como constante del modo.
 
 Dicho claro: el modo **existe y se elige**, pero jugarlo de punta a punta —conquistar los tres y ganar— todavía no está. Es la mitad de la T125-T127.
+
+L7 (el disparo, y por qué costó). La conquista funciona de punta a punta: se bate la guarnición de un astillero enemigo, el puerto pasa a `player`, y **sobrevive a la recarga**. Medido en el navegador: `{dueno: "player", tuyos: 2}` antes y después de recargar.
+
+Tres defectos reales, encontrados instrumentando en vez de adivinando:
+1. **El orden del arranque.** El bloque del fuerte único (S74) reconstruía `state.fortCombat` **después** de que yo le hubiera puesto el del mapa, así que la guarnición se perdía: `fortHeldByEnemy` contestaba `false` y los cañones no tenían a quién apuntar. Una sonda en `occupiedFortTarget` lo dijo en una línea: `held=false occ=false`. La resolución del fuerte del mapa va ahora **después** de ese bloque.
+2. **`activeYardId` se fijaba una sola vez**, al arrancar. Una capitana que navegaba a otro puerto seguía apuntando al fuerte del que había dejado. Ahora `refreshActiveFort()` corre cada cuadro.
+3. **El fuerte estaba clavado en el origen `(0,0)`**, que era el puerto base cuando había uno solo. Con un fuerte por astillero, cada uno está en el suyo (`activeFortPosition()`), o los cañones apuntaban a agua abierta.
+
+L8 (por qué tardé, dicho sin adornos). Mis pruebas fallaban por **errores de la prueba**, no del código, y no los distinguí al principio: ponía la capitana mirando al fuerte (de proa, donde no hay cañones), a 400 m cuando el alcance es 360, y con el fuerte por la popa. Cada "sin blanco" era correcto. La lección: cuando una prueba de disparo falla, **comprobar la geometría antes que el código**.
+
+L9 (lo que sigue faltando). Conquistar y persistir están hechos. Falta:
+- **Usar un astillero conquistado** (S215-A): reparar, comprar y zarpar desde él.
+- **El enemigo recuperándolo** (S215-C): la regla existe en el modelo (`loseYard`) y no la llama nadie todavía.
+- **El ajuste del número de astilleros** en la pantalla de ajustes.
+- **El progreso en pantalla**: la victoria se anuncia, pero no hay un panel que diga "2 de 3".

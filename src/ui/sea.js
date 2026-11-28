@@ -5,7 +5,7 @@
  * keyboard and autosaves. Spanish labels (S10), English identifiers (S10).
  */
 
-import { HULLS, SHIPYARDS, ammoById, hullById, pieceById } from "../data/naval-data.js";
+import { HULLS, SHIPYARDS, ammoById, hullById, pieceById, shipyardById } from "../data/naval-data.js";
 import { createAppTranslator } from "../i18n/index.js";
 import { localisedAmmo, localisedHull, localisedZone } from "../i18n/terms.js";
 import { compassPoint, windAt, windForecast } from "../model/wind.js";
@@ -108,6 +108,15 @@ import {
   occupyFort,
   portClosed,
 } from "../model/fort.js";
+import {
+  conquerYard,
+  fortOf,
+  loseYard,
+  mapWon,
+  ownerOf,
+  playerYards,
+  withFort,
+} from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
 import { createTrail, stepTrail, trailWidthPx } from "../model/damage-trail.js";
 import { normaliseAutoFire, targetForSide } from "../model/autofire.js";
@@ -419,7 +428,13 @@ function saveGame() {
   if (state.gameOver) return;
   try {
     settleSharedGameFigures();
-    state.world = { ...state.world, gold: state.goldEarned };
+    // S216: the map travels INSIDE the world, which is what `deserializeWorld` reads. Writing it
+    // on the record beside the world left the two disagreeing: the yard changed hands and the
+    // reload put it back to the enemy.
+    state.world = {
+      ...state.world,
+      gold: state.goldEarned,
+    };
     const payload = {
       gold: state.gold,
       markets: state.markets,
@@ -559,7 +574,76 @@ function inHomePort() {
   return state.world ? Boolean(currentShipyard({ x: state.world.ship.x, y: state.world.ship.y })) : false;
 }
 
-/** The yard the captain is moored at right now, or null at sea (S112). */
+/**
+ * The map's shipyards, from whatever the save holds (S216).
+ *
+ * Three sources, in order of authority: the record the sea save kept (`yards`), the one the
+ * world was seeded with, and a fresh map of `yardsCount`. A save written before conquest has
+ * none of them and answers null, which is exactly what the shipped mode needs: no map, one fort,
+ * everything as it was.
+ */
+function normaliseYards(saved, seeded, count) {
+  const source = [saved, seeded].find((value) => value && typeof value === "object");
+  if (source && source.owners && typeof source.owners === "object" && Object.keys(source.owners).length > 0) {
+    return {
+      owners: { ...source.owners },
+      forts: source.forts && typeof source.forts === "object" ? { ...source.forts } : {},
+    };
+  }
+  return null;
+}
+
+/**
+ * The yard whose fort the screens should work with (S216): the one the captain is in reach of,
+ * else the one whose fort is in the fight, else her own port.
+ *
+ * Every existing rule reads `state.fortCombat` as "the fort", and this is what decides which
+ * one that is. It never invents a fort: a yard the player owns has none to break.
+ */
+function activeYardId() {
+  if (!state.yards) return null;
+  // S216: a garrison that is being fought comes FIRST. She may be a few hundred metres off the
+  // quay to have it in her broadside — the mooring ring is 140 m — and that yard is still the one
+  // whose fort she is shooting at.
+  const forts = state.yards.forts ?? {};
+  const fighting = Object.keys(forts).find((yardId) => forts[yardId] && fortHeldByEnemy(forts[yardId]));
+  if (fighting) return fighting;
+  // Else the yard she is tied up at, which is where she is.
+  const here = mooredShipyard()?.id;
+  if (here && state.yards.owners?.[here]) return here;
+  // Else her own port, which is the yard the shipped game always meant.
+  return playerYards(state.yards)[0] ?? Object.keys(state.yards.owners ?? {})[0] ?? null;
+}
+
+/**
+ * Take the fort of the active yard into `state.fortCombat` (S216). Called after anything that
+ * can change hands, so the screens always read the fort of the yard that matters.
+ */
+function syncActiveFort() {
+  if (!state.yards) return;
+  const yardId = activeYardId();
+  if (!yardId) return;
+  const fort = fortOf(state.yards, yardId, { victories: state.victories });
+  state.fortCombat = fort;
+  state.activeYardId = yardId;
+}
+
+/**
+ * Keep the active fort in step with where the squadron is (S216).
+ *
+ * The fort the screens read is resolved once at boot, and a captain who then sails to another
+ * port kept the fort of the one she left: her guns aimed at a garrison that was no longer there.
+ * This runs once per frame, cheap and idempotent, so the active fort is always the one she is
+ * actually near.
+ */
+function refreshActiveFort() {
+  if (!state.yards) return;
+  const yardId = activeYardId();
+  if (!yardId || yardId === state.activeYardId) return;
+  syncActiveFort();
+}
+
+/** The yard the captain is moored at right now, or null at sea (S112). *//** The yard the captain is moored at right now, or null at sea (S112). */
 function mooredShipyard() {
   return state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }) : null;
 }
@@ -2432,10 +2516,24 @@ function occupiedFortCombatant() {
   };
 }
 
+/**
+ * Where the fort of the active yard stands (S216).
+ *
+ * A fort was always at the origin because there was only ever one, the home port. With a fort per
+ * shipyard each one stands at HER yard, or the guns of a captain fighting at a distant port would
+ * be aiming at open water.
+ */
+function activeFortPosition() {
+  const yardId = state.activeYardId ?? null;
+  const yard = yardId ? shipyardById(yardId) : null;
+  return { x: yard?.x ?? 0, y: yard?.y ?? 0 };
+}
+
 function occupiedFortTarget() {
   const combat = occupiedFortCombatant();
   if (!combat) return null;
-  return { id: "fort", type: "fort", name: t("sea.fort.name"), x: 0, y: 0, combat };
+  const at = activeFortPosition();
+  return { id: "fort", type: "fort", name: t("sea.fort.name"), x: at.x, y: at.y, combat };
 }
 
 /**
@@ -2444,11 +2542,49 @@ function occupiedFortTarget() {
  */
 function hitOccupiedFort(damage) {
   if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
+  const yardId = state.activeYardId ?? null;
   damageOccupiedFort(state.fortCombat, damage);
   if (!fortHeldByEnemy(state.fortCombat)) {
     // The occupiers broke: the yard is ours again and the port reopens (S93).
     showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
+    // S215-A: in the conquest mode the yard changes hands for good. Its fort is dropped and the
+    // port becomes one she can use, which is what "conquistar" means here.
+    if (state.yards && yardId) {
+      setYards(conquerYard(withFort(state.yards, yardId, state.fortCombat), yardId));
+      announceConquest(yardId);
+    }
     saveGame();
+  }
+}
+
+/**
+ * Change the map, in the ONE place that is allowed to (S216).
+ *
+ * The map lives in `state.yards`, and the save writes it out of `state.world`. Keeping the two
+ * apart is what made a conquered yard come back to the enemy after a reload: the screen held the
+ * new owner, the world held the old one, and the autosave wrote the world. Every change goes
+ * through here, so they can never disagree.
+ */
+function setYards(nextYards) {
+  state.yards = nextYards;
+  state.world = { ...state.world, yards: nextYards };
+  syncActiveFort();
+  return nextYards;
+}
+
+/**
+ * Say that a yard was taken, and that the map is won when it is the last one (S215-B/D)./**
+ * Say that a yard was taken, and that the map is won when it is the last one (S215-B/D).
+ *
+ * The victory is the mode's question, answered by the map record: this only announces it. A
+ * conquest is won when every yard is the player's, and losing one takes the victory away, so it
+ * is checked on every conquest rather than latched once.
+ */
+function announceConquest(yardId) {
+  const yard = shipyardById(yardId);
+  showBanner(t("sea.banner.yardTaken", { yard: yard?.name ?? yardId }), "gold", 5200);
+  if (mapWon(state.yards)) {
+    showBanner(t("sea.banner.conquestWon"), "gold", 7000);
   }
 }
 
@@ -2960,7 +3096,7 @@ function processCombat(dt, now) {
     // her own rule (`damageFort`). With it off no enemy ever aims at her.
     const yardIsTarget = enemyFiresAtYard() && !portClosed(state.fortCombat);
     const line = yardIsTarget
-      ? [...alliedHulls(), { id: "fort", name: state.fortCombat.name, x: 0, y: 0, combat: state.fortCombat }]
+      ? [...alliedHulls(), { id: "fort", name: state.fortCombat.name, ...activeFortPosition(), combat: state.fortCombat }]
       : alliedHulls();
     const nearest = closestTarget(line, encounter);
     const distance = nearest
@@ -3506,7 +3642,7 @@ function updateDuelPanel() {
   // panel as the ships in the fight. A yard the enemy holds is theirs now (S93): she
   // belongs on the other side of the roster, not this one.
   if (state.fortCombat && !portClosed(state.fortCombat) && fortInFight()) {
-    own.push({ id: "fort", name: t("sea.fort.name"), x: 0, y: 0, combat: state.fortCombat });
+    own.push({ id: "fort", name: t("sea.fort.name"), ...activeFortPosition(), combat: state.fortCombat });
   }
 
   const hostile = state.world.encounters
@@ -3527,7 +3663,7 @@ function updateDuelPanel() {
   // she has to win.
   const occupiedRow = occupiedFortCombatant();
   if (occupiedRow) {
-    hostile.push({ id: "fort", name: t("sea.fort.name"), x: 0, y: 0, combat: occupiedRow });
+    hostile.push({ id: "fort", name: t("sea.fort.name"), ...activeFortPosition(), combat: occupiedRow });
   }
 
   const roster = duelRoster({
@@ -3958,6 +4094,8 @@ function frame(now) {
     // Copy the newly calculated positions before synchronizing survivors for the next step.
     syncEscortsFromWorld();
     syncSquadronsFromWorld();
+    // S216: the fort the guns can see is the one of the yard she is at, and she moves.
+    refreshActiveFort();
     // An enemy that gave up the chase is no longer a target (S58), so the panel, the bars
     // and the auto-fire stop reading it before this tick's combat pass runs.
     dropDisengagedTargets();
@@ -4196,6 +4334,13 @@ function boot() {
   state.victories = Math.max(0, Math.floor(Number(savedGame?.victories) || 0));
   const savedFort = savedGame?.fort;
   // Bought guns travel with the fort state (S100): a reinforced yard stays reinforced.
+  // S216: the map's shipyards, each with its owner and its garrison. In the conquest mode every
+  // yard has one; the shipped mode keeps the single fort it always had, because its record has
+  // no map at all and `yards` answers null.
+  state.yards = normaliseYards(savedGame?.yards, state.world?.yards, savedGame?.yardsCount);
+  // The fort the screens work with: the one of the yard that matters right now. In the shipped
+  // mode that is the home port, exactly as before; in conquest it is the yard in reach, so every
+  // existing call site keeps reading ONE fort.
   state.fortCombat = createFortCombatant({ victories: state.victories, boughtGuns: savedFort?.boughtGuns });
   if (savedFort && typeof savedFort === "object") {
     state.fortCombat.condition = { ...state.fortCombat.condition, ...savedFort.condition };
@@ -4214,6 +4359,18 @@ function boot() {
       };
     }
     refreshStatus(state.fortCombat);
+  }
+  // S216: in the conquest mode the fort is the one of the yard that matters, and it is resolved
+  // AFTER the single-fort block above, which rebuilds a fresh one. Resolving it before was the
+  // bug: the rebuilt fort overwrote the one with the garrison, so `fortHeldByEnemy` answered
+  // false and the guns had nothing to aim at.
+  if (state.yards) {
+    const yardId = activeYardId();
+    if (yardId) {
+      const fort = fortOf(state.yards, yardId, { victories: state.victories });
+      if (fort) state.fortCombat = fort;
+      state.activeYardId = yardId;
+    }
   }
   state.goldEarned = normaliseGold(state.world.gold);
 

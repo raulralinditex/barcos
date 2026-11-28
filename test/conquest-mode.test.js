@@ -50,17 +50,19 @@ test("S214-B: the player starts owning exactly one yard, the rest are somebody e
 
 test("S215-B: the map is won when every yard is hers, and not before", () => {
   assert.equal(conquestWon(startingOwnership()), false);
-  const nearly = { ...startingOwnership() };
-  nearly[mapYards()[1]] = "player";
+  const nearly = startingOwnership();
+  nearly.owners[mapYards()[1]] = "player";
   assert.equal(conquestWon(nearly), false, "one yard still held is not a victory");
-  const all = Object.fromEntries(mapYards().map((yardId) => [yardId, "player"]));
+  const all = startingOwnership();
+  for (const yardId of mapYards()) all.owners[yardId] = "player";
   assert.equal(conquestWon(all), true);
 });
 
 test("S215-C: a conquered yard can be lost again, and then it does not count", () => {
-  const all = Object.fromEntries(mapYards().map((yardId) => [yardId, "player"]));
+  const all = startingOwnership();
+  for (const yardId of mapYards()) all.owners[yardId] = "player";
   assert.equal(conquestWon(all), true);
-  const retaken = { ...all, [mapYards()[1]]: "enemy" };
+  const retaken = { owners: { ...all.owners, [mapYards()[1]]: "enemy" } };
   assert.equal(conquestWon(retaken), false, "the enemy took one back, so the map is not hers");
 });
 
@@ -72,7 +74,8 @@ test("S214-D: an empty or broken record is never a victory", () => {
 
 test("S215-D: the progress says how many yards of the map are hers", () => {
   assert.deepEqual(progress({ yards: startingOwnership() }), { level: 1, done: 1, target: 3 });
-  const two = { ...startingOwnership(), [mapYards()[1]]: "player" };
+  const two = startingOwnership();
+  two.owners[mapYards()[1]] = "player";
   assert.deepEqual(progress({ yards: two }), { level: 2, done: 2, target: 3 });
 });
 

@@ -1243,6 +1243,9 @@ export function serializeWorld(world) {
     // S213: the formation the squadron is sailing in. It rides with the voyage, so a reload
     // keeps the order the player gave.
     formation: formationById(world.formation).id,
+    // S216: the map's shipyards, in the conquest mode. A save written before it has none, and
+    // the field stays absent so the shipped mode reads exactly as it did.
+    ...(world.yards && typeof world.yards === "object" ? { yards: world.yards } : {}),
     order: normaliseOrder(world.order),
     squadrons: (Array.isArray(world.squadrons) ? world.squadrons : [])
       .filter(isSquadron)
@@ -1313,6 +1316,7 @@ export function deserializeWorld(json) {
       // `ship`/`escorts` is the whole sea, which is exactly what that save was (S155).
       activeId: typeof data.activeId === "string" ? data.activeId : null,
       formation: formationById(data.formation).id,
+      ...(data.yards && typeof data.yards === "object" ? { yards: data.yards } : {}),
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
         ? data.squadrons.filter(isSquadron).map((squadron) => ({
