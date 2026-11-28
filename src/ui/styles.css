@@ -1846,6 +1846,12 @@ input[type="number"] {
 /* S213: the formation badge. It reads as a state, like the time badge beside it, and it turns
    amber when the squadron is in battle formation, which is the one that changes the fight. */
 .hud-formation {
+  /* S213: `.hud` is `position: fixed` with no coordinates, so a badge without its own place
+     lands at the top-left corner, over the map. It sits under the time badge, centred, which
+     is where the other squadron state already reads. */
+  top: 104px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 6px 12px;
   border: 1px solid rgba(201, 189, 164, 0.35);
   border-radius: 999px;
