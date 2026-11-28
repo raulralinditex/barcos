@@ -1,0 +1,153 @@
+/**
+ * S214: "conquista", a mode about the map instead of the level.
+ *
+ * The player asked for it (verbatim): "vamos a crear otro modo de juego, conqusta, yo parto con
+ * un astillero y existen otros astilleros enemigos o neutrales, tengo que conquistarlos todos
+ * para vencer la partida". Her decisions (verbatim): "B, 1-> tres en total por defecto, pero
+ * configurable, 2->son atacables, se pueden recuperar".
+ *
+ * A mode answers five questions and owns no state (see `./index.js`). This one keeps its own
+ * answer to all of them: the map is the goal, so the sea holds no quota and no level.
+ *
+ * The ownership itself is NOT here: it is a fact about the world (`world.yards`), so the screen,
+ * the save and the rules all read the same record. This file only says what the mode does with
+ * it — how many hostiles the water carries, what a fresh sea opens with, when the player has
+ * won, and how far along she is.
+ */
+
+import { SHIPYARDS } from "../../data/naval-data.js";
+
+export const id = "conquista";
+export const labelKey = "mode.conquest.name";
+export const descriptionKey = "mode.conquest.description";
+
+/** The mode's own settings, read by the seed and by the screen. */
+export const CONQUEST = {
+  /**
+   * How many shipyards the map holds (S214-C). The player's decision (verbatim): "1-> tres en
+   * total por defecto, pero configurable". Three is the shipped default because the catalogue
+   * already has three; a bigger map takes the first N of them.
+   */
+  yards: 3,
+  /**
+   * How many of those the player starts owning. One: she begins with her own port, and the rest
+   * of the map is somebody else's business (S214-B).
+   */
+  startingYards: 1,
+  /** Hostiles a zone of water carries. The map is the goal, not the fight, so this stays low. */
+  enemiesPerZone: 3,
+};
+
+/** The shipyards this mode's map uses, in catalogue order: the first `yards` of them. */
+export function mapYards(settings = CONQUEST) {
+  const count = Math.max(1, Math.floor(Number(settings?.yards) || CONQUEST.yards));
+  return SHIPYARDS.slice(0, Math.min(count, SHIPYARDS.length)).map((yard) => yard.id);
+}
+
+/**
+ * The ownership record a fresh conquest opens with: the first yard is the player's, the rest
+ * are held by the enemy. Pure, so the seed and a test ask the same question.
+ */
+export function startingOwnership(settings = CONQUEST) {
+  const ids = mapYards(settings);
+  const mine = Math.max(1, Math.floor(Number(settings?.startingYards) || CONQUEST.startingYards));
+  return Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? "player" : "enemy"]));
+}
+
+/** The yards the player owns, in map order. */
+export function ownedByPlayer(yards) {
+  const record = yards && typeof yards === "object" ? yards : {};
+  return Object.entries(record)
+    .filter(([, owner]) => owner === "player")
+    .map(([yardId]) => yardId);
+}
+
+/** The yards still held by somebody else. */
+export function heldByEnemy(yards) {
+  const record = yards && typeof yards === "object" ? yards : {};
+  return Object.entries(record)
+    .filter(([, owner]) => owner === "enemy" || owner === "neutral")
+    .map(([yardId]) => yardId);
+}
+
+/**
+ * Whether the player has won the map (S215-B): every yard of the map is hers. An empty record
+ * is not a victory — it is a save the mode has not seeded yet.
+ */
+export function conquestWon(yards) {
+  const record = yards && typeof yards === "object" ? yards : {};
+  const entries = Object.entries(record);
+  if (entries.length === 0) return false;
+  return entries.every(([, owner]) => owner === "player");
+}
+
+/** How many hostiles one zone of water holds in this mode. */
+export function enemiesPerZoneCap() {
+  return Math.max(1, Math.floor(Number(CONQUEST.enemiesPerZone) || 3));
+}
+
+/** A fresh enemy carries nothing of a level: the map is the goal. */
+export function stamp() {
+  return { level: 1 };
+}
+
+/**
+ * What a fresh conquest sea opens with: the map's ownership.
+ *
+ * It does NOT seed the sails: `world.js` owns that (and importing it from here would make the
+ * two modules depend on each other). The mode only says what is its own, which is who owns the
+ * map, and the world keeps its own quota.
+ */
+export function seed(world) {
+  const base = world && typeof world === "object" ? world : {};
+  // The mode is stamped on the world by `createWorld` before this runs, and a seed that
+  // replaced the record would erase it: the world would come back as the shipped mode.
+  return { ...base, mode: base.mode ?? id, yards: startingOwnership() };
+}
+
+/**
+ * Whether the last yard has just changed hands (S215-B).
+ *
+ * `advance` follows the mode interface: it returns the NEXT world, or null to stay. A conquest
+ * does not seed a new map when it is won — the map is the goal, not a stage — so there is never
+ * a next world to return: the victory is a question the screen asks with `conquestWon`. The
+ * first version of this returned the boolean, which `updateWorld` read as "the next world" and
+ * handed back `true`, wiping the sea.
+ */
+export function advance() {
+  return null;
+}
+
+/** How far into the map the player is: the yards she owns out of the ones the map holds. */
+export function progress(world) {
+  const yards = world?.yards && typeof world.yards === "object" ? world.yards : {};
+  const total = Object.keys(yards).length;
+  const mine = ownedByPlayer(yards).length;
+  return { level: mine, done: mine, target: total };
+}
+
+/** The same answer read out of a stored record, without loading the sea. */
+export function progressFromSave(record) {
+  let world = record?.world;
+  if (typeof world === "string") {
+    try {
+      world = JSON.parse(world);
+    } catch {
+      world = null;
+    }
+  }
+  return progress(world);
+}
+
+/** The mode as the registry hands it out. */
+export const conquest = {
+  id,
+  labelKey,
+  descriptionKey,
+  enemiesPerZone: enemiesPerZoneCap,
+  stamp,
+  seed,
+  advance,
+  progress,
+  progressFromSave,
+};

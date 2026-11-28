@@ -23,6 +23,7 @@
  */
 
 import { byLevel } from "./by-level.js";
+import { conquest } from "./conquest.js";
 
 /**
  * The modes the game knows, by id. Adding one is adding an entry here and a file beside it;
@@ -30,6 +31,7 @@ import { byLevel } from "./by-level.js";
  */
 export const MODES = {
   [byLevel.id]: byLevel,
+  [conquest.id]: conquest,
 };
 
 /**

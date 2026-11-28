@@ -182,6 +182,8 @@ export const es = {
   /* ---------------------------------------------------------------- erase dialog */
   "erase.title": "Borrar partida",
   "erase.mode.legend": "Tipo de juego",
+  "mode.conquest.name": "Conquista",
+  "mode.conquest.description": "Empiezas con un astillero y el resto del mapa es de otros. Bate su guarnición para tomarlos: el puerto pasa a ser tuyo, y el enemigo puede volver a quitártelo. Cuando todos son tuyos, ganas.",
   "mode.byLevel.name": "Batalla por nivel",
   "mode.byLevel.description": "La costa se juega por niveles: cada uno trae su cupo de enemigos, y se pasa al siguiente juntando las victorias que pide. Es el juego de siempre.",
   "erase.body": "Se borra la flota entera, la bolsa, el barco que estás capitaneando y el mar que exploraste. No se puede deshacer.",

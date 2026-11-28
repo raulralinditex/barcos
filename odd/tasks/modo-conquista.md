@@ -1,0 +1,53 @@
+# Modo conquista: ganar el mapa, astillero por astillero
+
+Un modo de juego nuevo. El jugador arranca con un astillero propio; los demás son enemigos o neutrales y hay que conquistarlos todos para vencer. Los conquistados pasan a ser suyos —repara, compra y zarpa desde ellos— y el enemigo puede recuperarlos.
+
+## Specs
+
+S214. **Hay un modo de juego "conquista".** Pedido (verbatim): "vamos a crear otro modo de juego, conqusta, yo parto con un astillero y existen otros astilleros enemigos o neutrales, tengo que conquistarlos todos para vencer la partida".
+
+- **S214-A, el modo existe y se elige donde se eligen los demás.** Entra en el registro de modos con su id, su nombre y su descripción traducibles, y aparece en la pantalla de reinicio junto a "batalla por nivel". Un guardado viejo sigue abriendo en el modo que jugaba.
+- **S214-B, la partida arranca con un astillero propio.** El jugador empieza siendo dueño de su puerto base; todos los demás están en manos ajenas.
+- **S214-C, tres astilleros en total por defecto, y configurable.** Decisión del jugador (verbatim): "1-> tres en total por defecto, pero configurable". El número es un ajuste, no una constante escondida, y el modo lo lee.
+- **S214-D, cada astillero tiene dueño y guarnición.** El estado de conquista que hoy vive en un solo fuerte pasa a ser por astillero: quién lo tiene, cuánta guarnición le queda y si está en pie. Batir su guarnición lo conquista.
+
+S215. **Un astillero conquistado es tuyo.**
+
+- **S215-A, se puede usar.** Decisión del jugador (verbatim): "B" — batir la guarnición y quedarse con el astillero. Un puerto conquistado deja reparar, comprar y zarpar desde él, como el puerto base.
+- **S215-B, cuenta para la victoria.** La partida se gana cuando todos los astilleros del mapa son del jugador.
+- **S215-C, el enemigo puede recuperarlo.** Decisión del jugador (verbatim): "2->son atacables, se pueden recuperar". Un astillero conquistado no es intocable: el enemigo puede volver a tomarlo, y entonces deja de contar para la victoria.
+- **S215-D, la victoria se comprueba sola.** El modo la declara cuando el último astillero pasa a manos del jugador, y la pantalla la anuncia como ya anuncia el fin de una travesía perdida.
+
+## Tasks
+
+- T124 — S214-A: el modo `conquista` en `src/model/modes/`, registrado, con sus textos. Ruta: inline.
+- T125 — S214-C/D: el estado por astillero (dueño y guarnición) y el ajuste del número de astilleros. Ruta: writer.
+- T126 — S214-B/S215-A: el arranque del modo y el uso de un astillero conquistado. Ruta: writer.
+- T127 — S215-B/C/D: la victoria, la recuperación por el enemigo y el anuncio. Ruta: writer.
+- T128 — tests y smoke del modo. Ruta: inline + writer.
+
+## Log
+
+L1. Pedido (verbatim): "vamos a crear otro modo de juego, conqusta, yo parto con un astillero y existen otros astilleros enemigos o neutrales, tengo que conquistarlos todos para vencer la partida".
+
+L2. Decisiones del jugador (verbatim): "B, 1-> tres en total por defecto, pero configurable, 2->son atacables, se pueden recuperar". Es decir: se conquista batiendo la guarnición y el puerto pasa a ser suyo; tres astilleros por defecto, configurable; y los conquistados pueden ser recuperados por el enemigo.
+
+L3 (evidencia del estado actual). `src/model/modes/index.js` ya tiene el registro: un modo responde `enemiesPerZoneCap`, `stamp`, `seed`, `advance` y `progress`, y no guarda estado propio. `registerMode` permite añadir uno sin tocar `world.js` ni las pantallas. El estado de conquista existe pero para **un solo** astillero: `state.fortCombat` en `sea.js`, con `occupyFort`, `fortHeldByEnemy`, `fortRecovered` y `damageOccupiedFort` en `src/model/fort.js`. Hay tres astilleros en el mapa (`puerto-casa`, `ensenada-abierta`, `cala-del-abismo`), así que el modo conquista necesita que ese estado deje de ser único.
+
+L4 (primera entrega: el modo y el mapa). `npm test` **1251/1251**. Ocho tests en `test/conquest-mode.test.js`.
+
+- **`src/model/modes/conquest.js`**: el modo, con `CONQUEST.yards` (3 por defecto, configurable), `startingOwnership` (uno propio, el resto enemigo), `conquestWon`, `ownedByPlayer`, `heldByEnemy` y `progress`. Registrado en `modes/index.js`, así que aparece en la pantalla de reinicio sin tocar el HTML.
+- **Textos es/en** con nombre y descripción.
+- **Verificado en el navegador**: el diálogo de reinicio ofrece "Batalla por nivel" y "Conquista", y un mundo de conquista se siembra con `puerto-casa` del jugador y los otros dos enemigos.
+
+L5 (dos tropiezos, ambos del contrato del modo).
+1. **`advance` devolvía un booleano.** La interfaz dice que devuelve el mundo siguiente o `null`, y `updateWorld` lo usa así: mi `conquestWon(...)` devolvía `true`, que el mundo tomó por "el mundo siguiente" y **borró el mar entero**. Ahora devuelve `null`: una conquista no siembra un mapa nuevo al ganarla, la victoria es una pregunta que la pantalla hace con `conquestWon`.
+2. **Ciclo de importación.** `conquest.js` importaba `seedLevel` de `world.js`, que a su vez importa los modos: `Cannot access 'conquest' before initialization`. El modo ya no siembra las velas —eso es del mundo— y sólo aporta lo suyo, que es el mapa.
+
+L6 (lo que falta para que el modo se JUEGUE, no sólo exista). El registro, el mapa y la elección están hechos. Falta lo grande, y es donde el trabajo real está:
+- **`fortCombat` es un solo objeto y aparece 50 veces en `sea.js`.** Conquista necesita uno por astillero. Ese es el cambio de fondo (T125).
+- **Un astillero conquistado todavía no se puede usar** (S215-A): reparar, comprar y zarpar desde él.
+- **La victoria no se anuncia** y el enemigo todavía no recupera puertos (S215-C/D).
+- **El ajuste del número de astilleros** no está en la pantalla de ajustes, sólo como constante del modo.
+
+Dicho claro: el modo **existe y se elige**, pero jugarlo de punta a punta —conquistar los tres y ganar— todavía no está. Es la mitad de la T125-T127.

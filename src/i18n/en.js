@@ -185,6 +185,8 @@ export const en = {
   /* ---------------------------------------------------------------- erase dialog */
   "erase.title": "Erase game",
   "erase.mode.legend": "Game type",
+  "mode.conquest.name": "Conquest",
+  "mode.conquest.description": "You start with one shipyard and the rest of the map belongs to somebody else. Break its garrison to take one: the port becomes yours, and the enemy can take it back. When every yard is yours, you win.",
   "mode.byLevel.name": "Battle by level",
   "mode.byLevel.description": "The coast is played in levels: each one brings its own quota of enemies, and you move on by winning the victories it asks for. This is the game as it always played.",
   "erase.body": "This erases the whole fleet, your purse, the ship you captain and the sea you explored. It cannot be undone.",
