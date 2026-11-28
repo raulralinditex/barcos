@@ -57,10 +57,11 @@ import {
   tradingShip,
   handoverTargets,
   seaPositionFor,
+  demoteCaptain,
   withShipCommand,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
-import { applySeaworthy, seaworthyPlan } from "../model/seaworthy.js";
+import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
 import { buildShip, toRuntimeShip } from "../model/shipyard.js";
 import { repaintSettingsForLanguage } from "./settings-tab.js";
 import { showsBuilderPanels } from "../model/fleet-panels.js";
@@ -2503,7 +2504,9 @@ function fleetRow(ship, captain, otherCaptains = []) {
   // Handing a hull over is a drag (S187): the player picks the row up and drops it on the
   // captain she wants it to answer to. The old select is gone, so the row carries the ids the
   // drop needs and nothing else: `draggable` only when there is somewhere to hand her to.
-  const canMove = !isCaptain && targets.length > 0;
+  // S210: a captain can be dragged too. Dropping her on another captain demotes her and brings
+  // her squadron over; the model still decides whether the move is legal.
+  const canMove = targets.length > 0;
   const drop = canMove
     ? ` draggable="true" data-handover="${ship.id}" title="${t("fleet.move", { name: ship.name })}"`
     : "";
@@ -2761,23 +2764,57 @@ els.fleetRearmBtn?.addEventListener("click", () => {
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return;
   const live = readLiveCombat(target.id);
+  let spent = 0;
+  let done = false;
+
+  // S211: the same button does both services, exactly as repair does (S174). The player asked
+  // for it (verbatim): "cuando das al boton rearmar, tambien añede los artilleros que falten".
+  // A battery with no men to serve it is the same silent ship for another reason, so the yard
+  // sells the powder and the gunners together. The rounds come first: a hull with empty racks
+  // is the one that cannot speak at all, and the men are bought whole with what is left.
   const result = rearmShip(target, live, state.gold);
-  if (!result) {
+  if (result) {
+    fleet = { ...fleet, ships: fleet.ships.map((entry) => (entry.id === target.id ? result.ship : entry)) };
+    state.gold = result.gold;
+    spent += result.quote.cost;
+    done = true;
+    // The rounds live in the sea save's racks, so the rearm is written there too (S121).
+    writeRackedRounds(target.id, result.live);
+  }
+
+  const hull = fleet.ships.find((entry) => entry.id === target.id) ?? null;
+  const gunners = hull ? gunnerPlan(hull) : null;
+  if (hull && gunners && gunners.count > 0 && state.gold >= gunners.cost) {
+    const manned = applyGunners(hull, gunners);
+    fleet = { ...fleet, ships: fleet.ships.map((entry) => (entry.id === hull.id ? manned : entry)) };
+    state.gold -= gunners.cost;
+    spent += gunners.cost;
+    done = true;
+  }
+
+  if (!done) {
     els.purchaseNotice.textContent = t("fleet.rearmNone");
     return;
   }
-  fleet = { ...fleet, ships: fleet.ships.map((entry) => (entry.id === target.id ? result.ship : entry)) };
-  state.gold = result.gold;
   saveFleet();
-  // The rounds live in the sea save's racks, so the rearm is written there too (S121).
-  writeRackedRounds(target.id, result.live);
+  // The gunners hired are aboard, so the sea save's crew follows the sheet (S23).
+  const after = fleet.ships.find((entry) => entry.id === target.id) ?? null;
+  if (after) savePurse(after, target.id === captainShip(fleet)?.id, { refit: true });
   writeFortSave({}, { gold: state.gold });
   els.goldValue.textContent = gold(state.gold);
-  els.purchaseNotice.textContent = t("fleet.rearmed", {
-    name: target.name,
-    rounds: fmtInt.format(result.quote.rounds),
-    gold: gold(result.quote.cost),
-  });
+  const hired = gunners?.count ?? 0;
+  els.purchaseNotice.textContent = hired > 0
+    ? t("fleet.rearmedCrew", {
+      name: target.name,
+      rounds: fmtInt.format(result?.quote.rounds ?? 0),
+      count: fmtInt.format(hired),
+      gold: gold(spent),
+    })
+    : t("fleet.rearmed", {
+      name: target.name,
+      rounds: fmtInt.format(result?.quote.rounds ?? 0),
+      gold: gold(spent),
+    });
   renderFleet();
   render();
 });
@@ -2977,7 +3014,14 @@ els.fleetList.addEventListener("drop", (event) => {
   const captainId = block.dataset.dropCaptain;
   draggingShipId = null;
   const before = fleet;
-  fleet = withShipCommand(fleet, shipId, captainId);
+  // S210: a captain is not transferred, she is DEMOTED — and her squadron goes with her, which
+  // `withShipCommand` would never do. Two rules, one gesture: the model decides which one this
+  // hull is by whether she commands herself.
+  const dragged = (fleet?.ships ?? []).find((entry) => entry.id === shipId) ?? null;
+  const isCaptain = Boolean(dragged) && dragged.commandId === dragged.id;
+  fleet = isCaptain
+    ? demoteCaptain(fleet, shipId, captainId)
+    : withShipCommand(fleet, shipId, captainId);
   // The model refused it: nothing moves and the panel stays as it was.
   if (fleet === before) return;
   saveFleet();

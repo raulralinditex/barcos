@@ -17,6 +17,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { purseAfterLoss, PURSE_KEYS } from "../src/model/loss.js";
+import { levelFromGameSave } from "../src/model/levels.js";
 
 test("S180: the purse survives the loss of the voyage", () => {
   const record = {
@@ -61,4 +62,48 @@ test("S180: the keys a lost voyage erases are declared, not guessed", () => {
   }
   assert.ok(!PURSE_KEYS.includes("fort"), "the fort survives");
   assert.ok(!PURSE_KEYS.includes("markets"), "the markets survive");
+});
+
+/* ------------------------------------ S208: the level survives the lost voyage */
+
+test("S208: losing the last hull does not reset the level the player reached", () => {
+  // The player reported it (verbatim): "cuando pierdo todos los barcos y vuelvo al astillero
+  // en nivel alcanzado vuelve a 1". The level lives inside `world`, and a lost voyage drops
+  // the world, so her progress went with it.
+  const world = { level: 5, levelVictories: 2, mode: "batalla-nivel", encounters: [{ id: 1 }], gold: 9 };
+  const after = purseAfterLoss({ gold: 3000, world: JSON.stringify(world), combat: { player: {} } });
+  const kept = JSON.parse(after.world);
+  assert.equal(kept.level, 5, "the level reached is the player's, not the voyage's");
+  assert.equal(kept.levelVictories, 2, "and the victories already won in it");
+  assert.equal(kept.mode, "batalla-nivel", "the mode the save is playing, so the chip can read it");
+});
+
+test("S208: the rest of the world still dies with the voyage", () => {
+  const world = { level: 3, levelVictories: 1, mode: "batalla-nivel", encounters: [{ id: 1 }], seed: 7, fog: { x: 1 } };
+  const after = purseAfterLoss({ gold: 10, world: JSON.stringify(world) });
+  const kept = JSON.parse(after.world);
+  for (const gone of ["encounters", "seed", "fog"]) {
+    assert.equal(kept[gone], undefined, `${gone} belongs to the voyage and must not survive`);
+  }
+});
+
+test("S208: the shipyard reads the surviving level out of the record it gets", () => {
+  const world = { level: 4, levelVictories: 1, mode: "batalla-nivel" };
+  const after = purseAfterLoss({ gold: 10, world: JSON.stringify(world) });
+  assert.equal(levelFromGameSave(after), 4, "the chip in the title bar must read the level she reached");
+});
+
+test("S208: a record with no world, or a broken one, still loses cleanly", () => {
+  // No world at all: nothing to keep, and the shipyard shows level 1 as it always has.
+  assert.equal(purseAfterLoss({ gold: 10 }).world, undefined);
+  assert.equal(levelFromGameSave(purseAfterLoss({ gold: 10 })), 1);
+  // A world that cannot be parsed is the same case, and never throws.
+  const broken = purseAfterLoss({ gold: 10, world: "{not json" });
+  assert.equal(broken.world, undefined);
+  assert.equal(levelFromGameSave(broken), 1);
+});
+
+test("S208: a world that only carries the level is still kept", () => {
+  const after = purseAfterLoss({ gold: 10, world: JSON.stringify({ level: 9 }) });
+  assert.deepEqual(JSON.parse(after.world), { level: 9 });
 });

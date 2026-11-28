@@ -359,17 +359,60 @@ export function handoverTargets(fleet, shipId, yardId = null) {
   const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
   const ship = ships.find((entry) => entry && entry.id === shipId);
   if (!ship) return [];
-  // A hull that is a captain is not handed anywhere: she commands herself.
-  if (ships.some((entry) => entry && entry.id === shipId && (entry.commandId === entry.id))) return [];
   const here = yardId ?? yardOf(ship);
+  // S210: a captain is a target too. Handing a captain over demotes her, which is exactly what
+  // the player asked for (verbatim): "si tengo dos capitanas y quiero que una deje de ser
+  // capitana y vuelva a la flota de la otra capitana, ahora no lo puedo hacer". The old rule
+  // refused her here, so the drag never even started.
   return captains(fleet).filter((captain) => {
     if (!captain || captain.id === shipId) return false;
+    // Already answering to her: there is nowhere to move her to.
     if (captain.id === ship.commandId) return false;
     return yardOf(captain) === here;
   });
 }
 
-/** Transfer an escort only when she and the target captain are in the same place. */
+/**
+ * Demote a captain: she stops commanding and becomes a hull of another captain (S210).
+ *
+ * The player reported it (verbatim): "si tengo dos capitanas y quiero que una deje de ser
+ * capitana y vuelva a la flota de la otra capitana, ahora no lo puedo hacer". Handing a hull
+ * over existed for escorts only: three rules refused a captain outright — `handoverTargets`
+ * never offered her, `withShipCommand` refused her, and nothing carried her squadron.
+ *
+ * Her decision (verbatim, of the option): "Se degrada ella y su escuadra pasa entera". So this
+ * is one move with two halves: she answers to the target captain, and so does every hull that
+ * answered to her, because a squadron whose captain is gone is not left orphaned for a later
+ * pass to guess about. No other command is touched.
+ *
+ * Refused, and refused silently like the escort handover: an unknown hull, a target that is not
+ * a captain, handing a captain to herself, and a move between hulls that are not in the same
+ * place (S155-B) — a hull cannot answer to a captain she is not moored with.
+ *
+ * The fleet's own `captainId` is left alone unless the demoted hull held it: then the target
+ * takes the helm, because the fleet must always have a captain that is one of its own.
+ */
+export function demoteCaptain(fleet, shipId, captainId) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  const ship = ships.find((entry) => entry && entry.id === shipId) ?? null;
+  const target = captains(fleet).find((captain) => captain.id === captainId) ?? null;
+  if (!ship || !target) return { ...fleet, ships };
+  // She has to be a captain to be demoted, and she cannot answer to herself.
+  if (ship.commandId !== ship.id) return { ...fleet, ships };
+  if (ship.id === target.id) return { ...fleet, ships };
+  if (yardOf(ship) !== yardOf(target)) return { ...fleet, ships };
+  const moved = ships.map((entry) => {
+    if (!entry || typeof entry.id !== "string") return entry;
+    if (entry.id === ship.id) return { ...entry, commandId: target.id };
+    // Her own squadron follows her: a hull that answered to her answers to the new captain.
+    if (entry.commandId === ship.id) return { ...entry, commandId: target.id };
+    return entry;
+  });
+  const captainId2 = fleet?.captainId === ship.id ? target.id : (fleet?.captainId ?? null);
+  return { ...fleet, ships: moved, captainId: captainId2 };
+}
+
+/** Transfer an escort only when she and the target captain are in the same place. *//** Transfer an escort only when she and the target captain are in the same place. */
 export function withShipCommand(fleet, shipId, captainId) {
   const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
   const ship = ships.find((entry) => entry && entry.id === shipId);

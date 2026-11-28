@@ -19,8 +19,10 @@ import assert from "node:assert/strict";
 
 import {
   SEAWORTHY,
-  seaworthyPlan,
+  applyGunners,
   applySeaworthy,
+  gunnerPlan,
+  seaworthyPlan,
   seaworthyCost,
 } from "../src/model/seaworthy.js";
 import { crewHirePrice, provisionsPrice, ballastPrice } from "../src/model/economy.js";
@@ -252,4 +254,43 @@ test("S198-B: a full repair leaves the bought complement aboard, so the plan the
   const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 10 }, crewAlive: { marino: 5, artillero: 0, soldado: 0 } });
   const repaired = { ...thin, crewAlive: { ...thin.crew } };
   assert.deepEqual(seaworthyPlan(repaired).crew, { marino: 0, artillero: 0, soldado: 0 });
+});
+
+/* ---------------------------------- S211: rearming also hires the missing gunners */
+
+test("S211: a hull with her gunners dead hires the minimum back", () => {
+  // The player asked for it (verbatim): "cuando das al boton rearmar, tambien añede los
+  // artilleros que falten". The minimum is the shipyard's own, the same one the repair buys.
+  const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 10 }, crewAlive: { marino: 25, artillero: 0, soldado: 10 } });
+  const plan = gunnerPlan(thin);
+  assert.equal(plan.count, 2, "two gunners, the shipyard's minimum");
+  assert.ok(plan.cost > 0, "and they cost their hire price");
+});
+
+test("S211: only gunners, and only up to the minimum", () => {
+  // Mariners and soldiers belong to the repair, which already buys them (S198).
+  const thin = ship({ crew: { marino: 5, artillero: 0, soldado: 0 }, crewAlive: { marino: 5, artillero: 0, soldado: 0 } });
+  const plan = gunnerPlan(thin);
+  assert.equal(plan.count, 2, "the gunners, and nobody else");
+  assert.equal(Object.keys(plan).sort().join(","), "cost,count", "the plan is gunners only");
+});
+
+test("S211: a hull whose gunners are aboard hires nobody and pays nothing", () => {
+  const manned = ship({ crew: { artillero: 4 }, crewAlive: { artillero: 4 } });
+  assert.deepEqual(gunnerPlan(manned), { count: 0, cost: 0 });
+  assert.equal(applyGunners(manned, gunnerPlan(manned)), manned, "and she comes back untouched");
+});
+
+test("S211: applying the plan puts them on the deck without inflating the contract", () => {
+  const thin = ship({ crew: { marino: 25, artillero: 4, soldado: 10 }, crewAlive: { marino: 25, artillero: 0, soldado: 10 } });
+  const after = applyGunners(thin, gunnerPlan(thin));
+  assert.equal(after.crewAlive.artillero, 2, "the men are aboard");
+  assert.equal(after.crew.artillero, 4, "the contract is not grown beyond what she was rigged with");
+});
+
+test("S211: junk never throws and never invents a purchase", () => {
+  for (const bad of [null, undefined, {}, { hullId: "no-existe" }]) {
+    assert.deepEqual(gunnerPlan(bad), { count: 0, cost: 0 });
+  }
+  assert.equal(applyGunners(null, { count: 3, cost: 1 }), null);
 });

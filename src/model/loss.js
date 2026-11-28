@@ -21,6 +21,46 @@
  */
 export const PURSE_KEYS = ["world", "combat", "supplyByHull", "ship"];
 
+/**
+ * What a lost voyage keeps of the world it was playing (S208).
+ *
+ * The level is not the voyage's, it is the player's: she reached it by winning fights, and
+ * losing her last hull does not un-win them. It lives INSIDE `world`, though, so dropping the
+ * world on a lost voyage dropped her progress with it. The player reported it (verbatim):
+ * "cuando pierdo todos los barcos y vuelvo al astillero en nivel alcanzado vuelve a 1".
+ *
+ * These are the only fields of the world the shipyard reads without the sea: the level, how
+ * many victories of it are already won, and the mode the save is playing. The rest of the
+ * world — the sails afloat, the seeded quota, the fog, the sea's own clock — belongs to the
+ * voyage and goes with it.
+ */
+const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
+
+/** The `world` a lost voyage leaves behind: only what the shipyard needs to keep showing. */
+function survivingWorld(world) {
+  const source = world && typeof world === "object" && !Array.isArray(world) ? world : null;
+  if (!source) return null;
+  const kept = {};
+  for (const key of LEVEL_FIELDS) {
+    if (source[key] === undefined) continue;
+    kept[key] = source[key];
+  }
+  return Object.keys(kept).length > 0 ? kept : null;
+}
+
+/** The world of a stored record, parsed when it is a string. Null when there is none. */
+function readWorldOf(record) {
+  const raw = record?.world;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A finite, non-negative purse, or zero. The same rule the sea and the yard use (S32). */
 function normalisePurse(value) {
   const number = Number(value);
@@ -41,6 +81,10 @@ export function purseAfterLoss(record) {
     if (PURSE_KEYS.includes(key)) continue;
     kept[key] = value;
   }
+  // S208: the level survives the voyage that lost it. A world that cannot be read leaves no
+  // level behind, and the shipyard shows level 1 exactly as it does for a save that never had one.
+  const world = survivingWorld(readWorldOf(source));
+  if (world) kept.world = JSON.stringify(world);
   // The purse is normalised, not trusted: a hand-edited save must not come back as a debt.
   return { ...kept, gold: normalisePurse(source.gold) };
 }

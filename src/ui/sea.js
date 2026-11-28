@@ -130,7 +130,7 @@ import {
 } from "../model/world.js";
 import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
 import { FOG, fogEnabled, fogMask, isDiscovered, isVisible, normaliseDiscovered, visibilityRule } from "../model/fog.js";
-import { toughnessForLevel } from "../model/levels.js";
+import { toughnessForLevel, victoriesForLevel } from "../model/levels.js";
 import { canBoard, deckFire } from "../model/boarding.js";
 import {
   ORDER,
@@ -206,6 +206,8 @@ const els = {
   voyageWorst: $("#voyage-worst"),
   voyageDry: $("#voyage-dry"),
   zone: $("#hud-zone"),
+  level: $("#hud-level"),
+  levelRow: $("#hud-level-row"),
   throttle: $("#hud-throttle"),
   speed: $("#hud-speed"),
   heading: $("#hud-heading"),
@@ -3774,6 +3776,19 @@ function updateHud() {
     els.voyageDry.textContent = fmtInt.format(squadron.dryCount);
   }
   els.zone.textContent = localisedZone(zone, t).name;
+  // S209: the level the sea is on, with the victories already won in it. The sea is where the
+  // player fights for the next one, so it is where the number has to be readable: it used to
+  // live only in the shipyard's title bar.
+  if (els.level) {
+    const level = Number.isFinite(Number(state.world?.level)) ? Math.floor(Number(state.world.level)) : 1;
+    const target = victoriesForLevel(level);
+    const won = Number(state.world?.levelVictories);
+    const done = Number.isFinite(won) ? Math.min(target, Math.max(0, Math.floor(won))) : 0;
+    els.level.textContent = String(level);
+    els.level.title = done > 0
+      ? t("sea.level.title", { level, done, target })
+      : t("sea.level.title.none", { level, target });
+  }
   els.zone.style.color = zone.id === "abismo" ? "#c9a9ff" : zone.id === "abierto" ? "#9fc7e8" : "#bfe3c9";
   // While an order is steering (S155-F/G) the sail on screen is the one the order carries, not
   // the last the player set by hand: a hull making 6 kn under orders with the HUD reading 0 %

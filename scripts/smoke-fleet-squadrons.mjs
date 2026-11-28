@@ -41,6 +41,10 @@ captainA.commandId = captainA.id;
 const captainB = { ...build("Numancia"), yardId: home };
 captainB.commandId = captainB.id;
 const escort = { ...build("Aviso"), yardId: home, commandId: captainA.id };
+// S210 needs the second captain to have a squadron of her own: the player's rule is that her
+// hulls follow her when she stops commanding.
+const captainBEscort = { ...build("Guarda"), yardId: home, commandId: captainB.id };
+const captainBEscortId = captainBEscort.id;
 
 const browser = await chromium.launch();
 const errors = [];
@@ -70,7 +74,7 @@ const open = async (ships) => {
 
 /* --------------------------------------------- 1: two captains, two blocks */
 
-let page = await open([captainA, escort, captainB]);
+let page = await open([captainA, escort, captainB, captainBEscort]);
 
 const blocks = await page.locator(".fleet-captain-block").count();
 check(blocks === 2, `S155-H: the room must draw one block per captain, drew ${blocks}`);
@@ -91,7 +95,7 @@ check(
   `S155-H: the first block must hold her own hull and her escort, holds ${JSON.stringify(hullsOfA)}`,
 );
 check(
-  hullsOfB.length === 1 && hullsOfB[0] === captainB.id,
+  hullsOfB.length === 2 && hullsOfB.includes(captainB.id) && hullsOfB.includes(captainBEscortId),
   `S155-H: the second block must hold only her own hull, holds ${JSON.stringify(hullsOfB)}`,
 );
 
@@ -145,10 +149,47 @@ if ((await move.count()) === 1) {
   );
 }
 
-/* --------------------------------------------- 3: a captain is never handed over */
+/* ---------------------------------- 3: a captain is demoted, and her squadron with her */
 
-const captainMove = await blockA.locator(`.fleet-item[data-handover="${captainA.id}"]`).count();
-check(captainMove === 0, "S155-H: a captain must not offer to be handed to another captain");
+// S210 changed the old rule. S155-H used to say a captain is NEVER handed over; the player
+// asked for the opposite (verbatim): "si tengo dos capitanas y quiero que una deje de ser
+// capitana y vuelva a la flota de la otra capitana, ahora no lo puedo hacer". Her decision
+// (verbatim, of the option): "Se degrada ella y su escuadra pasa entera".
+const captainMove = await page.locator(`.fleet-item[data-handover="${captainB.id}"]`).count();
+check(captainMove === 1, "S210: a captain must offer a way to stop commanding");
+
+if (captainMove === 1) {
+  await page.evaluate(([shipId, captainId]) => {
+    const row = document.querySelector(`.fleet-item[data-handover="${shipId}"]`);
+    const block = document.querySelector(`[data-drop-captain="${captainId}"]`);
+    const dataTransfer = new DataTransfer();
+    const fire = (target, type) =>
+      target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    fire(row, "dragstart");
+    fire(block, "dragover");
+    fire(block, "drop");
+    fire(row, "dragend");
+  }, [captainB.id, captainA.id]);
+  await page.waitForTimeout(500);
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")));
+  const demoted = stored.ships.find((ship) => ship.id === captainB.id);
+  check(
+    demoted?.commandId === captainA.id,
+    `S210: the demoted captain must answer to the other one, she answers to ${demoted?.commandId}`,
+  );
+  // Her own squadron follows her, which is the half the player chose.
+  const herEscort = stored.ships.find((ship) => ship.id === captainBEscortId);
+  check(
+    herEscort?.commandId === captainA.id,
+    `S210: her escort must go with her, it answers to ${herEscort?.commandId}`,
+  );
+  const stillCaptains = stored.ships.filter((ship) => ship.commandId === ship.id).map((ship) => ship.id);
+  check(
+    stillCaptains.length === 1 && stillCaptains[0] === captainA.id,
+    `S210: only the target captain must still command, got ${JSON.stringify(stillCaptains)}`,
+  );
+}
 
 await page.screenshot({ path: "/tmp/fleet-squadrons.png" });
 await page.close();

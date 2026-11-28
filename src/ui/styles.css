@@ -962,6 +962,15 @@ h3 {
   gap: 7px;
 }
 
+/* S212: an explicit `display` beats the `[hidden]` attribute, so this panel never hid. The
+   player reported it (verbatim): "cuando tienes seleccionado un buque y cambias de astillero,
+   el detalle todavia se ve". Selecting a hull, changing yard and leaving her behind cleared
+   the selection but the bars of the hull she left stayed on screen. Every other panel that is
+   toggled this way already carries its own rule (`.fleet-hold[hidden]`, `.fleet-rearm[hidden]`). */
+.fleet-detail[hidden] {
+  display: none;
+}
+
 .fleet-detail-head {
   display: flex;
   align-items: baseline;

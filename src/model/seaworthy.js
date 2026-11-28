@@ -171,7 +171,48 @@ export function seaworthyPlan(ship) {
   return { crew: missing, days: buyDays, ballastKg, people, cost };
 }
 
-/** What buying the missing men, days and ballast costs, on its own (S174). */
+/**
+ * The gunners a hull is missing for her guns (S211).
+ *
+ * The player asked for it (verbatim): "cuando das al boton rearmar, tambien añede los artilleros
+ * que falten". Rearming is the service that puts the rounds back, and a battery with no men to
+ * serve it is the same silent ship for a different reason: the yard sells her the powder and
+ * leaves her unable to fire it.
+ *
+ * The target is the shipyard's own minimum — the same `artillero` the `crew-below-minimum` error
+ * and the repair button already use (S174, S198) — measured against the men ABOARD, not against
+ * the contract, for the same reason: a hull back from a fight has her gunners in the water, not
+ * on the deck.
+ *
+ * Only gunners: this is the rearm button's own service, and mariners and soldiers belong to the
+ * repair, which already buys them. Returns the men to hire and what they cost.
+ */
+export function gunnerPlan(ship) {
+  const empty = { count: 0, cost: 0 };
+  if (!ship || typeof ship !== "object") return empty;
+  const hull = hullById(ship.hullId);
+  if (!hull) return empty;
+  const aboard = aliveOf(ship);
+  const wanted = minimumFor("artillero", hull);
+  const count = Math.max(0, wanted - (aboard.artillero ?? 0));
+  if (count === 0) return empty;
+  return { count, cost: Math.max(0, Math.ceil(crewHirePrice({ artillero: count }) - 1e-9)) };
+}
+
+/** The hull with those gunners hired: aboard, and on the contract, without inflating it. */
+export function applyGunners(ship, plan = gunnerPlan(ship)) {
+  if (!ship || typeof ship !== "object" || !(plan?.count > 0)) return ship;
+  const contract = crewOf(ship);
+  const alive = crewCounts(ship.crewAlive ?? ship.crew ?? {});
+  const count = Math.max(0, Math.floor(Number(plan.count) || 0));
+  return {
+    ...ship,
+    crew: { ...(ship.crew ?? {}), artillero: Math.max(contract.artillero ?? 0, (alive.artillero ?? 0) + count) },
+    crewAlive: { ...(ship.crewAlive ?? ship.crew ?? {}), artillero: (alive.artillero ?? 0) + count },
+  };
+}
+
+/** What buying the missing men, days and ballast costs, on its own (S174). *//** What buying the missing men, days and ballast costs, on its own (S174). */
 export function seaworthyCost(ship) {
   return seaworthyPlan(ship).cost;
 }
