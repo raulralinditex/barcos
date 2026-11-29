@@ -67,6 +67,8 @@ export const es = {
 
   "shipyard.hullPhoto": "Retrato histórico de {name}",
   "shipyard.hullPhotoCredit": "Imagen: {author} · {license}",
+  "shipyard.yardPhoto": "Vista del puerto de {yard}",
+  "shipyard.yardPhotoCredit": "Pintura de {author} · {license}",
   "shipyard.hullsHint": "Arqueo histórico del modelo; el desplazamiento se deriva de él.",
   "shipyard.hullMeta": "{country} · arqueo {min}-{max}",
   "shipyard.hullPrice": "desde {price} doblones",

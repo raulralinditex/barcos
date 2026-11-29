@@ -37,3 +37,28 @@ L3 (evidencia del estado actual). La pestaña Astillero (`index.html:229`) es **
 L4 (las imágenes, ya en el repositorio). Cinco pinturas de dominio público verificadas una por una (licencia PD-Art en Wikimedia y descarga directa con respuesta 200), normalizadas a 1200 px de lado mayor y comprimidas: `danckerts-portsmouth.jpg` (176K), `goupy-malta.jpg` (444K), `merchants-southern-port.jpg` (368K), `minderhout-harbour.jpg` (236K), `peeters-harbor-town.jpg` (208K). Total 1,4 MB, con `assets/yards/credits.json` citando autor, fecha, licencia y origen.
 
 L5 (alcance honesto). Es un rediseño de pantalla, no una regla: replica tres paneles y cambia el layout de una pestaña. El riesgo real no es la lógica sino **romper lo que ya funciona** en esa pestaña (reparar, comprar cañones, el astillero conquistado roto de S227). Por eso la spec S228-D es explícita: nada de eso se pierde.
+
+L6 (el panel «El buque» ya muestra el puerto). `npm test` **1291/1291**.
+
+El rediseño resultó **mucho más chico de lo que parecía**: los paneles `panel-ship` y `panel-build` no son exclusivos de una pestaña, **se mueven** entre ellas (`moveBuilder` los reubica en el slot de cada sala). Así que la pestaña Astillero ya los tenía; lo que faltaba era que «El buque» mostrara el puerto en vez del casco.
+
+- **`src/model/yard-pictures.js`**: qué pintura le toca a cada astillero, por su posición en el mapa. Los tres del mapa toman una distinta; un mapa más grande reusa en vez de dejar marcos vacíos.
+- **`renderYardPicture`**: reusa la figura y el pie del casco —mismo marco, mismo zoom, misma línea de crédito—, sólo cambia la imagen y las palabras. Por eso no hizo falta HTML nuevo.
+- **S228-E**: un puerto sin pintura muestra el marco vacío, nunca un `img` roto.
+- **Los créditos** se cargan aparte, igual que los de los cascos, y se muestran con autor y licencia.
+
+Medido en el navegador:
+
+```
+en Flota:      ./assets/ships/galeon-pequeno.jpg  "Imagen: George Robinson · Public domain"
+en Astillero:  assets/yards/merchants-southern-port.jpg
+               "Vista del puerto de Puerto de casa"
+               "Pintura de Thomas Wijck (c. 1616-1677) · Public domain"
+de vuelta:     ./assets/ships/galeon-pequeno.jpg
+```
+
+L7 (lo que falta del rediseño). El panel «El buque» está hecho. Faltan los otros dos:
+- **S228-A**: la lista del astillero con su detalle (como «Tu flota»). Hoy la pestaña Astillero tiene el panel del fuerte, sin lista de naves.
+- **S228-C**: el panel de aparejo del astillero con sus cañones (hoy sólo el botón «Comprar cañón»).
+
+L8 (un smoke con número fijo). `smoke-tabs` exigía 23 bloques de ajustes y ahora hay 24 por el grupo Conquista de S220. Se actualizó el número y su comentario, que ya documentaba que había pasado lo mismo tres veces antes. Un contador fijo que hay que tocar cada vez que se agrega un bloque es deuda: la aserción correcta sería comparar contra la lista real de bloques.

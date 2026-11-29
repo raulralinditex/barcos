@@ -69,6 +69,8 @@ export const en = {
 
   "shipyard.hullPhoto": "Historical picture of {name}",
   "shipyard.hullPhotoCredit": "Image: {author} · {license}",
+  "shipyard.yardPhoto": "The port of {yard}",
+  "shipyard.yardPhotoCredit": "Painting by {author} · {license}",
   "shipyard.hullsHint": "Historical tonnage from the model; displacement is derived from it.",
   "shipyard.hullMeta": "{country} · tonnage {min}-{max}",
   "shipyard.hullPrice": "from {price} doubloons",

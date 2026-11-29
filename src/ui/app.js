@@ -66,6 +66,7 @@ import { buildShip, toRuntimeShip } from "../model/shipyard.js";
 import { repaintSettingsForLanguage } from "./settings-tab.js";
 import { showsBuilderPanels } from "../model/fleet-panels.js";
 import { applyRefit, configFromShip, quoteRefit, REFIT } from "../model/refit.js";
+import { yardPicture } from "../model/yard-pictures.js";
 import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js";
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, buyFortGun, fortBoughtGuns, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortRepair, fortRepairQuote } from "../model/fort.js";
@@ -1043,6 +1044,15 @@ async function loadCredits() {
   } catch {
     credits = null;
   }
+  // S229-B: the port paintings carry their own credits, loaded the same optional way.
+  try {
+    const response = await fetch("./assets/yards/credits.json", { cache: "no-cache" });
+    if (!response.ok) return;
+    const parsed = await response.json();
+    credits = { ...(credits ?? {}), yards: parsed && typeof parsed === "object" ? parsed : null };
+  } catch {
+    /* no port credits: the pictures still show, without a line of text */
+  }
 }
 
 /**
@@ -1082,6 +1092,48 @@ if (els.shipPhoto && els.shipFigure) {
 let pictureIndex = 0;
 /** The hull whose picture is showing, so a redraw does not reset the rotation. */
 let pictureHullId = null;
+
+/**
+ * The port painting in "El buque" while the shipyard tab is open (S228-B).
+ *
+ * It reuses the hull's own figure and caption: same frame, same zoom, same credit line. Only the
+ * picture and its words change, which is why the panel needed no new markup.
+ */
+function renderYardPicture() {
+  if (!els.shipPhoto || !els.shipFigure) return;
+  const yard = screenShipyard();
+  const order = SHIPYARDS.map((entry) => entry.id);
+  const picture = yardPicture(yard?.id, order);
+  if (!picture || !yard) {
+    // S228-E: a port with no painting shows an empty frame, never a broken image.
+    setPictureZoom(false);
+    els.shipFigure.classList.add("is-hidden");
+    els.shipPhoto.removeAttribute("src");
+    delete els.shipPhoto.dataset.pictureKey;
+    if (els.shipPhotoCaption) els.shipPhotoCaption.classList.add("is-hidden");
+    return;
+  }
+  const key = `yard:${yard.id}`;
+  if (els.shipPhoto.dataset.pictureKey !== key) {
+    els.shipPhoto.dataset.pictureKey = key;
+    els.shipPhoto.alt = t("shipyard.yardPhoto", { yard: yardName(yard) });
+    els.shipPhoto.onerror = () => {
+      setPictureZoom(false);
+      els.shipFigure.classList.add("is-hidden");
+      els.shipPhoto.removeAttribute("src");
+    };
+    els.shipPhoto.src = picture.file;
+    els.shipFigure.classList.remove("is-hidden");
+  }
+  const credit = credits?.yards?.[picture.id] ?? null;
+  if (els.shipPhotoCaption) {
+    // S229-B: the credit is shown whenever a picture is shown: these are other people's work.
+    els.shipPhotoCaption.textContent = credit
+      ? t("shipyard.yardPhotoCredit", { author: credit.author, license: credit.license })
+      : "";
+    els.shipPhotoCaption.classList.toggle("is-hidden", !credit);
+  }
+}
 
 function renderHullPicture(hull) {
   if (!els.shipPhoto || !els.shipFigure) return;
@@ -1141,7 +1193,11 @@ function render() {
   els.refitMode.textContent = refitShip ? t("shipyard.refit.mode", { name: refitShip.name }) : "";
   els.launchBtn.textContent = t(refitShip ? "shipyard.refit.save" : "shipyard.launch");
 
-  renderHullPicture(ship.hull);
+  // S228-B: in the shipyard's own tab the picture is the PORT, not the hull. The player asked
+  // for it (verbatim): "el panel de 'El buque' sera igual, pero mostrando imagenes de ciudades
+  // portuarias". Every other room keeps showing the hull she is building or refitting.
+  if (activeScreen === "astillero") renderYardPicture();
+  else renderHullPicture(ship.hull);
   renderGuns(ship);
   renderMassBar(ship);
   renderStats(ship);
@@ -1403,6 +1459,7 @@ function showScreen(next) {
   const moved = reconcileSavedCaptain();
   const moored = moorSavedSquadron();
   if (moved || moored) renderFleet();
+  const previousScreen = activeScreen;
   activeScreen = next;
   for (const tab of document.querySelectorAll(".screen-tab")) {
     const on = tab.dataset.screen === next;
@@ -1453,6 +1510,9 @@ function showScreen(next) {
   // The yard's room repaints on entry: her state may have changed at sea since the
   // last look (S100).
   if (next === "astillero") renderFort();
+  // S228-B: the picture belongs to the room. Entering the yard shows the port; leaving it puts
+  // the hull back, or the fleet would keep a port it is not looking at.
+  if (next === "astillero" || previousScreen === "astillero") render();
   // The market belongs to the yard she is moored at (S118), so it repaints on entry.
   if (next === "mercado") renderMarket();
   if (next === "configuracion") repaintSettingsForLanguage();
