@@ -720,6 +720,7 @@ export const es = {
   "settings.conquest.delay": "Espera entre barcos (segundos)",
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
+  "shipyard.owner.conquered": "{yard} · conquistada, sin reparar",
   "shipyard.owner.enemy": "{yard} · enemiga",
   "shipyard.owner.neutral": "{yard} · neutral",
   "shipyard.level": "Nivel {level}",

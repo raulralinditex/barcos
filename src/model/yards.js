@@ -104,8 +104,10 @@ export function fortOf(yards, yardId, { victories = 0 } = {}) {
   const existing = forts[yardId];
   if (existing && typeof existing === "object") return existing;
   const owner = ownerOf(yards, yardId);
-  // A port the player holds has nobody to fight.
-  if (owner === OWNER.player || owner === null) return null;
+  // S227: a port the player TOOK keeps her battered fort, and it is hers to repair. A port she
+  // started with has none: there was nothing to batter.
+  if (owner === OWNER.player) return existing ?? null;
+  if (owner === null) return null;
   // S221: a neutral yard keeps a thinner garrison — it is a port that would rather trade than
   // fight, and taking it should cost less than breaking an enemy one.
   const toughness = owner === OWNER.neutral ? NEUTRAL_TOUGHNESS : 1;
@@ -138,8 +140,26 @@ export function conquerYard(yards, yardId) {
   const owners = base.owners && typeof base.owners === "object" ? base.owners : {};
   if (owners[yardId] === OWNER.player) return base;
   const forts = base.forts && typeof base.forts === "object" ? base.forts : {};
-  const { [yardId]: _lost, ...rest } = forts;
-  return { ...base, owners: { ...owners, [yardId]: OWNER.player }, forts: rest };
+  const fort = forts[yardId] ?? null;
+  // S227: the yard is taken BROKEN. The player's decision (verbatim): "cuando se rinde, y
+  // entramos, nosotros tenemos que repararlo y comprar cañones". The fort she battered survives
+  // as hers, with the hull and the guns the fight left her: repairing it and arming it is her
+  // bill. Dropping the record — what this used to do — handed her a port as good as new, and
+  // made taking one free.
+  const taken = fort ? { ...fort, status: "fighting", occupation: undefined } : null;
+  return {
+    ...base,
+    owners: { ...owners, [yardId]: OWNER.player },
+    forts: taken ? { ...forts, [yardId]: taken } : forts,
+  };
+}
+
+/** The fort of a yard the player owns, which is the one she has to put back in order (S227). */
+export function playerFortOf(yards, yardId) {
+  if (ownerOf(yards, yardId) !== OWNER.player) return null;
+  const forts = yards?.forts && typeof yards.forts === "object" ? yards.forts : {};
+  const fort = forts[yardId];
+  return fort && typeof fort === "object" ? fort : null;
 }
 
 /**

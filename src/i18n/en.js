@@ -723,6 +723,7 @@ export const en = {
   "settings.conquest.delay": "Wait between ships (seconds)",
   "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
+  "shipyard.owner.conquered": "{yard} · taken, not repaired",
   "shipyard.owner.enemy": "{yard} · enemy",
   "shipyard.owner.neutral": "{yard} · neutral",
   "shipyard.level": "Level {level}",

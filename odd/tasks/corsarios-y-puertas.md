@@ -53,3 +53,21 @@ L5 (verificado en el navegador, con los ojos). Los tres puntos del pedido, medid
 - **El selector.** Tras conquistar, lista `["Puerto de casa · tuya", "Ensenada abierta · tuya"]` — sólo los propios, y el conquistado ya aparece como tuyo.
 
 Lo que **no** medí píxel a píxel es el color de la bandera en el canvas: la regla (`yardFlagFor` por dueño) está probada en el modelo y el cableado está en `drawYardFlag`, pero una captura no distingue una bandera de otra con fiabilidad. Queda dicho como límite, no como pendiente.
+
+L6 (S227: el astillero se queda roto). Decisión del jugador (verbatim): "A", sobre "cuando se rinde, y entramos, nosotros tenemos que repararlo y comprar cañones". Y su marco (verbatim): "cada astillero tiene sus cañones, su casco y sus soldados ... luchar contra un astillero es como luchar contra un barco".
+
+- **El combate ya era el de un barco**: `damageFort` corre el mismo pipeline de daño, con casco, cañones y soldados propios. Lo que faltaba era que el daño **sobreviviera** a la conquista.
+- **`conquerYard` ya no borra el fuerte.** Antes lo tiraba (`const { [yardId]: _lost, ...rest }`), así que el puerto volvía entero y conquistar salía gratis. Ahora el fuerte pasa a ser del jugador, con el casco y los hombres que le quedaron, `status: "fighting"` y sin ocupantes.
+- **`playerFortOf`** devuelve el fuerte de un puerto propio, que es lo que hay que reparar.
+- **La pantalla del astillero leía `game.fort`**, el fuerte único de S74, y en conquista no encontraba nada: no había nada que reparar. Ahora lee el fuerte del mapa (`fortOfViewedYard`).
+
+Medido en el navegador, batiendo `ensenada-abierta` hasta rendirla:
+
+```
+tras batirlo:   dueno: player, casco: 0, soldados: 99
+pantalla:       barra 0 %, botón "Reparar (800 dl)", habilitado
+```
+
+Es decir: conquistás un astillero hecho ruina y te toca pagar los 800 doblones para ponerlo en pie.
+
+L7 (lo que falta). Comprar cañones para el astillero conquistado usa el botón que ya existe (`buyFortGun`), pero no lo medí en un puerto conquistado. Y el valor de los cascos hundidos —la parte de tu frase "los astilleros se quedan con el valor del casco de los barcos que hunde"— no está: hoy el precio de reparación sale del casco del propio astillero, no de lo que hundió.

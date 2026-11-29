@@ -20,6 +20,7 @@ import {
   mapProgress,
   mapWon,
   ownerOf,
+  playerFortOf,
   playerYards,
   withFort,
   yardIsNeutral,
@@ -61,14 +62,32 @@ test("S216: asking for a fort twice never heals the one that is hurt", () => {
   assert.equal(again.condition.hull, 20, "a damaged garrison stays damaged");
 });
 
-test("S215-A: conquering a yard makes it the player's, and there is nothing left to break", () => {
+test("S215-A: conquering a yard makes it the player's", () => {
   const map = createYards(3);
   const withFort_ = withFort(map, AWAY, fortOf(map, AWAY));
   const taken = conquerYard(withFort_, AWAY);
   assert.equal(ownerOf(taken, AWAY), OWNER.player);
-  assert.equal(fortOf(taken, AWAY), null, "the garrison is gone: the port is hers");
   assert.equal(yardIsUsable(taken, AWAY), true);
   assert.equal(yardIsUsable(map, AWAY), false, "before taking it, it is not a port she can use");
+});
+
+test("S227: the yard is taken BROKEN, and putting it right is the player's bill", () => {
+  // The player's decision (verbatim): "cuando se rinde, y entramos, nosotros tenemos que
+  // repararlo y comprar cañones". The fort she battered survives as hers, with the damage the
+  // fight left: dropping the record handed her a port as good as new.
+  const map = createYards(3);
+  const battered = fortOf(map, AWAY);
+  battered.condition.hull = 30;
+  battered.condition.crew = 15;
+  const taken = conquerYard(withFort(map, AWAY, battered), AWAY);
+  const kept = playerFortOf(taken, AWAY);
+  assert.ok(kept, "the fort is still there, and now it is hers");
+  assert.equal(kept.condition.hull, 30, "with the hull the fight left her");
+  assert.equal(kept.condition.crew, 15, "and the men");
+  assert.equal(kept.status, "fighting", "it is not a garrison to fight any more");
+  assert.equal(kept.occupation, undefined, "and there are no occupiers");
+  // Her starting port has no fort: there was nothing to batter.
+  assert.equal(playerFortOf(taken, HOME), null);
 });
 
 test("S215-C: the enemy can take a yard back, and then it is defended again", () => {

@@ -2342,10 +2342,43 @@ function writeFortSave(patch, recordPatch = {}) {
   }
 }
 
+/**
+ * The fort of the yard on screen, read from the map (S227).
+ *
+ * `null` when the save carries no map — the shipped mode, which uses `game.fort` — or when this
+ * yard has none (the player's own starting port, which was never battered).
+ */
+function fortOfViewedYard() {
+  const yard = screenShipyard();
+  if (!yard) return null;
+  const owners = readYardOwners();
+  if (!owners) return null;
+  const world = readWorldOfSave();
+  const fort = world?.yards?.forts?.[yard.id] ?? null;
+  return fort && typeof fort === "object" ? fort : null;
+}
+
+/** The world the sea save carries, parsed. Null when there is none. */
+function readWorldOfSave() {
+  let world = readFortSave()?.world;
+  if (typeof world === "string") {
+    try {
+      world = JSON.parse(world);
+    } catch {
+      return null;
+    }
+  }
+  return world && typeof world === "object" ? world : null;
+}
+
 function renderFort() {
   if (!els.fortState) return;
   const game = readFortSave();
-  const fort = game?.fort;
+  // S227: in the conquest mode the fort on screen is the one of THIS yard, and it lives in the
+  // map. Reading `game.fort` — the single fort of S74 — found nothing for a conquered port, so
+  // there was nothing to repair and no guns to buy: the player took a yard and could not put her
+  // back in order.
+  const fort = fortOfViewedYard() ?? game?.fort;
   const victories = Math.max(0, Math.floor(Number(game?.victories) || 0));
   const condition = fort?.condition ?? { hull: 100, crew: 100 };
   const status = fort?.status ?? "fighting";
