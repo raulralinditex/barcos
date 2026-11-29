@@ -321,6 +321,33 @@ export function occupyFort(fort) {
   return fort;
 }
 
+/**
+ * Whether a yard can be ATTACKED at all (S226).
+ *
+ * The player reported the gap (verbatim): "la funcionalidad cuando me acerco a un astillaro
+ * enemigo, se supone que voy a entablar una batalla parecida a una batalla contra un enemigo y si
+ * gano o se rinden puedo entrar en el astillero, si no, no puedo entrar".
+ *
+ * `fortHeldByEnemy` was written for ONE case: retaking your own yard after the enemy took it.
+ * That yard is `surrendered` and holds an occupation, and that is what it answers. An ORIGINAL
+ * enemy shipyard is different — she is `fighting`, with her own garrison — and it answered false,
+ * so the guns never saw her and no gate ever closed. Two symptoms, one hole.
+ *
+ * A yard is a target when she is not the player's and there is a garrison to break: either the
+ * occupiers of a yard that struck, or the standing garrison of a yard that never did.
+ */
+export function fortAttackable(fort) {
+  if (!fort) return false;
+  // A yard the enemy took from the player: there are occupiers to break (S93).
+  if (fortHeldByEnemy(fort)) return true;
+  // An original enemy yard: she is fighting and still has men to man her guns. A yard that is
+  // already ours, sunk or struck answers false, so her own port is never a target.
+  if (fort.status !== "fighting") return false;
+  const hull = Number(fort.condition?.hull);
+  const crew = Number(fort.condition?.crew);
+  return (Number.isFinite(hull) && hull > 0) || (Number.isFinite(crew) && crew > 0);
+}
+
 /** True while the yard is held by the enemy and the player has to take her back (S93). */
 export function fortHeldByEnemy(fort) {
   if (!fort) return false;

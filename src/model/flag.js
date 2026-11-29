@@ -54,6 +54,24 @@ export function yardFlag(country) {
 }
 
 /**
+ * The flag a shipyard flies according to WHO HOLDS HER (S225-B).
+ *
+ * The player asked for it (verbatim): "por defecto solo esta el astillero mio y los demas son
+ * enemigos, lo que quiere decir que tendran una bandera diferente a la mia". Every yard used to
+ * fly the player's own colours, which made an enemy port look like home.
+ *
+ * A yard of hers flies her country. One somebody else holds flies the colours of the power that
+ * holds her: the catalogue's first country that is not the player's, so the difference is always
+ * visible whatever flag she picked.
+ */
+export function yardFlagFor(owner, playerCountry) {
+  const mine = yardFlag(playerCountry);
+  if (owner === "player" || owner === null || owner === undefined) return mine;
+  // A foreign yard flies somebody else's colours, and never the player's.
+  return COUNTRIES.find((country) => country !== mine) ?? COUNTRIES[0];
+}
+
+/**
  * The colours to paint, per country (S72). Kept here beside the rule so the sea only has
  * to look up an id: three stripes for each, in the order they are drawn top to bottom.
  */

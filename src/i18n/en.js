@@ -197,6 +197,7 @@ export const en = {
   "sea.banner.yardTaken": "{yard} is yours! The port works for you",
   "sea.banner.conquestWon": "Conquest complete! Every shipyard is yours",
   "sea.banner.yardLost": "The enemy retook {yard}",
+  "sea.banner.yardClosed": "The shipyard is in enemy hands: break its garrison to get in",
   "sea.formation.navegacion": "Navigation",
   "sea.formation.combate": "Battle",
   "sea.formation.title": "{name} formation (F to change)",

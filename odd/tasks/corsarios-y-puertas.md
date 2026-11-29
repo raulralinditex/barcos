@@ -1,0 +1,49 @@
+# Corsarios, astilleros ajenos y la puerta que se abre rindiéndolos
+
+Cuatro cosas que el jugador pidió juntas, y que cambian el modo conquista de "mapa de astilleros" a "mapa con dueños de verdad": enemigos sueltos que nadie repone, todos los astilleros menos el tuyo en manos ajenas, cada uno con su bandera, y ninguno se puede usar hasta rendirlo.
+
+## Specs
+
+S224. **Hay enemigos sueltos, y no se reponen.** Pedido (verbatim): "C, enemigos sueltos que no son reemplazados".
+
+- **S224-A, corsarios sin puerto.** Además de la escuadra de cada astillero enemigo, el mar lleva velas sueltas que no salen de ningún astillero. Aparecen al abrir la partida, repartidas por las aguas.
+- **S224-B, no se reponen.** El jugador lo eligió así (verbatim): "que no son reemplazados". Hundir un corsario lo saca del mar para siempre: no hay astillero detrás que ponga otro. Es lo que hace que el mar se pueda limpiar de verdad.
+- **S224-C, son pocos y no dependen de la zona.** El número es configurable. No están atados a la regla de las guarniciones: un corsario puede estar en cualquier agua, también en la del puerto del jugador, que si no queda vacía.
+
+S225. **Por defecto sólo el astillero del jugador es suyo; los demás son enemigos.** Pedido (verbatim): "por defecto solo esta el astillero mio y los demas son enemigos".
+
+- **S225-A, sin neutrales en el mapa por defecto.** La alternancia que sembraba un astillero neutral desaparece: el primero es del jugador, todos los demás son enemigos. El tipo `neutral` queda en el modelo por si una partida futura lo usa, pero el mapa por defecto no lo siembra.
+- **S225-B, un astillero ajeno se ve ajeno.** Pedido (verbatim): "tendran una bandera diferente a la mia". Cada astillero iza la bandera de quien lo tiene: la del jugador si es suyo, y otra si es del enemigo. Hoy todos izan la del jugador, que es lo que hace que un puerto enemigo parezca propio.
+
+S226. **A un astillero ajeno no se entra hasta rendirlo.** Pedido (verbatim): "que no podre entrar en el hasta que despues de combatir, se rindan".
+
+- **S226-A, la puerta está cerrada mientras sea ajeno.** Un astillero que no es del jugador no se abre: ni el ancla, ni la llegada, ni el selector. El jugador ve el puerto, su bandera y su guarnición, y no puede usar sus salas.
+- **S226-B, rendir la guarnición abre el puerto.** Cuando la guarnición se rinde —la misma regla que ya conquista un astillero— el puerto pasa a ser del jugador y la puerta se abre sola. No hay una segunda condición ni una llave: rendir ES conquistar.
+- **S226-C, el puerto se abre en el mar, no en la pantalla.** La puerta se cierra en el mar, que es donde se ve el astillero y se le dispara. La pantalla del astillero no cambia: sigue mostrando las naves del jugador.
+
+## Tasks
+
+- T133 — S224-A/B/C: los corsarios en el modelo (cuántos, dónde, y que no se repongan). Ruta: inline.
+- T134 — S225-A: el mapa por defecto, sin neutrales. Ruta: inline.
+- T135 — S225-B: la bandera de cada astillero según su dueño. Ruta: inline.
+- T136 — S226-A/B: la puerta cerrada y su apertura al rendir. Ruta: inline.
+- T137 — verificación: tests y medir en el navegador. Ruta: inline.
+
+## Log
+
+L1. Pedido (verbatim): "C, enemigos sueltos que no son reemplazados, por defecto solo esta el astillero mio y los demas son enemigos, lo que quiere decir que tendran una bandera diferente a la mia, y que no podre entrar en el hasta que despues de combatir, se rindan."
+
+L2 (evidencia del estado actual). `createYards` alterna enemigo y neutral (`startingOwnerOf`), así que el mapa por defecto siembra un neutral. `drawYardFlag` (`sea.js:2055`) iza `yardFlag(playerCountry)` para **todos** los astilleros, sin mirar el dueño. `enterShipyard` (`sea.js:1632`) abre cualquier astillero que se clique, sin comprobar de quién es. Y la guarnición por astillero (S222) ya sabe si un puerto es ajeno: `producingYards` contesta con `ownerOf`.
+
+L3 (el bug que el jugador sospechaba, y era real). Reportó (verbatim): "la funcionalidad cuando me acerco a un astillaro enemigo, se supone que voy a entablar una batalla parecida a una batalla contra un enemigo y si gano o se rinden puedo entrar en el astillero, si no, no puedo entrar, y si entro, la bandera cambia a la mia, esto me parece que no funciona". Tenía razón. Eran **cuatro** huecos encadenados, y cada uno tapaba al siguiente:
+
+1. **`fortAttackable` no existía.** `fortHeldByEnemy` se escribió para UN caso: recuperar tu propio astillero tomado por el enemigo. Un astillero enemigo **original** está `fighting` con su guarnición propia, y esa función contestaba `false` — así que los cañones no lo veían y la puerta tampoco se cerraba. Dos síntomas, un hueco. Ahora `fortAttackable` contesta por los dos casos.
+2. **El fuerte no se escribía en el mapa.** `fortOf` **construye** una guarnición cuando el registro no tiene ninguna, pero no la guarda: cada llamada devolvía un objeto nuevo. Los cañones le pegaban a un fantasma y el daño se perdía. `syncActiveFort` ahora la escribe.
+3. **El arranque no usaba `syncActiveFort`**, tenía su propia copia que no escribía nada. Unificado.
+4. **`activeYardId` devolvía el puerto propio.** La capitana a 200 m de un astillero enemigo no está "atracada" (el anillo es de 140 m), y no había ningún caso que dijera "el astillero enemigo más cercano". Ahora lo hay, con el alcance de sus propios cañones como límite.
+
+Medido en el navegador: la capitana al través de `ensenada-abierta`, 60 andanadas de babor, y el astillero pasa de `enemy` a **`player`**.
+
+L4 (el selector). Pedido (verbatim): "los astilleros enemigos tampoco aparecen en el selector de astilleros dentro del panel de astillero" ... "no tienen que aparecer". El selector lista ahora **sólo los puertos del jugador**: un puerto al que no puede entrar no es un destino.
+
+L5 (lo que sigue sin verificar). El ciclo se midió hasta conquistar. Falta comprobar en el navegador que, tras conquistar, **la bandera cambia** y **la puerta se abre** — el código está (`yardFlagFor` por dueño, `yardIsOurs` en `enterShipyard`) pero no lo vi con los ojos.

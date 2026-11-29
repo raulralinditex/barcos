@@ -126,3 +126,31 @@ export function yardsByZone(yards) {
 export function allYards() {
   return SHIPYARDS.map((yard) => yard.id);
 }
+
+
+/* ------------------------------------------------------------------ S224: loose corsairs */
+
+/**
+ * Sails that belong to no shipyard (S224).
+ *
+ * The player asked for them (verbatim): "C, enemigos sueltos que no son reemplazados". They are
+ * the answer to a quiet sea: her own port's water holds no enemy yard, so by the garrison rule it
+ * would be empty, and the sea she opens from the shipyard had nothing in it.
+ *
+ * A corsair is NOT replaced. Once sunk she is gone for good, which is what lets a player clean a
+ * water instead of fighting the same sail forever. The count is a setting, and the sea seeds them
+ * once, when the voyage opens.
+ */
+export const CORSAIRS = {
+  /** How many loose sails the sea carries at once (S224-C). Configurable on screen. */
+  ships: 4,
+};
+
+/** How many corsairs a sea should have seeded, from the settings in force. */
+export function corsairCount(settings = CORSAIRS) {
+  // A missing or broken value falls back to the shipped number; an explicit zero is a real
+  // answer (a sea with no corsairs), which is why `|| 0` is not enough here.
+  const value = Number(settings?.ships);
+  const ships = Number.isFinite(value) ? value : CORSAIRS.ships;
+  return Math.max(0, Math.floor(ships));
+}

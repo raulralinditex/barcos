@@ -51,6 +51,8 @@ export const CONQUEST = {
    */
   garrisonShips: 3,
   garrisonDelayS: 90,
+  /** S224-C: how many loose sails a conquest sea carries. */
+  corsairs: 4,
 };
 
 /** The shipyards this mode's map uses, in catalogue order: the first `yards` of them. */
@@ -96,13 +98,10 @@ export function startingOwnership(settings = CONQUEST) {
   // The same shape the map record owns (`yards.js`): who holds each yard, and the forts that
   // defend them. The first version wrote a flat `{id: owner}` and every rule that reads the map
   // answered nothing.
-  // S221: after the player's port the map alternates enemy and neutral, the same rule the map
-  // record writes, so a fresh conquest has both kinds of yard to take.
+  // S225-A: the player's decision (verbatim): "por defecto solo esta el astillero mio y los demas
+  // son enemigos". Every yard past hers is the enemy's, with no neutral among them.
   return {
-    owners: Object.fromEntries(ids.map((yardId, index) => [
-      yardId,
-      index < mine ? PLAYER : index % 2 === 0 ? NEUTRAL : ENEMY,
-    ])),
+    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? PLAYER : ENEMY])),
     forts: {},
   };
 }
@@ -205,7 +204,22 @@ export function seed(world) {
   const base = world && typeof world === "object" ? world : {};
   // The mode is stamped on the world by `createWorld` before this runs, and a seed that
   // replaced the record would erase it: the world would come back as the shipped mode.
-  return { ...base, mode: base.mode ?? id, yards: startingOwnership() };
+  return {
+    ...base,
+    mode: base.mode ?? id,
+    yards: startingOwnership(),
+    // S224: the loose sails are seeded once, with the map. They are not replaced afterwards, so
+    // this is the only moment they appear.
+    corsairs: corsairsToSeed(),
+  };
+}
+
+/** How many corsairs a fresh conquest seeds, from the settings in force (S224-C). */
+function corsairsToSeed() {
+  const live = settingsBlock("conquest") ?? {};
+  const value = Number(live.corsairs);
+  const ships = Number.isFinite(value) ? value : CONQUEST.corsairs;
+  return Math.max(0, Math.floor(ships));
 }
 
 /**

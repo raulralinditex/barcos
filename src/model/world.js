@@ -924,6 +924,28 @@ export function updateWorld(world, input = {}, dt = 0) {
     if (garrison) clocks[zone.id] = 0;
   }
 
+  // S224: the loose sails. They are seeded ONCE, when the voyage opens, and never replaced: a
+  // sunk corsair is gone for good, which is what lets a water be cleaned.
+  //
+  // `corsairsSeeded` says the wave was put in the water, and it is written only when that
+  // happened. The water is checked too, so a save that lost its corsairs before they were ever
+  // created still gets hers — a flag alone left the sea empty forever.
+  const corsairsAfloat = encounters.some((entry) => entry && entry.corsair);
+  const askedFor = Math.max(0, Math.floor(Number(world.corsairs) || 0));
+  const seeded = Boolean(world.corsairsSeeded);
+  if (askedFor > 0 && !seeded && !corsairsAfloat) {
+    for (let i = 0; i < askedFor; i += 1) {
+      while (finished.has(nextId)) nextId += 1;
+      const id = nextId;
+      encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id), ...mode.stamp(world), corsair: true });
+      finished.add(id);
+      nextId += 1;
+    }
+  }
+  // The wave counts as seeded from the moment it is in the water, and stays so after it is
+  // cleaned: that is what stops a sunk corsair from coming back.
+  const corsairsSeeded = seeded || corsairsAfloat || askedFor > 0;
+
   // Treasures keep the top-up they always had: they are not the level's business.
   const wantTreasures = Math.max(0, zone.encounters - cap);
   const haveTreasures = encounters.filter((e) => e.type === "treasure").length;
@@ -959,6 +981,11 @@ export function updateWorld(world, input = {}, dt = 0) {
     levelVictories,
     // S222: the replacement clock of each zone of water.
     garrisonClock: clocks,
+    // S224: the corsairs are seeded once and never again. The flag means "the wave IS in the
+    // water", not "a wave was asked for": marking it on the request alone left a sea that had
+    // lost its sails before they were ever created believing it was already done, and the water
+    // stayed empty forever.
+    ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
     // The effort left in every crew at the oars, after this step (S159-D), and what the
     // captain's own oars are contributing right now, for the HUD (S159-E).
     oarEffort: oars.effort,
@@ -967,6 +994,10 @@ export function updateWorld(world, input = {}, dt = 0) {
     // discovers, not only the one under the helm: they are all the player's ships. The
     // record only ever grows, so a place once seen is never dark again (S167-B).
     discovered: revealFleet(world.discovered, [ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])]),
+    // S224: the wave of loose sails was put in the water, and it never comes back. Without this
+    // the flag was computed and never carried, so every tick seeded a fresh wave.
+    ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
+    ...(corsairsSeeded ? { corsairsSeeded: true } : {}),
   };
 
   // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
@@ -1287,6 +1318,11 @@ export function serializeWorld(world) {
     // S216: the map's shipyards, in the conquest mode. A save written before it has none, and
     // the field stays absent so the shipped mode reads exactly as it did.
     ...(world.yards && typeof world.yards === "object" ? { yards: world.yards } : {}),
+    // S224: the loose sails. `corsairs` is how many the voyage asked for, and `corsairsSeeded`
+    // says the wave is already in the water: without both, a reload either seeded a second wave
+    // or (as it did) none at all.
+    ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
+    ...(world.corsairsSeeded ? { corsairsSeeded: true } : {}),
     order: normaliseOrder(world.order),
     squadrons: (Array.isArray(world.squadrons) ? world.squadrons : [])
       .filter(isSquadron)
@@ -1358,6 +1394,8 @@ export function deserializeWorld(json) {
       activeId: typeof data.activeId === "string" ? data.activeId : null,
       formation: formationById(data.formation).id,
       ...(data.yards && typeof data.yards === "object" ? { yards: data.yards } : {}),
+      ...(Number.isFinite(Number(data.corsairs)) ? { corsairs: Number(data.corsairs) } : {}),
+      ...(data.corsairsSeeded ? { corsairsSeeded: true } : {}),
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
         ? data.squadrons.filter(isSquadron).map((squadron) => ({

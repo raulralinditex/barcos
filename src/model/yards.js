@@ -29,7 +29,7 @@ export function yardsOfMap(count = 3) {
  * enemy's. `forts` starts empty — a fort is built when the yard is first needed, so a record
  * written before this rule still opens.
  */
-export function createYards(count = 3, { neutralEvery = 2 } = {}) {
+export function createYards(count = 3, { neutralEvery = 0 } = {}) {
   const ids = yardsOfMap(count);
   return {
     owners: Object.fromEntries(ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery)])),
@@ -51,7 +51,12 @@ export function createYards(count = 3, { neutralEvery = 2 } = {}) {
  */
 function startingOwnerOf(index, neutralEvery) {
   if (index === 0) return OWNER.player;
-  const every = Math.max(2, Math.floor(Number(neutralEvery) || 2));
+  // S225-A: the player's decision (verbatim): "por defecto solo esta el astillero mio y los demas
+  // son enemigos". The map no longer sows a neutral yard: everything that is not hers is the
+  // enemy's. `neutralEvery` stays as a parameter so a future mode can ask for one, and passing 0
+  // turns it off — which is what the default does.
+  const every = Math.floor(Number(neutralEvery));
+  if (!Number.isFinite(every) || every < 2) return OWNER.enemy;
   return index % every === 0 ? OWNER.neutral : OWNER.enemy;
 }
 

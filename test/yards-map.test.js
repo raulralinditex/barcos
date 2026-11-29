@@ -26,7 +26,7 @@ import {
   yardIsUsable,
   yardsOfMap,
 } from "../src/model/yards.js";
-import { createFortCombatant, occupyFort } from "../src/model/fort.js";
+import { createFortCombatant, damageFort, fortAttackable, fortHeldByEnemy, occupyFort } from "../src/model/fort.js";
 
 const HOME = "puerto-casa";
 const AWAY = "ensenada-abierta";
@@ -118,22 +118,31 @@ test("S216: a fort built for a yard is a real combatant", () => {
 
 /* ---------------------------------- S221: a neutral yard is a port that would rather not fight */
 
-test("S221: a map has enemy yards and neutral ones, and the player's port", () => {
+test("S225-A: by default the map is one yard of the player's and the rest enemies", () => {
+  // The player's decision (verbatim): "por defecto solo esta el astillero mio y los demas son
+  // enemigos". The neutral kind still exists in the model, but the default map does not sow one.
   const map = createYards(3);
   const owners = Object.values(map.owners);
   assert.equal(owners.filter((o) => o === "player").length, 1);
-  assert.equal(owners.filter((o) => o === "enemy").length, 1, "the map must have an enemy to fight");
-  assert.equal(owners.filter((o) => o === "neutral").length, 1, "and a neutral to take");
+  assert.equal(owners.filter((o) => o === "enemy").length, 2, "everything that is not hers is the enemy's");
+  assert.equal(owners.filter((o) => o === "neutral").length, 0);
 });
 
-test("S221: the smallest map still has one of each kind", () => {
+test("S221: a map CAN still hold a neutral yard, when a caller asks for one", () => {
+  // The kind is kept on purpose: a future mode may want a port that would rather trade.
+  const map = createYards(3, { neutralEvery: 2 });
+  const owners = Object.values(map.owners);
+  assert.equal(owners.filter((o) => o === "neutral").length, 1);
+});
+
+test("S221: the smallest map is still the player's port and one enemy", () => {
   const owners = Object.values(createYards(2).owners);
   assert.equal(owners.filter((o) => o === "player").length, 1);
-  assert.equal(owners.filter((o) => o === "enemy").length, 1, "a two-yard map has no room for a neutral");
+  assert.equal(owners.filter((o) => o === "enemy").length, 1);
 });
 
 test("S221: a neutral garrison is thinner than an enemy one", () => {
-  const map = createYards(3);
+  const map = createYards(3, { neutralEvery: 2 });
   const enemy = fortOf(map, "ensenada-abierta");
   const neutral = fortOf(map, "cala-del-abismo");
   assert.ok(enemy && neutral, "both kinds have a garrison to break");
@@ -144,7 +153,7 @@ test("S221: a neutral garrison is thinner than an enemy one", () => {
 });
 
 test("S221: a neutral yard can be taken like any other", () => {
-  const map = createYards(3);
+  const map = createYards(3, { neutralEvery: 2 });
   assert.equal(yardIsNeutral(map, "cala-del-abismo"), true);
   const taken = conquerYard(map, "cala-del-abismo");
   assert.equal(ownerOf(taken, "cala-del-abismo"), "player");
@@ -152,11 +161,57 @@ test("S221: a neutral yard can be taken like any other", () => {
 });
 
 test("S221: a neutral yard still counts as somebody else's, so the map is not won", () => {
-  let map = createYards(3);
+  let map = createYards(3, { neutralEvery: 2 });
   assert.equal(mapWon(map), false);
   // Take the enemy one only: the neutral one still stands.
   map = conquerYard(map, "ensenada-abierta");
   assert.equal(mapWon(map), false, "a neutral yard is not the player's, so the map is not won");
   map = conquerYard(map, "cala-del-abismo");
   assert.equal(mapWon(map), true);
+});
+
+/* ------------------------------------- S226: an enemy yard can be fought, and that is the door */
+
+test("S226: an original enemy yard is a target, and a yard of the player's is not", () => {
+  const map = createYards(3);
+  const enemy = fortOf(map, "ensenada-abierta");
+  assert.ok(enemy, "an enemy yard has a garrison");
+  assert.equal(fortAttackable(enemy), true, "so she can be fought");
+  // Her own port has no fort at all: there is nothing to shoot at.
+  assert.equal(fortOf(map, "puerto-casa"), null);
+});
+
+test("S226: a yard the enemy took from the player is still a target", () => {
+  // The case S93 was written for: her own yard, occupied. It must keep working.
+  const fort = createFortCombatant({ victories: 0 });
+  fort.status = "surrendered";
+  occupyFort(fort);
+  assert.equal(fortHeldByEnemy(fort), true);
+  assert.equal(fortAttackable(fort), true, "the occupiers are there to be broken");
+});
+
+test("S226: a sunk yard, or one already ours, is not a target", () => {
+  const sunk = createFortCombatant({ victories: 0 });
+  sunk.status = "sunk";
+  assert.equal(fortAttackable(sunk), false);
+  const broken = createFortCombatant({ victories: 0 });
+  broken.condition.hull = 0;
+  broken.condition.crew = 0;
+  assert.equal(fortAttackable(broken), false, "a garrison with no men and no hull is already beaten");
+});
+
+test("S226: fighting an enemy yard to its knees takes it", () => {
+  // The player's rule: "si gano o se rinden puedo entrar en el astillero". Beating the garrison
+  // is what opens the door, and it is the same rule that conquers a yard.
+  let map = createYards(3);
+  const fort = fortOf(map, "ensenada-abierta");
+  let guard = 0;
+  while (fortAttackable(fort) && guard < 500) {
+    damageFort(fort, { hull: 40, crew: 40 });
+    guard += 1;
+  }
+  assert.ok(guard < 500, "the garrison must break in a finite number of hits");
+  map = conquerYard(map, "ensenada-abierta");
+  assert.equal(ownerOf(map, "ensenada-abierta"), OWNER.player, "the yard is hers now");
+  assert.equal(fortOf(map, "ensenada-abierta"), null, "and there is nobody left to fight");
 });

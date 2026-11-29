@@ -12,8 +12,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  CORSAIRS,
   GARRISON,
   advanceGarrisonClock,
+  corsairCount,
   producingYards,
   zoneGarrison,
   zoneOfYard,
@@ -36,7 +38,9 @@ test("S222-A: only an enemy yard produces, and only in her own water", () => {
   const map = createYards(3);
   assert.deepEqual(producingYards(map, ENEMY_ZONE), [ENEMY_YARD]);
   assert.deepEqual(producingYards(map, HOME_ZONE), [], "her own port sends nobody");
-  assert.deepEqual(producingYards(map, "abismo"), [], "a neutral yard would rather trade");
+  // S225-A: by default that water is the enemy's too, so it produces. The neutral kind is a
+  // choice a map can make, not the default.
+  assert.deepEqual(producingYards(map, "abismo"), [NEUTRAL_YARD], "an enemy yard in that water produces");
 });
 
 test("S222-B: an enemy yard keeps her number of sails, and the number is a setting", () => {
@@ -97,4 +101,20 @@ test("S222: broken input never throws and never sends anybody", () => {
     assert.equal(result.maySpawn, false);
   }
   assert.equal(advanceGarrisonClock(null, null, {}), 0);
+});
+
+/* ---------------------------------------- S224: loose corsairs, and they are not replaced */
+
+test("S224-C: the number of loose sails is a setting, and zero is allowed", () => {
+  assert.equal(corsairCount(), CORSAIRS.ships);
+  assert.equal(corsairCount({ ships: 7 }), 7);
+  assert.equal(corsairCount({ ships: 0 }), 0, "a sea with no corsairs is a legal sea");
+  assert.equal(corsairCount({}), CORSAIRS.ships, "a missing value falls back to the shipped one");
+  assert.equal(corsairCount(null), CORSAIRS.ships);
+});
+
+test("S224-C: broken input never throws", () => {
+  for (const bad of [undefined, { ships: null }, { ships: -5 }, { ships: "muchos" }]) {
+    assert.ok(corsairCount(bad) >= 0);
+  }
 });

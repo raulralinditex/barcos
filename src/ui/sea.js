@@ -93,7 +93,7 @@ import {
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
-import { flagColours, flagFor, yardFlag } from "../model/flag.js";
+import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
 import { conditionShare, dangerLabel, duelRoster, duelVisible } from "../model/duel-panel.js";
 import {
@@ -101,6 +101,7 @@ import {
   createFortCombatant,
   damageFort,
   damageOccupiedFort,
+  fortAttackable,
   fortFire,
   fortHeldByEnemy,
   fortOccupierCondition,
@@ -611,8 +612,37 @@ function activeYardId() {
   // Else the yard she is tied up at, which is where she is.
   const here = mooredShipyard()?.id;
   if (here && state.yards.owners?.[here]) return here;
+  // S226: else the ENEMY yard nearest to her, if it is close enough to fight. This is the case the
+  // player reported: she sails up to an enemy port, a few hundred metres off its ring, and the
+  // screens kept answering with her own faraway home port — so the garrison was never resolved and
+  // the guns had nothing to shoot at.
+  const near = nearestEnemyYard();
+  if (near) return near;
   // Else her own port, which is the yard the shipped game always meant.
   return playerYards(state.yards)[0] ?? Object.keys(state.yards.owners ?? {})[0] ?? null;
+}
+
+/**
+ * The enemy yard nearest the captain, when she is close enough to fight her (S226).
+ *
+ * "Close enough" is the reach of her own guns: a yard further than that is not a target, and
+ * answering with it would make every enemy port on the map the active one. `null` when there is
+ * none in reach, so the caller falls back to her own water.
+ */
+function nearestEnemyYard() {
+  if (!state.world || !state.yards) return null;
+  const ship = state.world.ship;
+  if (!ship) return null;
+  const reach = playerMaxRangeM() + 200;
+  if (!(reach > 0)) return null;
+  let best = null;
+  for (const yard of SHIPYARDS) {
+    if (state.yards.owners?.[yard.id] !== "enemy") continue;
+    const distance = Math.hypot(yard.x - ship.x, yard.y - ship.y);
+    if (distance > reach) continue;
+    if (!best || distance < best.distance) best = { id: yard.id, distance };
+  }
+  return best?.id ?? null;
 }
 
 /**
@@ -623,7 +653,13 @@ function syncActiveFort() {
   if (!state.yards) return;
   const yardId = activeYardId();
   if (!yardId) return;
-  const fort = fortOf(state.yards, yardId, { victories: state.victories });
+  const existing = state.yards.forts?.[yardId] ?? null;
+  // S226: a yard the enemy holds has a garrison, and `fortOf` BUILDS one when the record has
+  // none — but it does not write it back. Without this line the fort was a fresh object on every
+  // call: the guns hit it, the damage vanished, and no yard ever fell.
+  const fort = existing ?? fortOf(state.yards, yardId, { victories: state.victories });
+  if (fort && !existing) state.yards = withFort(state.yards, yardId, fort);
+  if (fort) state.world = { ...state.world, yards: state.yards };
   state.fortCombat = fort;
   state.activeYardId = yardId;
 }
@@ -1628,8 +1664,26 @@ function yardAtPointer(event) {
  * The voyage is saved first, exactly as the arrival rule does, so the shipyard reads the sea
  * as it stands. Nothing is moved: a visit does not sail the captain anywhere (S163-C).
  */
+/**
+ * Whether a yard can be entered (S226-A).
+ *
+ * A save with no map — the shipped mode — answers yes for every yard, which is what it always
+ * did. With a map, only the player's own yards open.
+ */
+function yardIsOurs(yardId) {
+  if (!state.yards) return true;
+  return ownerOf(state.yards, yardId) === "player";
+}
+
 function enterShipyard(yard) {
   if (!state.world || !yard) return false;
+  // S226-A: a yard that is not the player's cannot be entered. The player's decision (verbatim):
+  // "que no podre entrar en el hasta que despues de combatir, se rindan". Rending the garrison IS
+  // taking the yard, so the door opens by itself the moment it changes hands.
+  if (!yardIsOurs(yard.id)) {
+    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(yard.id)?.name ?? yard.id }), "danger", 3000);
+    return false;
+  }
   saveGame();
   // The yard on screen travels in the hash, so the shipyard opens on the one that was
   // clicked instead of falling back to the captain's own water (S163-A).
@@ -2054,6 +2108,9 @@ function drawFlag(ctx, countryId, { x = -10, y = 0, size = 26 } = {}) {
  */
 function drawYardFlag(ctx, yard) {
   if (yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat)) return;
+  // S225-B: the colours say whose the port is. An enemy yard used to fly the player's own flag,
+  // which made it read as home.
+  const owner = state.yards?.owners?.[yard.id] ?? (yard.home ? "player" : null);
   const x = yard.x + yard.mooringM * 0.42;
   const y = yard.y - yard.mooringM * 0.42;
   ctx.save();
@@ -2062,7 +2119,7 @@ function drawYardFlag(ctx, yard) {
   ctx.arc(0, 0, 5, 0, Math.PI * 2);
   ctx.fillStyle = "#3a4048";
   ctx.fill();
-  drawFlag(ctx, yardFlag(playerCountry), { x: 0, size: 48 });
+  drawFlag(ctx, yardFlagFor(owner, playerCountry), { x: 0, size: 48 });
   ctx.restore();
 }
 
@@ -2508,7 +2565,13 @@ function playerMaxRangeM() {
  * `status`, which is what closes the port.
  */
 function occupiedFortCombatant() {
-  if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return null;
+  // S226: a yard is a target when it can be attacked at all, not only when the enemy took it
+  // from the player. An original enemy shipyard is `fighting` with her own garrison, and she was
+  // invisible to the guns: the player could not fight her, which is what she reported.
+  if (!state.fortCombat || !fortAttackable(state.fortCombat)) return null;
+  // A yard the enemy holds shows the occupiers' men as her condition (S93). A yard with her own
+  // garrison shows her own, which is what `condition` already says.
+  if (!fortHeldByEnemy(state.fortCombat)) return { ...state.fortCombat, status: "fighting" };
   return {
     ...state.fortCombat,
     status: "fighting",
@@ -2541,10 +2604,16 @@ function occupiedFortTarget() {
  * The recovery itself is the model's rule; the sea only applies it and announces it.
  */
 function hitOccupiedFort(damage) {
-  if (!state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
+  if (!state.fortCombat || !fortAttackable(state.fortCombat)) return;
   const yardId = state.activeYardId ?? null;
-  damageOccupiedFort(state.fortCombat, damage);
-  if (!fortHeldByEnemy(state.fortCombat)) {
+  // A yard the enemy took from the player: her occupiers take the hit (S93). A yard with her own
+  // garrison: the garrison does, and when it breaks she strikes (S226).
+  if (fortHeldByEnemy(state.fortCombat)) {
+    damageOccupiedFort(state.fortCombat, damage);
+  } else {
+    damageFort(state.fortCombat, damage);
+  }
+  if (!fortAttackable(state.fortCombat)) {
     // The occupiers broke: the yard is ours again and the port reopens (S93).
     showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
     // S215-A: in the conquest mode the yard changes hands for good. Its fort is dropped and the
@@ -4374,14 +4443,10 @@ function boot() {
   // AFTER the single-fort block above, which rebuilds a fresh one. Resolving it before was the
   // bug: the rebuilt fort overwrote the one with the garrison, so `fortHeldByEnemy` answered
   // false and the guns had nothing to aim at.
-  if (state.yards) {
-    const yardId = activeYardId();
-    if (yardId) {
-      const fort = fortOf(state.yards, yardId, { victories: state.victories });
-      if (fort) state.fortCombat = fort;
-      state.activeYardId = yardId;
-    }
-  }
+  // S226: through `syncActiveFort`, which also WRITES the garrison into the map. The boot used to
+  // resolve the fort on its own, building one without keeping it: the guns hit a fresh object and
+  // the damage vanished, so no enemy yard could ever fall.
+  if (state.yards) syncActiveFort();
   state.goldEarned = normaliseGold(state.world.gold);
 
   // The hulls that put to sea with the captain (S35, S36): her own command, afloat. Another

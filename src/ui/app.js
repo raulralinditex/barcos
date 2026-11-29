@@ -1572,20 +1572,22 @@ function renderYardSelector() {
   // S217: in the conquest mode every yard has an owner, and the selector says whose it is. A
   // port the player took reads as hers, which is what makes taking one worth anything: before
   // this, a conquered yard looked exactly like an enemy one.
+  // S226: only the player's own ports are listed. The player asked for it (verbatim): "los
+  // astilleros enemigos tampoco aparecen en el selector de astilleros dentro del panel de
+  // astillero" ... "no tienen que aparecer". A port she cannot enter is not a place she can go,
+  // and offering it in a list of destinations was the screen lying about what she owns.
+  //
+  // A save with no map — the shipped mode — still lists every yard, which is what it always did.
   const owners = readYardOwners();
-  for (const yard of SHIPYARDS) {
+  const ownYards = owners
+    ? SHIPYARDS.filter((yard) => owners[yard.id] === "player")
+    : SHIPYARDS;
+  for (const yard of ownYards) {
     const option = document.createElement("option");
     option.value = yard.id;
-    const owner = owners?.[yard.id] ?? null;
-    // S221: a neutral yard reads as one. It is a port that would rather not fight, and the
-    // player has to be able to tell it from the one that will shoot back.
-    option.textContent = owner === "player"
+    option.textContent = owners
       ? t("shipyard.owner.player", { yard: yardName(yard) })
-      : owner === "enemy"
-        ? t("shipyard.owner.enemy", { yard: yardName(yard) })
-        : owner === "neutral"
-          ? t("shipyard.owner.neutral", { yard: yardName(yard) })
-          : yardName(yard);
+      : yardName(yard);
     els.yardSelect.append(option);
   }
   els.yardSelect.value = shown?.id ?? "";
