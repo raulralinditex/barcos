@@ -10,6 +10,16 @@
  *
  * With the state as one object, a section can be handed what it needs and moved.
  *
+ * Boot-owned fields deliberately do not exist yet: `yards` is attached by the sea's
+ * boot after saved and mode-specific yards have been reconciled (it may be null).
+ * `activeYardId` is attached by fort resolution once a nearby yard is known. Before
+ * those steps, both reads return undefined and neither is an own property. Keep that
+ * distinction: adding default properties is not required to document their lifecycle.
+ *
+ * Fleet-save ownership is not screen state: `lostHullIds` and `seaHoldsChanged` stay
+ * private to sea.js. Losses persist for the voyage; hold claims are consumed by the
+ * merge that publishes them, so a later yard purchase cannot be overwritten.
+ *
  * Every collection is created per call on purpose: two voyages must never share an escorts
  * list or a wake.
  */

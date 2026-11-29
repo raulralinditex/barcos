@@ -11,10 +11,10 @@ S3. Implementation approval: "ok, dale". This accepts the preceding staged recom
 ## Tasks
 
 T1 | S1-S3 | Add asserting browser cleanup guard for startup, controls, watcher and reload; establish baseline including computed banner styles | route: parent | done | evidence: job-3 exit 0; cleanup/throttle/watcher/merge smokes pass, 1291 tests pass | commit: 81bbeb0.
-T2 | S1-S2 | Remove only proven duplicate banner declarations after cascade equivalence check | route: parent | done | evidence: job-4 exit 0, computed banner styles identical, 1291 tests pass, diff check clean | commit: pending.
-T3 | S1-S2 | Document and characterize late sea-state initialization/lifetimes, preserving absent-property semantics | route: parent | in_progress | commit: pending.
-T4 | S1-S2 | Extract the sea duel presentation into a narrow module, preserving DOM and redraw signature | route: gentle-ai-worker | pending | commit: pending.
-T5 | S1-S2 | Extract the independent shipyard canvas view, preserving drawing and side-effect order | route: gentle-ai-worker | pending | commit: pending.
+T2 | S1-S2 | Remove only proven duplicate banner declarations after cascade equivalence check | route: parent | done | evidence: job-4 exit 0, computed banner styles identical, 1291 tests pass, diff check clean | commit: fae5f18.
+T3 | S1-S2 | Document and characterize late sea-state initialization/lifetimes, preserving absent-property semantics | route: parent | done | evidence: 8 focused and 1293 suite tests pass, no runtime semantics changed | commit: pending.
+T4 | S1-S2 | Extract two independent views: sea duel panel (worker sea) and shipyard canvas (worker yard), preserving drawing/DOM, redraw signature and effects | route: two parallel gentle-ai-workers, disjoint surfaces | in_progress | commit: pending for each slice.
+T5 | S1-S2 | Separate shipyard task merged into T4 to track the parallel view unit together | route: none | dropped (scope retained in T4) | commit: N/A.
 T6 | S1-S2 | Deduplicate the proven fort-shot calculation and assess persistence boundaries; keep persistence unchanged unless a small equivalence-proven extraction is justified | route: parent | pending | commit: pending.
 T7 | S1-S3 | Run independent risk verification and final unit/browser seam checks; close reviewable local commits | route: parent + gentle-ai-verify | pending | commit: pending.
 
