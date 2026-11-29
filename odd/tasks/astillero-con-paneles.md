@@ -62,3 +62,21 @@ L7 (lo que falta del rediseño). El panel «El buque» está hecho. Faltan los o
 - **S228-C**: el panel de aparejo del astillero con sus cañones (hoy sólo el botón «Comprar cañón»).
 
 L8 (un smoke con número fijo). `smoke-tabs` exigía 23 bloques de ajustes y ahora hay 24 por el grupo Conquista de S220. Se actualizó el número y su comentario, que ya documentaba que había pasado lo mismo tres veces antes. Un contador fijo que hay que tocar cada vez que se agrega un bloque es deuda: la aserción correcta sería comparar contra la lista real de bloques.
+
+L9 (S228-A: la lista del astillero). `npm test` **1291/1291**, smokes `fleet`, `tabs` y `fleet-squadrons` en 0.
+
+La lista de naves **no se duplica: se mueve**. `parkFleetPanel` reubica el mismo `#fleet-panel` en un slot de la pestaña Astillero, exactamente como `panel-ship` y `panel-build` ya viajan entre salas. Duplicarla habría significado dos selecciones, dos renderizadores y dos lugares donde el editor de aparejo se contradice.
+
+El título sigue a la sala: **"Tu flota"** en la pestaña Flota, **"Astillero"** en la del astillero.
+
+Medido en el navegador:
+
+```
+en Flota:     titulo "Tu flota",  enAstillero false, 2 filas
+en Astillero: titulo "Astillero", enAstillero true,  2 filas, y el panel del fuerte sigue (1)
+de vuelta:    titulo "Tu flota",  enAstillero false, 2 filas
+```
+
+L10 (lo que falta). Del rediseño quedan dos piezas:
+- **S228-C**: el panel de aparejo del astillero con sus cañones. Hoy sólo está el botón «Comprar cañón» dentro del panel del fuerte; falta el panel que muestre lo que tiene y lo que le falta, con el lenguaje del aparejo de un buque.
+- El detalle de la nave seleccionada dentro de la pestaña Astillero: hoy la lista viaja con su detalle (`#fleet-detail`), así que **ya funciona**, pero no se verificó en esa sala con una nave seleccionada.

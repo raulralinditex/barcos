@@ -262,6 +262,8 @@ const els = {
   marketStatus: $("#market-status"),
   purchaseNotice: $("#purchase-notice"),
   fleetList: $("#fleet-list"),
+  fleetPanel: $("#fleet-panel"),
+  fleetTitle: $("#fleet-h2-title"),
   fleetCount: $("#fleet-count"),
   fleetDetail: $("#fleet-detail"),
   fleetDetailName: $("#fleet-detail-name"),
@@ -1452,6 +1454,40 @@ function layoutBuilderPanels(screen) {
   for (const node of $shipAndRig()) slot.appendChild(node);
 }
 
+/**
+ * The hull list, in the room that is looking at it (S228-A).
+ *
+ * The player asked for the shipyard tab to hold "todos los paneles que tenemos cuando
+ * seleccionamos un buque", and the first of them is the list itself: "el panel de 'tu flota' sera
+ * igual pero 'astillero'".
+ *
+ * It is the SAME panel, moved — exactly how `panel-ship` and `panel-build` already travel between
+ * rooms. Duplicating it would have meant two selections, two renderers and two places for the
+ * refit editor to disagree with.
+ */
+function parkFleetPanel(screen) {
+  const panel = els.fleetPanel;
+  if (!panel) return;
+  const inYard = screen === "astillero";
+  const slot = inYard ? document.getElementById("astillero-fleet-slot") : null;
+  const home = document.querySelector(".fleet-column");
+  if (inYard && slot) {
+    slot.removeAttribute("hidden");
+    if (panel.parentElement !== slot) slot.appendChild(panel);
+  } else if (!inYard && home) {
+    const yardSlot = document.getElementById("astillero-fleet-slot");
+    if (yardSlot) yardSlot.setAttribute("hidden", "");
+    if (panel.parentElement !== home) home.appendChild(panel);
+  }
+  // S228-A: the title follows the room. The list is the fleet's, but in the yard it reads as the
+  // yard's own hulls, which is what the player asked the panel to be called.
+  if (els.fleetTitle) {
+    els.fleetTitle.textContent = inYard
+      ? t("shipyard.fleetTitle")
+      : t("fleet.title");
+  }
+}
+
 function showScreen(next) {
   if (!SCREENS.includes(next)) return;
   // S192: the position decides where she is, so the reconciliation runs first and the mooring
@@ -1509,6 +1545,7 @@ function showScreen(next) {
   if (next !== "configuracion") render();
   // The yard's room repaints on entry: her state may have changed at sea since the
   // last look (S100).
+  parkFleetPanel(next);
   if (next === "astillero") renderFort();
   // S228-B: the picture belongs to the room. Entering the yard shows the port; leaving it puts
   // the hull back, or the fleet would keep a port it is not looking at.

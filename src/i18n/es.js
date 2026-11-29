@@ -16,6 +16,7 @@ export const es = {
 
   /* ---------------------------------------------------------------- fleet (S7) */
   "fleet.title": "Tu flota",
+  "shipyard.fleetTitle": "Astillero",
   "shipyard.tab.flota": "Flota",
   "shipyard.tab.comprar": "Comprar buque",
   "shipyard.tab.astillero": "Astillero",
