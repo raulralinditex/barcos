@@ -78,3 +78,9 @@ L11 (lo que sigue faltando). El modo conquista ya se juega: se conquista, el pue
 - **El número de astilleros en la pantalla de ajustes** (hoy es `CONQUEST.yards`, una constante del modo).
 - **Un panel de progreso**: "2 de 3" no se ve en ningún lado; la victoria se anuncia por cartel y nada más.
 - **Los neutrales**: el pedido original los mencionaba ("astilleros enemigos o neutrales") y hoy todos los que no son tuyos son enemigos. La decisión del jugador fue B, que no los distingue, así que queda como opción futura.
+
+L12 (el progreso en pantalla). `npm test` **1269/1269**. El chip del título ahora cuenta astilleros en conquista: medido en el navegador con un mapa a medio conquistar, `"2 de 3 astilleros"` y el tooltip *"Conquista: tenés 2 de 3 astilleros. Cuando sean todos tuyos, ganás."* En batalla por nivel sigue diciendo "Nivel N", como siempre.
+
+Un defecto de lectura, encontrado al probarlo: **el modo vive dentro del `world` guardado**, no en la raíz del registro. El chip leía `record.mode`, que siempre es `undefined` para una partida de conquista, así que decía "Nivel 1" mientras el jugador tenía dos de tres puertos. Ahora lo lee del mundo (`modeOfSavedRecord`).
+
+L13 (tercera vez la misma coma). Volví a dejar sin coma la última clave de un bloque al insertar textos en `en.js`: nueve tests en rojo de golpe. Lo detectó `node --check`, que ya forma parte de mi rutina tras tocar un i18n. La lección no es "tener cuidado" —eso ya lo intenté tres veces— sino que la inserción de textos debería hacerla un script que valide, no una edición a mano.

@@ -715,6 +715,8 @@ export const en = {
   /* ---------------------------------------------------------------- S133: yard selector */
   "shipyard.yard.label": "Shipyard",
   /* S140: the level chip next to the yard's name. */
+  "shipyard.conquest.chip": "{done} of {target} shipyards",
+  "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
   "shipyard.owner.enemy": "{yard} · enemy",
   "shipyard.level": "Level {level}",

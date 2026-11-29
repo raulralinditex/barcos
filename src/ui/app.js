@@ -1616,12 +1616,28 @@ function renderYardTitle(yard) {
  * Since S150 the level is cleared by victories, so the tooltip names the count instead of
  * asking for every sail afloat: that instruction stopped being the rule.
  */
+/** The mode a stored record is playing, read from the world it carries (S219). */
+function modeOfSavedRecord(record) {
+  let world = record?.world;
+  if (typeof world === "string") {
+    try {
+      world = JSON.parse(world);
+    } catch {
+      world = null;
+    }
+  }
+  return world?.mode ?? record?.mode ?? null;
+}
+
 function renderLevelChip() {
   if (!els.brandLevel) return;
   const record = readFortSave();
   // S171: the chip asks the mode the save is playing. A record with no mode — every save
   // written before the refactor — asks "batalla por nivel", which is what it was played as.
-  const mode = modeById(record?.mode);
+  // S219: the mode rides INSIDE the saved world, not on the record's root. Reading it from the
+  // root made a conquest save look like a level game, and the chip said "Nivel 1" while the
+  // player held two of three yards.
+  const mode = modeById(modeOfSavedRecord(record));
   const progress = mode.progressFromSave(record);
   // A mode with no level of her own has no chip to show.
   if (!progress) {
@@ -1630,10 +1646,17 @@ function renderLevelChip() {
   }
   els.brandLevel.hidden = false;
   const { level, done, target } = progress;
-  els.brandLevel.textContent = t("shipyard.level", { level });
-  els.brandLevel.title = done > 0
-    ? t("shipyard.level.title", { level, done, target })
-    : t("shipyard.level.title.none", { level, target });
+  // S219: each mode says what its progress IS. A level is a number to reach; a conquest is a
+  // map to hold, so the chip counts yards instead of naming a level. Without this the player
+  // could not tell how close she was to winning without counting the ports herself.
+  els.brandLevel.textContent = mode.id === "conquista"
+    ? t("shipyard.conquest.chip", { done, target })
+    : t("shipyard.level", { level });
+  els.brandLevel.title = mode.id === "conquista"
+    ? t("shipyard.conquest.title", { done, target })
+    : done > 0
+      ? t("shipyard.level.title", { level, done, target })
+      : t("shipyard.level.title.none", { level, target });
 }
 
 /**
