@@ -206,6 +206,8 @@ export const SETTINGS_FIELDS = [
   // S220: how many shipyards a conquest map holds. The player asked for it configurable
   // (verbatim): "1-> tres en total por defecto, pero configurable".
   { group: "conquest", key: "yards", label: "settings.conquest.yards", scale: "factor", min: 2, max: 3, step: 1, target: "conquest", targetKey: "yards" },
+  { group: "conquest", key: "ships", label: "settings.conquest.ships", scale: "factor", min: 1, max: 12, step: 1, target: "conquest", targetKey: "ships" },
+  { group: "conquest", key: "delayS", label: "settings.conquest.delay", scale: "seconds", min: 5, max: 600, step: 5, target: "conquest", targetKey: "delayS" },
 
   { group: "levels", key: "baseEnemies", label: "settings.levels.baseEnemies", scale: "factor", min: 1, max: 30, step: 1, target: "levels", targetKey: "baseEnemies" },
   { group: "levels", key: "growth", label: "settings.levels.growth", scale: "factor", min: 1, max: 3, step: 0.05, target: "levels", targetKey: "growth" },
@@ -250,7 +252,9 @@ export function enemyFiresAtYard() {
   return Number(YARD_FIRE.enabled) > 0;
 }
 
-const CONQUEST = { yards: 3 };
+// S222: the conquest block. `yards` is the map's size (S220); `ships` and `delayS` are the
+// squadron one enemy shipyard keeps and how long she takes to replace a lost sail.
+const CONQUEST = { yards: 3, ships: 3, delayS: 90 };
 
 export const SETTINGS_BLOCKS = { oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
 

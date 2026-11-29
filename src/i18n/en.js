@@ -718,6 +718,8 @@ export const en = {
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} of {target} shipyards",
   "settings.conquest.yards": "Shipyards on the map",
+  "settings.conquest.ships": "Ships per enemy shipyard",
+  "settings.conquest.delay": "Wait between ships (seconds)",
   "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
   "shipyard.owner.enemy": "{yard} · enemy",

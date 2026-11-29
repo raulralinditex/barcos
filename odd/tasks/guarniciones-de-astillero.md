@@ -54,3 +54,7 @@ L4 (tres ciclos de importación, y la salida). `conquest → garrison → world 
 3. el modo tiene sus propios defaults (`garrisonShips`, `garrisonDelayS`) para poder responder sin el módulo.
 
 L5 (lo que falta). El número de barcos y el retardo son del modo (`CONQUEST.garrisonShips`, `garrisonDelayS`), **todavía no están en la pantalla de ajustes**. La regla los lee del bloque vivo, así que agregarlos es declarar dos campos, como se hizo con `yards` en S220.
+
+L6 (los ajustes en pantalla). Los dos números que faltaban ya están: **"Barcos por astillero enemigo"** (1..12, por defecto 3) y **"Espera entre barcos (segundos)"** (5..600, por defecto 90), en el grupo Conquista junto al tamaño del mapa. Medido: con `ships=5` la zona admite 5; con `delayS=300` y 30 s transcurridos, no repone.
+
+Los textos los insertó un script que **valida el archivo y revierte si no parsea**, en vez de una edición a mano. Es la deuda de L13 en `modo-conquista.md` (tres comas olvidadas, nueve tests rojos cada vez) y esta vez no hubo cuarta.

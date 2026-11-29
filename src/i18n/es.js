@@ -715,6 +715,8 @@ export const es = {
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} de {target} astilleros",
   "settings.conquest.yards": "Astilleros del mapa",
+  "settings.conquest.ships": "Barcos por astillero enemigo",
+  "settings.conquest.delay": "Espera entre barcos (segundos)",
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
   "shipyard.owner.enemy": "{yard} · enemiga",
