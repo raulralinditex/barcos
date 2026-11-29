@@ -22,6 +22,7 @@ import {
   ownerOf,
   playerYards,
   withFort,
+  yardIsNeutral,
   yardIsUsable,
   yardsOfMap,
 } from "../src/model/yards.js";
@@ -113,4 +114,49 @@ test("S216: a fort built for a yard is a real combatant", () => {
   const fort = createFortCombatant({ victories: 0 });
   assert.equal(fort.static, true);
   assert.ok(fort.condition.hull > 0);
+});
+
+/* ---------------------------------- S221: a neutral yard is a port that would rather not fight */
+
+test("S221: a map has enemy yards and neutral ones, and the player's port", () => {
+  const map = createYards(3);
+  const owners = Object.values(map.owners);
+  assert.equal(owners.filter((o) => o === "player").length, 1);
+  assert.equal(owners.filter((o) => o === "enemy").length, 1, "the map must have an enemy to fight");
+  assert.equal(owners.filter((o) => o === "neutral").length, 1, "and a neutral to take");
+});
+
+test("S221: the smallest map still has one of each kind", () => {
+  const owners = Object.values(createYards(2).owners);
+  assert.equal(owners.filter((o) => o === "player").length, 1);
+  assert.equal(owners.filter((o) => o === "enemy").length, 1, "a two-yard map has no room for a neutral");
+});
+
+test("S221: a neutral garrison is thinner than an enemy one", () => {
+  const map = createYards(3);
+  const enemy = fortOf(map, "ensenada-abierta");
+  const neutral = fortOf(map, "cala-del-abismo");
+  assert.ok(enemy && neutral, "both kinds have a garrison to break");
+  assert.ok(
+    neutral.hullToughness < enemy.hullToughness,
+    `a neutral must cost less to take, ${neutral.hullToughness} vs ${enemy.hullToughness}`,
+  );
+});
+
+test("S221: a neutral yard can be taken like any other", () => {
+  const map = createYards(3);
+  assert.equal(yardIsNeutral(map, "cala-del-abismo"), true);
+  const taken = conquerYard(map, "cala-del-abismo");
+  assert.equal(ownerOf(taken, "cala-del-abismo"), "player");
+  assert.equal(yardIsNeutral(taken, "cala-del-abismo"), false, "and it is nobody's neutral afterwards");
+});
+
+test("S221: a neutral yard still counts as somebody else's, so the map is not won", () => {
+  let map = createYards(3);
+  assert.equal(mapWon(map), false);
+  // Take the enemy one only: the neutral one still stands.
+  map = conquerYard(map, "ensenada-abierta");
+  assert.equal(mapWon(map), false, "a neutral yard is not the player's, so the map is not won");
+  map = conquerYard(map, "cala-del-abismo");
+  assert.equal(mapWon(map), true);
 });

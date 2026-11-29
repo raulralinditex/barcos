@@ -29,12 +29,30 @@ export function yardsOfMap(count = 3) {
  * enemy's. `forts` starts empty — a fort is built when the yard is first needed, so a record
  * written before this rule still opens.
  */
-export function createYards(count = 3) {
+export function createYards(count = 3, { neutralEvery = 2 } = {}) {
   const ids = yardsOfMap(count);
   return {
-    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, index === 0 ? OWNER.player : OWNER.enemy])),
+    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery)])),
     forts: {},
   };
+}
+
+/**
+ * Who holds the yard at position `index` on a fresh map (S221).
+ *
+ * The player's port is the first. After it the map alternates: every `neutralEvery`-th yard is
+ * neutral, the rest are the enemy's. The player asked for a map of "astilleros enemigos o
+ * neutrales" (verbatim), and this is the cheapest reading that keeps both: a neutral yard is a
+ * port that does not want a fight, so it costs less to take than an enemy one — which gives the
+ * map two rhythms instead of a row of identical sieges.
+ *
+ * A map of two yards gets one enemy; a map of three gets one enemy and one neutral, so every
+ * map the catalogue allows has both kinds.
+ */
+function startingOwnerOf(index, neutralEvery) {
+  if (index === 0) return OWNER.player;
+  const every = Math.max(2, Math.floor(Number(neutralEvery) || 2));
+  return index % every === 0 ? OWNER.neutral : OWNER.enemy;
 }
 
 /** The owner of one yard, or null when the yard is not on this map. */
@@ -83,7 +101,18 @@ export function fortOf(yards, yardId, { victories = 0 } = {}) {
   const owner = ownerOf(yards, yardId);
   // A port the player holds has nobody to fight.
   if (owner === OWNER.player || owner === null) return null;
-  return createFortCombatant({ victories });
+  // S221: a neutral yard keeps a thinner garrison — it is a port that would rather trade than
+  // fight, and taking it should cost less than breaking an enemy one.
+  const toughness = owner === OWNER.neutral ? NEUTRAL_TOUGHNESS : 1;
+  return createFortCombatant({ victories, toughness });
+}
+
+/** How much weaker a neutral garrison is than an enemy one (S221). */
+export const NEUTRAL_TOUGHNESS = 0.55;
+
+/** Whether a yard would rather be taken than fought (S221). */
+export function yardIsNeutral(yards, yardId) {
+  return ownerOf(yards, yardId) === OWNER.neutral;
 }
 
 /** The same record with a fort written for one yard. Returns the record untouched if nothing changes. */

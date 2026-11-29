@@ -95,3 +95,14 @@ El camino no fue directo, y las tres trampas son del proyecto, no mías:
 Y dos tests del proyecto exigieron lo que faltaba: que todo bloque pertenezca a una rama (`settings-branches`) y que todo campo y todo grupo tengan nombre en los dos idiomas. Se agregaron la rama `sea`, el grupo y los textos.
 
 L15 (estado del modo). Conquista está completo salvo **los neutrales**: el pedido original decía "astilleros enemigos o neutrales" y hoy todo lo que no es del jugador es enemigo. La opción B que eligió el jugador no los distingue, así que quedan como la única pieza del pedido original sin construir.
+
+L16 (los neutrales, la última pieza del pedido). `npm test` **1274/1274**. El pedido original decía "astilleros enemigos o neutrales" y hasta ahora todo lo que no era del jugador era enemigo.
+
+La regla, elegida por mí porque la opción B no la definía: **un neutral es un puerto que preferiría no pelear**. Tiene guarnición, pero más floja (`hullToughness` 0.55 contra 1), así que tomarlo cuesta menos que batir un enemigo. Eso le da al mapa dos ritmos en vez de una fila de asedios idénticos.
+
+- El mapa alterna: el primero es del jugador, y después enemigo, neutral, enemigo. Con dos astilleros no hay lugar para un neutral y quedan uno de cada; con tres hay uno de cada clase.
+- Un neutral cuenta como ajeno: mientras quede uno, el mapa no está ganado.
+- El selector lo dice: **"Cala del abismo · neutral"**, medido en el navegador junto a "tuya" y "enemiga".
+- Cinco tests nuevos en `test/yards-map.test.js`.
+
+L17 (cierre del modo). Conquista está completo contra el pedido original: partís con un astillero, hay enemigos y neutrales, se conquistan batiendo la guarnición, el puerto pasa a ser tuyo y se usa, el dueño se ve, el enemigo puede recuperarlo, ganás con todos, y el tamaño del mapa se configura. Lo que no está y no se pidió: que un neutral se pueda convencer con oro en vez de cañonazos.

@@ -20,6 +20,7 @@ import { SHIPYARDS } from "../../data/naval-data.js";
 /** The owners a yard can have. Kept here so the mode does not import the map record. */
 const PLAYER = "player";
 const ENEMY = "enemy";
+const NEUTRAL = "neutral";
 
 export const id = "conquista";
 export const labelKey = "mode.conquest.name";
@@ -88,8 +89,13 @@ export function startingOwnership(settings = CONQUEST) {
   // The same shape the map record owns (`yards.js`): who holds each yard, and the forts that
   // defend them. The first version wrote a flat `{id: owner}` and every rule that reads the map
   // answered nothing.
+  // S221: after the player's port the map alternates enemy and neutral, the same rule the map
+  // record writes, so a fresh conquest has both kinds of yard to take.
   return {
-    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? PLAYER : ENEMY])),
+    owners: Object.fromEntries(ids.map((yardId, index) => [
+      yardId,
+      index < mine ? PLAYER : index % 2 === 0 ? NEUTRAL : ENEMY,
+    ])),
     forts: {},
   };
 }

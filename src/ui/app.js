@@ -1577,11 +1577,15 @@ function renderYardSelector() {
     const option = document.createElement("option");
     option.value = yard.id;
     const owner = owners?.[yard.id] ?? null;
+    // S221: a neutral yard reads as one. It is a port that would rather not fight, and the
+    // player has to be able to tell it from the one that will shoot back.
     option.textContent = owner === "player"
       ? t("shipyard.owner.player", { yard: yardName(yard) })
       : owner === "enemy"
         ? t("shipyard.owner.enemy", { yard: yardName(yard) })
-        : yardName(yard);
+        : owner === "neutral"
+          ? t("shipyard.owner.neutral", { yard: yardName(yard) })
+          : yardName(yard);
     els.yardSelect.append(option);
   }
   els.yardSelect.value = shown?.id ?? "";

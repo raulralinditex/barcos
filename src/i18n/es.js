@@ -718,6 +718,7 @@ export const es = {
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
   "shipyard.owner.enemy": "{yard} · enemiga",
+  "shipyard.owner.neutral": "{yard} · neutral",
   "shipyard.level": "Nivel {level}",
   "shipyard.level.title": "Nivel {level} del mar: {done} de {target} victorias para pasar al siguiente",
   "shipyard.level.title.none": "Nivel {level} del mar: {target} victorias para pasar al siguiente",
