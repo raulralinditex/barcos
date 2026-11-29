@@ -44,6 +44,13 @@ export const CONQUEST = {
   startingYards: 1,
   /** Hostiles a zone of water carries. The map is the goal, not the fight, so this stays low. */
   enemiesPerZone: 3,
+  /**
+   * S222-B: how many sails one enemy shipyard keeps in her water, and how long she takes to
+   * replace a lost one. Both are settings; these are the shipped values, and they live here so
+   * the mode never needs the garrison module to answer with a default.
+   */
+  garrisonShips: 3,
+  garrisonDelayS: 90,
 };
 
 /** The shipyards this mode's map uses, in catalogue order: the first `yards` of them. */
@@ -123,9 +130,63 @@ export function conquestWon(yards) {
   return ids.every((yardId) => owners[yardId] === PLAYER);
 }
 
-/** How many hostiles one zone of water holds in this mode. */
+/** How many hostiles one zone of water holds in this mode, with no yard to ask (S222). */
 export function enemiesPerZoneCap() {
   return Math.max(1, Math.floor(Number(CONQUEST.enemiesPerZone) || 3));
+}
+
+/**
+ * What one zone holds, answered by the shipyards that own her water (S222).
+ *
+ * This is the mode's own rule, so `updateWorld` does not learn anything about garrisons: it asks
+ * the mode, and the mode asks the map. A zone with no enemy yard answers zero, which is what
+ * makes a conquered port worth taking — her water empties and stays empty.
+ *
+ * `sinceLast` is the zone's clock, kept by the world; the mode only says whether that clock has
+ * run long enough.
+ */
+export function zoneGarrisonOf(world, zoneId, { afloat = 0, sinceLast = 0 } = {}) {
+  // S222: the garrison module is imported HERE, not at the top. `modes/index.js` imports this
+  // file, and a top-level import would make the two wait for each other: the garrison pulls the
+  // map record, which pulls the fort rules, and the registry would be half-built by then.
+  const module = garrisonModule();
+  // Without the module — a test that only imported the mode, or a screen that has not booted —
+  // the answer is the flat cap: a zone of the mode's own size, which is what the mode did before
+  // the garrisons existed. It never throws and never invents a producer.
+  if (!module) {
+    const settings = garrisonSettings();
+    const cap = Math.max(0, Math.floor(Number(settings.ships) || 0));
+    const room = Math.max(0, cap - Math.max(0, Math.floor(Number(afloat) || 0)));
+    return { cap, room, maySpawn: room > 0 && Number(sinceLast) >= settings.delayS, producers: [] };
+  }
+  return module.zoneGarrison(world?.yards, zoneId, {
+    afloat,
+    sinceLast,
+    settings: garrisonSettings(),
+  });
+}
+
+/** The garrison module, loaded once and remembered. */
+let garrisonCache = null;
+function garrisonModule() {
+  return garrisonCache;
+}
+
+/** Hand the mode the garrison module once it is ready. Called by the screen and by the tests. */
+export function bindGarrison(module) {
+  garrisonCache = module && typeof module.zoneGarrison === "function" ? module : null;
+}
+
+// The module connects itself as soon as it is available, so no caller has to remember.
+import("../garrison.js").then((module) => bindGarrison(module)).catch(() => {});
+
+/** The garrison settings in force, read from the live block the screen writes (S222-B/C). */
+function garrisonSettings() {
+  const live = settingsBlock("conquest") ?? {};
+  return {
+    ships: Number.isFinite(Number(live.ships)) ? Number(live.ships) : CONQUEST.garrisonShips,
+    delayS: Number.isFinite(Number(live.delayS)) ? Number(live.delayS) : CONQUEST.garrisonDelayS,
+  };
 }
 
 /** A fresh enemy carries nothing of a level: the map is the goal. */
@@ -187,6 +248,8 @@ export const conquest = {
   labelKey,
   descriptionKey,
   enemiesPerZone: enemiesPerZoneCap,
+  // S222: the mode's answer when a zone has shipyards to ask, instead of a flat cap.
+  zoneGarrison: zoneGarrisonOf,
   stamp,
   seed,
   advance,

@@ -34,12 +34,16 @@ export function saveStoredSettings(settings) {
  * The boot step both screens run: read what is stored and put it into the live
  * constants. Returns what was applied, so the settings screen can show it.
  */
-import { bindSettingsBlocks } from "./modes/conquest.js";
+import { bindGarrison, bindSettingsBlocks } from "./modes/conquest.js";
+import * as garrison from "./garrison.js";
 
 export function bootSettings() {
   const applied = applySettings(loadStoredSettings());
   // S220: hand the mode registry the way to read a live block, so a mode can honour a setting
   // without importing this file (which would be a cycle: settings -> modes -> world -> settings).
   bindSettingsBlocks((group) => SETTINGS_BLOCKS[group] ?? null);
+  // S222: and the garrison module, so a conquest zone answers from her shipyards instead of a
+  // flat cap. It is imported statically here, where there is no cycle to fear.
+  bindGarrison(garrison);
   return applied;
 }

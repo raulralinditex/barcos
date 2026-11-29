@@ -15,6 +15,7 @@ import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { createEscort, escortStation, formationById, stepEscort } from "./formation.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
+import { advanceGarrisonClock } from "./garrison.js";
 import { referenceSpeedKn } from "./ship-model.js";
 import {
   effortStep,
@@ -886,18 +887,32 @@ export function updateWorld(world, input = {}, dt = 0) {
   // with hers, and `updateWorld` never learns which one is playing.
   const mode = modeOf(world);
   const zone = zoneAtRadius(Math.hypot(ship.x, ship.y));
-  const cap = mode.enemiesPerZone(world);
   const here = encounters.filter((e) => e.type === "enemy" && e.zoneId === zone.id).length;
+  // S222: a mode may answer with a garrison instead of a flat cap. "Conquista" does: the zone's
+  // enemies come from the shipyards that hold her water, she keeps `ships` of them, and a lost
+  // one comes back after a delay — or never, if the yard fell.
+  const clocks = world.garrisonClock && typeof world.garrisonClock === "object" ? { ...world.garrisonClock } : {};
+  const sinceLast = Number(clocks[zone.id]) || 0;
+  const garrison = typeof mode.zoneGarrison === "function"
+    ? mode.zoneGarrison(world, zone.id, { afloat: here, sinceLast })
+    : null;
+  const cap = garrison ? garrison.cap : mode.enemiesPerZone(world);
+  const maySpawn = garrison ? garrison.maySpawn : true;
   // An id is never handed out twice, so the sea cannot hold two sails that answer to the same
   // name: a save whose `nextId` sits behind a live sail would otherwise spawn her twin.
   for (const entry of encounters) if (Number.isFinite(entry.id)) finished.add(entry.id);
-  for (let i = here; i < cap; i += 1) {
+  // S222-C: a garrison puts ONE sail in per delay, not the whole squadron at once. Without a
+  // garrison (the level mode) the whole quota still appears at once, as it always did.
+  const wanted = garrison ? (maySpawn ? 1 : 0) : Math.max(0, cap - here);
+  for (let i = 0; i < wanted; i += 1) {
     while (finished.has(nextId)) nextId += 1;
     const id = nextId;
     encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id), ...mode.stamp(world) });
     levelEnemies.push(id);
     finished.add(id);
     nextId += 1;
+    // The zone's clock starts again with each sail she puts in.
+    if (garrison) clocks[zone.id] = 0;
   }
 
   // Treasures keep the top-up they always had: they are not the level's business.
@@ -907,6 +922,15 @@ export function updateWorld(world, input = {}, dt = 0) {
   for (let i = haveTreasures; i < wantTreasures; i += 1) {
     encounters.push(spawnOne(rnd, ship, "treasure", zone, nextId));
     nextId += 1;
+  }
+
+  // S222-C: the clock of the zone she is in, advanced one tick. A zone that is full holds her
+  // clock at zero, so the first loss waits a whole delay instead of being replaced at once.
+  if (garrison) {
+    clocks[zone.id] = advanceGarrisonClock(sinceLast, dt, {
+      room: garrison.room,
+      producers: (garrison.producers ?? []).length,
+    });
   }
 
   const next = {
@@ -924,6 +948,8 @@ export function updateWorld(world, input = {}, dt = 0) {
     level,
     levelEnemies,
     levelVictories,
+    // S222: the replacement clock of each zone of water.
+    garrisonClock: clocks,
     // The effort left in every crew at the oars, after this step (S159-D), and what the
     // captain's own oars are contributing right now, for the HUD (S159-E).
     oarEffort: oars.effort,
