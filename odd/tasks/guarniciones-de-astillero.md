@@ -58,3 +58,11 @@ L5 (lo que falta). El número de barcos y el retardo son del modo (`CONQUEST.gar
 L6 (los ajustes en pantalla). Los dos números que faltaban ya están: **"Barcos por astillero enemigo"** (1..12, por defecto 3) y **"Espera entre barcos (segundos)"** (5..600, por defecto 90), en el grupo Conquista junto al tamaño del mapa. Medido: con `ships=5` la zona admite 5; con `delayS=300` y 30 s transcurridos, no repone.
 
 Los textos los insertó un script que **valida el archivo y revierte si no parsea**, en vez de una edición a mano. Es la deuda de L13 en `modo-conquista.md` (tres comas olvidadas, nueve tests rojos cada vez) y esta vez no hubo cuarta.
+
+L7 (el "mar vacío": dos causas, una arreglada). El jugador reportó (verbatim): "a veces cuando estando en el astillero le doy al boton ir al mar, me sale el mar vacio". Medido, eran dos cosas distintas:
+
+1. **El retardo frenaba el arranque.** Una zona sin reloj previo se consideraba "recién perdida" y esperaba los 90 s para poblarse: al abrir, el agua enemiga tenía 0 y llegaba a 1 a los 100 s. **Arreglado**: una zona sin reloj es una zona donde nadie peleó todavía, así que abre con su escuadrón completo; el retardo es sólo para REPONER. Verificado: la zona enemiga abre con 3, y tras hundir 2 repone de a uno (t=100 → 2, t=110 → 3).
+
+2. **La zona del puerto propio no tiene enemigos, por diseño.** `costera` es donde está `puerto-casa`, que es del jugador: por la regla que él mismo pidió ("se reponen si hay algún astillero enemigo en esa zona"), esa agua está vacía. No es un defecto, es la consecuencia. Pero significa que **el mar arranca vacío** y el jugador no tiene nada que hacer hasta navegar a `abierto`.
+
+Medido en las tres zonas: `costera` 0, `abierto` 3, `abismo` 0 (el neutral no manda escuadrón).

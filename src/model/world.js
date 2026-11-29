@@ -893,8 +893,13 @@ export function updateWorld(world, input = {}, dt = 0) {
   // one comes back after a delay — or never, if the yard fell.
   const clocks = world.garrisonClock && typeof world.garrisonClock === "object" ? { ...world.garrisonClock } : {};
   const sinceLast = Number(clocks[zone.id]) || 0;
+  // S222-C: the delay is for REPLACING a lost sail, not for populating a zone that has never
+  // held one. A zone the sea has no clock for is a zone nobody has fought in yet: she opens with
+  // her whole squadron, or a new voyage would start on empty water and fill up over a minute and
+  // a half — which is what the player saw as "el mar vacío".
+  const fresh = !Number.isFinite(Number(clocks[zone.id]));
   const garrison = typeof mode.zoneGarrison === "function"
-    ? mode.zoneGarrison(world, zone.id, { afloat: here, sinceLast })
+    ? mode.zoneGarrison(world, zone.id, { afloat: here, sinceLast: fresh ? Number.MAX_SAFE_INTEGER : sinceLast })
     : null;
   const cap = garrison ? garrison.cap : mode.enemiesPerZone(world);
   const maySpawn = garrison ? garrison.maySpawn : true;
@@ -903,7 +908,11 @@ export function updateWorld(world, input = {}, dt = 0) {
   for (const entry of encounters) if (Number.isFinite(entry.id)) finished.add(entry.id);
   // S222-C: a garrison puts ONE sail in per delay, not the whole squadron at once. Without a
   // garrison (the level mode) the whole quota still appears at once, as it always did.
-  const wanted = garrison ? (maySpawn ? 1 : 0) : Math.max(0, cap - here);
+  // A zone nobody has fought in fills to her cap at once; one that lost a sail replaces it one
+  // per delay, which is the rule the player asked for.
+  const wanted = garrison
+    ? (fresh ? Math.max(0, cap - here) : maySpawn ? 1 : 0)
+    : Math.max(0, cap - here);
   for (let i = 0; i < wanted; i += 1) {
     while (finished.has(nextId)) nextId += 1;
     const id = nextId;
