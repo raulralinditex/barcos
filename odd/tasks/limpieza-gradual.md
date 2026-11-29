@@ -10,9 +10,9 @@ S3. Implementation approval: "ok, dale". This accepts the preceding staged recom
 
 ## Tasks
 
-T1 | S1-S3 | Add asserting browser cleanup guard for startup, controls, watcher and reload; establish baseline including computed banner styles | route: parent | done | evidence: job-3 exit 0; cleanup/throttle/watcher/merge smokes pass, 1291 tests pass | commit: pending.
-T2 | S1-S2 | Remove only proven duplicate banner declarations after cascade equivalence check | route: parent | in_progress | commit: pending.
-T3 | S1-S2 | Document and characterize late sea-state initialization/lifetimes, preserving absent-property semantics | route: parent | pending | commit: pending.
+T1 | S1-S3 | Add asserting browser cleanup guard for startup, controls, watcher and reload; establish baseline including computed banner styles | route: parent | done | evidence: job-3 exit 0; cleanup/throttle/watcher/merge smokes pass, 1291 tests pass | commit: 81bbeb0.
+T2 | S1-S2 | Remove only proven duplicate banner declarations after cascade equivalence check | route: parent | done | evidence: job-4 exit 0, computed banner styles identical, 1291 tests pass, diff check clean | commit: pending.
+T3 | S1-S2 | Document and characterize late sea-state initialization/lifetimes, preserving absent-property semantics | route: parent | in_progress | commit: pending.
 T4 | S1-S2 | Extract the sea duel presentation into a narrow module, preserving DOM and redraw signature | route: gentle-ai-worker | pending | commit: pending.
 T5 | S1-S2 | Extract the independent shipyard canvas view, preserving drawing and side-effect order | route: gentle-ai-worker | pending | commit: pending.
 T6 | S1-S2 | Deduplicate the proven fort-shot calculation and assess persistence boundaries; keep persistence unchanged unless a small equivalence-proven extraction is justified | route: parent | pending | commit: pending.

@@ -1652,21 +1652,6 @@ input[type="number"] {
   transform: translate(-50%, 0);
 }
 
-.banner-gold {
-  background: rgba(224, 168, 21, 0.92);
-  color: #2c1f04;
-}
-
-.banner-danger {
-  background: rgba(161, 60, 44, 0.92);
-  color: #fff2ee;
-}
-
-.banner-info {
-  background: rgba(23, 54, 93, 0.92);
-  color: #eaf1fa;
-}
-
 .is-hidden {
   display: none !important;
 }
