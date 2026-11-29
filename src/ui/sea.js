@@ -92,6 +92,7 @@ import {
   prizeJoiningSquadron,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
@@ -3065,13 +3066,7 @@ function updateFortCombat(dt) {
         const piece = pieceById(shot.pieceId);
         const ammo = ammoById(shot.ammoId);
         if (!piece || !ammo) continue;
-        const falloff = 1 - 0.5 * (distance / piece.rangeM);
-        const total = piece.shotKg * ammo.massFactor * COMBAT.damageScale * falloff;
-        applyDamage(combat, {
-          hull: total * ammo.damageSplit.hull,
-          rigging: total * ammo.damageSplit.rigging,
-          crew: total * ammo.damageSplit.crew,
-        });
+        applyDamage(combat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
         pushFx("hit", encounter.x, encounter.y, encounter.x, encounter.y, 0.5);
       }
     }
@@ -3107,13 +3102,7 @@ function occupiedFortFire(dt) {
       const piece = pieceById(shot.pieceId);
       const ammo = ammoById(shot.ammoId);
       if (!piece || !ammo) continue;
-      const falloff = 1 - 0.5 * (distance / piece.rangeM);
-      const total = piece.shotKg * ammo.massFactor * COMBAT.damageScale * falloff;
-      applyDamage(state.playerCombat, {
-        hull: total * ammo.damageSplit.hull,
-        rigging: total * ammo.damageSplit.rigging,
-        crew: total * ammo.damageSplit.crew,
-      });
+      applyDamage(state.playerCombat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
       pushFx("tracer", 0, 0, state.world.ship.x, state.world.ship.y, 0.3);
       pushFx("hit", state.world.ship.x, state.world.ship.y, state.world.ship.x, state.world.ship.y, 0.5);
     }
