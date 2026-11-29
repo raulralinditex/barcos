@@ -489,6 +489,7 @@ export const en = {
   "settings.commerce.buyAbismo": "Buying price in the abyss",
   "settings.commerce.sellAbismo": "Selling price in the abyss",
   "settings.group.levels": "Levels",
+  "settings.group.conquest": "Conquest",
   "settings.group.danger": "Danger",
   /* S143: the branches of the menu and its own words. */
   "settings.branch.sea": "Sea and world",
@@ -716,6 +717,7 @@ export const en = {
   "shipyard.yard.label": "Shipyard",
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} of {target} shipyards",
+  "settings.conquest.yards": "Shipyards on the map",
   "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
   "shipyard.owner.enemy": "{yard} · enemy",

@@ -31,6 +31,9 @@ export const CONQUEST = {
    * How many shipyards the map holds (S214-C). The player's decision (verbatim): "1-> tres en
    * total por defecto, pero configurable". Three is the shipped default because the catalogue
    * already has three; a bigger map takes the first N of them.
+   *
+   * S220: this is the editable block, the same shape every other tuning constant has, so the
+   * settings screen can move it without the mode knowing about screens.
    */
   yards: 3,
   /**
@@ -44,8 +47,35 @@ export const CONQUEST = {
 
 /** The shipyards this mode's map uses, in catalogue order: the first `yards` of them. */
 export function mapYards(settings = CONQUEST) {
-  const count = Math.max(1, Math.floor(Number(settings?.yards) || CONQUEST.yards));
+  // S220: the live block the settings screen writes, or the mode's own default. `settings.js`
+  // owns the editable copy — importing it here would make the two depend on each other — and
+  // `settingsBlock()` is how the mode asks for it without a cycle.
+  const live = settingsBlock("conquest") ?? settings ?? CONQUEST;
+  const count = Math.max(1, Math.floor(Number(live?.yards) || CONQUEST.yards));
   return SHIPYARDS.slice(0, Math.min(count, SHIPYARDS.length)).map((yard) => yard.id);
+}
+
+/**
+ * The editable block for a group, or null (S220).
+ *
+ * `settings.js` cannot be imported at the top of this file without a cycle, so the screen hands
+ * it over once at boot. Until then the mode answers with its own defaults, which are the same
+ * numbers.
+ */
+let blockLookup = null;
+
+/** Hand the mode the way to read a live settings block. Called once, by the screen. */
+export function bindSettingsBlocks(lookup) {
+  blockLookup = typeof lookup === "function" ? lookup : null;
+}
+
+function settingsBlock(group) {
+  if (!blockLookup) return null;
+  try {
+    return blockLookup(group) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**

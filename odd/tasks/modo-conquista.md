@@ -84,3 +84,14 @@ L12 (el progreso en pantalla). `npm test` **1269/1269**. El chip del título aho
 Un defecto de lectura, encontrado al probarlo: **el modo vive dentro del `world` guardado**, no en la raíz del registro. El chip leía `record.mode`, que siempre es `undefined` para una partida de conquista, así que decía "Nivel 1" mientras el jugador tenía dos de tres puertos. Ahora lo lee del mundo (`modeOfSavedRecord`).
 
 L13 (tercera vez la misma coma). Volví a dejar sin coma la última clave de un bloque al insertar textos en `en.js`: nueve tests en rojo de golpe. Lo detectó `node --check`, que ya forma parte de mi rutina tras tocar un i18n. La lección no es "tener cuidado" —eso ya lo intenté tres veces— sino que la inserción de textos debería hacerla un script que valide, no una edición a mano.
+
+L14 (el tamaño del mapa, configurable). `npm test` **1269/1269**. El jugador pidió "tres en total por defecto, pero configurable" y ahora lo es: el campo **"Astilleros del mapa"** aparece en la pantalla de ajustes, bajo el grupo **Conquista**, con su rango 2..3 (el catálogo tiene tres astilleros, y un mapa de uno solo no sería una conquista). Medido: con el ajuste en 2, `mapYards()` devuelve `puerto-casa, ensenada-abierta`.
+
+El camino no fue directo, y las tres trampas son del proyecto, no mías:
+1. **`settings.js` no puede importar el modo** (settings → modes → world → settings). El bloque editable se declara en `settings.js` y el modo lo lee por un puntero que se le entrega en el arranque (`bindSettingsBlocks`), no por import.
+2. **`normaliseSettings` usa claves planas** (`"conquest.yards"`), no anidadas (`{conquest:{yards}}`). Mi primera prueba pasó la forma anidada y el ajuste se ignoraba en silencio.
+3. **El puntero sólo existe después de `bootSettings()`**. Sin esa llamada, `mapYards` cae a su propio default y parece que el ajuste no hace nada.
+
+Y dos tests del proyecto exigieron lo que faltaba: que todo bloque pertenezca a una rama (`settings-branches`) y que todo campo y todo grupo tengan nombre en los dos idiomas. Se agregaron la rama `sea`, el grupo y los textos.
+
+L15 (estado del modo). Conquista está completo salvo **los neutrales**: el pedido original decía "astilleros enemigos o neutrales" y hoy todo lo que no es del jugador es enemigo. La opción B que eligió el jugador no los distingue, así que quedan como la única pieza del pedido original sin construir.

@@ -22,7 +22,8 @@ export const SETTINGS_BRANCHES = [
   {
     id: "sea",
     label: "settings.branch.sea",
-    groups: ["world", "wind", "time", "levels", "voyage", "fog"],
+    // S220: the conquest map's size belongs to the sea, which is what it changes.
+    groups: ["world", "wind", "time", "levels", "voyage", "fog", "conquest"],
   },
   {
     id: "fight",

@@ -203,6 +203,10 @@ export const SETTINGS_FIELDS = [
   // S140: the level curve. How many enemies a level owns, how fast the quota grows, where
   // it stops and how much tougher each level's hulls are. The player asked for levels; the
   // numbers of a level are design numbers like any other, so they are tunable here.
+  // S220: how many shipyards a conquest map holds. The player asked for it configurable
+  // (verbatim): "1-> tres en total por defecto, pero configurable".
+  { group: "conquest", key: "yards", label: "settings.conquest.yards", scale: "factor", min: 2, max: 3, step: 1, target: "conquest", targetKey: "yards" },
+
   { group: "levels", key: "baseEnemies", label: "settings.levels.baseEnemies", scale: "factor", min: 1, max: 30, step: 1, target: "levels", targetKey: "baseEnemies" },
   { group: "levels", key: "growth", label: "settings.levels.growth", scale: "factor", min: 1, max: 3, step: 0.05, target: "levels", targetKey: "growth" },
   { group: "levels", key: "maxEnemies", label: "settings.levels.maxEnemies", scale: "factor", min: 1, max: 200, step: 1, target: "levels", targetKey: "maxEnemies" },
@@ -246,7 +250,13 @@ export function enemyFiresAtYard() {
   return Number(YARD_FIRE.enabled) > 0;
 }
 
-export const SETTINGS_BLOCKS = { oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER };
+const CONQUEST = { yards: 3 };
+
+export const SETTINGS_BLOCKS = { oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
+
+// S220: the conquest block is declared here, not imported from the mode: importing it would make
+// settings depend on the mode registry, which depends on the world, which depends on settings.
+
 
 /**
  * The design constant blocks S79 promises to expose, by name.

@@ -486,6 +486,7 @@ export const es = {
   "settings.commerce.buyAbismo": "Precio de compra en el abismo",
   "settings.commerce.sellAbismo": "Precio de venta en el abismo",
   "settings.group.levels": "Niveles",
+  "settings.group.conquest": "Conquista",
   "settings.group.danger": "Peligro",
   /* S143: the branches of the menu and its own words. */
   "settings.branch.sea": "Mar y mundo",
@@ -713,6 +714,7 @@ export const es = {
   "shipyard.yard.label": "Astillero",
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} de {target} astilleros",
+  "settings.conquest.yards": "Astilleros del mapa",
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
   "shipyard.owner.enemy": "{yard} · enemiga",

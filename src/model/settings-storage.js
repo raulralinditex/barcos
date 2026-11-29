@@ -6,7 +6,7 @@
  * human can read it in the browser and a corrupted blob is caught by the normaliser.
  */
 
-import { applySettings, normaliseSettings } from "./settings.js";
+import { SETTINGS_BLOCKS, applySettings, normaliseSettings } from "./settings.js";
 
 export const SETTINGS_KEY = "barcos:settings:v1";
 
@@ -34,6 +34,12 @@ export function saveStoredSettings(settings) {
  * The boot step both screens run: read what is stored and put it into the live
  * constants. Returns what was applied, so the settings screen can show it.
  */
+import { bindSettingsBlocks } from "./modes/conquest.js";
+
 export function bootSettings() {
-  return applySettings(loadStoredSettings());
+  const applied = applySettings(loadStoredSettings());
+  // S220: hand the mode registry the way to read a live block, so a mode can honour a setting
+  // without importing this file (which would be a cycle: settings -> modes -> world -> settings).
+  bindSettingsBlocks((group) => SETTINGS_BLOCKS[group] ?? null);
+  return applied;
 }
