@@ -1543,15 +1543,45 @@ function yardName(yard) {
   return yardDisplayName(yard, yardNames, t);
 }
 
-/** The list of yards in the title bar, with the yard on screen selected (S133-A). */
+/**
+ * Who owns each yard, read out of the sea save (S217).
+ *
+ * The map lives in the world the sea saves, and the shipyard has no world of its own: this reads
+ * the record the same way the level chip does. A save with no map — the shipped mode, or one
+ * written before conquest — answers null and every yard reads as it always did.
+ */
+function readYardOwners() {
+  const game = readFortSave();
+  let world = game?.world;
+  if (typeof world === "string") {
+    try {
+      world = JSON.parse(world);
+    } catch {
+      return null;
+    }
+  }
+  const owners = world?.yards?.owners;
+  return owners && typeof owners === "object" ? owners : null;
+}
+
+/** The list of yards in the title bar, with the yard on screen selected (S133-A). *//** The list of yards in the title bar, with the yard on screen selected (S133-A). */
 function renderYardSelector() {
   if (!els.yardSelect) return;
   const shown = screenShipyard();
   els.yardSelect.textContent = "";
+  // S217: in the conquest mode every yard has an owner, and the selector says whose it is. A
+  // port the player took reads as hers, which is what makes taking one worth anything: before
+  // this, a conquered yard looked exactly like an enemy one.
+  const owners = readYardOwners();
   for (const yard of SHIPYARDS) {
     const option = document.createElement("option");
     option.value = yard.id;
-    option.textContent = yardName(yard);
+    const owner = owners?.[yard.id] ?? null;
+    option.textContent = owner === "player"
+      ? t("shipyard.owner.player", { yard: yardName(yard) })
+      : owner === "enemy"
+        ? t("shipyard.owner.enemy", { yard: yardName(yard) })
+        : yardName(yard);
     els.yardSelect.append(option);
   }
   els.yardSelect.value = shown?.id ?? "";

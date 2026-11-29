@@ -712,6 +712,8 @@ export const es = {
   /* ---------------------------------------------------------------- S133: yard selector */
   "shipyard.yard.label": "Astillero",
   /* S140: the level chip next to the yard's name. */
+  "shipyard.owner.player": "{yard} · tuya",
+  "shipyard.owner.enemy": "{yard} · enemiga",
   "shipyard.level": "Nivel {level}",
   "shipyard.level.title": "Nivel {level} del mar: {done} de {target} victorias para pasar al siguiente",
   "shipyard.level.title.none": "Nivel {level} del mar: {target} victorias para pasar al siguiente",

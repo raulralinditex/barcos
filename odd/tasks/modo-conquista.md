@@ -66,3 +66,15 @@ L9 (lo que sigue faltando). Conquistar y persistir están hechos. Falta:
 - **El enemigo recuperándolo** (S215-C): la regla existe en el modelo (`loseYard`) y no la llama nadie todavía.
 - **El ajuste del número de astilleros** en la pantalla de ajustes.
 - **El progreso en pantalla**: la victoria se anuncia, pero no hay un panel que diga "2 de 3".
+
+L10 (usar el puerto y perderlo otra vez). `npm test` **1269/1269**.
+
+- **S217, el dueño se ve.** El selector de astilleros del título dice de quién es cada puerto: `"Puerto de casa · tuya"`, `"Cala del abismo · enemiga"`. Antes, un puerto conquistado se veía igual que uno enemigo, y conquistar no cambiaba nada visible. Lee el mapa del guardado del mar, igual que el chip del nivel. Medido en el navegador.
+- **S215-A, el puerto conquistado se usa.** Ya funcionaba sin cambios: `portClosed` sobre un fuerte `null` (el de un puerto propio) deja reparar, y el mercado y el zarpe trabajan por astillero desde S192. Lo que faltaba era que el juego lo DIJERA, y eso es S217.
+- **S218, el enemigo recupera.** `src/model/conquest-pressure.js`: un dado determinista sobre el reloj del mundo, una ventana cada 240 s y 18 % de éxito por puerto. **El puerto base nunca se pierde** (perderlo por un dado terminaría la partida sola). Ocho tests. El mundo reporta `yardTakenBack`, el mar actualiza el mapa, rearma el fuerte del puerto perdido y avisa con un cartel.
+  - Medido en el navegador: con los tres puertos conquistados y el tiempo acelerado, los dos conquistados volvieron a `enemy` y el base siguió `player`.
+
+L11 (lo que sigue faltando). El modo conquista ya se juega: se conquista, el puerto cambia de dueño, se ve en la pantalla, se puede usar, y el enemigo lo recupera. Queda:
+- **El número de astilleros en la pantalla de ajustes** (hoy es `CONQUEST.yards`, una constante del modo).
+- **Un panel de progreso**: "2 de 3" no se ve en ningún lado; la victoria se anuncia por cartel y nada más.
+- **Los neutrales**: el pedido original los mencionaba ("astilleros enemigos o neutrales") y hoy todos los que no son tuyos son enemigos. La decisión del jugador fue B, que no los distingue, así que queda como opción futura.

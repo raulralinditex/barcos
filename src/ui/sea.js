@@ -4094,6 +4094,16 @@ function frame(now) {
     // Copy the newly calculated positions before synchronizing survivors for the next step.
     syncEscortsFromWorld();
     syncSquadronsFromWorld();
+    // S218: the enemy took a yard back. The world reports it once, and the map follows: the
+    // fort of that yard is defended again and the player is told, or the map would change
+    // silently under her.
+    if (state.world.yardTakenBack) {
+      const yardId = state.world.yardTakenBack;
+      state.yards = { ...state.yards, owners: { ...state.yards?.owners, [yardId]: "enemy" } };
+      state.world = { ...state.world, yardTakenBack: null };
+      syncActiveFort();
+      showBanner(t("sea.banner.yardLost", { yard: shipyardById(yardId)?.name ?? yardId }), "danger", 5000);
+    }
     // S216: the fort the guns can see is the one of the yard she is at, and she moves.
     refreshActiveFort();
     // An enemy that gave up the chase is no longer a target (S58), so the panel, the bars

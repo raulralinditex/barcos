@@ -14,6 +14,7 @@ import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { createEscort, escortStation, formationById, stepEscort } from "./formation.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
+import { enemyPressure } from "./conquest-pressure.js";
 import { referenceSpeedKn } from "./ship-model.js";
 import {
   effortStep,
@@ -933,11 +934,16 @@ export function updateWorld(world, input = {}, dt = 0) {
     discovered: revealFleet(world.discovered, [ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...(squadron.escorts ?? [])])]),
   };
 
+  // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
+  // and it answers null when there is nothing to take, so the shipped mode pays nothing for it.
+  const pressure = enemyPressure(next);
+  const withPressure = pressure.taken ? { ...next, yards: pressure.yards, yardTakenBack: pressure.taken } : next;
+
   // S171: whether the sea advances is the mode's question, not the level's. "Batalla por
   // nivel" answers exactly what the two lines above used to do — advance when the victories
   // the level asks for are won — and `advance` returns the next world, or null to stay.
-  const advanced = mode.advance(next);
-  return advanced ?? next;
+  const advanced = mode.advance(withPressure);
+  return advanced ?? withPressure;
 }
 
 /**
