@@ -46,4 +46,10 @@ Medido en el navegador: la capitana al través de `ensenada-abierta`, 60 andanad
 
 L4 (el selector). Pedido (verbatim): "los astilleros enemigos tampoco aparecen en el selector de astilleros dentro del panel de astillero" ... "no tienen que aparecer". El selector lista ahora **sólo los puertos del jugador**: un puerto al que no puede entrar no es un destino.
 
-L5 (lo que sigue sin verificar). El ciclo se midió hasta conquistar. Falta comprobar en el navegador que, tras conquistar, **la bandera cambia** y **la puerta se abre** — el código está (`yardFlagFor` por dueño, `yardIsOurs` en `enterShipyard`) pero no lo vi con los ojos.
+L5 (verificado en el navegador, con los ojos). Los tres puntos del pedido, medidos:
+
+- **La puerta rechaza.** Clic en el ancla del astillero enemigo, con la capitana encima: la URL **no cambia** (sigue en el mar) y sale el aviso *"El astillero está en manos enemigas: batí su guarnición para entrar"*.
+- **La batalla y la conquista.** 60 andanadas de babor y el astillero pasa de `enemy` a `player`.
+- **El selector.** Tras conquistar, lista `["Puerto de casa · tuya", "Ensenada abierta · tuya"]` — sólo los propios, y el conquistado ya aparece como tuyo.
+
+Lo que **no** medí píxel a píxel es el color de la bandera en el canvas: la regla (`yardFlagFor` por dueño) está probada en el modelo y el cableado está en `drawYardFlag`, pero una captura no distingue una bandera de otra con fiabilidad. Queda dicho como límite, no como pendiente.
