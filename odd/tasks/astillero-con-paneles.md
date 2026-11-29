@@ -80,3 +80,24 @@ de vuelta:    titulo "Tu flota",  enAstillero false, 2 filas
 L10 (lo que falta). Del rediseño quedan dos piezas:
 - **S228-C**: el panel de aparejo del astillero con sus cañones. Hoy sólo está el botón «Comprar cañón» dentro del panel del fuerte; falta el panel que muestre lo que tiene y lo que le falta, con el lenguaje del aparejo de un buque.
 - El detalle de la nave seleccionada dentro de la pestaña Astillero: hoy la lista viaja con su detalle (`#fleet-detail`), así que **ya funciona**, pero no se verificó en esa sala con una nave seleccionada.
+
+L11 (S228-C: el aparejo del astillero). `npm test` **1291/1291**, smokes `fleet` y `tabs` en 0.
+
+El panel del fuerte gana la misma lectura que el aparejo de un buque: **banda de babor, banda de estribor, total y tope**. Reusa las clases `gun-summary` / `gun-side` del panel del casco, así que se ve igual sin CSS nuevo.
+
+Medido en el navegador, con `ensenada-abierta` conquistada y dejada rota a propósito (casco 25 %):
+
+```
+babor: 3   estribor: 3   total: 6   tope: / 9
+detalle: "6 cañones · 0 victorias · faltan 5 para el próximo"
+casco: 25 %   botón: "Comprar cañón (400 dl)"
+```
+
+Es decir: un astillero conquistado se ve roto **y** con sus cañones, que es lo que faltaba para que el panel contara la verdad de lo que se tomó.
+
+L12 (cierre del rediseño). Los tres paneles que el jugador pidió están:
+- **S228-A**: la lista, movida de la pestaña Flota y titulada «Astillero». Hecho.
+- **S228-B**: «El buque» con la pintura del puerto y su crédito. Hecho.
+- **S228-C**: el aparejo del astillero con sus cañones. Hecho.
+
+Lo que no se verificó en esta sala: el detalle de la nave seleccionada (reparar, rearmar, vender) dentro de la pestaña Astillero. Viaja con la lista, así que debería funcionar, pero no lo medí ahí.

@@ -254,6 +254,11 @@ const els = {
   fortRepairBtn: $("#fort-repair-btn"),
   fortGunBtn: $("#fort-gun-btn"),
   fortUpgradeNote: $("#fort-upgrade-note"),
+  fortGunsBabor: $("#fort-guns-babor"),
+  fortGunsEstribor: $("#fort-guns-estribor"),
+  fortGunsTotal: $("#fort-guns-total"),
+  fortGunsBaborMax: $("#fort-guns-babor-max"),
+  fortGunsEstriborMax: $("#fort-guns-estribor-max"),
   marketYard: $("#market-yard"),
   marketZone: $("#market-zone"),
   marketHold: $("#market-hold"),
@@ -2487,6 +2492,15 @@ function renderFort() {
   els.fortHull.style.width = `${Math.max(0, Math.min(100, Math.round(Number(condition.hull) || 0)))}%`;
   els.fortCrew.style.width = `${Math.max(0, Math.min(100, Math.round(Number(condition.crew) || 0)))}%`;
   const perSide = fortGunsPerSide({ victories, boughtGuns: bought });
+  // S228-C: the yard's ordnance, read like a hull's. Same three figures and the same shape: what
+  // each beam carries, the total, and the cap she is under. A conquered yard shows what the fight
+  // left her, which is the point of S227.
+  if (els.fortGunsBabor) els.fortGunsBabor.textContent = String(perSide);
+  if (els.fortGunsEstribor) els.fortGunsEstribor.textContent = String(perSide);
+  if (els.fortGunsTotal) els.fortGunsTotal.textContent = String(perSide * 2);
+  const capPerSide = perSide + fortGunHeadroom(fort ?? {}, { victories });
+  if (els.fortGunsBaborMax) els.fortGunsBaborMax.textContent = `/ ${capPerSide}`;
+  if (els.fortGunsEstriborMax) els.fortGunsEstriborMax.textContent = `/ ${capPerSide}`;
   els.fortDetail.textContent = t("shipyard.fort.detail", {
     guns: perSide * 2,
     victories,

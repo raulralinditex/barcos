@@ -241,6 +241,24 @@
               <div class="fort-bar"><span data-i18n="sea.crew">Tripulación</span><div class="fort-track"><div class="fort-fill fort-crew" id="fort-crew"></div></div></div>
             </div>
             <p class="fort-detail" id="fort-detail">—</p>
+            <!-- S228-C: the yard's ordnance, read like a hull's: what each beam carries, the
+                 total, and the room left under the cap. The button below buys one more. -->
+            <div class="gun-summary fort-guns" id="fort-guns">
+              <div class="gun-side babor">
+                <span class="gun-side-label" data-i18n="shipyard.babor">Babor</span>
+                <strong id="fort-guns-babor">0</strong>
+                <span class="gun-side-max" id="fort-guns-babor-max"></span>
+              </div>
+              <div class="gun-total">
+                <strong id="fort-guns-total">0</strong>
+                <span data-i18n="shipyard.pieces">piezas</span>
+              </div>
+              <div class="gun-side estribor">
+                <span class="gun-side-label" data-i18n="shipyard.estribor">Estribor</span>
+                <strong id="fort-guns-estribor">0</strong>
+                <span class="gun-side-max" id="fort-guns-estribor-max"></span>
+              </div>
+            </div>
             <div class="fort-upgrades">
               <button id="fort-repair-btn" class="btn" type="button" data-i18n="shipyard.fort.repairPlain">Reparar</button>
               <button id="fort-gun-btn" class="btn" type="button" data-i18n="shipyard.fort.buyGunPlain">Comprar cañón</button>
