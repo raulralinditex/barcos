@@ -103,13 +103,13 @@ import {
   createFortCombatant,
   damageFort,
   damageOccupiedFort,
-  fortAttackable,
   fortFire,
   fortHeldByEnemy,
   fortOccupierCondition,
   occupierFire,
   occupyFort,
   portClosed,
+  recoveredFrom,
 } from "../model/fort.js";
 import {
   conquerYard,
@@ -119,6 +119,8 @@ import {
   ownerOf,
   playerYards,
   withFort,
+  yardAttackable,
+  yardPortClosed,
 } from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
 import { createTrail, stepTrail, trailWidthPx } from "../model/damage-trail.js";
@@ -608,8 +610,17 @@ function activeYardId() {
   // S216: a garrison that is being fought comes FIRST. She may be a few hundred metres off the
   // quay to have it in her broadside — the mooring ring is 140 m — and that yard is still the one
   // whose fort she is shooting at.
+  //
+  // S231: only a yard that is somebody ELSE's. This branch used to take any fort in enemy hands,
+  // and a conquered yard keeps her battered fort as hers to repair (S227), so her own harbour came
+  // back as the active yard, the duel panel put her on the hostiles' side, and the squadron fired
+  // at her own port. The player reported exactly that (verbatim): "tengo un astillero que puedo
+  // entrar, en el seleccionador aparece como mio, pero en el mar, en el panel de combate aparece
+  // como enemigo, y mis naves le atacan".
   const forts = state.yards.forts ?? {};
-  const fighting = Object.keys(forts).find((yardId) => forts[yardId] && fortHeldByEnemy(forts[yardId]));
+  const fighting = Object.keys(forts).find(
+    (yardId) => forts[yardId] && fortHeldByEnemy(forts[yardId]) && state.yards.owners?.[yardId] !== "player",
+  );
   if (fighting) return fighting;
   // Else the yard she is tied up at, which is where she is.
   const here = mooredShipyard()?.id;
@@ -648,6 +659,40 @@ function nearestEnemyYard() {
 }
 
 /**
+ * The fort of one yard, as a COMBATANT the sea can tick and fight (S231).
+ *
+ * A fort travels in the save as a record of how she stands — condition, crew, status, the guns the
+ * player bought, the occupiers — because that is all a save needs. A combatant also needs her
+ * battery, her toughness and her timers, and the sea ticks and fires her every frame. Reading the
+ * saved record straight into `state.fortCombat` handed the battle clock an object with no `pieces`,
+ * which is `combatant.pieces is not iterable` — and it is why the guns of a yard the player had
+ * just taken never reloaded.
+ *
+ * So the record is the STATE and `createFortCombatant` is the HULL: the guns are built from what
+ * the yard is worth (her victories and her purchases), and the saved state is laid over them.
+ */
+function fortCombatantOf(record, { yardId = null } = {}) {
+  const built = createFortCombatant({ victories: state.victories, boughtGuns: record?.boughtGuns });
+  if (!record || typeof record !== "object") return built;
+  if (record.condition) built.condition = { ...built.condition, ...record.condition };
+  if (record.crew) built.crew = { ...built.crew, ...record.crew };
+  if (record.status) built.status = record.status;
+  if (Number.isFinite(Number(record.boughtGuns))) built.boughtGuns = Math.max(0, Math.floor(Number(record.boughtGuns)));
+  if (Number.isFinite(Number(record.crewDamagePool))) built.crewDamagePool = Number(record.crewDamagePool);
+  if (Number.isFinite(Number(record.initialCrew))) built.initialCrew = Math.max(1, Number(record.initialCrew));
+  // A yard the enemy holds carries the men she left in her (S93).
+  if (record.occupation && typeof record.occupation === "object") {
+    built.occupation = {
+      condition: { ...record.occupation.condition },
+      crew: { ...record.occupation.crew },
+      initialCrew: Math.max(1, Number(record.occupation.initialCrew) || 1),
+      crewDamagePool: Number(record.occupation.crewDamagePool) || 0,
+    };
+  }
+  return built;
+}
+
+/**
  * Take the fort of the active yard into `state.fortCombat` (S216). Called after anything that
  * can change hands, so the screens always read the fort of the yard that matters.
  */
@@ -659,9 +704,21 @@ function syncActiveFort() {
   // S226: a yard the enemy holds has a garrison, and `fortOf` BUILDS one when the record has
   // none — but it does not write it back. Without this line the fort was a fresh object on every
   // call: the guns hit it, the damage vanished, and no yard ever fell.
-  const fort = existing ?? fortOf(state.yards, yardId, { victories: state.victories });
-  if (fort && !existing) state.yards = withFort(state.yards, yardId, fort);
-  if (fort) state.world = { ...state.world, yards: state.yards };
+  const record = existing ?? fortOf(state.yards, yardId, { victories: state.victories });
+  // S231: a yard the player owns and never had to take has NOTHING to break — `fortOf` answers
+  // null for her on purpose. Building one anyway (what this did) gave her own harbour a `fighting`
+  // fort with a hull and a garrison, so the duel panel put her on the hostiles' side and the
+  // squadron fired at their own port. Her port has no fort; her conquests keep theirs (S227) and
+  // that one is in the record.
+  if (!record) {
+    state.fortCombat = null;
+    state.activeYardId = yardId;
+    return;
+  }
+  // S231: the record is the state, not the hull. A saved record has no battery to tick.
+  const fort = fortCombatantOf(record, { yardId });
+  state.yards = withFort(state.yards, yardId, fort);
+  state.world = { ...state.world, yards: state.yards };
   state.fortCombat = fort;
   state.activeYardId = yardId;
 }
@@ -849,6 +906,14 @@ function updatePortArrival() {
   // (verbatim): "Sí: al atracar se amarran allí".
   if (arrived) moorAtQuay();
   if (!arrived || state.gameOver || !state.playerCombat) return false;
+
+  // S230-B: a yard the enemy holds is not a port. The captain can tie up there — the water is
+  // the water — but arriving does not open her shop. The player reported it (verbatim): "puedo
+  // entrar en el astillero, pero no conquistarlo".
+  if (portClosed(state.fortCombat) || yardHeldByEnemy(state.activeYardId)) {
+    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(state.activeYardId)?.name ?? "" }), "danger", 3000);
+    return false;
+  }
 
   // Nothing is spent and no hull is touched: the shop asks, the player answers.
   try {
@@ -1674,7 +1739,27 @@ function yardAtPointer(event) {
  */
 function yardIsOurs(yardId) {
   if (!state.yards) return true;
-  return ownerOf(state.yards, yardId) === "player";
+  if (ownerOf(state.yards, yardId) !== "player") return false;
+  // S230-B: the map's owner is not the last word. A fort that struck or was destroyed is holding
+  // the yard for the enemy until the player breaks it, and the map only learns that from the
+  // assault rule — a yard can be theirs while the owner still says otherwise.
+  return !yardHeldByEnemy(yardId);
+}
+
+/**
+ * Whether the fort of one yard is in enemy hands (S230-B), read from that yard's own record.
+ *
+ * `state.fortCombat` is the yard the screens are working with, which is not always the one being
+ * asked about: the player can click an anchor on the chart while another yard's fort is the
+ * active one. So this reads the map, and falls back to the active fort only when the map has no
+ * record for that yard at all.
+ */
+function yardHeldByEnemy(yardId) {
+  // The rule is the model's (S230-B), so the two screens cannot drift apart. The active fort is
+  // the fallback for a save whose map has no record of that yard yet.
+  if (yardPortClosed(state.yards, yardId)) return true;
+  const active = yardId && yardId === state.activeYardId ? state.fortCombat : null;
+  return portClosed(active);
 }
 
 function enterShipyard(yard) {
@@ -2566,11 +2651,25 @@ function playerMaxRangeM() {
  * under a fighting status, so she is a legitimate target without rewriting the saved
  * `status`, which is what closes the port.
  */
+/**
+ * Whether the yard the screens are working with is a target of the player's guns (S231).
+ *
+ * The fort alone cannot answer it: a conquered yard keeps her battered fort as hers to repair
+ * (S227), and that fort is `fighting` with a hull — exactly what the fort's own rule says yes to.
+ * The player reported the consequence (verbatim): "tengo un astillero que puedo entrar, en el
+ * seleccionador aparece como mio, pero en el mar, en el panel de combate aparece como enemigo, y
+ * mis naves le atacan". The map says whose the yard is, so the map is asked.
+ */
+function activeYardAttackable() {
+  if (!state.fortCombat) return false;
+  return yardAttackable(state.yards, state.activeYardId ?? null, state.fortCombat);
+}
+
 function occupiedFortCombatant() {
   // S226: a yard is a target when it can be attacked at all, not only when the enemy took it
   // from the player. An original enemy shipyard is `fighting` with her own garrison, and she was
   // invisible to the guns: the player could not fight her, which is what she reported.
-  if (!state.fortCombat || !fortAttackable(state.fortCombat)) return null;
+  if (!activeYardAttackable()) return null;
   // A yard the enemy holds shows the occupiers' men as her condition (S93). A yard with her own
   // garrison shows her own, which is what `condition` already says.
   if (!fortHeldByEnemy(state.fortCombat)) return { ...state.fortCombat, status: "fighting" };
@@ -2606,26 +2705,37 @@ function occupiedFortTarget() {
  * The recovery itself is the model's rule; the sea only applies it and announces it.
  */
 function hitOccupiedFort(damage) {
-  if (!state.fortCombat || !fortAttackable(state.fortCombat)) return;
+  if (!activeYardAttackable()) return;
   const yardId = state.activeYardId ?? null;
+  // S230-C: the hand-over is a TRANSITION, so it has to be read before the hit lands. The old
+  // gate was "still attackable?" after the damage, and that can never be false for a yard that
+  // was held: `damageOccupiedFort` leaves her `fighting` with a garrison, and a `fighting` fort
+  // is attackable (S226). So the player could not conquer her own yard back — she reported it
+  // (verbatim): "puedo entrar en el astillero, pero no conquistarlo".
+  const wasHeld = fortHeldByEnemy(state.fortCombat);
   // A yard the enemy took from the player: her occupiers take the hit (S93). A yard with her own
   // garrison: the garrison does, and when it breaks she strikes (S226).
-  if (fortHeldByEnemy(state.fortCombat)) {
+  if (wasHeld) {
     damageOccupiedFort(state.fortCombat, damage);
   } else {
     damageFort(state.fortCombat, damage);
   }
-  if (!fortAttackable(state.fortCombat)) {
-    // The occupiers broke: the yard is ours again and the port reopens (S93).
-    showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
-    // S215-A: in the conquest mode the yard changes hands for good. Its fort is dropped and the
-    // port becomes one she can use, which is what "conquistar" means here.
-    if (state.yards && yardId) {
-      setYards(conquerYard(withFort(state.yards, yardId, state.fortCombat), yardId));
-      announceConquest(yardId);
-    }
-    saveGame();
+
+  // The occupiers broke: the yard is ours again and the port reopens (S93).
+  const retaken = recoveredFrom(state.fortCombat, wasHeld);
+  // A yard with her own garrison is taken when the fight ends — she struck, or her walls went.
+  const stormed = !wasHeld && !activeYardAttackable();
+  if (!retaken && !stormed) return;
+
+  showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
+  // S215-A: in the conquest mode the yard changes hands for good. Her fort stays as hers to
+  // repair and arm (S227), and the port becomes one she can use, which is what "conquistar"
+  // means here.
+  if (state.yards && yardId) {
+    setYards(conquerYard(withFort(state.yards, yardId, state.fortCombat), yardId));
+    announceConquest(yardId);
   }
+  saveGame();
 }
 
 /**
@@ -2916,9 +3026,14 @@ function escortsFire() {
     for (const escort of line.escorts) {
       const target = closestTarget(targets, escort);
       if (!target) continue;
-      // A yard the enemy holds takes its damage through the occupiers' rule (S93).
+      // S230-A: the yard is shot at when it can be ATTACKED, not only when the enemy took it
+      // from the player. `fortHeldByEnemy` is true only for a yard that struck and was occupied
+      // (S93), so an original enemy yard (S226) was skipped here and only the captain under the
+      // helm ever fired at her — the player reported it (verbatim): "mis naves no disparan
+      // todas". `activeYardAttackable` covers both ways a yard can be the enemy's, and the map
+      // keeps her own yards out of it (S231).
       const isFort = target.id === "fort";
-      if (isFort && !fortHeldByEnemy(state.fortCombat)) continue;
+      if (isFort && !activeYardAttackable()) continue;
       const { volley, side } = escortFire(escort, target, rnd);
       if (!volley.length) continue;
       for (const shot of volley) {
@@ -2952,12 +3067,18 @@ function escortsFire() {
     // What bears is decided by the guns of the hull, not by the nearest sail (S200-B): the
     // same rule the captain under the helm uses, so both captains shoot where they can.
     const seen = targets.filter((target) => target.id === "fort" || encounterVisible(target));
+    // S230-A: each captain fires with HER guns, not with the range of the hull under the helm.
+    // A short-ranged captain was refused a target her own battery could reach.
+    const reach = playerMaxRangeM() || 0;
+    const ownReach = Math.max(0, ...(captain.combat?.pieces ?? []).map((p) => pieceById(p.pieceId)?.rangeM ?? 0));
     for (const side of ["babor", "estribor"]) {
-      const hit = targetForSide(captain, seen, side, playerMaxRangeM(), []);
+      const hit = targetForSide(captain, seen, side, ownReach > 0 ? ownReach : reach, []);
       if (!hit) continue;
       const { target, distance } = hit;
       const isFort = target.id === "fort";
-      if (isFort && !fortHeldByEnemy(state.fortCombat)) continue;
+      // S230-A: same rule for every hull of the squadron — a yard that can be attacked is a
+      // target, whether the enemy took it from the player or it was always hers.
+      if (isFort && !activeYardAttackable()) continue;
       const { volley } = fireBroadside(captain.combat, side, distance, rnd);
       for (const shot of volley) {
         pushFx("tracer", captain.x, captain.y, target.x, target.y, 0.3);
@@ -3048,6 +3169,19 @@ function updateFortCombat(dt) {
   // `occupyFort` is idempotent and ignores a yard that is still fighting.
   if (portClosed(state.fortCombat)) occupyFort(state.fortCombat);
 
+  // S230-B: a yard that struck in an assault is the enemy's now, and the map has to say so. The
+  // pressure rule was the only writer of `loseYard`, so a yard taken by an abyssal squadron kept
+  // reading as the player's: `yardIsOurs` answered yes, the shipyard opened, and the player could
+  // walk into a port whose garrison had just beaten her. This is the assault's own bookkeeping,
+  // and it is idempotent — a yard already theirs answers the same record.
+  if (state.yards && state.activeYardId && portClosed(state.fortCombat)) {
+    if (ownerOf(state.yards, state.activeYardId) === "player") {
+      setYards(loseYard(state.yards, state.activeYardId));
+      const name = shipyardById(state.activeYardId)?.name ?? state.activeYardId;
+      showBanner(t("sea.banner.yardLost", { yard: name }), "danger", 5000);
+    }
+  }
+
   if (portClosed(state.fortCombat)) return;
   tickCombatant(state.fortCombat, dt);
 
@@ -3085,6 +3219,10 @@ function updateFortCombat(dt) {
  */
 function occupiedFortFire(dt) {
   if (!state.world || !state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
+  // S230: a fort read from the map can be the bare record a save carries — condition and
+  // occupation, no battery — and the sea cannot tick guns that are not there. The yard she fires
+  // with is the one the screen works with, which is the combatant.
+  if (!Array.isArray(state.fortCombat.pieces)) return;
   if (!state.playerCombat || state.playerCombat.status !== "fighting") return;
   if (insideSafeZone(state.world.ship)) return;
   // The occupiers' guns reload on the sea's own clock, exactly as the yard's do while she
@@ -3730,8 +3868,12 @@ function renderPortFleet(ships) {
 function updatePortPanel() {
   if (!els.portPanel) return;
   const docked = inHomePort() && !state.gameOver && state.playerCombat;
-  els.portPanel.classList.toggle("is-hidden", !docked);
-  if (!docked) return;
+  // S230-B: the repair panel is the port's, so it does not open at a yard the enemy holds. The
+  // button was there and its handler refused it, which reads as a broken button rather than as
+  // a closed port.
+  const shut = docked && (portClosed(state.fortCombat) || yardHeldByEnemy(state.activeYardId));
+  els.portPanel.classList.toggle("is-hidden", !docked || shut);
+  if (!docked || shut) return;
   const cost = repairCost(liveRepairShip(state.runtimeShip));
   els.portCost.textContent =
     cost === 0

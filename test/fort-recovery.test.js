@@ -21,10 +21,12 @@ import {
   fortOccupierCondition,
   fortRecovered,
   occupyFort,
+  fortAttackable,
   portClosed,
   createFortCombatant,
   occupierReadyGuns,
   occupierFire,
+  recoveredFrom,
   FORT,
 } from "../src/model/fort.js";
 import { COMBAT } from "../src/model/combat.js";
@@ -152,4 +154,40 @@ test("S93: their fire spends their rounds", () => {
   ready.forEach((p, index) => {
     assert.equal(p.shotsLeft, before[index] - 1);
   });
+});
+
+/* ------------------------------------------- S230-C: breaking the occupiers hands the yard over */
+
+test("S230-C: the yard that is held reads as recovered the moment its garrison breaks", () => {
+  // The player reported (verbatim): "puedo entrar en el astillero, pero no conquistarlo".
+  // `damageOccupiedFort` leaves the fort `fighting` with a garrison, and a `fighting` fort IS
+  // attackable (S226), so the screen's `!fortAttackable` gate never fired and `conquerYard`
+  // never ran. The hand-over has to be read from the transition, not from that gate.
+  const fort = capturedYard();
+  assert.equal(fortHeldByEnemy(fort), true, "the fixture has to start held");
+  let last = { recovered: false };
+  for (let i = 0; i < 200 && fortHeldByEnemy(fort); i += 1) {
+    const wasHeld = fortHeldByEnemy(fort);
+    last = damageOccupiedFort(fort, { hull: 0, rigging: 0, crew: 40 });
+    // The transition is what the screen acts on, and it has to agree with the damage's verdict.
+    assert.equal(last.recovered, recoveredFrom(fort, wasHeld), "the two ways of reading the hand-over must agree");
+  }
+  assert.equal(fortHeldByEnemy(fort), false, "the occupiers broke");
+  assert.equal(last.recovered, true, "the hit that broke them is the one that hands the yard over");
+  assert.equal(fortAttackable(fort), true, "and the yard is still a live combatant, which is why the old gate missed it");
+});
+
+test("S230-C: a yard that was never held is not handed over", () => {
+  // The same hit on a yard of ours must not "recover" anything: there is nothing to take back.
+  const fort = createFortCombatant();
+  assert.equal(recoveredFrom(fort, fortHeldByEnemy(fort)), false);
+  assert.equal(recoveredFrom(fort, undefined), false, "without a state before the hit, fail closed");
+});
+
+test("S230-C: the occupiers' last volley does not count as a recovery", () => {
+  const fort = capturedYard();
+  const wasHeld = fortHeldByEnemy(fort);
+  const result = damageOccupiedFort(fort, { hull: 0, rigging: 0, crew: 1 });
+  assert.equal(fortHeldByEnemy(fort), wasHeld, "one packet of grape does not break a garrison");
+  assert.equal(result.recovered, false);
 });
