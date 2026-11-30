@@ -1,0 +1,22 @@
+src/i18n/en.js
+  h_8b9b8fe190c867 203
+src/i18n/es.js
+  h_8b9b8fe190c867 200
+src/model/yard-siege.js
+  h_8b9b8fe190c867 1-91
+src/ui/sea.js
+  h_8b9b8fe190c867 95,321-331,2768-2771,3270-3309,3345-3351,3392-3394,3401,3428-3431,3441-3442
+test/yard-siege.test.js
+  h_8b9b8fe190c867 1-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7e0a5bf5b3078d374dc09c92b4ae6ec28024373a",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
