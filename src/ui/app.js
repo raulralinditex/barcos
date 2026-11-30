@@ -3158,10 +3158,12 @@ function savePurse(patchedShip = null, isCaptain = false, { refit = false, promo
     // patched under an escort key nobody reads, and came back damaged on the next voyage.
     // A repair keeps her guns; a refit replaces her crew and drops the spent ones (S50).
     const slot = refit ? { crew: patch.crew } : patch;
-    if (combatRecordOf(combat, patchedShip.id, seaCombatContext())) {
-      patchedCombat = withCombatRecord(combat, patchedShip.id, slot, seaCombatContext());
-      if (refit) patchedCombat = withoutCombatPieces(patchedCombat, patchedShip.id);
-    }
+    // S232: the patch is written even when that slot is still empty. `withCombatRecord` creates a
+    // slot that does not exist yet — that is what it is for — and this guard used to throw the
+    // repair away instead: the yard showed the hull repaired from the sheet and the sea, which
+    // reads the combat record, still had her damaged.
+    patchedCombat = withCombatRecord(combat, patchedShip.id, slot, seaCombatContext());
+    if (refit) patchedCombat = withoutCombatPieces(patchedCombat, patchedShip.id);
   }
   // S195-B: a refit's days of provisions are the sea's new reserve for her. The reserve is the
   // fresher record (S132) and wins over the sheet when the water opens, so without this the

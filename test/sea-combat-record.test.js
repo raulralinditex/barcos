@@ -101,3 +101,43 @@ test("S202: broken input is returned as it came, never thrown", () => {
   assert.equal(withCombatRecord({}, null, {}, {}).constructor, Object);
   assert.equal(combatRecordOf(null, "b", {}), null);
 });
+
+/**
+ * The repair that was lost on the next voyage.
+ *
+ * The player reported it (verbatim): "la capitana, la reparo y aparece reparada en el astillero,
+ * pero cuando zarpo, aparece no reparada". The shipyard patches `combat.player` only when the
+ * helm slot already holds a record. A save that names no helm (`activeId: null`) is exactly the
+ * ordinary case — the yard never writes `activeId` — and the fleet's own captain was resolving
+ * to `squadrons`, a slot the sea never writes for her and the boot never reads. The patch was
+ * computed and then thrown away by the guard, so the yard showed her repaired and the sea did not.
+ */
+test("S232: with no helm named, the fleet's own captain is `player`, not `squadrons`", () => {
+  const ids = { ...fleet(), activeId: null };
+  assert.equal(
+    combatSlotOf("a", ids),
+    COMBAT_SLOT.player,
+    "the fleet captain is the hull the sea boots at the helm, so her record is `player`",
+  );
+  // The other captain is still parked: this must not turn every captain into `player`.
+  assert.equal(combatSlotOf("b", ids), COMBAT_SLOT.squadron);
+});
+
+test("S232: a repair of the fleet's own captain lands in the slot the sea reads", () => {
+  const ids = { ...fleet(), activeId: null };
+  const record = { player: { condition: { hull: 42 }, crew: {} } };
+  const repaired = withCombatRecord(record, "a", { condition: { hull: 100 } }, ids);
+  assert.equal(
+    combatRecordOf(repaired, "a", ids)?.condition?.hull,
+    100,
+    "the repair has to be readable back from the slot the sea reads on boot",
+  );
+  assert.equal(repaired.player.condition.hull, 100, "`player` is the slot the sea boots from");
+});
+
+test("S232: an unknown helm never steals the fleet captain's record", () => {
+  // A stale id naming a hull that is no longer in the fleet: the fleet captain still holds the
+  // helm, so she must not be parked under `squadrons` and lose her repair.
+  const ids = { captainId: "a", activeId: "gone", ships: [{ id: "a", commandId: "a" }] };
+  assert.equal(combatSlotOf("a", ids), COMBAT_SLOT.player);
+});

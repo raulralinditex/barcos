@@ -48,11 +48,17 @@ export function combatSlotOf(shipId, { record = null, captainId = null, activeId
     }
   }
   const ship = (Array.isArray(ships) ? ships : []).find((entry) => entry && entry.id === shipId) ?? null;
+  // S232: with no helm named — or one naming a hull that is no longer in the fleet — the fleet's
+  // own captain is who the sea boots at the helm (`captainAtHelm` falls back to her), so her
+  // record is `player`. Reading `activeId` alone put her under `squadrons`, a slot the sea never
+  // writes for her and the boot never reads: the shipyard patched it and the repair was lost.
+  const helmNamed = typeof activeId === "string" &&
+    (ships.length === 0 || ships.some((entry) => entry && entry.id === activeId));
+  const helm = helmNamed ? activeId : captainId;
   // A captain of her own command, and not the one holding the helm: the sea parks her under
   // her own id, not under her escorts'.
-  if (ship && ship.commandId === ship.id && ship.id !== activeId) return COMBAT_SLOT.squadron;
-  if (shipId === activeId) return COMBAT_SLOT.player;
-  if (shipId === captainId) return COMBAT_SLOT.player;
+  if (ship && ship.commandId === ship.id && ship.id !== helm) return COMBAT_SLOT.squadron;
+  if (shipId === helm) return COMBAT_SLOT.player;
   return COMBAT_SLOT.escort;
 }
 
