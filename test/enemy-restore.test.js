@@ -118,3 +118,36 @@ test("S160: a well-formed enemy still round-trips and sails", () => {
   assert.ok(sail, "the enemy must survive the round trip");
   assert.ok(Number.isFinite(sail.x) && Number.isFinite(sail.y), "and keep a real position");
 });
+
+/**
+ * S235: a hole in the saved sea must not kill the frame loop.
+ *
+ * The player reported (verbatim): "a veces, cuando le doy a 'ir al mar' me sale el mar vacio,
+ * sin nada, sin el minimapa, ni los paneles de detaller, impidiendo volverme al astillero, suele
+ * pasar cuando no tengo ninguna nave en el mar".
+ *
+ * `deserializeWorld` copied `data.encounters` as they came — `escorts` were validated one by one,
+ * `encounters` were not — so a `null` in that array survived into the live world. Every reader of
+ * the sea does `encounter.type`, and the first one to run inside `frame()` threw: the animation
+ * loop died on that frame and never re-armed, which is exactly a sea that paints once and then
+ * answers nothing. The save is a file the player can lose a byte of; one bad entry is not the
+ * whole voyage.
+ */
+test("S235: a null entry in the saved encounters never enters the live sea", () => {
+  const world = deserializeWorld(JSON.stringify(seaWith([null, undefined, 5, "x"])));
+  assert.ok(world, "the save must still load");
+  assert.deepEqual(world.encounters, [], "nothing that is not a hull belongs in the sea");
+});
+
+test("S235: a broken entry does not take the good ones with her", () => {
+  const good = enemy({ id: 501 });
+  const world = deserializeWorld(JSON.stringify(seaWith([null, good, null])));
+  assert.equal(world.encounters.length, 1, "the real sail must survive her neighbours");
+  assert.equal(world.encounters[0].id, 501);
+});
+
+test("S235: a sea with a hole in it still steps", () => {
+  let world = deserializeWorld(JSON.stringify(seaWith([null, enemy({ id: 501 })])));
+  for (let i = 0; i < 3; i += 1) world = updateWorld(world, { throttle: 0 }, 0.016);
+  assert.ok(Array.isArray(world.encounters), "the sea must still be a sea after stepping");
+});

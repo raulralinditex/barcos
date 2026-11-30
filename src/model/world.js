@@ -1388,7 +1388,20 @@ export function deserializeWorld(json) {
               Number.isFinite(escort.y),
           )
         : [],
-      encounters: data.encounters,
+      // S235: every entry is checked, the way `escorts` already were. A save is a file the player
+      // can lose a byte of, and one hole in this array used to survive into the live sea: the
+      // first reader of `encounter.type` inside `frame()` threw, the animation loop died on that
+      // frame and never re-armed, and the player got a sea that painted once and answered nothing.
+      encounters: Array.isArray(data.encounters)
+        ? data.encounters.filter(
+            (encounter) =>
+              encounter &&
+              typeof encounter === "object" &&
+              typeof encounter.type === "string" &&
+              Number.isFinite(encounter.x) &&
+              Number.isFinite(encounter.y),
+          )
+        : [],
       // A save written before the sea held several commands has none: the squadron in
       // `ship`/`escorts` is the whole sea, which is exactly what that save was (S155).
       activeId: typeof data.activeId === "string" ? data.activeId : null,
