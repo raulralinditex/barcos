@@ -98,6 +98,7 @@ import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnT
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
+import { restoredCombat } from "../model/sea-combat-record.js";
 import { createDuelPanel } from "./duel-panel-view.js";
 import {
   canAssaultFort,
@@ -4665,13 +4666,15 @@ function boot() {
   // helm with no combatant leaves that field empty. Reading it as an object threw on the first
   // `savedCombat.condition` and took the whole sea down with it.
   const savedCombat = savedGame?.combat?.player;
+  // S237: the merge lives in the model and never writes onto a null combatant. A watched sea has
+  // none on purpose (S207), and a save from an earlier SAILING voyage still carries one — writing
+  // it here threw before the canvas was painted, which was the blank sea with no way back.
   if (savedCombat && typeof savedCombat === "object") {
     // The sea save is the fresher of the two, because the fleet sheet is written
     // every three seconds and the sea save right after combat (S23). Her damage and crew
     // count even when the guns state is gone: a refit drops the saved pieces (the new
     // guns are rebuilt from the fleet sheet) but keeps her damage (S50).
-    state.playerCombat.condition = { ...state.playerCombat.condition, ...savedCombat.condition };
-    state.playerCombat.crew = { ...state.playerCombat.crew, ...savedCombat.crew };
+    state.playerCombat = restoredCombat(state.playerCombat, savedCombat);
   }
   if (savedCombat && Array.isArray(savedCombat.pieces) && state.playerCombat) {
     state.playerCombat.pieces = (state.playerCombat.pieces ?? []).map((piece, index) => {

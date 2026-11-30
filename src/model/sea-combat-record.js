@@ -89,3 +89,30 @@ export function withCombatRecord(combat, shipId, patch, options = {}) {
     [slot]: { ...table, [shipId]: { ...(table[shipId] ?? {}), ...patch } },
   };
 }
+
+/**
+ * A combatant with the sea save's record applied, or the combatant it was given (S237).
+ *
+ * The boot used to write the saved record straight onto `state.playerCombat`:
+ *
+ *     state.playerCombat.condition = { ...state.playerCombat.condition, ...savedCombat.condition };
+ *
+ * A watched sea has no combatant on purpose (S207), and a save written by an earlier SAILING
+ * voyage still carries `combat.player`. That write landed on null and threw before the canvas was
+ * ever painted, which is the blank sea the player reported (verbatim): "a veces, cuando le doy a
+ * 'ir al mar' me sale el mar vacio, sin nada, sin el minimapa, ni los paneles de detaller,
+ * impidiendo volverme al astillero, suele pasar cuando no tengo ninguna nave en el mar".
+ *
+ * The rule is the merge and nothing else: what the save names wins, what it does not name is
+ * kept, and a combatant that does not exist stays non-existent. Pure, so the answer is testable
+ * without a browser.
+ */
+export function restoredCombat(combatant, saved) {
+  if (!combatant || typeof combatant !== "object") return combatant ?? null;
+  if (!saved || typeof saved !== "object") return combatant;
+  return {
+    ...combatant,
+    condition: { ...combatant.condition, ...(saved.condition ?? {}) },
+    crew: { ...combatant.crew, ...(saved.crew ?? {}) },
+  };
+}
