@@ -77,7 +77,7 @@ const sail = async (settings) => {
     }));
     // Only what the player chose: every other value stays at its shipped default.
     localStorage.setItem("barcos:settings:v1", JSON.stringify(settingsJson));
-  }, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [runtime] }), JSON.stringify(world), yard, settings]);
+  }, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [{ ...runtime, yardId: null }] }), JSON.stringify(world), yard, settings]);
 
   await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   await page.waitForTimeout(2500);

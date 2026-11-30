@@ -54,7 +54,7 @@ await page.addInitScript(([fleetJson, worldJson, fort]) => {
     gold: 5000, world: worldJson,
     fort: { condition: fort.condition, crew: fort.crew, status: fort.status }, victories: 0,
   }));
-}, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [runtime] }), JSON.stringify(world), yard]);
+}, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [{ ...runtime, yardId: null }] }), JSON.stringify(world), yard]);
 
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(2000);

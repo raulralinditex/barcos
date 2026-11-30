@@ -40,6 +40,9 @@ const buildCaptain = () => {
 };
 
 const captain = buildCaptain();
+// A hull with no `yardId` is tied up at home, and the sea then opens as a WATCHER (S207):
+// no helm and no combatant, so nothing fires at the yard and nothing is retaken.
+captain.yardId = null;
 const fleet = { v: 1, captainId: captain.id, ships: [captain] };
 
 /**

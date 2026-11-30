@@ -75,7 +75,7 @@ await page.addInitScript(
     const ship = JSON.parse(shipJson);
     localStorage.setItem(
       "barcos:fleet:v1",
-      JSON.stringify({ v: 1, ships: [ship], captainId: ship.id }),
+      JSON.stringify({ v: 1, ships: [{ ...ship, yardId: null }], captainId: ship.id }),
     );
     // Pin Spanish: this smoke checks gunnery, not wording.
     localStorage.setItem("barcos:lang:v1", "es");

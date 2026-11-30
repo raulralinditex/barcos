@@ -26,6 +26,9 @@ const runtime = toRuntimeShip(buildShip({
   days: 45, cargoKg: 6000, ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500,
 }, 12000), { name: "Golden Hind" });
 runtime.condition = { ...runtime.condition, hull: 60 };
+// A hull with no `yardId` is tied up at home, and the sea then opens as a WATCHER (S207):
+// no helm and no combatant, so the port refuses nothing and explains nothing.
+runtime.yardId = null;
 
 const fleet = { v: 1, captainId: runtime.id, ships: [runtime] };
 const captured = { condition: { hull: 60, rigging: 100, crew: 20, morale: 100 }, crew: { marino: 0, artillero: 2, soldado: 6 }, status: "surrendered" };
