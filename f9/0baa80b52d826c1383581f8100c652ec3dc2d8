@@ -1,0 +1,14 @@
+odd/tasks/renovacion-visual.md
+  h_8b9b8fe190c867 31-35,56-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f90baa80b52d826c1383581f8100c652ec3dc2d8",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
