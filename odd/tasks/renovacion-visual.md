@@ -33,7 +33,7 @@ S9. Do not change gameplay mechanics at this stage. User: "No cambies la mecáni
 - T7 | S7-S8 | Produce captain/sailor/gunner/soldier role tokens | route: parent (worker partial output validated) | done | evidence: transparent 256×64 sheet; decorative, no current character mechanic | commit: `401d8cf`
 - T8 | S7-S8 | Produce reusable game UI icon sheet and state guidance | route: parent (worker partial output validated) | done | evidence: 12 transparent 32×32 icons in 192×64 atlas | commit: `4691919`
 - T9 | S7-S8 | Produce wake/muzzle/impact/splash effect strips | route: parent (worker partial output validated) | done | evidence: 4×6 transparent frames, each 64×64, atlas 384×256 | commit: `6af610d`
-- T10 | S8 | Consolidate file dimensions, transparency, atlas maps and current Canvas integration sample | route: parent | done | evidence: `design/renovacion-visual/assets/asset-manifest.json`; 15 files exist and JSON parses | commit: pending
+- T10 | S8 | Consolidate file dimensions, transparency, atlas maps and current Canvas integration sample | route: parent | done | evidence: `design/renovacion-visual/assets/asset-manifest.json`; 15 files exist and JSON parses | commit: `12317aa`
 
 ## Log
 
@@ -60,6 +60,6 @@ L3 (approval; selected option label verbatim): "Aprobar esta referencia". La hoj
 
 L4 (asset-family production and verification). Los cinco workers terminaron con `invalid_request` después de dejar salidas parciales en superficies disjuntas; no se relanzó la misma ejecución. El parent cerró y validó los SVG/metadatos. `fleet-ally.svg` y `fleet-hostile.svg` mapean los mismos 15 IDs; ocean/shallow repiten con 0 diferencias en bordes y coast es explícitamente un segmento no repetible; harbor backdrop opaco. Los cinco atlas se renderizaron en Chromium; alpha presente en sprites/overlays transparentes, harbor totalmente opaco, dimensiones coinciden con metadatos. Manifiesto global: 15 referencias existentes, 0 faltantes, JSON válido. No se conectó ningún asset al runtime ni se cambió la mecánica.
 
-L5 (commits de las familias). T5 `28a0e47`; T6 `d15e55c`; T7 `401d8cf`; T8 `4691919`; T9 `6af610d`.
+L5 (commits de las familias). T5 `28a0e47`; T6 `d15e55c`; T7 `401d8cf`; T8 `4691919`; T9 `6af610d`; T10 `12317aa`.
 
 Commits de la etapa: `c71c486` (sistema y seguimiento), `5416607` (inventario, tres direcciones, manual y prompt), `e074a83` (hoja inicial), `bf1fd16` (validación/accesibilidad), `4d007dc` (registro de evidencia). Assets en curso de commit.
