@@ -228,14 +228,19 @@
            reinforcement actions; the ship and rig panels are again the SAME DOM. -->
       <section class="screen-panel" data-screen-panel="astillero">
         <div class="builder-slot yard-column">
-          <!-- S228-A: the list of hulls moored here, the same panel the fleet room uses, moved
-               into this room. It is the same DOM, so her selection and her actions work. -->
-          <div id="astillero-fleet-slot" class="builder-slot" hidden></div>
           <div id="fort-panel" class="fort-panel">
             <div class="fort-head">
               <span class="fort-label" data-i18n="shipyard.fort.title">Astillero</span>
               <span id="fort-state" class="fort-state">—</span>
             </div>
+            <!-- S228-B: the yard's own picture, in her own detail panel. The player put it here
+                 (verbatim): "en el detalle se vera la imagen del astillero". It is NOT the
+                 hull's figure (#ship-photo): that one lives in "El buque", a panel this room
+                 hides, so a figure inside it measured 0×0. -->
+            <figure class="fort-figure" id="fort-figure">
+              <img id="fort-photo" class="fort-photo" alt="" />
+              <figcaption class="fort-photo-caption" id="fort-photo-caption"></figcaption>
+            </figure>
             <div class="fort-bars">
               <div class="fort-bar"><span data-i18n="sea.hull">Casco</span><div class="fort-track"><div class="fort-fill fort-hull" id="fort-hull"></div></div></div>
               <div class="fort-bar"><span data-i18n="sea.crew">Tripulación</span><div class="fort-track"><div class="fort-fill fort-crew" id="fort-crew"></div></div></div>

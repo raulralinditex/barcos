@@ -212,6 +212,11 @@ const els = {
   shipFigure: $("#ship-figure"),
   shipPhoto: $("#ship-photo"),
   shipPhotoCaption: $("#ship-photo-caption"),
+  // S228-B: the yard's picture has her own frame, inside #fort-panel. Reusing the hull's
+  // figure put it in a panel the yard room hides, so it measured 0×0.
+  fortFigure: $("#fort-figure"),
+  fortPhoto: $("#fort-photo"),
+  fortPhotoCaption: $("#fort-photo-caption"),
   gunsBabor: $("#guns-babor"),
   gunsEstribor: $("#guns-estribor"),
   gunsTotal: $("#guns-total"),
@@ -961,44 +966,44 @@ let pictureIndex = 0;
 let pictureHullId = null;
 
 /**
- * The port painting in "El buque" while the shipyard tab is open (S228-B).
+ * The port painting in the yard's own detail panel (S228-B).
  *
- * It reuses the hull's own figure and caption: same frame, same zoom, same credit line. Only the
- * picture and its words change, which is why the panel needed no new markup.
+ * It has her own figure, image and caption inside `#fort-panel`: the hull's figure lives in
+ * "El buque", a panel this room hides, so writing the port there measured 0×0. The rules are
+ * the hull picture's: the same `yardPicture` choice, the same empty frame for a port with no
+ * painting (S228-E), the same visible credit (S229-B) and the same fallback on a broken file.
  */
 function renderYardPicture() {
-  if (!els.shipPhoto || !els.shipFigure) return;
+  if (!els.fortPhoto || !els.fortFigure) return;
   const yard = screenShipyard();
   const order = SHIPYARDS.map((entry) => entry.id);
   const picture = yardPicture(yard?.id, order);
   if (!picture || !yard) {
     // S228-E: a port with no painting shows an empty frame, never a broken image.
-    setPictureZoom(false);
-    els.shipFigure.classList.add("is-hidden");
-    els.shipPhoto.removeAttribute("src");
-    delete els.shipPhoto.dataset.pictureKey;
-    if (els.shipPhotoCaption) els.shipPhotoCaption.classList.add("is-hidden");
+    els.fortFigure.classList.add("is-hidden");
+    els.fortPhoto.removeAttribute("src");
+    delete els.fortPhoto.dataset.pictureKey;
+    if (els.fortPhotoCaption) els.fortPhotoCaption.classList.add("is-hidden");
     return;
   }
   const key = `yard:${yard.id}`;
-  if (els.shipPhoto.dataset.pictureKey !== key) {
-    els.shipPhoto.dataset.pictureKey = key;
-    els.shipPhoto.alt = t("shipyard.yardPhoto", { yard: yardName(yard) });
-    els.shipPhoto.onerror = () => {
-      setPictureZoom(false);
-      els.shipFigure.classList.add("is-hidden");
-      els.shipPhoto.removeAttribute("src");
+  if (els.fortPhoto.dataset.pictureKey !== key) {
+    els.fortPhoto.dataset.pictureKey = key;
+    els.fortPhoto.alt = t("shipyard.yardPhoto", { yard: yardName(yard) });
+    els.fortPhoto.onerror = () => {
+      els.fortFigure.classList.add("is-hidden");
+      els.fortPhoto.removeAttribute("src");
     };
-    els.shipPhoto.src = picture.file;
-    els.shipFigure.classList.remove("is-hidden");
+    els.fortPhoto.src = picture.file;
+    els.fortFigure.classList.remove("is-hidden");
   }
   const credit = credits?.yards?.[picture.id] ?? null;
-  if (els.shipPhotoCaption) {
+  if (els.fortPhotoCaption) {
     // S229-B: the credit is shown whenever a picture is shown: these are other people's work.
-    els.shipPhotoCaption.textContent = credit
+    els.fortPhotoCaption.textContent = credit
       ? t("shipyard.yardPhotoCredit", { author: credit.author, license: credit.license })
       : "";
-    els.shipPhotoCaption.classList.toggle("is-hidden", !credit);
+    els.fortPhotoCaption.classList.toggle("is-hidden", !credit);
   }
 }
 
@@ -1320,37 +1325,21 @@ function layoutBuilderPanels(screen) {
 }
 
 /**
- * The hull list, in the room that is looking at it (S228-A).
+ * Park the fleet panel in its own room.
  *
- * The player asked for the shipyard tab to hold "todos los paneles que tenemos cuando
- * seleccionamos un buque", and the first of them is the list itself: "el panel de 'tu flota' sera
- * igual pero 'astillero'".
- *
- * It is the SAME panel, moved — exactly how `panel-ship` and `panel-build` already travel between
- * rooms. Duplicating it would have meant two selections, two renderers and two places for the
- * refit editor to disagree with.
+ * S228-A used to move `#fleet-panel` into the Astillero tab. The player changed that
+ * (verbatim): "no necesita un panel con la flota porque eso es otro tab", so the list now
+ * belongs to the Flota room alone and the yard keeps her own detail panel. The function stays
+ * because the panel is still moved between rooms by the same layout pass, and leaving the yard
+ * has to put her back where she lives.
  */
-function parkFleetPanel(screen) {
+function parkFleetPanel() {
   const panel = els.fleetPanel;
   if (!panel) return;
-  const inYard = screen === "astillero";
-  const slot = inYard ? document.getElementById("astillero-fleet-slot") : null;
   const home = document.querySelector(".fleet-column");
-  if (inYard && slot) {
-    slot.removeAttribute("hidden");
-    if (panel.parentElement !== slot) slot.appendChild(panel);
-  } else if (!inYard && home) {
-    const yardSlot = document.getElementById("astillero-fleet-slot");
-    if (yardSlot) yardSlot.setAttribute("hidden", "");
-    if (panel.parentElement !== home) home.appendChild(panel);
-  }
-  // S228-A: the title follows the room. The list is the fleet's, but in the yard it reads as the
-  // yard's own hulls, which is what the player asked the panel to be called.
-  if (els.fleetTitle) {
-    els.fleetTitle.textContent = inYard
-      ? t("shipyard.fleetTitle")
-      : t("fleet.title");
-  }
+  if (home && panel.parentElement !== home) home.appendChild(panel);
+  // The title is the fleet's own again: the panel no longer travels to the yard room.
+  if (els.fleetTitle) els.fleetTitle.textContent = t("fleet.title");
 }
 
 function showScreen(next) {
@@ -1410,7 +1399,7 @@ function showScreen(next) {
   if (next !== "configuracion") render();
   // The yard's room repaints on entry: her state may have changed at sea since the
   // last look (S100).
-  parkFleetPanel(next);
+  parkFleetPanel();
   if (next === "astillero") renderFort();
   // S228-B: the picture belongs to the room. Entering the yard shows the port; leaving it puts
   // the hull back, or the fleet would keep a port it is not looking at.
