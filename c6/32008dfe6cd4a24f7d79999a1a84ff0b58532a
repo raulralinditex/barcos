@@ -1,0 +1,19 @@
+scripts/smoke-dock.mjs
+  s_84e963bd250238::t_efa37421810cb3 20-32,51-53,123-124,151-153,177-180,228-229,262-264,310-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c632008dfe6cd4a24f7d79999a1a84ff0b58532a",
+  "prompts": {},
+  "sessions": {
+    "s_84e963bd250238": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22c7c-ed33-73b7-99fc-aa857c612514",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
