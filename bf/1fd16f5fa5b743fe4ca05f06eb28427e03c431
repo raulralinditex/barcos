@@ -1,0 +1,24 @@
+design/renovacion-visual/01-carta-de-derrota.html
+  h_8b9b8fe190c867 4
+design/renovacion-visual/02-pixel-campana.html
+  h_8b9b8fe190c867 3
+design/renovacion-visual/03-cuaderno-pictorico.html
+  h_8b9b8fe190c867 3
+design/renovacion-visual/04-hoja-referencia.html
+  h_8b9b8fe190c867 4
+design/system.html
+  h_8b9b8fe190c867 9
+odd/tasks/renovacion-visual.md
+  h_8b9b8fe190c867 27-30,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bf1fd16f5fa5b743fe4ca05f06eb28427e03c431",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
