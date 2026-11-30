@@ -1,0 +1,21 @@
+design/renovacion-visual/assets/fleet/fleet-ally.svg
+  s_66f73f90986165::t_caea2e0a3cb616 1-423
+design/renovacion-visual/assets/fleet/fleet-hostile.svg
+  s_66f73f90986165::t_0047ce3a9a5a6c 1-518
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "28a0e47c2557cf28414d5334e1eeacd61b332305",
+  "prompts": {},
+  "sessions": {
+    "s_66f73f90986165": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d82-e949-7299-ad5c-1a5bc4acf384",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
