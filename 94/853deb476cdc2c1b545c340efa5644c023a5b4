@@ -1,0 +1,21 @@
+scripts/smoke-danger.mjs
+  s_84e963bd250238::t_5efa1d344a6528 56-65
+scripts/smoke-duel-panel.mjs
+  s_84e963bd250238::t_07395026591813 34-37,43-46,51-53,55,68-71,94-100,106-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "94853deb476cdc2c1b545c340efa5644c023a5b4",
+  "prompts": {},
+  "sessions": {
+    "s_84e963bd250238": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22c7c-ed33-73b7-99fc-aa857c612514",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
