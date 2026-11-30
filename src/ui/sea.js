@@ -92,6 +92,7 @@ import {
   prizeJoiningSquadron,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
@@ -316,6 +317,17 @@ const state = createSeaState({
   fleet: loaded.fleet,
   runtimeShip: captainShip(loaded.fleet),
 });
+
+/**
+ * The yard whose siege was already announced (S233), or null.
+ *
+ * A boot-owned field, like `yards` and `activeYardId`: it is attached here instead of in
+ * `createSeaState` because it only means something once a sea is sailing. A warning fires once
+ * per siege — the enemy firing at one of the player's yards is said out loud the first time a shot
+ * lands on her, and not again until that assault ends or she changes hands. It lives in the state
+ * and never in a module global, so two voyages can never share it.
+ */
+state.announcedSiege = null;
 
 /** The provision days the shipyard sheet gives one hull (S132). */
 function shipDays(shipId) {
@@ -2753,6 +2765,10 @@ function hitOccupiedFort(damage) {
 function setYards(nextYards) {
   state.yards = nextYards;
   state.world = { ...state.world, yards: nextYards };
+  // S233: a yard that changes hands ends whatever siege was announced on her, so a later siege of
+  // the same yard is a new one and is said out loud again. The latch lives in the state, not in a
+  // module global, so two voyages never share it.
+  state.announcedSiege = null;
   syncActiveFort();
   return nextYards;
 }
@@ -3251,6 +3267,46 @@ function occupiedFortFire(dt) {
   }
 }
 
+/**
+ * The yard the fort the sea is fighting belongs to (S233).
+ *
+ * A sea with a map resolves it through `activeYardId`. A sea with no map is the shipped mode: it
+ * has exactly one yard, her own port, and that is the one her fort defends.
+ */
+function fortYardId() {
+  if (state.activeYardId) return state.activeYardId;
+  return (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null;
+}
+
+/**
+ * Say it out loud when an enemy is firing at one of the player's yards (S233).
+ *
+ * The player asked (verbatim): "cuando nos esten atacando un astillero, necesitamos un mensaje que
+ * nos avise", and decided (verbatim) that the notice is for an enemy ACTUALLY FIRING at a yard of
+ * hers — doing damage — not for a sail that happens to be near or in range. The enemy-proximity
+ * notice already covers the sail; this one is about her port being hit.
+ *
+ * `siege` is the fact the siege still stands: a hostile in the fight is assaulting that yard. A
+ * yard's guns reload for minutes of game time, so a shot does not land every frame; without the
+ * siege fact the same assault would be announced again at every broadside. `firing` is the fact
+ * of this frame: the volley that just landed on her, which is what is said out loud. The rule and
+ * the once-per-siege latch live in the model (`yard-siege.js`); this only carries the answer to
+ * the banner, with the yard's name.
+ */
+function announceSiege({ siege = false, firing = false } = {}, yardId = fortYardId()) {
+  const next = siegeWarning(state.announcedSiege, {
+    yards: state.yards,
+    yardId,
+    fort: state.fortCombat,
+    siege,
+    firing,
+  });
+  state.announcedSiege = next.warned;
+  if (!next.yardId) return;
+  const yard = shipyardById(next.yardId);
+  showBanner(t("sea.banner.yardUnderAttack", { yard: yard ? t(yard.nameKey) : next.yardId }), "danger", 5000);
+}
+
 /** Enemies inside the engage radius think, move and shoot. */
 function processCombat(dt, now) {
   if (state.gameOver) return;
@@ -3285,6 +3341,13 @@ function processCombat(dt, now) {
   // The yard fights as a static hull (S74): she fires at whatever hostile is in range and
   // takes the fire of the squadrons that came for her.
   updateFortCombat(dt);
+
+  // S233: is a hostile squadron assaulting the player's yard, and did one of her volleys
+  // actually land on it this frame? Only the firing counts, not the range: a squadron that has
+  // not fired yet is a threat, not a siege. The siege fact is what keeps a single siege from being
+  // announced again at every broadside, because the yard's guns reload for minutes.
+  let yardFiredAt = false;
+  let yardAssaulted = false;
 
   for (const encounter of state.world.encounters) {
     if (encounter.type !== "enemy") continue;
@@ -3326,12 +3389,16 @@ function processCombat(dt, now) {
     // not a beam to be presented. Without this the AI would spend the fight trying to
     // bring a broadside onto a target it is already sitting on, and never fire.
     if (assaulting) {
+      // A hostile is in the fight and aiming at her: the siege stands, whether or not a gun bears
+      // this instant. Only a shot that LANDS is announced, which `yardFiredAt` records below.
+      yardAssaulted = true;
       const at = Math.hypot(encounter.x, encounter.y);
       for (const side of ["babor", "estribor"]) {
         const { volley: fortVolley } = fireBroadside(combat, side, at, rnd);
         for (const shot of fortVolley) {
           if (!shot.hit) continue;
           damageFort(state.fortCombat, shot.damage);
+          yardFiredAt = true;
           pushFx("hit", 0, 0, 0, 0, 0.5);
         }
       }
@@ -3358,8 +3425,10 @@ function processCombat(dt, now) {
       if (shot.hit) {
         // The yard takes her damage through her own rule, so her garrison breaks and her
         // hull goes exactly as a ship's does (S74).
-        if (aimedAt.combat === state.fortCombat) damageFort(state.fortCombat, shot.damage);
-        else applyDamage(aimedAt.combat, shot.damage);
+        if (aimedAt.combat === state.fortCombat) {
+          damageFort(state.fortCombat, shot.damage);
+          yardFiredAt = true;
+        } else applyDamage(aimedAt.combat, shot.damage);
         pushFx("hit", aimedAt.x, aimedAt.y, aimedAt.x, aimedAt.y, 0.5);
       } else {
         pushFx("splash", aimedAt.x + (rnd() - 0.5) * 70, aimedAt.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
@@ -3369,6 +3438,8 @@ function processCombat(dt, now) {
 
   resolveDefeatedEnemies();
   warnIfDry();
+  // S233: the siege is said out loud once, and only while a hostile is firing at her.
+  announceSiege({ siege: yardAssaulted, firing: yardFiredAt });
 
   // The voyage ends when nothing is left to sail (S87): losing the flagship is a blow,
   // not the end, and the next hull in line takes over. Only when every hull of every
