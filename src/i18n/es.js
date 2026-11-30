@@ -204,6 +204,7 @@ export const es = {
   "sea.formation.title": "Formación {name} (F para cambiarla)",
   "sea.banner.formation": "Formación de {name}",
   "sea.gold": "Doblones",
+  "sea.zone": "Zona",
   "sea.voyage.title": "Travesía",
   "sea.voyage.supplies": "Suministros (días)",
   "sea.voyage.worst": "Casco más corto",
