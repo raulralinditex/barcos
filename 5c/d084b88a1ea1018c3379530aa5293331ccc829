@@ -1,0 +1,21 @@
+src/model/sea-combat-record.js
+  s_84e963bd250238::t_e54c2a3311b148 92-118
+test/sea-watcher.test.js
+  s_84e963bd250238::t_f8627dd54cbb42 14,56-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5cd084b88a1ea1018c3379530aa5293331ccc829",
+  "prompts": {},
+  "sessions": {
+    "s_84e963bd250238": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22c7c-ed33-73b7-99fc-aa857c612514",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
