@@ -25,9 +25,9 @@ S9. Do not change gameplay mechanics at this stage. User: "No cambies la mecáni
 ## Tasks
 
 - T1 | S1 | Inventory captured screens, existing raster assets and procedural renderers | route: parent | done | evidence: six captures; 27 ship paintings and 5 port paintings; no Phaser dependency | commit: `5416607`
-- T2 | S1-S4 | Sync the existing CSS tokens, propose three directions, select one, and write the style manual | route: parent | done | evidence: `design/system.md`, `design/system.html`; option boards rendered at 1440×900 and 390 CSS px | commit: `c71c486` (sync); `5416607` (directions/manual)
+- T2 | S1-S4 | Sync the existing CSS tokens, propose three directions, select one, and write the style manual | route: parent | done | evidence: `design/system.md`, `design/system.html`; option boards rendered at 1440×900 and 390 CSS px | commit: `c71c486` (sync); `5416607` (directions/manual); `bf1fd16` (final board/accessibility check)
 - T3 | S5,S8 | Write the reusable family prompt and technical file/integration plan | route: parent | done | evidence: `design/renovacion-visual/brief.md` | commit: `5416607`
-- T4 | S6 | Create the first self-contained reference-sheet artboard; keep family generation gated on approval | route: parent | done | evidence: `04-hoja-referencia.html`; 1440×1000 rendered, mobile no horizontal overflow; canvas open | commit: `e074a83`
+- T4 | S6 | Create the first self-contained reference-sheet artboard; keep family generation gated on approval | route: parent | done | evidence: `04-hoja-referencia.html`; 1440×1000 rendered, mobile no horizontal overflow; canvas open | commit: `e074a83` (initial); `bf1fd16` (final sheet)
 - T5 | S7 | After explicit reference approval, generate or author the assets by family using only the approved sheet | route: parent | blocked until approval | commit: pending
 
 ## Log
