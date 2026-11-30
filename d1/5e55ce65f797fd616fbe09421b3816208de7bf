@@ -1,0 +1,21 @@
+design/renovacion-visual/assets/environment/coast-128.svg
+  s_e5df11c2fe0636::t_2388a3624787f1 1-46
+design/renovacion-visual/assets/environment/harbor-shore-512x256.svg
+  s_e5df11c2fe0636::t_d9f38aa9d47879 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d15e55ce65f797fd616fbe09421b3816208de7bf",
+  "prompts": {},
+  "sessions": {
+    "s_e5df11c2fe0636": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d82-e943-7328-adba-dd1d63031f1c",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
