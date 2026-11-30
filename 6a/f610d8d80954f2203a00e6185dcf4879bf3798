@@ -1,0 +1,19 @@
+design/renovacion-visual/assets/effects/effects-atlas.svg
+  s_3410f8c9361d53::t_b27e1d4f8b742d 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6af610d8d80954f2203a00e6185dcf4879bf3798",
+  "prompts": {},
+  "sessions": {
+    "s_3410f8c9361d53": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d82-e948-75f3-80d5-29ed984525fc",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
