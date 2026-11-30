@@ -72,6 +72,7 @@ import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js"
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, buyFortGun, fortBoughtGuns, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
+import { yardPortClosed } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
@@ -2319,6 +2320,22 @@ function fortOfViewedYard() {
   return fort && typeof fort === "object" ? fort : null;
 }
 
+/**
+ * Whether the yard on screen is in enemy hands (S230-B), read from her fort.
+ *
+ * The owner of the map is not the question. The player reported (verbatim): "si el astillero es
+ * del enemigo, no deberia poder entrar en el hasta haberlo recuperado" — and the owner record
+ * can disagree with the fort that is actually holding the yard, because a fort can strike in an
+ * assault the map never saw. The fort is what the sea fights, so the fort is what closes the
+ * door: a yard whose garrison is still hers is not a port, whatever the map says.
+ */
+function yardHeldByEnemy() {
+  // The rule is the model's (S230-B), so the two screens cannot drift apart: the shipyard reads
+  // the same record the sea writes, through the same function.
+  const world = readWorldOfSave();
+  return yardPortClosed(world?.yards, screenShipyard()?.id ?? null);
+}
+
 /** The world the sea save carries, parsed. Null when there is none. */
 function readWorldOfSave() {
   let world = readFortSave()?.world;
@@ -3454,6 +3471,18 @@ draftOfCaptainId = captain?.id ?? null;
 // draw the captain's own water.
 const enteredYard = parseEntryHash(window.location.hash).yardId;
 if (enteredYard) viewedYardId = enteredYard;
+// S230-B: a yard in enemy hands does not open, whatever the URL says. The sea refuses the click
+// already; this is the second door — a link, a reload of a page opened before the yard fell, or
+// an entry hash left behind by a save from before this rule. The player is put back on her own
+// water instead of being shown a port that is not hers.
+const openedYard = screenShipyard();
+if (openedYard && yardHeldByEnemy()) {
+  viewedYardId = null;
+  // The player is sent to her own water, exactly as the sea refuses the click (S230-B). This is
+  // the second door: the click is the first, and a link or a reload of a page opened before the
+  // yard fell is the other.
+  window.location.href = "./sea.html";
+}
 renderFleet();
 renderCountry();
 renderHulls();
