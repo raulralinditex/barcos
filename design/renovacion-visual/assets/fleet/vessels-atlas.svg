@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="192" viewBox="0 0 640 192" role="img" aria-labelledby="title desc">
+  <title id="title">Barcos · atlas de buques</title>
+  <desc id="desc">Cinco arquetipos de casco aliado y sus cinco variantes hostiles, en celdas transparentes de 128 por 96 píxeles lógicos.</desc>
+  <defs>
+    <g id="skiff" stroke="#10161F" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 5 C31 17 34 43 29 66 L24 77 L19 66 C14 43 17 17 24 5Z" fill="#17365D" stroke-width="2.5"/>
+      <path d="M24 15V65 M18 37H30" fill="none" stroke="#F4EFE4" stroke-width="1.7"/>
+      <path d="M24 19 L17 37 H24Z M24 24 L31 40 H24Z" fill="#F4EFE4" stroke-width="1.2"/>
+      <circle cx="20" cy="47" r="1.2" fill="#E0A815" stroke="none"/><circle cx="28" cy="47" r="1.2" fill="#E0A815" stroke="none"/>
+    </g>
+    <g id="cutter" stroke="#10161F" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 3 C34 20 35 48 30 68 L24 78 L18 68 C13 48 14 20 24 3Z" fill="#17365D" stroke-width="2.5"/>
+      <path d="M24 13V68 M16 32H32 M17 49H31" fill="none" stroke="#F4EFE4" stroke-width="1.6"/>
+      <path d="M24 16L15 33H24Z M24 22L33 38H24Z M24 38L17 50H24Z M24 41L31 52H24Z" fill="#F4EFE4" stroke-width="1.2"/>
+      <circle cx="17" cy="59" r="1.2" fill="#E0A815" stroke="none"/><circle cx="31" cy="59" r="1.2" fill="#E0A815" stroke="none"/>
+    </g>
+    <g id="caravel" stroke="#10161F" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 2 C36 20 36 49 31 68 L24 79 L17 68 C12 49 12 20 24 2Z" fill="#17365D" stroke-width="2.5"/>
+      <path d="M24 11V69 M15 31H33 M16 50H32" fill="none" stroke="#F4EFE4" stroke-width="1.6"/>
+      <path d="M24 14L14 32H24Z M24 20L34 36H24Z M24 34L15 51H24Z M24 38L33 54H24Z M24 56L18 66H24Z M24 56L30 66H24Z" fill="#F4EFE4" stroke-width="1.1"/>
+      <circle cx="16" cy="60" r="1.2" fill="#E0A815" stroke="none"/><circle cx="32" cy="60" r="1.2" fill="#E0A815" stroke="none"/>
+    </g>
+    <g id="merchant" stroke="#10161F" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 6 C35 18 39 44 34 62 L24 76 L14 62 C9 44 13 18 24 6Z" fill="#62483B" stroke-width="2.5"/>
+      <path d="M24 16V63 M14 31H34 M13 47H35" fill="none" stroke="#F4EFE4" stroke-width="1.8"/>
+      <path d="M24 19L13 32H24Z M24 22L35 35H24Z M24 36L12 48H24Z M24 37L36 49H24Z" fill="#F4EFE4" stroke-width="1.2"/>
+      <path d="M15 56H33" stroke="#E0A815" stroke-width="2"/>
+    </g>
+    <g id="galleon" stroke="#10161F" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 2 C37 18 38 46 34 65 L24 80 L14 65 C10 46 11 18 24 2Z" fill="#17365D" stroke-width="3"/>
+      <path d="M24 10V68 M12 29H36 M13 45H35 M16 58H32" fill="none" stroke="#F4EFE4" stroke-width="1.6"/>
+      <path d="M24 13L12 30H24Z M24 16L36 33H24Z M24 31L13 46H24Z M24 33L35 48H24Z M24 48L16 59H24Z M24 48L32 59H24Z" fill="#F4EFE4" stroke-width="1.1"/>
+      <path d="M17 61H31" stroke="#E0A815" stroke-width="2"/>
+      <circle cx="14" cy="37" r="1.1" fill="#E0A815" stroke="none"/><circle cx="34" cy="37" r="1.1" fill="#E0A815" stroke="none"/>
+    </g>
+  </defs>
+  <g id="ally-row" aria-label="Buques aliados">
+    <use href="#skiff" x="40" y="8"/><use href="#cutter" x="168" y="8"/><use href="#caravel" x="296" y="8"/><use href="#merchant" x="424" y="8"/><use href="#galleon" x="552" y="8"/>
+  </g>
+  <g id="enemy-row" aria-label="Variantes enemigas">
+    <g transform="translate(40 104)"><use href="#skiff"/><path d="M24 4 L34 7 L24 15Z" fill="#A13C2C" stroke="#10161F" stroke-width="1.5"/><path d="M17 56L20 60M28 56L31 60" stroke="#A13C2C" stroke-width="2"/></g>
+    <g transform="translate(168 104)"><use href="#cutter"/><path d="M24 3 L35 7 L24 17Z" fill="#A13C2C" stroke="#10161F" stroke-width="1.5"/><path d="M16 62L19 66M29 62L32 66" stroke="#A13C2C" stroke-width="2"/></g>
+    <g transform="translate(296 104)"><use href="#caravel"/><path d="M24 2 L36 7 L24 17Z" fill="#A13C2C" stroke="#10161F" stroke-width="1.5"/><path d="M14 59L18 64M30 59L34 64" stroke="#A13C2C" stroke-width="2"/></g>
+    <g transform="translate(424 104)"><use href="#merchant"/><path d="M24 6 L35 10 L24 20Z" fill="#A13C2C" stroke="#10161F" stroke-width="1.5"/><path d="M12 52L16 56M32 52L36 56" stroke="#A13C2C" stroke-width="2"/></g>
+    <g transform="translate(552 104)"><use href="#galleon"/><path d="M24 2 L37 7 L24 18Z" fill="#A13C2C" stroke="#10161F" stroke-width="1.5"/><path d="M13 57L17 62M31 57L35 62" stroke="#A13C2C" stroke-width="2"/></g>
+  </g>
+</svg>

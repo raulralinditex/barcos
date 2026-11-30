@@ -1,0 +1,16 @@
+{
+  "family":"fleet-vessels",
+  "feature":"odd/tasks/renovacion-visual.md",
+  "task":"T5",
+  "direction":"A — Carta de derrota ilustrada",
+  "sheets":[
+    {"file":"fleet-ally.svg","faction":"player/allied","width":640,"height":288,"viewBox":"0 0 640 288","cell":{"width":128,"height":96,"logicalScale":"1x"},"columns":5,"rows":3,"transparent":true},
+    {"file":"fleet-hostile.svg","faction":"enemy","width":640,"height":288,"viewBox":"0 0 640 288","cell":{"width":128,"height":96,"logicalScale":"1x"},"columns":5,"rows":3,"transparent":true},
+    {"file":"vessels-atlas.svg","role":"five archetype swatches for low-detail reference; use full per-hull sheets above for all 15 IDs","width":640,"height":192,"viewBox":"0 0 640 192","cell":{"width":128,"height":96,"logicalScale":"1x"},"columns":5,"rows":2,"transparent":true}
+  ],
+  "hullOrder":["barca-costera","pinaza","patache","carabela-latina","bark-armado","jacht","galeon-pequeno","zabra","fluyt","nao-armada","galeon-guerra","gran-mercante","galeaza","gran-galeon","gran-buque-real"],
+  "archetypeMap":{"skiff":["barca-costera","jacht","pinaza"],"cutter":["bark-armado","patache","zabra"],"caravel":["carabela-latina","galeaza"],"merchant":["fluyt","gran-mercante","gran-buque-real","nao-armada"],"galleon":["galeon-pequeno","galeon-guerra","gran-galeon"]},
+  "mappingRule":"The two detailed 5x3 atlases use the same row-major hullOrder; column = index % 5, row = floor(index / 5). `vessels-atlas.svg` is the 5-archetype specimen (allies first row, hostiles second). Existing hull data stays authoritative for stats and rendered scale.",
+  "palette":{"ink":"#10161F","paper":"#F4EFE4","navy":"#17365D","wood":"#62483B","gold":"#E0A815","danger":"#A13C2C"},
+  "integration":{"runtime":"Canvas 2D; no Phaser dependency in package.json","load":"Preload SVG once, await decode(), crop the 128x96 cell, rotate around cell centre","example":"const i = hullOrder.indexOf(hullId); ctx.drawImage(img, (i%5)*128, Math.floor(i/5)*96, 128, 96, dx, dy, 64, 48)","note":"Future visual source only; not wired into src/ui/sea.js."}
+}
