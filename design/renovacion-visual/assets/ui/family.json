@@ -1,0 +1,42 @@
+{
+  "family": "ui-icons",
+  "feature": "odd/tasks/renovacion-visual.md",
+  "task": "T8",
+  "specs": ["S7", "S8"],
+  "direction": "A — Carta de derrota ilustrada",
+  "sheet": {
+    "file": "icons-ui-atlas.svg",
+    "format": "SVG 1.1, transparent, no text, no external resources",
+    "width": 192,
+    "height": 64,
+    "viewBox": "0 0 192 64",
+    "cell": { "width": 32, "height": 32, "logicalScale": "1x" },
+    "columns": 6,
+    "rows": 2,
+    "background": "none",
+    "transparent": true
+  },
+  "icons": [
+    {"key":"compass","x":0,"y":0,"label":"Rumbo / brújula"},
+    {"key":"anchor","x":32,"y":0,"label":"Ancla / astillero"},
+    {"key":"wind","x":64,"y":0,"label":"Viento"},
+    {"key":"hull","x":96,"y":0,"label":"Casco"},
+    {"key":"rigging","x":128,"y":0,"label":"Aparejo"},
+    {"key":"crew","x":160,"y":0,"label":"Tripulación"},
+    {"key":"guns","x":0,"y":32,"label":"Artillería"},
+    {"key":"cannonball","x":32,"y":32,"label":"Munición"},
+    {"key":"doubloons","x":64,"y":32,"label":"Doblones"},
+    {"key":"supplies","x":96,"y":32,"label":"Suministros"},
+    {"key":"alert","x":128,"y":32,"label":"Peligro / alerta"},
+    {"key":"return","x":160,"y":32,"label":"Carta / mapa / regreso"}
+  ],
+  "palette": {"ink":"#17365D","paper":"#F4EFE4","accent":"#E0A815","danger":"#A13C2C"},
+  "outline": {"width":2,"unit":"px lógico"},
+  "states": "Use the same silhouette; selected via gold outer ring, disabled by reduced-opacity plus label, danger via red accent + warning text. Do not rely on color alone.",
+  "integration": {
+    "runtime": "Canvas 2D; package.json has no Phaser dependency",
+    "load": "Preload once and await decode(); crop by source rect with drawImage",
+    "cssDisplay": "24-32 CSS px visual; keep button hit target at least 44x44 CSS px where space allows",
+    "example": "ctx.drawImage(img, 0, 0, 32, 32, x, y, 28, 28)"
+  }
+}
