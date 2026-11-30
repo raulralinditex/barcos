@@ -117,6 +117,10 @@ await page.addInitScript(([f, f0, ship, w]) => {
   localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, fort: f0, victories: 0, world: JSON.stringify(w) }));
 }, [JSON.stringify(fleet), held(), captain, seaWorld(captain)]);
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
+// The sea animates on requestAnimationFrame, which a background tab throttles to a crawl.
+// Without focus the guns never ran a frame here and the garrison stayed at full strength on
+// some runs, which read as "firing never wore them down".
+await page.bringToFront();
 // The sea autosaves every 3 s; the seeded world is only readable once the first write lands.
 await page.waitForTimeout(4000);
 
