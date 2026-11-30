@@ -53,8 +53,16 @@ const build = (hullId, name, condition = null) => {
 /** The danger the panel should read, computed by the model the screen reads. */
 const expectedDanger = (runtime) => dangerValue(createPlayerCombatant(runtime));
 
-const captain = build("galeon-pequeno", "Golden Hind");
-const hurtCaptain = build("galeon-pequeno", "Golden Hind", { hull: 50, rigging: 48, crew: 71, morale: 100 });
+/**
+ * A captain who is actually under way. A hull with no `yardId` at all is tied up at home, and
+ * the sea then opens as a WATCHER (S207): no helm, no combatant, and no number to read. The
+ * fleet sheet is what says who is sailing, not the world.
+ */
+const captain = { ...build("galeon-pequeno", "Golden Hind"), yardId: null };
+const hurtCaptain = {
+  ...build("galeon-pequeno", "Golden Hind", { hull: 50, rigging: 48, crew: 71, morale: 100 }),
+  yardId: null,
+};
 
 const enemy = {
   id: 901,

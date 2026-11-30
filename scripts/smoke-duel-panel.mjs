@@ -31,17 +31,28 @@ const build = (hullId, name) =>
   );
 
 const captain = build("galeon-pequeno", "Golden Hind");
+// `yardId: null` is the sea. A hull with no `yardId` at all is tied up at home, and the sea
+// then opens as a WATCHER (S207): nobody at the helm, no combatant, and no row of our own in
+// the panel. The fleet sheet is what says who is under way, not the world.
+captain.yardId = null;
 // The captain starts damaged on purpose: a full bar and a damaged one look different, so
 // a panel that painted the enemy's numbers on our row would be caught.
 captain.condition = { hull: 62, rigging: 48, crew: 71, morale: 100 };
 captain.crewAlive = { marino: 24, artillero: 7, soldado: 18 };
 
+// The enemy sits 600 m out, outside the shipyard's guns: her coastal battery only lands
+// hits inside ~430 m (`src/model/fort.js`), and at 300 m she was rolling 6 dice a frame and
+// sinking this patache on some runs and not others. The safe zone is widened to 600 m in the
+// same fixture so neither side shoots, and the duel panel can be read at all.
 const enemy = {
   id: 901,
   type: "enemy",
   hullId: "patache",
+  // A born zone, so the level spawner counts her instead of seeding extra hostiles
+  // (`src/model/world.js`).
+  zoneId: "costera",
   x: 0,
-  y: 300,
+  y: 600,
   heading: 0,
   currentSpeedKn: 0,
   drift: { heading: 0, speedKn: 0 },
@@ -54,6 +65,10 @@ const world = {
   nextId: 900,
   gold: 0,
   timeS: 0,
+  // The level is pinned with the enemy she owns, so the spawner does not seed a second
+  // squadron over the one this smoke is measuring.
+  level: 1,
+  levelEnemies: [enemy.id],
   ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn },
   encounters: [enemy],
 };
@@ -74,15 +89,30 @@ page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
 await page.addInitScript(
   ([fleetJson, worldJson]) => {
     localStorage.setItem("barcos:lang:v1", "es");
-    localStorage.setItem("barcos:autofire:v1", "0");
     localStorage.setItem("barcos:fleet:v1", fleetJson);
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, world: worldJson }));
+    // The safe zone is a setting now: widen it to the enemy's distance so neither she nor the
+    // shipyard opens fire while the panel is read. Automatic fire off as well, so the reading
+    // is the seeded damage and not the outcome of a volley.
+    localStorage.setItem(
+      "barcos:settings:v1",
+      JSON.stringify({ "combat.autofire": 0, "world.safeZoneM": 600 }),
+    );
   },
   [JSON.stringify({ v: 1, captainId: captain.id, ships: [captain] }), JSON.stringify(world)],
 );
 
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
-await page.waitForTimeout(1200);
+// The sea animates on requestAnimationFrame, which a background tab throttles: bring her to
+// the front so the fight actually starts while the smoke waits for it.
+await page.bringToFront();
+// The enemy's combatant is built lazily, on the frame she is first inside the engage radius,
+// so the panel fills in a moment after the page does. Poll from here instead of inside the
+// page: a throttled frame timer must not fail the wait, and a fixed timeout is a race.
+for (let attempt = 0; attempt < 40; attempt += 1) {
+  if ((await page.locator(".duel-row").count()) >= 2) break;
+  await page.waitForTimeout(250);
+}
 
 const panelVisible = () => page.locator("#duel-panel").evaluate((el) => !el.classList.contains("is-hidden"));
 
