@@ -1,0 +1,18 @@
+design/renovacion-visual/assets/asset-manifest.json
+  h_8b9b8fe190c867 1-61
+design/renovacion-visual/brief.md
+  h_8b9b8fe190c867 117,123,129
+odd/tasks/renovacion-visual.md
+  h_8b9b8fe190c867 31-36,61-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "12317aa0a52deef90b73346947955db85b09279a",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
