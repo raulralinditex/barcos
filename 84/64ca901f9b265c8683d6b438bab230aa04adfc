@@ -1,0 +1,29 @@
+scripts/smoke-combat.mjs
+  s_84e963bd250238::t_7b7d02065c2095 78
+scripts/smoke-enemy-yard-fire.mjs
+  s_84e963bd250238::t_92a2f74c4ade51 80
+scripts/smoke-fort-combat.mjs
+  s_84e963bd250238::t_f18d34799bac49 78
+scripts/smoke-fort-defence.mjs
+  s_84e963bd250238::t_690253da4caa10 57
+scripts/smoke-fort-recovery.mjs
+  s_84e963bd250238::t_fc799331476814 43-45
+scripts/smoke-fort.mjs
+  s_84e963bd250238::t_96a0e2a6d466ff 29-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8464ca901f9b265c8683d6b438bab230aa04adfc",
+  "prompts": {},
+  "sessions": {
+    "s_84e963bd250238": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22c7c-ed33-73b7-99fc-aa857c612514",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
