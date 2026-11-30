@@ -17,8 +17,19 @@ import { repairCost } from "../src/model/repair.js";
  * here too, because it must keep working.
  */
 
-const build = (overrides = {}) =>
-  toRuntimeShip(
+/**
+ * Where the hull sits on the fleet sheet, which every scenario below has to choose.
+ *
+ * A real yard id means she is moored there; `null` is the sea. It is never left undefined:
+ * a missing `yardId` also reads as the home yard, but only by accident, and `watcherStand`
+ * (S207) turns a moored captain into a WATCHER — nobody at the helm, no combatant, and no
+ * key sails. Each scenario picks the location it actually drives, and they do not agree:
+ * the arrival and the R key need her afloat, the fleet button needs her in a yard's list.
+ */
+const HOME_YARD = "puerto-casa";
+
+const build = (overrides = {}, { yardId = HOME_YARD } = {}) => ({
+  ...toRuntimeShip(
     buildShip(
       {
         hullId: "galeon-pequeno",
@@ -37,7 +48,9 @@ const build = (overrides = {}) =>
       12000,
     ),
     { name: "Golden Hind" },
-  );
+  ),
+  yardId,
+});
 
 const browser = await chromium.launch();
 const errors = [];
@@ -107,8 +120,8 @@ const fleetOf = (page) =>
     return { fleet, game };
   });
 
-const hurtCaptain = () => {
-  const captain = build();
+const hurtCaptain = (location) => {
+  const captain = build({}, location);
   captain.condition = { ...HURT };
   captain.crewAlive = { ...HURT_CREW };
   return captain;
@@ -135,7 +148,9 @@ async function sailIn(page) {
 
 /* ------------------------------------------- 1: arriving repairs nothing and costs nothing */
 
-const captain = hurtCaptain();
+// She has to be at sea: the sea only gives her a helm (and so a `w` key) when her sheet
+// leaves her afloat, and this scenario is the arrival that must repair nothing.
+const captain = hurtCaptain({ yardId: null });
 let page = await openPage({
   ships: [captain], world: seaWorld(captain, { x: 115, heading: Math.PI }),
   gold: 5000, flag: "barcos:smoke-dock-1",
@@ -159,8 +174,10 @@ await page.close();
 
 /* ------------------------------------------- 2: the button repairs the hull the player picks */
 
-const lead = hurtCaptain();
-const escort = hurtCaptain();
+// Both hulls are tied up at the home yard: a shipyard only lists the hulls moored at her
+// (S192-A), so a hull at sea would not have a repair button here at all.
+const lead = hurtCaptain({ yardId: HOME_YARD });
+const escort = hurtCaptain({ yardId: HOME_YARD });
 escort.name = "Escort";
 const leadCost = repairCost(lead);
 page = await openPage({
@@ -208,7 +225,8 @@ await page.close();
 
 /* ------------------------------------------- 3: a short purse buys part of the repair */
 
-const poorCaptain = hurtCaptain();
+// Moored, for the same reason as scenario 2: the shipyard lists only her own hulls.
+const poorCaptain = hurtCaptain({ yardId: HOME_YARD });
 page = await openPage({
   path: "index.html", ships: [poorCaptain], gold: 10, flag: "barcos:smoke-dock-3",
 });
@@ -241,7 +259,9 @@ await page.close();
 
 // This is a different offer from the arrival: the R key inside the port (S22/S24). It
 // must keep working, so it is pinned here.
-const stale = hurtCaptain();
+// Afloat, and the fixture's world puts her inside the home port's mooring ring: the R key
+// needs a combatant (`state.playerCombat`) and `inHomePort()`, which only a sailing captain has.
+const stale = hurtCaptain({ yardId: null });
 stale.condition = { hull: 80, rigging: 61, crew: 57, morale: 70 };
 const live = { ...HURT, crew: 57 };
 const liveCombat = {
@@ -287,7 +307,8 @@ await page.close();
 
 /* ------------------------------------------- 5: both languages on the repair button */
 
-const englishCaptain = hurtCaptain();
+// Moored, so the fleet list of the home yard carries her repair button.
+const englishCaptain = hurtCaptain({ yardId: HOME_YARD });
 page = await openPage({
   path: "index.html", ships: [englishCaptain], gold: 5000, locale: "en",
   flag: "barcos:smoke-dock-5",
