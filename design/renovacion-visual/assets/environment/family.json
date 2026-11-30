@@ -1,0 +1,14 @@
+{
+  "family":"sea-coast-backgrounds",
+  "feature":"odd/tasks/renovacion-visual.md",
+  "task":"T6",
+  "direction":"A — Carta de derrota ilustrada",
+  "files":[
+    {"file":"ocean-128.svg","width":128,"height":128,"viewBox":"0 0 128 128","role":"transparent repeatable current/sea-mark tile","transparent":true,"seamless":{"x":true,"y":true}},
+    {"file":"shallow-128.svg","width":128,"height":128,"viewBox":"0 0 128 128","role":"transparent shoal/foam tile","transparent":true,"seamless":{"x":true,"y":true}},
+    {"file":"coast-128.svg","width":128,"height":128,"viewBox":"0 0 128 128","role":"transparent coast/rock segment; compose along map edge, do not repeat as a tile","transparent":true,"tileable":false,"seamless":{"x":false,"y":false}},
+    {"file":"harbor-shore-512x256.svg","width":512,"height":256,"viewBox":"0 0 512 256","role":"opaque harbor/shore scene backdrop","transparent":false,"seamless":{"x":false,"y":false}}
+  ],
+  "palette":{"sea":"#2F7080","foam":"#8FB7B5","paper":"#F4EFE4","ink":"#17365D"},
+  "integration":{"runtime":"Canvas 2D; no Phaser dependency in package.json","load":"Preload once, await decode(), composite the open-water tile over the existing base color and coast tile over water.","example":"ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)","note":"Future visual source only; historical harbor JPGs in assets/yards remain credited portraits."}
+}
