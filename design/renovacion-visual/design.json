@@ -1,0 +1,11 @@
+{
+  "title": "Barcos — renovación visual",
+  "brief": "Tres direcciones para mejorar la identidad visual del juego naval HTML5 sin alterar todavía la jugabilidad. Incluye una hoja vectorial de referencia que debe aprobarse antes de producir familias de assets.",
+  "feature": "odd/tasks/renovacion-visual.md",
+  "artboards": [
+    { "file": "01-carta-de-derrota.html", "title": "A · Carta de derrota ilustrada", "tradeoff": "Mejor equilibrio entre personalidad histórica, lectura táctica y bajo coste; la trama fina debe limitarse.", "width": 1440, "height": 900 },
+    { "file": "02-pixel-campana.html", "title": "B · Pixel naval de campaña", "tradeoff": "Máxima claridad y producción sistemática; choca con las pinturas existentes y requiere proteger el pixel al escalar.", "width": 1440, "height": 900 },
+    { "file": "03-cuaderno-pictorico.html", "title": "C · Diorama de cuaderno de campaña", "tradeoff": "Mayor atmósfera y unión con las pinturas; más peso, más variantes y menor legibilidad a tamaños pequeños.", "width": 1440, "height": 900 },
+    { "file": "04-hoja-referencia.html", "title": "Hoja de referencia · Carta de derrota", "tradeoff": "Vocabulario común para futuras familias; es un prototipo vectorial pendiente de aprobación, no assets finales.", "width": 1440, "height": 1000 }
+  ]
+}
