@@ -1,0 +1,16 @@
+src/i18n/en.js
+  h_8b9b8fe190c867 210
+src/i18n/es.js
+  h_8b9b8fe190c867 207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "225847995965aeecc7b23c5eea919df49d4f69e4",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
