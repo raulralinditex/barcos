@@ -217,6 +217,24 @@ export function portClosed(fort) {
 }
 
 /**
+ * Whether the yard is a target the enemy may aim at (S234).
+ *
+ * The sea used `!portClosed(fort)` for this, and `portClosed` answers false for a null fort —
+ * "not captured" is not the same question as "there is a yard here". A yard the player owns
+ * and never had to take has NO fort (S231), so her own harbour counted as a target and
+ * building that target read `fort.name` off nothing: `Cannot read properties of null (reading
+ * 'name')`, and the frame loop died before anything else ran.
+ *
+ * A yard is worth aiming at when she exists and is still standing. A captured or destroyed one
+ * is closed: the enemy already has her, or there is nothing left to hit.
+ */
+export function fortIsTarget(fort) {
+  if (!fort || typeof fort !== "object") return false;
+  if (typeof fort.status !== "string") return false;
+  return !portClosed(fort);
+}
+
+/**
  * The yard's next broadside at one beam, as expected damage: what the sea uses to decide
  * whether she fires. Reuses the ship rule for who can shoot and for the round's effect.
  */

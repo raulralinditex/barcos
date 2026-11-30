@@ -106,6 +106,7 @@ import {
   damageOccupiedFort,
   fortFire,
   fortHeldByEnemy,
+  fortIsTarget,
   fortOccupierCondition,
   occupierFire,
   occupyFort,
@@ -3358,7 +3359,10 @@ function processCombat(dt, now) {
     // nuestro"): with the switch on she is one more hull in the same nearest-target
     // selection, with the same aim and the same volleys, and her damage still goes through
     // her own rule (`damageFort`). With it off no enemy ever aims at her.
-    const yardIsTarget = enemyFiresAtYard() && !portClosed(state.fortCombat);
+    // S234: `portClosed` alone answered false for a null fort, so the player's own harbour —
+    // which has no fort at all (S231) — counted as a target and building it read `fort.name` off
+    // nothing, killing the frame loop. A yard is a target when she exists and is still standing.
+    const yardIsTarget = enemyFiresAtYard() && fortIsTarget(state.fortCombat);
     const line = yardIsTarget
       ? [...alliedHulls(), { id: "fort", name: state.fortCombat.name, ...activeFortPosition(), combat: state.fortCombat }]
       : alliedHulls();

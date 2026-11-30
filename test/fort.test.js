@@ -16,6 +16,7 @@ import {
   damageFort,
   fortCaptured,
   fortDestroyed,
+  fortIsTarget,
   fortPrize,
   fortReadyGuns,
   portClosed,
@@ -230,3 +231,29 @@ import { fortFire } from "../src/model/fort.js";
 function fireAt(fort, side, distanceM) {
   return fortFire(fort, side, distanceM, seeded());
 }
+
+/**
+ * S234: a yard that has no fort is not a target for anybody.
+ *
+ * The player's own port has NO fort (S231: `fortOf` answers null for a yard the player owns
+ * and never had to take). The sea asked `portClosed(state.fortCombat)` to decide whether the
+ * yard was in the enemy's target line, and `portClosed(null)` answers false — a yard that is
+ * not captured is not closed — so a null fort counted as a target. Building that target read
+ * `state.fortCombat.name` and took the whole frame loop down with
+ * `Cannot read properties of null (reading 'name')`.
+ *
+ * In conquest mode, with "enemies fire at the shipyard" on, that is the shipped case: the
+ * player's own harbour, no fort, and an enemy on the water.
+ */
+test("S234: a yard with no fort is never a target", () => {
+  assert.equal(fortIsTarget(null), false);
+  assert.equal(fortIsTarget(undefined), false);
+  assert.equal(fortIsTarget({}), false, "a record with no status is not a yard in the fight");
+});
+
+test("S234: a standing yard is a target, a closed one is not", () => {
+  assert.equal(fortIsTarget({ status: "fighting", condition: { hull: 100, crew: 100 } }), true);
+  // Captured and destroyed are closed: the enemy already has her, or there is nothing left.
+  assert.equal(fortIsTarget({ status: "surrendered", occupation: {} }), false);
+  assert.equal(fortIsTarget({ status: "sunk" }), false);
+});
