@@ -1,0 +1,87 @@
+{
+  "family": "crew",
+  "feature": "odd/tasks/renovacion-visual.md",
+  "task": "T7",
+  "specs": ["S7", "S8"],
+  "direction": "A — Carta de derrota ilustrada",
+  "referenceSheet": "design/renovacion-visual/04-hoja-referencia.html",
+  "note": "decorative token; not a current mechanic",
+  "status": "future visual family — the game has no crew portrait or combat-portrait mechanic today",
+  "sheet": {
+    "file": "crew-tokens.svg",
+    "format": "SVG 1.1, no external assets, no embedded text, no gradients, no filters",
+    "width": 256,
+    "height": 64,
+    "viewBox": "0 0 256 64",
+    "cell": { "width": 64, "height": 64, "logicalScale": "1x" },
+    "columns": 4,
+    "rows": 1,
+    "transparent": true,
+    "background": "none",
+    "margin": 0,
+    "bleed": "tokens are centred inside the cell; exterior ink stroke stays >= 2 px from the cell edge"
+  },
+  "roles": [
+    {
+      "role": "captain",
+      "cell": { "column": 0, "row": 0, "x": 0, "y": 0, "width": 64, "height": 64 },
+      "silhouetteCue": "wide bicorn/tricorn hat with ochre brim line and cockade",
+      "coat": "#17365D navy, cream stock at the throat",
+      "roleMark": { "color": "#E0A815", "kind": "hat brim line + cockade" }
+    },
+    {
+      "role": "sailor",
+      "cell": { "column": 1, "row": 0, "x": 64, "y": 0, "width": 64, "height": 64 },
+      "silhouetteCue": "round knit cap with navy band, open V collar",
+      "coat": "#F4EFE4 linen, navy collar",
+      "roleMark": { "color": "#E0A815", "kind": "single button" }
+    },
+    {
+      "role": "gunner",
+      "cell": { "column": 2, "row": 0, "x": 128, "y": 0, "width": 64, "height": 64 },
+      "silhouetteCue": "low brimless cap with side tail, cream apron/leather front panel",
+      "coat": "#17365D navy with linen apron",
+      "roleMark": { "color": "#A13C2C", "kind": "lozenge on the apron" }
+    },
+    {
+      "role": "soldier",
+      "cell": { "column": 3, "row": 0, "x": 192, "y": 0, "width": 64, "height": 64 },
+      "silhouetteCue": "tall crested helmet with navy band, diagonal baldric",
+      "coat": "#F4EFE4 linen with navy baldric",
+      "roleMark": { "color": "#A13C2C", "kind": "helmet crest" }
+    }
+  ],
+  "palette": {
+    "ink": "#10161F",
+    "paper": "#F4EFE4",
+    "navy": "#17365D",
+    "ochre": "#E0A815",
+    "danger": "#A13C2C",
+    "sea": "#2F7080",
+    "foam": "#8FB7B5"
+  },
+  "outline": { "exterior": 2, "interior": 1, "unit": "px logical" },
+  "light": "single source from upper-left; one short shadow mass, no gradients",
+  "legibility": {
+    "designedAt": 64,
+    "minimum": 32,
+    "headRoom": "heads stay distinguishable at 32 px by hat silhouette alone, not by colour",
+    "noText": true,
+    "colourBlindRule": "each role differs in hat/coat silhouette before its ochre or red mark"
+  },
+  "integration": {
+    "runtime": "Canvas 2D (no Phaser dependency in package.json)",
+    "load": "preload the SVG/PNG once, await decode(), then drawImage with the cell rect",
+    "pivot": { "x": 32, "y": 32, "note": "cell centre; scale from there" },
+    "drawExample": "ctx.drawImage(img, 64, 0, 64, 64, dx, dy, 64, 64)",
+    "scaling": "draw at 64 for panels, 32 for compact lists; integer scaling avoids blur",
+    "atlas": "keep one 256x64 sheet per family; split only if a family exceeds 2048x2048"
+  },
+  "constraints": {
+    "doesNotChangeGameplay": true,
+    "noCombatPortraitMechanic": true,
+    "noCaricature": true,
+    "noExternalAssets": true,
+    "noEmbeddedText": true
+  }
+}

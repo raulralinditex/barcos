@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Barcos · familia tripulación · hoja de tokens de rol
+  Dirección A «Carta de derrota ilustrada» (hoja aprobada: design/renovacion-visual/04-hoja-referencia.html)
+  Rejilla lógica 1x: 4 celdas de 64x64 px, hoja 256x64 px, fondo transparente.
+  Orden de celdas: 0 captain · 1 sailor · 2 gunner · 3 soldier
+  Contorno exterior tinta #10161F a 2 px lógicos; paleta lino/crema + azul marino; oro/rojo solo como marca de rol secundaria.
+  Sin texto, sin degradados, sin texturas, sin recursos externos. Token decorativo: no es una mecánica actual del juego.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64"
+     role="img" aria-label="Hoja de tokens de tripulación: capitán, marinero, artillero y soldado">
+  <title>Barcos · tokens de tripulación (capitán, marinero, artillero, soldado)</title>
+  <desc>Cuatro tokens decorativos de 64x64 px sobre fondo transparente. Familia visual futura; no representa una mecánica de combate existente.</desc>
+
+  <!-- celda 0 · 0,0 · capitán -->
+  <g transform="translate(0,0)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 32 L42 34 Q49 37 50 46 L50 58 L14 58 L14 46 Q15 37 22 34 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="2"/>
+    <path d="M27 33 L32 40 L37 33 L37 37 L32 45 L27 37 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="1"/>
+    <circle cx="32" cy="25" r="8.5" fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <circle cx="28.5" cy="25" r="1.1" fill="#10161F"/>
+    <circle cx="35.5" cy="25" r="1.1" fill="#10161F"/>
+    <path d="M32 8 C41 8 50 12 55 18 L45 21 L32 19 L19 21 L9 18 C14 12 23 8 32 8 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="2"/>
+    <path d="M9 18 L19 21 L32 19 L45 21 L55 18" fill="none" stroke="#E0A815" stroke-width="1.6"/>
+    <circle cx="44" cy="14.5" r="2.2" fill="#E0A815" stroke="#10161F" stroke-width="1"/>
+  </g>
+
+  <!-- celda 1 · 64,0 · marinero -->
+  <g transform="translate(64,0)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 32 L42 34 Q49 37 50 46 L50 58 L14 58 L14 46 Q15 37 22 34 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <path d="M22 34 L32 41 L42 34 L42 38 L32 46 L22 38 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="1"/>
+    <circle cx="32" cy="25" r="8.5" fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <circle cx="28.5" cy="25" r="1.1" fill="#10161F"/>
+    <circle cx="35.5" cy="25" r="1.1" fill="#10161F"/>
+    <path d="M22 18 Q22 10 32 10 Q42 10 42 18 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <path d="M21 17 L43 17 L43 21 L21 21 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="1.5"/>
+    <circle cx="32" cy="43" r="2.2" fill="#E0A815" stroke="#10161F" stroke-width="1"/>
+  </g>
+
+  <!-- celda 2 · 128,0 · artillero -->
+  <g transform="translate(128,0)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 32 L42 34 Q49 37 50 46 L50 58 L14 58 L14 46 Q15 37 22 34 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="2"/>
+    <path d="M24 37 L32 33 L40 37 L43 58 L21 58 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="1.5"/>
+    <circle cx="32" cy="25" r="8.5" fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <circle cx="28.5" cy="25" r="1.1" fill="#10161F"/>
+    <circle cx="35.5" cy="25" r="1.1" fill="#10161F"/>
+    <path d="M22 21 Q22 12 32 12 Q42 12 42 21 L42 23 L22 23 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="2"/>
+    <path d="M42 20 L48 15 L47.5 22 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="1.5"/>
+    <path d="M32 39 L35 43 L32 47 L29 43 Z"
+          fill="#A13C2C" stroke="#10161F" stroke-width="1"/>
+  </g>
+
+  <!-- celda 3 · 192,0 · soldado -->
+  <g transform="translate(192,0)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 32 L42 34 Q49 37 50 46 L50 58 L14 58 L14 46 Q15 37 22 34 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <path d="M23 34 L38 58" fill="none" stroke="#10161F" stroke-width="5"/>
+    <path d="M23 34 L38 58" fill="none" stroke="#17365D" stroke-width="3"/>
+    <circle cx="32" cy="25" r="8.5" fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <circle cx="28.5" cy="25" r="1.1" fill="#10161F"/>
+    <circle cx="35.5" cy="25" r="1.1" fill="#10161F"/>
+    <path d="M25 19 L25 8 Q32 4 39 8 L39 19 Z"
+          fill="#F4EFE4" stroke="#10161F" stroke-width="2"/>
+    <path d="M20 19 L44 19 L44 22.5 L20 22.5 Z"
+          fill="#17365D" stroke="#10161F" stroke-width="1.5"/>
+    <circle cx="32" cy="11.5" r="2.2" fill="#A13C2C" stroke="#10161F" stroke-width="1"/>
+  </g>
+</svg>
