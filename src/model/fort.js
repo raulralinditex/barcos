@@ -368,17 +368,38 @@ export function fortRecovered(fort) {
 }
 
 /**
+ * Whether a hit just handed the yard back to the player (S230-C), as the transition it is.
+ *
+ * The player reported (verbatim): "puedo entrar en el astillero, pero no conquistarlo". The
+ * screen decided the hand-over with `!fortAttackable(fort)`, and that gate can never open for a
+ * yard that was HELD: `damageOccupiedFort` leaves her `fighting` with a garrison, and a
+ * `fighting` fort is attackable by definition (S226). So the condition was false in exactly the
+ * state the recovery produces, and `conquerYard` never ran.
+ *
+ * The answer is the change of hands itself: `fortHeldByEnemy` was true before the hit and is
+ * false now. Reading it as a transition means the screen does not have to reason about which of
+ * the two ways a yard can be taken it is looking at.
+ */
+export function recoveredFrom(fort, wasHeld) {
+  if (!fort) return false;
+  // Without a recorded state before the hit there is nothing to compare: fail closed.
+  if (wasHeld !== true) return false;
+  return !fortHeldByEnemy(fort);
+}
+
+/**
  * Hit the men holding the yard (S93). Their hull is not touched: the player is retaking
  * her own harbour, not bombarding it, and a fortress shelled into rubble is not recovered.
  * Once their garrison breaks, the yard changes hands in the same call.
  */
 export function damageOccupiedFort(fort, damage) {
-  if (!fortHeldByEnemy(fort)) return { fort, casualties: 0 };
+  if (!fortHeldByEnemy(fort)) return { fort, casualties: 0, recovered: false };
   const state = fort.occupation;
   const crew = Number(damage?.crew);
   if (Number.isFinite(crew) && crew > 0) state.crewDamagePool += crew / OCCUPATION.toughness;
 
   let casualties = 0;
+  let recovered = false;
   while (state.crewDamagePool >= COMBAT.casualtyPoints) {
     state.crewDamagePool -= COMBAT.casualtyPoints;
     casualties += 1;
@@ -414,9 +435,10 @@ export function damageOccupiedFort(fort, damage) {
       piece.shotsLeft = FORT.shotsPerGun;
     }
     delete fort.occupation;
+    recovered = true;
   }
 
-  return { fort, casualties };
+  return { fort, casualties, recovered };
 }
 
 /**

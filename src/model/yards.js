@@ -13,7 +13,7 @@
  */
 
 import { SHIPYARDS, shipyardById } from "../data/naval-data.js";
-import { createFortCombatant, fortCaptured, fortDestroyed, fortHeldByEnemy, fortRecovered } from "./fort.js";
+import { createFortCombatant, fortAttackable, fortCaptured, fortDestroyed, fortHeldByEnemy, fortRecovered, portClosed } from "./fort.js";
 
 /** The owner a yard has when nobody took it: the enemy holds everything but the player's port. */
 export const OWNER = { player: "player", enemy: "enemy", neutral: "neutral" };
@@ -204,4 +204,56 @@ export function mapProgress(yards) {
 /** Whether a yard can be used as a port: repairs, purchases and sailing out (S215-A). */
 export function yardIsUsable(yards, yardId) {
   return ownerOf(yards, yardId) === OWNER.player;
+}
+
+/**
+ * Whether the port of one yard is SHUT (S230-B), read from her own fort and nothing else.
+ *
+ * The player reported (verbatim): "si el astillero es del enemigo, no deberia poder entrar en el
+ * hasta haberlo recuperado". The owner of the map cannot answer that: a fort strikes in an
+ * assault the map only records afterwards, so for a while the map says the yard is hers while
+ * the garrison holding it is somebody else's. The fort is what the sea fights, so the fort is
+ * what closes the door.
+ *
+ * Two screens ask this — the sea and the shipyard — and before it lived here each one wrote its
+ * own version against its own copy of the save. A yard with no fort record is open: the player's
+ * home port has no garrison, and a save written before the map existed has none either.
+ */
+export function yardPortClosed(yards, yardId) {
+  if (!shipyardById(yardId)) return false;
+  const forts = yards?.forts && typeof yards.forts === "object" ? yards.forts : {};
+  return portClosed(forts[yardId]);
+}
+
+/**
+ * Whether a yard is a target of the player's guns (S231): she must be somebody else's AND have a
+ * garrison to break.
+ *
+ * The player reported (verbatim): "tengo un astillero que puedo entrar, en el seleccionador
+ * aparece como mio, pero en el mar, en el panel de combate aparece como enemigo, y mis naves le
+ * atacan". Two rules were answering one question: `fortAttackable` (S226) reads the FORT — is
+ * there a garrison to beat — and says yes for any yard still standing, including a conquered one,
+ * because a taken yard keeps her battered fort as hers to repair (S227). Nobody asked the MAP.
+ *
+ * So the answer is both, and the split is the point: the fort says how the yard is, the map says
+ * whose it is. A yard of the player's is never a target of her own guns, whatever her walls look
+ * like after the fight that took her.
+ *
+ * A record with no map is the shipped mode: ONE port, and it is hers. There is no second yard to
+ * be somebody else's, so the only yard that can be fought is the one the enemy took — which is
+ * what `portClosed` says, and the same guard the sea already uses to give her occupiers. Reading
+ * `fortAttackable` there was the bug: her own home fort is `fighting` with a hull, so her own port
+ * stood on the hostiles' side of the roster from the first frame of the game.
+ */
+export function yardAttackable(yards, yardId, fort) {
+  if (!fort) return false;
+  // With a map, a yard the player owns is not a target. A yard the map does not know is not one
+  // either: there is nothing there to fight.
+  if (yards) {
+    if (!shipyardById(yardId)) return false;
+    if (ownerOf(yards, yardId) === OWNER.player) return false;
+    return fortAttackable(fort);
+  }
+  // No map: only a yard that fell is somebody else's.
+  return portClosed(fort);
 }

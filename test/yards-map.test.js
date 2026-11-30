@@ -25,6 +25,8 @@ import {
   withFort,
   yardIsNeutral,
   yardIsUsable,
+  yardPortClosed,
+  yardAttackable,
   yardsOfMap,
 } from "../src/model/yards.js";
 import { createFortCombatant, damageFort, fortAttackable, fortHeldByEnemy, occupyFort } from "../src/model/fort.js";
@@ -233,4 +235,111 @@ test("S226: fighting an enemy yard to its knees takes it", () => {
   map = conquerYard(map, "ensenada-abierta");
   assert.equal(ownerOf(map, "ensenada-abierta"), OWNER.player, "the yard is hers now");
   assert.equal(fortOf(map, "ensenada-abierta"), null, "and there is nobody left to fight");
+});
+
+/* ------------------------------------- S230-B: the port is shut while the yard is the enemy's */
+
+test("S230-B: a yard whose fort is in enemy hands has a shut port", () => {
+  // The player reported (verbatim): "si el astillero es del enemigo, no deberia poder entrar en
+  // el hasta haberlo recuperado". The map's owner cannot answer it: an assault changes the fort
+  // before anything records the new owner, so the fort is what closes the door.
+  const map = createYards(3);
+  const fort = fortOf(map, "ensenada-abierta");
+  assert.equal(yardPortClosed(withFort(map, "ensenada-abierta", fort), "ensenada-abierta"), false, "a garrison still fighting is a port that still works — for her");
+
+  // She strikes: now the port is nobody's but the occupiers'.
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  const held = withFort(map, "ensenada-abierta", fort);
+  assert.equal(yardPortClosed(held, "ensenada-abierta"), true, "a yard that struck is shut");
+});
+
+test("S230-B: the owner of the map does not open a port whose garrison broke", () => {
+  // The exact desfase the player hit: the map still says the yard is hers, the fort says it fell.
+  const map = createYards(3);
+  const fort = fortOf(map, "ensenada-abierta");
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  const desfasado = { ...withFort(map, "ensenada-abierta", fort), owners: { ...map.owners, "ensenada-abierta": OWNER.player } };
+  assert.equal(ownerOf(desfasado, "ensenada-abierta"), OWNER.player, "the map is out of date");
+  assert.equal(yardPortClosed(desfasado, "ensenada-abierta"), true, "and the port is still shut");
+});
+
+test("S230-B: a yard with no fort record is open, and so is a missing record", () => {
+  // The player's home port has no garrison: there is nothing to close.
+  const map = createYards(3);
+  assert.equal(yardPortClosed(map, "puerto-casa"), false);
+  assert.equal(yardPortClosed(null, "puerto-casa"), false, "a save with no map is the shipped mode");
+  assert.equal(yardPortClosed(map, "no-existe"), false);
+});
+
+test("S230-B: taking the yard back opens the port again", () => {
+  let map = createYards(3);
+  const fort = fortOf(map, "ensenada-abierta");
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  map = withFort(map, "ensenada-abierta", fort);
+  assert.equal(yardPortClosed(map, "ensenada-abierta"), true);
+  // What the screen does when the occupiers break (S230-C): the yard changes hands for good.
+  map = conquerYard(map, "ensenada-abierta");
+  assert.equal(ownerOf(map, "ensenada-abierta"), OWNER.player);
+  assert.equal(yardPortClosed(map, "ensenada-abierta"), false, "her port works for her again");
+});
+
+/* ------------------------------- S231: a yard of the player's is never a target of her own guns */
+
+test("S231: a yard the player owns is not attackable, even though her fort still stands", () => {
+  // The player reported (verbatim): "tengo un astillero que puedo entrar, en el seleccionador
+  // aparece como mio, pero en el mar, en el panel de combate aparece como enemigo, y mis naves
+  // le atacan". A conquered yard keeps her fort (S227), and that fort is `fighting` with a hull —
+  // which is exactly what `fortAttackable` answers true for (S226). The fort alone cannot say
+  // whose yard it is; the map can.
+  let map = createYards(3);
+  const fort = fortOf(map, "ensenada-abierta");
+  // Take her: the fight leaves her fort standing and hers to repair.
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  map = conquerYard(withFort(map, "ensenada-abierta", fort), "ensenada-abierta");
+  assert.equal(ownerOf(map, "ensenada-abierta"), OWNER.player, "the fixture yard has to be hers");
+  const hers = fortOf(map, "ensenada-abierta");
+  assert.ok(hers, "a conquered yard keeps her fort (S227)");
+  assert.equal(hers.status, "fighting", "and it stands, which is what made her look like a target");
+  assert.equal(fortAttackable(hers), true, "the bare fort rule still says she can be fought…");
+  assert.equal(
+    yardAttackable(map, "ensenada-abierta", hers),
+    false,
+    "…and the map says she is hers, so nobody shoots at her",
+  );
+});
+
+test("S231: an enemy yard is still a target, and a neutral one too", () => {
+  const map = createYards(3, { neutralEvery: 2 });
+  const enemy = fortOf(map, "ensenada-abierta");
+  assert.equal(yardAttackable(map, "ensenada-abierta", enemy), true);
+  const neutral = fortOf(map, "cala-del-abismo");
+  assert.equal(yardAttackable(map, "cala-del-abismo", neutral), true, "a neutral yard is somebody else's");
+});
+
+test("S231: the player's own home port is never a target", () => {
+  const map = createYards(3);
+  // Her port has no garrison at all, so there is nothing to shoot at.
+  assert.equal(yardAttackable(map, "puerto-casa", fortOf(map, "puerto-casa")), false);
+  // And with a fort record (a save that carries one), the map still says it is hers.
+  const home = createFortCombatant();
+  assert.equal(fortAttackable(home), true, "a fresh fort is `fighting` with a hull");
+  assert.equal(yardAttackable(withFort(map, "puerto-casa", home), "puerto-casa", home), false);
+});
+
+test("S231: without a map there is only the home port, and she is a target only once she falls", () => {
+  // The shipped mode: one fort, no map. Her yard is hers until the enemy takes it (S74/S93).
+  const home = createFortCombatant();
+  assert.equal(yardAttackable(null, "puerto-casa", home), false, "her own yard is not a target");
+  const taken = createFortCombatant();
+  damageFort(taken, { hull: 0, rigging: 0, crew: 100_000 });
+  occupyFort(taken);
+  assert.equal(yardAttackable(null, "puerto-casa", taken), true, "a yard that fell has occupiers to break");
+  const sunk = createFortCombatant();
+  damageFort(sunk, { hull: 100_000, rigging: 0, crew: 0 });
+  assert.equal(yardAttackable(null, "puerto-casa", sunk), true, "and a ruined one is still the enemy's");
+});
+
+test("S231: a yard whose fort is missing is not a target", () => {
+  assert.equal(yardAttackable(createYards(3), "ensenada-abierta", null), false);
+  assert.equal(yardAttackable(null, "puerto-casa", null), false);
 });
