@@ -1,0 +1,19 @@
+design/renovacion-visual/assets/ui/icons-ui-atlas.svg
+  s_be7398f07735fb::t_745e5415d723fa 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "46919191086a92fa165e04b4d5f79e9ff2dc9e06",
+  "prompts": {},
+  "sessions": {
+    "s_be7398f07735fb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d82-e956-7055-91e4-3068cbcfb651",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
