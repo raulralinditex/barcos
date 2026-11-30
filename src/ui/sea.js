@@ -1283,7 +1283,9 @@ function drawSea(ctx) {
     ctx.fillStyle = "#a9955f";
     ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.font = "600 90px state.ui-sans-serif, system-state.ui, sans-serif";
+    // The font family must be a literal canvas understands: an unparsable `ctx.font` is
+    // dropped silently and the anchor is painted at whatever size the context carried.
+    ctx.font = "600 90px ui-sans-serif, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("⚓", yard.x, yard.y + 32);
     drawYardFlag(ctx, yard);
@@ -1300,7 +1302,7 @@ function drawSea(ctx) {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = "#a13c2c";
-    ctx.font = "600 120px state.ui-sans-serif, system-state.ui, sans-serif";
+    ctx.font = "600 120px ui-sans-serif, system-ui, sans-serif";
     ctx.fillText("⚔", 0, 44);
   }
 
@@ -1634,7 +1636,9 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
   if (value === null) return;
   const text = fmtInt.format(value);
   ctx.save();
-  ctx.font = "600 11px state.ui-sans-serif, system-state.ui, sans-serif";
+  // An invalid family is dropped silently and the number inherits the previous font size,
+  // which painted the badge far wider than its box.
+  ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const width = ctx.measureText(text).width + 10;
