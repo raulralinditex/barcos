@@ -1,0 +1,162 @@
+/**
+ * S180: what a lost voyage may erase, and what it may not.
+ *
+ * The player reported it (verbatim): "despues de que se hunde la capitana, los doblones
+ * desaparecen". The way out of a lost voyage deleted the whole `barcos:game:v1` record, and
+ * the purse lives in it, so 50,000 doblones came back as the 12,000 of a new game.
+ *
+ * The rule: a lost voyage erases the sea — the world, the fight, the squadron's reserves, the
+ * old hull — and keeps what belongs to the shipyard: the purse, the fort the player invested
+ * in, and the markets she traded. Losing your last ship is a blow, not a reset.
+ *
+ * Pure and storage-free, like the rest of the model: the screen asks what the record becomes
+ * and writes that.
+ */
+
+/**
+ * The fields of `barcos:game:v1` that belong to the voyage and die with it (S180).
+ *
+ * Everything not listed here survives. `gold` is deliberately absent: it is the player's, not
+ * the sea's, and a test asserts it can never be added to this list by accident.
+ */
+export const PURSE_KEYS = ["world", "combat", "supplyByHull", "ship"];
+
+/**
+ * What a lost voyage keeps of the world it was playing (S208).
+ *
+ * The level is not the voyage's, it is the player's: she reached it by winning fights, and
+ * losing her last hull does not un-win them. It lives INSIDE `world`, though, so dropping the
+ * world on a lost voyage dropped her progress with it. The player reported it (verbatim):
+ * "cuando pierdo todos los barcos y vuelvo al astillero en nivel alcanzado vuelve a 1".
+ *
+ * These are the only fields of the world the shipyard reads without the sea: the level, how
+ * many victories of it are already won, and the mode the save is playing. The rest of the
+ * world — the sails afloat, the seeded quota, the fog, the sea's own clock — belongs to the
+ * voyage and goes with it.
+ */
+const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
+
+/** The `world` a lost voyage leaves behind: only what the shipyard needs to keep showing. */
+function survivingWorld(world) {
+  const source = world && typeof world === "object" && !Array.isArray(world) ? world : null;
+  if (!source) return null;
+  const kept = {};
+  for (const key of LEVEL_FIELDS) {
+    if (source[key] === undefined) continue;
+    kept[key] = source[key];
+  }
+  return Object.keys(kept).length > 0 ? kept : null;
+}
+
+/** The world of a stored record, parsed when it is a string. Null when there is none. */
+function readWorldOf(record) {
+  const raw = record?.world;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A finite, non-negative purse, or zero. The same rule the sea and the yard use (S32). */
+function normalisePurse(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+/**
+ * The record the shipyard opens after a lost voyage (S180).
+ *
+ * The purse is kept, the voyage's fields are dropped, and everything the shipyard owns is
+ * left exactly as it was. A broken record resolves to an empty one with a zero purse rather
+ * than to `NaN`, so a corrupted save cannot become a debt or an infinite bank.
+ */
+export function purseAfterLoss(record) {
+  const source = record && typeof record === "object" && !Array.isArray(record) ? record : {};
+  const kept = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (PURSE_KEYS.includes(key)) continue;
+    kept[key] = value;
+  }
+  // S208: the level survives the voyage that lost it. A world that cannot be read leaves no
+  // level behind, and the shipyard shows level 1 exactly as it does for a save that never had one.
+  const world = survivingWorld(readWorldOf(source));
+  if (world) kept.world = JSON.stringify(world);
+  // The purse is normalised, not trusted: a hand-edited save must not come back as a debt.
+  return { ...kept, gold: normalisePurse(source.gold) };
+}
+
+/* ---------------------------------------------------------------- S193: a lost hull */
+
+/**
+ * S193: a hull that went down does not sail again.
+ *
+ * The player reported it (verbatim): "si se unde la flota en el mar, me sale ir al astillero,
+ * entro en el astillero y no veo ningun barco, correcto, se han undido, pero tengo el boton
+ * zarpar activado, si le doy, me aparece el barco undido en el mar al lado del astillero".
+ *
+ * Two things were wrong and both are the same missing rule. The combat is the authority on
+ * whether a hull floats: the fleet sheet is only what the last autosave wrote, and from the
+ * moment the voyage is over the sea stops saving. So a captain who sank was still on the sheet
+ * with a hull above zero, and she read as a hull in perfect condition.
+ *
+ * The shipyard then read her `yardId: null` as "under way" and enabled the Sail button on a
+ * yard with nothing moored in it, and the sea rebuilt her from the sheet on boot and drew her
+ * afloat next to the yard she had just sunk beside.
+ *
+ * The rule is one: a hull whose combat status is `sunk` or `surrendered` is lost, and a lost
+ * hull is not in the fleet. Pure and storage-free, so the screens ask and write.
+ */
+
+/** The two statuses that mean the hull is gone, whatever her condition still says. */
+const LOST_STATUSES = ["sunk", "surrendered"];
+
+/**
+ * Whether one combat record says her hull went down (S193).
+ *
+ * A missing or broken record is not a loss: an old save with no combat at all is a hull the
+ * sea has not fought with yet, and reading that as "lost" would empty a good fleet.
+ */
+export function isLostCombat(combat) {
+  return Boolean(combat) && LOST_STATUSES.includes(combat.status);
+}
+
+/**
+ * The ids of the hulls a combat record says are lost (S193).
+ *
+ * `record` is the sea save's `combat`: the captain under `player`, the rest under `escorts`,
+ * exactly as `src/ui/sea.js` writes it. Only ids the record actually names are returned, so a
+ * caller can never remove a hull the sea said nothing about.
+ */
+export function lostHullIds(record) {
+  const ids = [];
+  if (!record || typeof record !== "object") return ids;
+  if (isLostCombat(record.player)) ids.push(record.player.id);
+  const escorts = record.escorts;
+  if (escorts && typeof escorts === "object" && !Array.isArray(escorts)) {
+    for (const [id, combat] of Object.entries(escorts)) {
+      if (typeof id === "string" && isLostCombat(combat)) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * The fleet without her lost hulls, and with the survivor handed the command (S193).
+ *
+ * A fleet whose captain is lost is not a fleet with a dead captain: the next hull in line
+ * takes the helm, which is the rule the sea already follows while she still floats (S87). A
+ * fleet where every hull is lost comes back empty with no captain, which is exactly the state
+ * the shipyard has to show as "nothing to sail".
+ */
+export function withoutLostHulls(fleet, lostIds) {
+  const lost = new Set(Array.isArray(lostIds) ? lostIds.filter((id) => typeof id === "string") : []);
+  const ships = (fleet?.ships ?? []).filter((ship) => ship && !lost.has(ship.id));
+  const captainId = ships.some((ship) => ship.id === fleet?.captainId)
+    ? fleet.captainId
+    : (ships[0]?.id ?? null);
+  return { ...fleet, ships, captainId };
+}

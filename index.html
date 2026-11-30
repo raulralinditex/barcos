@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="app.title">Astillero — Juego de barcos</title>
+    <link rel="stylesheet" href="./src/ui/styles.css" />
+  </head>
+  <body>
+    <!-- The yard screen is organised by tabs (S97): Flota, Comprar buque, Astillero and
+         Configuración. Each tab owns its own content; the header keeps only the brand,
+         the purse and the language. -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">⚓</span>
+        <div>
+          <!-- S134: the title bar names the yard on screen (S133), not the app: this screen
+               is that yard's. The line under it names her water. Both are painted by the
+               screen, so a renamed yard reads with her new name everywhere. -->
+          <div class="brand-title">
+            <h1 id="brand-yard">Astillero</h1>
+            <!-- S140: the level the sea is on, next to the yard's name and visible in every
+                 tab. It reads the sea save, so a restart (which clears the saves) is
+                 level 1. -->
+            <span id="brand-level" class="brand-level"></span>
+          </div>
+          <p class="brand-sub" id="brand-water">Un barco a partir de un presupuesto</p>
+        </div>
+      </div>
+      <div class="purse">
+        <span class="purse-label" data-i18n="app.gold">Doblones</span>
+        <strong id="gold-value">0</strong>
+        <span id="gold-delta" class="purse-delta"></span>
+      </div>
+      <!-- S133: the yard the screen is showing, her name (editable right here) and the
+           voyage to her when the captain is moored elsewhere. A visit is read-only: the
+           actions that need presence stay disabled and the travel button offers the trip. -->
+      <div class="yard-picker">
+        <label class="yard-field">
+          <span class="yard-label" data-i18n="shipyard.yard.label">Astillero</span>
+          <select id="yard-select"></select>
+        </label>
+        <button id="yard-rename-btn" class="yard-rename" type="button" data-i18n-aria="shipyard.yard.rename" aria-label="Cambiar el nombre del astillero">✎</button>
+        <input id="yard-name-input" class="yard-name-input is-hidden" type="text" maxlength="28" data-i18n-placeholder="shipyard.yard.namePlaceholder" placeholder="Nombre del astillero" />
+      </div>
+      <div class="topbar-actions">
+        <label class="lang-picker">
+          <span class="lang-label" data-i18n="app.language">Idioma</span>
+          <select id="lang-select">
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button id="erase-btn" class="btn btn-erase" type="button" data-i18n="shipyard.erase">Reiniciar</button>
+      </div>
+    </header>
+
+    <nav class="screen-tabs" role="tablist" aria-label="Astillero">
+      <button class="screen-tab is-active" type="button" role="tab" data-screen="flota" data-i18n="shipyard.tab.flota" aria-selected="true">Flota</button>
+      <button class="screen-tab" type="button" role="tab" data-screen="comprar" data-i18n="shipyard.tab.comprar" aria-selected="false">Comprar buque</button>
+      <button class="screen-tab" type="button" role="tab" data-screen="astillero" data-i18n="shipyard.tab.astillero" aria-selected="false">Astillero</button>
+      <!-- Mercado (S118): the same yard, seen from her own water. What she sells and what
+           she pays changes with the zone she lies in, so the tab is part of every yard. -->
+      <button class="screen-tab" type="button" role="tab" data-screen="mercado" data-i18n="shipyard.tab.mercado" aria-selected="false">Mercado</button>
+      <button class="screen-tab" type="button" role="tab" data-screen="configuracion" data-i18n="shipyard.tab.configuracion" aria-selected="false">Configuración</button>
+    </nav>
+
+    <main class="layout">
+      <!-- Comprar buque (S99): the original three-panel build screen, with buy actions in
+           the foot. The builder is ONE DOM (S99): in the Flota tab the same panels serve
+           the refit; moving rooms re-parents only the left column's section. -->
+      <section class="screen-panel is-active" data-screen-panel="comprar">
+        <div id="comprar-builder-slot" class="builder-slot">
+          <section class="panel panel-hulls" aria-labelledby="hulls-title">
+            <h2 id="hulls-title" data-i18n="shipyard.hulls">Casco</h2>
+            <div class="country-picker">
+              <label class="country-label" for="country-select" data-i18n="shipyard.country.label">País</label>
+              <select id="country-select" aria-describedby="country-note"></select>
+              <p class="hint country-note" id="country-note"></p>
+            </div>
+            <p class="hint" data-i18n="shipyard.hullsHint">Arqueo histórico del modelo; el desplazamiento se deriva de él.</p>
+            <div id="hull-list" class="hull-list" role="listbox" aria-label="Cascos disponibles"></div>
+          </section>
+
+          <section class="panel panel-ship" aria-labelledby="ship-title">
+            <div class="ship-head">
+              <h2 id="ship-title" data-i18n="shipyard.ship">El buque</h2>
+              <label class="name-field">
+                <span data-i18n="shipyard.name">Nombre</span>
+                <input id="ship-name" type="text" maxlength="28" data-i18n-placeholder="shipyard.namePlaceholder" placeholder="Sin nombre" />
+              </label>
+            </div>
+
+            <div class="refit-banner is-hidden" id="refit-banner">
+              <span id="refit-mode"></span>
+              <button type="button" id="new-ship-btn" data-i18n="shipyard.refit.new">Nuevo barco</button>
+            </div>
+
+            <figure class="ship-figure" id="ship-figure">
+              <img id="ship-photo" class="ship-photo" alt="" />
+              <figcaption class="ship-photo-caption" id="ship-photo-caption"></figcaption>
+            </figure>
+
+            <canvas id="ship-canvas" width="900" height="300" aria-label="Silueta del buque con sus puertos de cañón"></canvas>
+
+            <div class="gun-summary">
+              <div class="gun-side babor">
+                <span class="gun-side-label" data-i18n="shipyard.babor">Babor</span>
+                <strong id="guns-babor">0</strong>
+                <span class="gun-side-max" id="guns-babor-max"></span>
+              </div>
+              <div class="gun-total">
+                <strong id="guns-total">0</strong>
+                <span data-i18n="shipyard.pieces">piezas</span>
+                <span class="gun-swivel" id="guns-swivel"></span>
+              </div>
+              <div class="gun-side estribor">
+                <span class="gun-side-label" data-i18n="shipyard.estribor">Estribor</span>
+                <strong id="guns-estribor">0</strong>
+                <span class="gun-side-max" id="guns-estribor-max"></span>
+              </div>
+            </div>
+
+            <div class="mass-block">
+              <div class="mass-head">
+                <h3 data-i18n="shipyard.massBalance">Balance de masa</h3>
+                <span id="mass-readout" class="mass-readout"></span>
+              </div>
+              <div class="mass-bar" id="mass-bar"></div>
+              <div class="mass-legend" id="mass-legend"></div>
+            </div>
+
+            <!-- S141: the hull's own sheet, back after S46 removed the launch dialog that
+                 held it. Only the facts no other block on this screen shows: the hull, her
+                 country, her length, her displacement, the supply aboard and the cargo.
+                 Everything else already lives in the stats row and the mass balance. -->
+            <div class="hull-sheet" id="hull-sheet">
+              <h3 id="hull-sheet-title" data-i18n="shipyard.sheet">Ficha del casco</h3>
+              <dl class="hull-sheet-rows">
+                <div><dt data-i18n="shipyard.hulls">Casco</dt><dd id="sheet-hull">—</dd></div>
+                <div><dt data-i18n="shipyard.country.label">País</dt><dd id="sheet-country">—</dd></div>
+                <div><dt data-i18n="shipyard.length">Eslora</dt><dd id="sheet-length">—</dd></div>
+                <div><dt data-i18n="shipyard.displacement">Desplazamiento</dt><dd id="sheet-displacement">—</dd></div>
+                <div><dt data-i18n="shipyard.supplies">Provisiones</dt><dd id="sheet-supply">—</dd></div>
+                <div><dt data-i18n="shipyard.cargo">Carga</dt><dd id="sheet-cargo">—</dd></div>
+              </dl>
+            </div>
+
+            <dl class="stats">
+              <div><dt data-i18n="shipyard.draft">Calado</dt><dd id="stat-draft">—</dd></div>
+              <div><dt data-i18n="shipyard.speed">Velocidad</dt><dd id="stat-speed">—</dd></div>
+              <div><dt data-i18n="shipyard.loadFraction">Fracción de carga</dt><dd id="stat-load">—</dd></div>
+              <div><dt data-i18n="shipyard.cargoRoom">Hueco para carga</dt><dd id="stat-cargo-room">—</dd></div>
+              <div><dt data-i18n="shipyard.people">Dotación</dt><dd id="stat-people">—</dd></div>
+              <div><dt data-i18n="shipyard.upkeep">Mantenimiento</dt><dd id="stat-upkeep">—</dd></div>
+            </dl>
+          </section>
+
+          <section class="panel panel-build" aria-labelledby="build-title">
+            <h2 id="build-title" data-i18n="shipyard.rig">Aparejo</h2>
+
+            <div class="tabs" role="tablist">
+              <button class="tab is-active" data-tab="guns" role="tab" data-i18n="shipyard.ordnance">Artillería</button>
+              <button class="tab" data-tab="crew" role="tab" data-i18n="shipyard.crew">Dotación</button>
+              <button class="tab" data-tab="supply" role="tab" data-i18n="shipyard.cargo">Carga</button>
+            </div>
+
+            <div class="tab-panel is-active" data-panel="guns">
+              <div class="battery-add">
+                <label>
+                  <span data-i18n="shipyard.piece">Pieza</span>
+                  <select id="piece-select"></select>
+                </label>
+                <button id="add-battery" class="btn btn-add" type="button" data-i18n="shipyard.addBattery">Añadir batería</button>
+              </div>
+              <div id="battery-list" class="battery-list"></div>
+            </div>
+
+            <div class="tab-panel" data-panel="crew">
+              <div id="crew-list" class="crew-list"></div>
+            </div>
+
+            <div class="tab-panel" data-panel="supply">
+              <div id="supply-list" class="supply-list"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Flota (S98): the fleet column takes the left panel's place; the ship and rig
+           panels are the SAME DOM as the buy room's, re-parented here for the refit. -->
+      <section class="screen-panel" data-screen-panel="flota">
+        <div class="builder-slot fleet-column">
+          <section class="panel panel-fleet" id="fleet-panel" aria-labelledby="fleet-title">
+            <div class="fleet-bar">
+              <div class="fleet-head">
+                <span class="fleet-label" id="fleet-h2-title" data-i18n="fleet.title">Tu flota</span>
+                <span class="fleet-count" id="fleet-count"></span>
+              </div>
+              <ul class="fleet-list" id="fleet-list"></ul>
+            </div>
+            <p class="hint fleet-hint" id="fleet-hint" data-i18n="fleet.refitHint">Elegí una nave de la flota para reformarla, o comprá una nueva en su tab.</p>
+            <!-- The selected hull's own panel (S108): her condition bars and the two
+                 actions that used to ride on every row. Nothing here answers until a
+                 hull is picked, so the list stays one clean line per ship. -->
+            <div class="fleet-detail" id="fleet-detail" hidden>
+              <div class="fleet-detail-head">
+                <span class="fleet-detail-name" id="fleet-detail-name"></span>
+                <span class="fleet-detail-hull" id="fleet-detail-hull"></span>
+              </div>
+              <div class="fleet-bars" id="fleet-bars"></div>
+              <div class="fleet-hold" id="fleet-hold" hidden></div>
+              <div class="fleet-detail-actions">
+                <button class="fleet-repair" id="fleet-repair-btn" type="button"></button>
+                <!-- S121: a hull that fired her racks dry stops firing. The yard sells
+                     the rounds back, priced by the same formula the builder charges. -->
+                <button class="fleet-rearm" id="fleet-rearm-btn" type="button"></button>
+                <button class="fleet-sell" id="fleet-sell-btn" type="button"></button>
+              </div>
+            </div>
+            <p class="hint fleet-empty-hint" id="fleet-empty-hint" data-i18n="fleet.pickOne">Elegí una nave de la lista para ver su estado.</p>
+          </section>
+        </div>
+        <div id="flota-builder-slot" class="builder-slot" hidden></div>
+      </section>
+
+      <!-- Astillero (S100): the yard column takes the left panel's place, with her
+           reinforcement actions; the ship and rig panels are again the SAME DOM. -->
+      <section class="screen-panel" data-screen-panel="astillero">
+        <div class="builder-slot yard-column">
+          <!-- S228-A: the list of hulls moored here, the same panel the fleet room uses, moved
+               into this room. It is the same DOM, so her selection and her actions work. -->
+          <div id="astillero-fleet-slot" class="builder-slot" hidden></div>
+          <div id="fort-panel" class="fort-panel">
+            <div class="fort-head">
+              <span class="fort-label" data-i18n="shipyard.fort.title">Astillero</span>
+              <span id="fort-state" class="fort-state">—</span>
+            </div>
+            <div class="fort-bars">
+              <div class="fort-bar"><span data-i18n="sea.hull">Casco</span><div class="fort-track"><div class="fort-fill fort-hull" id="fort-hull"></div></div></div>
+              <div class="fort-bar"><span data-i18n="sea.crew">Tripulación</span><div class="fort-track"><div class="fort-fill fort-crew" id="fort-crew"></div></div></div>
+            </div>
+            <p class="fort-detail" id="fort-detail">—</p>
+            <!-- S228-C: the yard's ordnance, read like a hull's: what each beam carries, the
+                 total, and the room left under the cap. The button below buys one more. -->
+            <div class="gun-summary fort-guns" id="fort-guns">
+              <div class="gun-side babor">
+                <span class="gun-side-label" data-i18n="shipyard.babor">Babor</span>
+                <strong id="fort-guns-babor">0</strong>
+                <span class="gun-side-max" id="fort-guns-babor-max"></span>
+              </div>
+              <div class="gun-total">
+                <strong id="fort-guns-total">0</strong>
+                <span data-i18n="shipyard.pieces">piezas</span>
+              </div>
+              <div class="gun-side estribor">
+                <span class="gun-side-label" data-i18n="shipyard.estribor">Estribor</span>
+                <strong id="fort-guns-estribor">0</strong>
+                <span class="gun-side-max" id="fort-guns-estribor-max"></span>
+              </div>
+            </div>
+            <div class="fort-upgrades">
+              <button id="fort-repair-btn" class="btn" type="button" data-i18n="shipyard.fort.repairPlain">Reparar</button>
+              <button id="fort-gun-btn" class="btn" type="button" data-i18n="shipyard.fort.buyGunPlain">Comprar cañón</button>
+            </div>
+            <p class="fort-upgrade-note" id="fort-upgrade-note"></p>
+          </div>
+        </div>
+        <div id="astillero-builder-slot" class="builder-slot" hidden></div>
+      </section>
+      <!-- Mercado (S118): the trade of the yard the captain is moored at. The board is
+           priced for her zone, so the same barrel reads cheap here and dear elsewhere. -->
+      <section class="screen-panel" data-screen-panel="mercado">
+        <div class="builder-slot market-column">
+          <section class="panel panel-market" aria-labelledby="market-title">
+            <div class="market-head">
+              <span class="market-label" id="market-title" data-i18n="market.title">Mercado</span>
+              <span class="market-yard" id="market-yard">—</span>
+            </div>
+            <p class="market-zone" id="market-zone">—</p>
+            <label class="market-ship-pick">
+              <span data-i18n="market.ship">Buque</span>
+              <select id="market-ship"></select>
+            </label>
+            <div class="market-hold" id="market-hold"></div>
+            <ul class="market-board" id="market-board"></ul>
+            <p class="market-status" id="market-status" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="mercado-builder-slot" class="builder-slot" hidden></div>
+      </section>
+      <!-- Configuración (S101): the settings screen moves in; config.html redirects. -->
+      <section class="screen-panel screen-panel-wide" data-screen-panel="configuracion">
+        <p class="hint settings-lead" data-i18n="settings.lead">
+          Cada valor tiene un mínimo y un máximo: lo que quede fuera se ajusta al límite. Los
+          cambios entran al cargar el mar o el astillero.
+        </p>
+        <!-- S143: the menu owns the left column; the blocks of one branch show on the right.
+             Every block is still rendered, so the screen reads and saves as it always did. -->
+        <div class="settings-shell">
+          <nav id="settings-menu" class="settings-menu" data-i18n-aria="settings.menu.aria"></nav>
+          <div class="settings-body">
+            <div id="settings-groups" class="settings-groups"></div>
+            <div id="settings-catalogue" class="settings-catalogue"></div>
+          </div>
+        </div>
+        <p class="settings-status" id="settings-status" aria-live="polite"></p>
+        <div class="settings-actions">
+          <button id="settings-reset" class="btn btn-erase" type="button" data-i18n="settings.reset">
+            Restablecer todo
+          </button>
+          <button id="settings-apply" class="btn btn-launch" type="button" data-i18n="settings.apply">
+            Guardar
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="verdict" id="verdict">
+        <div class="verdict-issues" id="verdict-issues"></div>
+        <p class="purchase-notice" id="purchase-notice" role="status" aria-live="polite"></p>
+      </div>
+      <div class="launch" id="launch-strip">
+        <div class="price" id="price-strip">
+          <span id="price-label" data-i18n="shipyard.total">Coste total</span>
+          <strong id="price-total">0</strong>
+        </div>
+        <button id="launch-btn" class="btn btn-launch" type="button" disabled data-i18n="shipyard.launch">Añadir a la flota</button>
+        <button id="set-sail-btn" class="btn btn-launch" type="button" disabled data-i18n="fleet.setSail">Zarpar</button>
+        <button id="go-to-sea-btn" class="btn" type="button" data-i18n="fleet.goToSea">Ir al mar</button>
+      </div>
+    </footer>
+
+    <dialog id="dock-dialog" class="dock-dialog is-hidden">
+      <h2 data-i18n="shipyard.dock.title">¿Reparamos la flota?</h2>
+      <p class="dock-lead" data-i18n="shipyard.dock.lead">En el astillero no navega nadie: acá también se remienda la capitana.</p>
+      <div class="dock-list" id="dock-list"></div>
+      <p class="dock-note is-hidden" id="dock-note"></p>
+      <div class="dock-actions">
+        <button id="dock-later" class="btn" type="button" data-i18n="shipyard.dock.later">Ahora no</button>
+      </div>
+    </dialog>
+
+    <dialog id="erase-dialog" class="erase-dialog">
+      <h2 data-i18n="erase.title">Borrar partida</h2>
+      <!--
+        S173: the game the player is about to start. The list is drawn from the mode
+        registry, so a new mode appears here without touching this file.
+      -->
+      <fieldset id="mode-picker" class="mode-picker">
+        <legend data-i18n="erase.mode.legend">Tipo de juego</legend>
+        <div id="mode-options" class="mode-options"></div>
+      </fieldset>
+      <p data-i18n="erase.body">
+        Se borra la flota entera, la bolsa, el barco que estás capitaneando y el mar
+        que exploraste. No se puede deshacer.
+      </p>
+      <div class="erase-actions">
+        <button id="erase-cancel" class="btn" type="button" data-i18n="erase.cancel">Cancelar</button>
+        <button id="erase-confirm" class="btn btn-erase" type="button" data-i18n="erase.confirm">Borrar todo</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/ui/app.js"></script>
+  </body>
+</html>

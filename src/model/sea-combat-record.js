@@ -1,0 +1,85 @@
+/**
+ * S202: where in the sea save a hull's live combat record lives.
+ *
+ * The sea save keeps three kinds of combatant, and which one a hull is depends on two
+ * different questions: is she the captain holding the helm, and is she a captain at all.
+ *
+ *   - `player`             the captain under the helm (`state.playerCombat`)
+ *   - `escorts[id]`        a hull of HER command
+ *   - `squadrons[id]`      any other captain afloat, and her own escorts
+ *
+ * The shipyard only knew the first two, and it decided by `fleet.captainId === shipId`. So a
+ * captain who was not the fleet's own — the one the player had taken the helm of and then left
+ * parked — was looked up as an escort, found nothing, and every rearm and every repair bought
+ * there was lost the next time she sailed. The player reported the family of it (verbatim):
+ * "cuando tengo dos capitanas, y una no esta activa, no responde al fuego enemigo".
+ *
+ * Pure and storage-free: it answers which slot a hull occupies in a record it is given, and
+ * nothing else. The caller reads and writes that slot.
+ */
+
+/** The slot a hull's live record occupies: `player`, `escorts` or `squadrons`. */
+export const COMBAT_SLOT = { player: "player", escort: "escorts", squadron: "squadrons" };
+
+/**
+ * Which slot of the sea save belongs to `shipId`.
+ *
+ * `captainId` is the fleet's own captain, and `activeId` is the captain under the helm: the two
+ * are different the moment the player takes another helm, and the save is keyed by the second.
+ * A hull that is not a captain at all is an escort of whoever commands her.
+ *
+ * `record` is the sea save's `combat` object, which is what makes this decidable without the
+ * fleet: a record that already holds her under one key answers by itself. When it holds her
+ * nowhere, the ids answer, and a hull that commands nobody and answers to nobody is treated as
+ * the active captain's escort, which is what the old rule did and keeps old saves working.
+ */
+export function combatSlotOf(shipId, { record = null, captainId = null, activeId = null, ships = [] } = {}) {
+  if (typeof shipId !== "string") return null;
+  // A record that already carries her is the authority: it is where the sea wrote her.
+  if (record && typeof record === "object") {
+    if (record.squadrons && typeof record.squadrons === "object" && shipId in record.squadrons) {
+      return COMBAT_SLOT.squadron;
+    }
+    if (record.escorts && typeof record.escorts === "object" && shipId in record.escorts) {
+      return COMBAT_SLOT.escort;
+    }
+    if (record.player && typeof record.player === "object" && shipId === activeId) {
+      return COMBAT_SLOT.player;
+    }
+  }
+  const ship = (Array.isArray(ships) ? ships : []).find((entry) => entry && entry.id === shipId) ?? null;
+  // A captain of her own command, and not the one holding the helm: the sea parks her under
+  // her own id, not under her escorts'.
+  if (ship && ship.commandId === ship.id && ship.id !== activeId) return COMBAT_SLOT.squadron;
+  if (shipId === activeId) return COMBAT_SLOT.player;
+  if (shipId === captainId) return COMBAT_SLOT.player;
+  return COMBAT_SLOT.escort;
+}
+
+/**
+ * The record in `combat` that belongs to `shipId`, or null. One read for every caller, so a
+ * rearm quote, a rearm write and a repair patch cannot disagree about where she is.
+ */
+export function combatRecordOf(combat, shipId, options = {}) {
+  const slot = combatSlotOf(shipId, { ...options, record: combat });
+  if (!slot || !combat || typeof combat !== "object") return null;
+  if (slot === COMBAT_SLOT.player) return combat.player ?? null;
+  return combat[slot]?.[shipId] ?? null;
+}
+
+/**
+ * The same sea save with one hull's record replaced. A slot that does not exist yet is created,
+ * because a captain the sea has never written still has a record to keep.
+ */
+export function withCombatRecord(combat, shipId, patch, options = {}) {
+  if (!combat || typeof combat !== "object" || typeof shipId !== "string") return combat;
+  const slot = combatSlotOf(shipId, { ...options, record: combat });
+  if (slot === COMBAT_SLOT.player) {
+    return { ...combat, player: { ...(combat.player ?? {}), ...patch } };
+  }
+  const table = combat[slot] && typeof combat[slot] === "object" ? combat[slot] : {};
+  return {
+    ...combat,
+    [slot]: { ...table, [shipId]: { ...(table[shipId] ?? {}), ...patch } },
+  };
+}
