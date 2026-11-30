@@ -114,16 +114,16 @@ Los valores siguientes son **paletas candidatas**, no tokens ya instalados. `des
 - **Personaje/crew:** busto a 3/4, uniforme/facción legible por silueta, una expresión neutra y una de alerta; sin armas/pose nuevas que impliquen mecánicas. *Nota:* hoy no hay retratos de tripulación en combate; esto es familia futura.
 - **Enemigo:** misma escala y luz de casco aliado; distintivo visual de facción mediante vela/placa/silueta, nunca solo tinte.
 - **Buque:** proa hacia arriba en atlas top-down; no dibujar ola/estela en el sprite base, porque son overlays.
-- **Tile/fondo:** tile 128×128 seamless en ambos ejes, densidad baja; ninguna línea de alto contraste cruza un borde sin repetición.
+- **Tile/fondo:** agua y espuma de mar 128×128 seamless en ambos ejes y densidad baja; costa/roca son segmentos de composición no repetibles, no tiles; el puerto opaco es un fondo 512×256. Ninguna línea de alto contraste cruza un borde sin repetición.
 - **UI:** icono vectorial de 24×24, caja de golpe independiente, trazo 2 px lógicos; entregar default, hover, pressed, disabled y focus si es interactivo.
 - **Efecto:** 4–6 celdas iguales, origen de pivote explícito, alpha limpio, lectura sin color y ciclo breve no sincronizado.
 
 ## 6. Hoja de referencia y siguiente puerta
 
-`04-hoja-referencia.html` es el primer espécimen visual de la dirección A: casco aliado/enemigo, fortín, agua, espuma, marcador, impacto y panel. Es un SVG/vector artesanal dentro del artboard HTML, no una imagen raster generada por IA. **Estado: PROPUESTA — pendiente de aprobación.** No producir las familias completas hasta que el usuario apruebe o corrija esta hoja.
+`04-hoja-referencia.html` es el primer espécimen visual de la dirección A: casco aliado/enemigo, fortín, agua, espuma, marcador, impacto y panel. Es un SVG/vector artesanal dentro del artboard HTML, no una imagen raster generada por IA. El usuario la aprobó antes de producir las familias. La misma hoja gobierna todos los SVG descritos en `assets/asset-manifest.json`.
 
 ## 7. Archivos e integración prevista
 
 La ejecución actual usa Canvas 2D propio (`src/ui/sea.js`, `src/ui/ship-canvas.js`); no Phaser aparece en el package de dependencias. Para integrar tras aprobación: cargar un atlas PNG/SVG local una vez, esperar `decode()` antes de dibujar, extraer por `drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh)`, mantener offsets/pivots en un manifiesto JSON sencillo y soltar recursos al cambiar página. No duplicar imágenes por rumbo: girar Canvas alrededor del pivote, probar borrosidad con el escalado/DPR real y guardar como fallback las funciones vectoriales actuales.
 
-**Producción todavía no ejecutada:** este entorno no ofrece un modelo/herramienta de generación visual raster. Cuando se apruebe la referencia, se pueden producir SVG editables/locales a mano aquí o entregar el prompt a un generador externo; no voy a afirmar que se generaron PNGs por IA cuando no hay esa capacidad habilitada.
+**Producción entregada como fuentes SVG editables:** este entorno no ofrece un modelo/herramienta de generación raster. Se authoraron los atlas vectoriales en `design/renovacion-visual/assets/` y se declararon dimensiones, transparencia, IDs, celdas y muestras de integración en los `family.json` y `asset-manifest.json`. No se exportaron PNGs por IA, ni se conectaron estos recursos al runtime; la integración sigue siendo una etapa futura y no altera la jugabilidad.

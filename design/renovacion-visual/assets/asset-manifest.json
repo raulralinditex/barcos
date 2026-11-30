@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "project": "Barcos",
+  "reference": "../04-hoja-referencia.html",
+  "style": "Carta de derrota ilustrada",
+  "approval": "approved by user; SVG art specimens are design assets, not wired into the game",
+  "mechanicsChanged": false,
+  "format": "SVG 1.1 source sheets; transparent where marked. Raster export is optional and should preserve alpha.",
+  "families": [
+    {
+      "key": "fleet-vessels",
+      "dir": "fleet/",
+      "files": [
+        {"file":"fleet-ally.svg","sizePx":[640,288],"cellPx":[128,96],"grid":[5,3],"alpha":true,"role":"15 per-hull ally silhouettes"},
+        {"file":"fleet-hostile.svg","sizePx":[640,288],"cellPx":[128,96],"grid":[5,3],"alpha":true,"role":"matching 15 per-hull hostile silhouettes"},
+        {"file":"vessels-atlas.svg","sizePx":[640,192],"cellPx":[128,96],"grid":[5,2],"alpha":true,"role":"five archetype specimens, ally and hostile row"},
+        {"file":"family.json","role":"hull IDs, row-major ordering and Canvas crop metadata"}
+      ],
+      "hullIds": 15,
+      "integration": "fleet/family.json provides row-major hull order; faction selects ally or hostile sheet."
+    },
+    {
+      "key": "sea-environment",
+      "dir": "environment/",
+      "files": [
+        {"file":"ocean-128.svg","sizePx":[128,128],"alpha":true,"repeat":"seamless X/Y overlay; solid sea color is painted by runtime"},
+        {"file":"shallow-128.svg","sizePx":[128,128],"alpha":true,"repeat":"seamless X/Y foam overlay"},
+        {"file":"coast-128.svg","sizePx":[128,128],"alpha":true,"repeat":"NOT tileable; place as a coast/rock map fragment"},
+        {"file":"harbor-shore-512x256.svg","sizePx":[512,256],"alpha":false,"repeat":"opaque harbor background, do not tile"},
+        {"file":"family.json","role":"dimensions, transparency and tiling rules"}
+      ]
+    },
+    {
+      "key": "crew-role-tokens",
+      "dir": "crew/",
+      "files": [{"file":"crew-tokens.svg","sizePx":[256,64],"cellPx":[64,64],"grid":[4,1],"alpha":true,"roles":["captain","sailor","gunner","soldier"]},{"file":"family.json","role":"decorative/future token; no current crew portrait mechanic"}]
+    },
+    {
+      "key": "ui-icons",
+      "dir": "ui/",
+      "files": [{"file":"icons-ui-atlas.svg","sizePx":[192,64],"cellPx":[32,32],"grid":[6,2],"alpha":true,"icons":12},{"file":"family.json","role":"icon key, labels, states and 44px touch target guidance"}]
+    },
+    {
+      "key": "combat-effects",
+      "dir": "effects/",
+      "files": [{"file":"effects-atlas.svg","sizePx":[384,256],"framePx":[64,64],"grid":[6,4],"alpha":true,"strips":["wake/foam","muzzle flash","impact/smoke","splash"]},{"file":"family.json","role":"frame durations, pivots, reduced-motion and Canvas notes"}]
+    }
+  ],
+  "existingLibraries": {
+    "ships": {"path":"../../../assets/ships/","images":27,"format":"JPEG, historical portraits, not transparent sprites","credits":"assets/ships/credits.json and CREDITS.md"},
+    "yards": {"path":"../../../assets/yards/","images":5,"format":"JPEG, historical harbor paintings, not transparent sprites","credits":"assets/yards/credits.json and CREDITS.md"}
+  },
+  "runtime": {
+    "currentRenderer":"custom HTML5 Canvas 2D; `src/ui/sea.js` and `src/ui/ship-canvas.js`",
+    "phaser":"not present in package.json",
+    "load":"Preload local files once; await SVGImageElement.decode() before drawing.",
+    "draw":"ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh); read cell/source rectangles from the per-family JSON.",
+    "dpr":"Keep atlas source dimensions at logical 1x. Scale the Canvas backing store by devicePixelRatio; do not make duplicate 2x/3x sheets.",
+    "integrationStatus":"design package only; no existing renderer uses these files yet"
+  }
+}
