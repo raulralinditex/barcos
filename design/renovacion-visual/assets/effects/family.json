@@ -1,0 +1,32 @@
+{
+  "family": "combat-effects",
+  "feature": "odd/tasks/renovacion-visual.md",
+  "task": "T9",
+  "specs": ["S7", "S8"],
+  "direction": "A — Carta de derrota ilustrada",
+  "sheet": {
+    "file": "effects-atlas.svg",
+    "format": "SVG 1.1, transparent, no filters or external resources",
+    "width": 384,
+    "height": 256,
+    "viewBox": "0 0 384 256",
+    "cell": {"width":64,"height":64,"logicalScale":"1x"},
+    "columns":6,
+    "rows":4,
+    "background":"none",
+    "transparent":true
+  },
+  "rows":[
+    {"key":"wake","label":"Estela/espuma","y":0,"frames":6,"durationMs":[70,70,70,70,70,70],"pivot":{"x":32,"y":8},"loop":false,"note":"Attach near stern; fade without gameplay state."},
+    {"key":"muzzle","label":"Fogonazo de cañón","y":64,"frames":6,"durationMs":[45,45,55,60,70,80],"pivot":{"x":32,"y":32},"loop":false},
+    {"key":"impact","label":"Impacto y humo corto","y":128,"frames":6,"durationMs":[55,60,70,80,90,100],"pivot":{"x":32,"y":32},"loop":false},
+    {"key":"splash","label":"Salpicadura","y":192,"frames":6,"durationMs":[60,65,75,85,95,110],"pivot":{"x":32,"y":50},"loop":false}
+  ],
+  "integration": {
+    "runtime":"Canvas 2D; no Phaser dependency in package.json",
+    "load":"Preload once, await decode(), crop source row and frame with drawImage",
+    "example":"ctx.drawImage(img, frame*64, rowY, 64, 64, dx-32, dy-32, 64, 64)",
+    "reducedMotion":"For prefers-reduced-motion, show a static first/last frame and remove wake loops.",
+    "rule":"Effects are presentation only: no timing, hitbox, damage, reload or AI state is encoded in the art."
+  }
+}
