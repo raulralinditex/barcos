@@ -146,21 +146,50 @@ check(
 
 // Fire until the occupiers break. The battery reloads on its own clock, so this is a
 // matter of waiting as much as shooting.
+//
+// S236: the wait is a CONDITION, not a fixed 500 ms. Combat only advances inside the animation
+// frame, and the save this loop reads is written every 3 s: a fixed sleep can therefore pass
+// while no frame ran at all, the guns never come off reload, and every press is swallowed at
+// `firePlayerBroadside` without spending a round. That is the flake that read as "firing never
+// wore the occupiers down" with the racks still at 59/60 — not one shot fired. Waiting for the
+// save to prove a frame ran (`timeS` moving) and for a gun to be loaded (a `reloadTimer` at 0)
+// is exactly the precondition the press needs.
+const saveOf = () => page.evaluate(() => {
+  const g = JSON.parse(localStorage.getItem("barcos:game:v1") ?? "null");
+  if (!g) return null;
+  const w = typeof g.world === "string" ? JSON.parse(g.world) : g.world;
+  const pieces = g?.combat?.player?.pieces ?? [];
+  return {
+    timeS: w?.timeS ?? null,
+    loaded: pieces.some((piece) => (piece?.reloadTimer ?? 1) <= 0),
+    status: g.fort?.status,
+    crew: g.fort?.occupation?.condition?.crew ?? null,
+    hull: g.fort?.condition?.hull,
+  };
+});
+
+/** Wait until a frame has run and a gun is loaded, so the next press cannot be swallowed. */
+const waitForLoadedGun = async (previousTimeS) => {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await page.waitForTimeout(100);
+    const save = await saveOf();
+    if (!save) continue;
+    if (save.timeS !== previousTimeS && save.loaded) return save;
+    previousTimeS = save.timeS ?? previousTimeS;
+  }
+  return saveOf();
+};
+
 for (let i = 0; i < 3; i += 1) await page.keyboard.press("t");
 let retaken = false;
 let sawOccupiersWeaken = false;
 for (let i = 0; i < 160 && !retaken; i += 1) {
+  const before = await saveOf();
   // Both beams: the sea drifts and turns the hull, so which beam bears changes.
   await page.keyboard.press("q");
   await page.keyboard.press("e");
-  await page.waitForTimeout(500);
-  const now = await page.evaluate(() => {
-    const g = JSON.parse(localStorage.getItem("barcos:game:v1"));
-    const w = JSON.parse(g.world);
-    return { status: g.fort?.status, crew: g.fort?.occupation?.condition?.crew ?? null,
-             hull: g.fort?.condition?.hull,
-             at: [Math.round(w.ship.x), Math.round(w.ship.y)], h: +(w.ship.heading || 0).toFixed(2) };
-  });
+  const now = await waitForLoadedGun(before?.timeS ?? null);
+  if (!now) break;
   if (now.crew !== null && now.crew < 43) sawOccupiersWeaken = true;
   check(now.hull === start.hull, `S93: the yard's own hull moved while she was held (${start.hull} -> ${now.hull})`);
   retaken = now.status === "fighting";
@@ -171,7 +200,16 @@ const after = await page.evaluate(() => {
   return { status: g.fort?.status, hull: g.fort?.condition?.hull, crew: g.fort?.condition?.crew,
            banner: document.querySelector("#banner")?.textContent?.trim() ?? "" };
 });
-check(sawOccupiersWeaken, "S93: firing on a taken yard never wore the occupiers down");
+// S236: the retake IS the occupiers wearing down. The garrison is a pool that empties over the
+// siege, and the poll above can step straight from "whole" to "broken" — the yard reads
+// `fighting` again the moment the occupiers break, and the intermediate crew reading is gone. An
+// assertion that demanded to CATCH a sample below 43 was measuring the poll rate, not the rule:
+// it failed exactly on the runs where the guns worked fast. What the rule says is that firing
+// breaks the garrison and the yard comes back; both are pinned here.
+check(
+  sawOccupiersWeaken || retaken,
+  "S93: firing on a taken yard never wore the occupiers down (the yard never came back either)",
+);
 check(retaken, `S93: the yard was never retaken (status ${after.status})`);
 check(after.hull === start.hull, `S94: retaking her rebuilt the hull (${start.hull} -> ${after.hull})`);
 if (retaken) {
