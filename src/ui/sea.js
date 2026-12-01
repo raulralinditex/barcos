@@ -99,7 +99,9 @@ import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
 import { restoredCombat } from "../model/sea-combat-record.js";
+import { effectFrame, hullFrame } from "../model/visual-atlas.js";
 import { createDuelPanel } from "./duel-panel-view.js";
+import { applyVisualIcon, drawVisualFrame, preloadVisualAssets, visualImage, visualPattern } from "./visual-assets.js";
 import {
   canAssaultFort,
   createFortCombatant,
@@ -270,6 +272,31 @@ const translator = createAppTranslator(
 );
 const t = translator.t;
 
+/** Decorative icon assignments; labels remain the accessible, translated names. */
+const HUD_VISUAL_ICONS = [
+  ['[data-i18n="sea.gold"]', "doubloons"],
+  ['[data-i18n="sea.zone"]', "compass"],
+  ['[data-i18n="sea.level"]', "anchor"],
+  ['[data-i18n="sea.sail"]', "rigging"],
+  ['[data-i18n="sea.oars"]', "rigging"],
+  ['[data-i18n="sea.speed"]', "wind"],
+  ['[data-i18n="sea.heading"]', "compass"],
+  ['[data-i18n="sea.hull"]', "hull"],
+  ['[data-i18n="sea.rigging"]', "rigging"],
+  ['[data-i18n="sea.crew"]', "crew"],
+  ['[data-i18n="sea.rounds"]', "cannonball"],
+  ['[data-i18n="sea.ammo"]', "guns"],
+  ['[data-i18n="sea.voyage.supplies"]', "supplies"],
+  ['[data-i18n="sea.voyage.worst"]', "hull"],
+  ['[data-i18n="sea.voyage.dry"]', "alert"],
+  ['[data-i18n="sea.voyage.upkeep"]', "doubloons"],
+  ['[data-i18n="sea.voyage.purse"]', "doubloons"],
+  ['[data-i18n="sea.port.repair"]', "anchor"],
+  [".duel-side-ours .duel-side-title", "crew"],
+  [".duel-side-theirs .duel-side-title", "alert"],
+  [".wind-title", "wind"],
+];
+
 /** Translate the static sea markup (HUD labels, help line) once on boot. */
 function applyStaticTranslations() {
   document.documentElement.lang = translator.language;
@@ -278,6 +305,11 @@ function applyStaticTranslations() {
   }
   for (const node of document.querySelectorAll("[data-i18n-html]")) {
     node.innerHTML = t(node.dataset.i18nHtml);
+  }
+  // S239: icons are decorative accents inside existing labels; the translated text stays the
+  // accessible name and the original controls, hit areas and layout remain the same.
+  for (const [selector, icon] of HUD_VISUAL_ICONS) {
+    for (const node of document.querySelectorAll(selector)) applyVisualIcon(node, icon);
   }
 }
 
@@ -1229,6 +1261,34 @@ function drawSea(ctx) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
+  // S240: overlay the approved open-water pattern in screen-space logical pixels. It is an
+  // alpha-only SVG, so the existing zone gradient remains the color and the old gradient is the
+  // fallback if the image has not decoded yet.
+  const oceanPattern = visualPattern(ctx, "ocean", 2);
+  if (oceanPattern) {
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = oceanPattern;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+  // The shoal pattern decorates the existing protected-water radius only; it reads the same
+  // setting and never adds or changes a boundary. It is painted in screen-space at 2x tile
+  // scale so the foam remains a calm map texture at every camera zoom.
+  const shoalPattern = visualPattern(ctx, "shallow", 2);
+  const shoalRadius = safeZoneRadiusM() * PX_PER_M;
+  if (shoalPattern && shoalRadius > 0) {
+    const center = toScreen(0, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, shoalRadius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = shoalPattern;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
   ctx.save();
   const view = viewCenter();
   ctx.translate(width / 2, height / 2);
@@ -1547,6 +1607,31 @@ function drawOtherCaptains(ctx) {
 }
 
 /**
+ * Draw an approved top-down atlas hull inside an already translated/heading-rotated canvas.
+ * The sprite points north (-Y); the sea's procedural hull points east (+X), so the constant
+ * quarter-turn is presentation-only and the ship's stored heading is untouched.
+ */
+function drawAtlasHull(ctx, hullId, faction, len, beam, alpha = 1) {
+  const source = hullFrame(hullId, faction);
+  if (!source) return false;
+  // The atlas cell contains transparent padding around the painted hull. Scale the full cell
+  // so its visible bounds track the existing length/beam dimensions while staying centred.
+  const width = beam * 6;
+  const height = len * 2;
+  ctx.save();
+  ctx.rotate(Math.PI / 2);
+  ctx.globalAlpha *= alpha;
+  const drawn = drawVisualFrame(ctx, source.key, source, {
+    x: -width / 2,
+    y: -height / 2,
+    width,
+    height,
+  });
+  ctx.restore();
+  return drawn;
+}
+
+/**
  * The hull of any captain, drawn the same way whoever she is (S155-C). `ring` marks the ones
  * the player can take the helm of, which is every captain she is not already steering.
  */
@@ -1559,26 +1644,28 @@ function drawHullShape(ctx, ship, hullId, { ring = false, now = 0 } = {}) {
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.heading ?? 0);
 
-  ctx.beginPath();
-  ctx.moveTo(len * 0.5, 0);
-  ctx.lineTo(len * 0.1, -beam * 0.5);
-  ctx.lineTo(-len * 0.5, -beam * 0.42);
-  ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
-  ctx.lineTo(len * 0.1, beam * 0.5);
-  ctx.closePath();
-  ctx.fillStyle = "#3c5a7a";
-  ctx.fill();
-  ctx.strokeStyle = "#101c2a";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  ctx.strokeStyle = "#d9d2c2";
-  ctx.lineWidth = 4;
-  for (const t of [-0.2, 0.05, 0.22]) {
+  if (!drawAtlasHull(ctx, hullId, "ally", len, beam)) {
     ctx.beginPath();
-    ctx.moveTo(len * t, -beam * 0.34);
-    ctx.lineTo(len * t, beam * 0.34);
+    ctx.moveTo(len * 0.5, 0);
+    ctx.lineTo(len * 0.1, -beam * 0.5);
+    ctx.lineTo(-len * 0.5, -beam * 0.42);
+    ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
+    ctx.lineTo(len * 0.1, beam * 0.5);
+    ctx.closePath();
+    ctx.fillStyle = "#3c5a7a";
+    ctx.fill();
+    ctx.strokeStyle = "#101c2a";
+    ctx.lineWidth = 3;
     ctx.stroke();
+
+    ctx.strokeStyle = "#d9d2c2";
+    ctx.lineWidth = 4;
+    for (const t of [-0.2, 0.05, 0.22]) {
+      ctx.beginPath();
+      ctx.moveTo(len * t, -beam * 0.34);
+      ctx.lineTo(len * t, beam * 0.34);
+      ctx.stroke();
+    }
   }
 
   // Every hull in the fleet flies the captain's colours (S72).
@@ -2243,24 +2330,26 @@ function drawEnemySail(ctx, encounter) {
   ctx.translate(encounter.x, encounter.y);
   ctx.rotate(encounter.heading ?? encounter.drift.heading);
 
-  ctx.beginPath();
-  ctx.moveTo(bow, 0);
-  ctx.lineTo(-stern * 0.74, -side);
-  ctx.lineTo(-stern, 0);
-  ctx.lineTo(-stern * 0.74, side);
-  ctx.closePath();
-  ctx.fillStyle = "#20242c";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(161,60,44,0.9)";
-  ctx.lineWidth = 4;
-  ctx.stroke();
+  if (!drawAtlasHull(ctx, encounter.hullId, "enemy", len, beam)) {
+    ctx.beginPath();
+    ctx.moveTo(bow, 0);
+    ctx.lineTo(-stern * 0.74, -side);
+    ctx.lineTo(-stern, 0);
+    ctx.lineTo(-stern * 0.74, side);
+    ctx.closePath();
+    ctx.fillStyle = "#20242c";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(161,60,44,0.9)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.moveTo(0, -mast);
-  ctx.lineTo(0, mast);
-  ctx.strokeStyle = "#3a4048";
-  ctx.lineWidth = 5;
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -mast);
+    ctx.lineTo(0, mast);
+    ctx.strokeStyle = "#3a4048";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
 
   // An enemy flies her own nation's colours, never the captain's (S72).
   drawFlag(ctx, flagFor({ hullId: encounter.hullId, isFleet: false }), { x: -6, size: 20 });
@@ -2279,6 +2368,22 @@ function drawWake(ctx) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.stroke();
+
+  // S240: one static atlas wake cap enriches the existing trail. It is read-only decoration on
+  // the trail's last point; `state.ui.trail` and all movement/timing remain unchanged.
+  const end = trail[trail.length - 1];
+  const size = 48 / PX_PER_M;
+  ctx.save();
+  ctx.translate(end.x, end.y);
+  ctx.rotate((state.world.ship.heading ?? 0) + Math.PI / 2);
+  ctx.globalAlpha *= 0.62;
+  drawVisualFrame(ctx, "effects", effectFrame("wake", 3), {
+    x: -size / 2,
+    y: -size / 2,
+    width: size,
+    height: size,
+  });
+  ctx.restore();
 }
 
 /**
@@ -2343,27 +2448,29 @@ function drawPlayerShip(ctx) {
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.heading);
 
-  ctx.beginPath();
-  ctx.moveTo(len * 0.5, 0);
-  ctx.lineTo(len * 0.1, -beam * 0.5);
-  ctx.lineTo(-len * 0.5, -beam * 0.42);
-  ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
-  ctx.lineTo(len * 0.1, beam * 0.5);
-  ctx.closePath();
-  ctx.fillStyle = "#3c5a7a";
-  ctx.fill();
-  ctx.strokeStyle = "#101c2a";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // masts
-  ctx.strokeStyle = "#d9d2c2";
-  ctx.lineWidth = 4;
-  for (const t of [-0.2, 0.05, 0.22]) {
+  if (!drawAtlasHull(ctx, state.runtimeShip.hullId, "ally", len, beam)) {
     ctx.beginPath();
-    ctx.moveTo(len * t, -beam * 0.34);
-    ctx.lineTo(len * t, beam * 0.34);
+    ctx.moveTo(len * 0.5, 0);
+    ctx.lineTo(len * 0.1, -beam * 0.5);
+    ctx.lineTo(-len * 0.5, -beam * 0.42);
+    ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
+    ctx.lineTo(len * 0.1, beam * 0.5);
+    ctx.closePath();
+    ctx.fillStyle = "#3c5a7a";
+    ctx.fill();
+    ctx.strokeStyle = "#101c2a";
+    ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Masts remain the procedural fallback until the atlas is ready.
+    ctx.strokeStyle = "#d9d2c2";
+    ctx.lineWidth = 4;
+    for (const t of [-0.2, 0.05, 0.22]) {
+      ctx.beginPath();
+      ctx.moveTo(len * t, -beam * 0.34);
+      ctx.lineTo(len * t, beam * 0.34);
+      ctx.stroke();
+    }
   }
 
   // rudder indicator
@@ -2391,27 +2498,29 @@ function drawEscortShip(ctx, escort, { active = true } = {}) {
   ctx.save();
   ctx.translate(escort.x, escort.y);
   ctx.rotate(escort.heading);
-  ctx.beginPath();
-  ctx.moveTo(len * 0.5, 0);
-  ctx.lineTo(len * 0.1, -beam * 0.5);
-  ctx.lineTo(-len * 0.5, -beam * 0.42);
-  ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
-  ctx.lineTo(len * 0.1, beam * 0.5);
-  ctx.closePath();
-  // A hull under another captain's command is drawn dimmer (S155-C): she is on the sea and
-  // she is ours, but she is not the one taking orders from this keyboard.
-  ctx.fillStyle = active ? "#3c5a7a" : "#2c4257";
-  ctx.fill();
-  ctx.strokeStyle = "#101c2a";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.strokeStyle = "#d9d2c2";
-  ctx.lineWidth = 4;
-  for (const t of [-0.2, 0.05, 0.22]) {
+  if (!drawAtlasHull(ctx, ship?.hullId, "ally", len, beam, active ? 1 : 0.58)) {
     ctx.beginPath();
-    ctx.moveTo(len * t, -beam * 0.34);
-    ctx.lineTo(len * t, beam * 0.34);
+    ctx.moveTo(len * 0.5, 0);
+    ctx.lineTo(len * 0.1, -beam * 0.5);
+    ctx.lineTo(-len * 0.5, -beam * 0.42);
+    ctx.quadraticCurveTo(-len * 0.56, 0, -len * 0.5, beam * 0.42);
+    ctx.lineTo(len * 0.1, beam * 0.5);
+    ctx.closePath();
+    // A hull under another captain's command is drawn dimmer (S155-C): she is on the sea and
+    // she is ours, but she is not the one taking orders from this keyboard.
+    ctx.fillStyle = active ? "#3c5a7a" : "#2c4257";
+    ctx.fill();
+    ctx.strokeStyle = "#101c2a";
+    ctx.lineWidth = 3;
     ctx.stroke();
+    ctx.strokeStyle = "#d9d2c2";
+    ctx.lineWidth = 4;
+    for (const t of [-0.2, 0.05, 0.22]) {
+      ctx.beginPath();
+      ctx.moveTo(len * t, -beam * 0.34);
+      ctx.lineTo(len * t, beam * 0.34);
+      ctx.stroke();
+    }
   }
   // Every hull in the fleet flies the captain's colours (S72).
   const captainHull = captainShip(state.fleet)?.hullId ?? state.runtimeShip.hullId;
@@ -3842,28 +3951,57 @@ function drawFx(ctx) {
   for (const event of state.fx) {
     const life = Math.max(0, event.ttl / event.ttl0);
     if (event.type === "tracer") {
+      const frame = Math.min(5, Math.floor((1 - life) * 6));
+      const flash = 18 / PX_PER_M;
+      ctx.save();
+      ctx.globalAlpha *= life;
+      drawVisualFrame(ctx, "effects", effectFrame("muzzle", frame), {
+        x: event.x - flash / 2,
+        y: event.y - flash / 2,
+        width: flash,
+        height: flash,
+      });
+      ctx.restore();
       ctx.strokeStyle = `rgba(224,168,21,${life})`;
       ctx.lineWidth = 2 / PX_PER_M;
       ctx.beginPath();
       ctx.moveTo(event.x, event.y);
       ctx.lineTo(event.x2, event.y2);
       ctx.stroke();
-    } else if (event.type === "splash") {
-      ctx.strokeStyle = `rgba(255,255,255,${life})`;
-      ctx.lineWidth = 3 / PX_PER_M;
-      ctx.beginPath();
-      ctx.arc(event.x, event.y, 10 + (1 - life) * 50, 0, Math.PI * 2);
-      ctx.stroke();
     } else {
-      const radius = 12 + (1 - life) * 46;
-      ctx.fillStyle = `rgba(224,96,32,${life * 0.85})`;
-      ctx.beginPath();
-      ctx.arc(event.x, event.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = `rgba(255,220,120,${life})`;
-      ctx.beginPath();
-      ctx.arc(event.x, event.y, radius * 0.45, 0, Math.PI * 2);
-      ctx.fill();
+      const spriteKind = event.type === "splash" ? "splash" : "impact";
+      const frame = Math.min(5, Math.floor((1 - life) * 6));
+      const sizePx = event.type === "splash" ? 20 + (1 - life) * 42 : 18 + (1 - life) * 46;
+      const size = sizePx / PX_PER_M;
+      ctx.save();
+      ctx.globalAlpha *= Math.max(0.15, life);
+      const drawn = drawVisualFrame(ctx, "effects", effectFrame(spriteKind, frame), {
+        x: event.x - size / 2,
+        y: event.y - size / 2,
+        width: size,
+        height: size,
+      });
+      ctx.restore();
+      if (drawn) continue;
+
+      // The sprite is optional: keep the original visual if the atlas did not load.
+      if (event.type === "splash") {
+        ctx.strokeStyle = `rgba(255,255,255,${life})`;
+        ctx.lineWidth = 3 / PX_PER_M;
+        ctx.beginPath();
+        ctx.arc(event.x, event.y, 10 + (1 - life) * 50, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const radius = 12 + (1 - life) * 46;
+        ctx.fillStyle = `rgba(224,96,32,${life * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(event.x, event.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,220,120,${life})`;
+        ctx.beginPath();
+        ctx.arc(event.x, event.y, radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -4405,6 +4543,9 @@ function watcherHullFallback() {
 }
 
 function boot() {
+  // S238: request the approved local SVG sheets in the background. Draw functions keep their
+  // procedural fallback until each image has decoded; never await a resource from the frame loop.
+  preloadVisualAssets();
   // The tuning settings are applied before anything reads a constant (S33): the
   // world, the wind and the combat model all read them live from here on. The catalogue
   // comes with them, so a saved fleet can resolve a hull the player created (S83).

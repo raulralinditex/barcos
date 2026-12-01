@@ -1575,6 +1575,25 @@ input[type="number"] {
   color: rgba(244, 239, 228, 0.62);
 }
 
+/* S239: atlas icons decorate translated labels; visible text stays the accessible name. */
+.hud-ship dt.has-visual-icon::before,
+.hud-voyage dt.has-visual-icon::before,
+.hud-port .hud-title.has-visual-icon::before,
+.hud-wind .wind-title.has-visual-icon::before,
+.hud-duel .duel-side-title.has-visual-icon::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  margin-inline-end: 4px;
+  vertical-align: -2px;
+  background-image: url("../../assets/visual-v1/icons-ui-atlas.svg");
+  background-repeat: no-repeat;
+  background-size: 72px 24px;
+  background-position: var(--visual-icon-x, 0) var(--visual-icon-y, 0);
+}
+
 .hud-grid dd {
   margin: 0;
   font-size: 12.5px;

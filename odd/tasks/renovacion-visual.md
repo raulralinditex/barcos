@@ -34,6 +34,10 @@ S9. Do not change gameplay mechanics at this stage. User: "No cambies la mecáni
 - T8 | S7-S8 | Produce reusable game UI icon sheet and state guidance | route: parent (worker partial output validated) | done | evidence: 12 transparent 32×32 icons in 192×64 atlas | commit: `4691919`
 - T9 | S7-S8 | Produce wake/muzzle/impact/splash effect strips | route: parent (worker partial output validated) | done | evidence: 4×6 transparent frames, each 64×64, atlas 384×256 | commit: `6af610d`
 - T10 | S8 | Consolidate file dimensions, transparency, atlas maps and current Canvas integration sample | route: parent | done | evidence: `design/renovacion-visual/assets/asset-manifest.json`; 15 files exist and JSON parses | commit: `12317aa`
+- T11 | S7-S9 | Integrate the approved SVG families into a runtime asset path and preload/cache them without mechanics | route: parent | done | evidence: 6 SVGs in `assets/visual-v1/`; atlas lookup tests (4) pass; `preloadVisualAssets()` runs at boot, all six decode in Chromium (640×288, 128×128, 384×256, 192×64); npm test 1346/1346 | commit: pending
+- T12 | S7-S9 | Render the sea, vessels, environment and effects from the approved art while preserving current state/controls and fallbacks | route: parent | done | evidence: Chromium screenshots with art and with assets blocked (procedural fallback) both render; hulls, ocean/shallow patterns, wake/muzzle/impact/splash sprites; HUD speed/heading unchanged | commit: pending
+- T13 | S7-S9 | Apply the UI/icon visual assets in the existing HTML/Canvas HUD and check mobile layout | route: parent | in progress | evidence: 21 decorative icons applied, visible in desktop screenshot; mobile layout NOT yet checked | commit: pending
+- T14 | S9 | Verify visuals in browser and run functional checks proving mechanics unchanged | route: parent | pending | commit: pending
 
 ## Log
 
@@ -61,5 +65,11 @@ L3 (approval; selected option label verbatim): "Aprobar esta referencia". La hoj
 L4 (asset-family production and verification). Los cinco workers terminaron con `invalid_request` después de dejar salidas parciales en superficies disjuntas; no se relanzó la misma ejecución. El parent cerró y validó los SVG/metadatos. `fleet-ally.svg` y `fleet-hostile.svg` mapean los mismos 15 IDs; ocean/shallow repiten con 0 diferencias en bordes y coast es explícitamente un segmento no repetible; harbor backdrop opaco. Los cinco atlas se renderizaron en Chromium; alpha presente en sprites/overlays transparentes, harbor totalmente opaco, dimensiones coinciden con metadatos. Manifiesto global: 15 referencias existentes, 0 faltantes, JSON válido. No se conectó ningún asset al runtime ni se cambió la mecánica.
 
 L5 (commits de las familias). T5 `28a0e47`; T6 `d15e55c`; T7 `401d8cf`; T8 `4691919`; T9 `6af610d`; T10 `12317aa`.
+
+L6 (verbatim, continuation): "sigue". Accepted the offered visual-only integration step: make the approved SVG families visible in the game using its current Canvas 2D runtime; do not alter gameplay mechanics.
+
+L8 (ejecución T11-T13). Se conectó el precarga en `boot()`; el dibujo mantiene el fallback procedural mientras no decodifique. Verificado con y sin assets bloqueados: ambas capturas renderizan. Se eliminó un bloque CSS duplicado de iconos.
+
+L7 (integration map). Explorer mapped the renderer points and safe constraints: the game frame draws `drawSea` then `drawMinimap`/wind/HUD; sea Canvas uses DPR backing store with CSS logical coordinates; minimap and wind canvases use their own pixel sizes. No preload/cache existed. Async loading must be non-blocking and every draw path keeps its procedural fallback. The `drawImage` cell mapping is now pure-tested; SVG files are copied to `assets/visual-v1/` for the runtime.
 
 Commits de la etapa: `c71c486` (sistema y seguimiento), `5416607` (inventario, tres direcciones, manual y prompt), `e074a83` (hoja inicial), `bf1fd16` (validación/accesibilidad), `4d007dc` (registro de evidencia). Assets en curso de commit.

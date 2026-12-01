@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Open sea current tile · Carta de derrota</title>
+  <desc id="desc">128 by 128 transparent overlay, seamless horizontally and vertically. The game paints the solid sea color underneath.</desc>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-128 24 C-112 24 -80 40 -64 40 C-48 40 -16 24 0 24 C16 24 48 40 64 40 C80 40 112 24 128 24 C144 24 176 40 192 40 C208 40 240 24 256 24" stroke="#8FB7B5" stroke-width="8" opacity=".14"/>
+    <path d="M-128 24 C-112 24 -80 40 -64 40 C-48 40 -16 24 0 24 C16 24 48 40 64 40 C80 40 112 24 128 24 C144 24 176 40 192 40 C208 40 240 24 256 24" stroke="#8FB7B5" stroke-width="2" opacity=".62"/>
+    <path d="M-128 64 C-112 64 -80 76 -64 76 C-48 76 -16 64 0 64 C16 64 48 76 64 76 C80 76 112 64 128 64 C144 64 176 76 192 76 C208 76 240 64 256 64" stroke="#F4EFE4" stroke-width="2" stroke-dasharray="8 8" opacity=".34"/>
+    <path d="M-128 104 C-112 104 -80 116 -64 116 C-48 116 -16 104 0 104 C16 104 48 116 64 116 C80 116 112 104 128 104 C144 104 176 116 192 116 C208 116 240 104 256 104" stroke="#8FB7B5" stroke-width="2" opacity=".62"/>
+  </g>
+</svg>
