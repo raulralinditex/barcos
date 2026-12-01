@@ -1,0 +1,29 @@
+assets/visual-v1/effects-atlas.svg
+  s_84e963bd250238::t_9de00ba3390be1 1-40
+assets/visual-v1/fleet-ally.svg
+  s_84e963bd250238::t_886f2f19edaa95 1-423
+assets/visual-v1/fleet-hostile.svg
+  s_84e963bd250238::t_35dbf3b7e62769 1-518
+assets/visual-v1/icons-ui-atlas.svg
+  s_84e963bd250238::t_d7d87175dadb94 1-93
+assets/visual-v1/ocean-128.svg
+  s_84e963bd250238::t_c95a5666deba3f 1-10
+assets/visual-v1/shallow-128.svg
+  s_84e963bd250238::t_a034c80855e516 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c1d619be01e9073eb223d2c8f4c279fdb75952b8",
+  "prompts": {},
+  "sessions": {
+    "s_84e963bd250238": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22c7c-ed33-73b7-99fc-aa857c612514",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
