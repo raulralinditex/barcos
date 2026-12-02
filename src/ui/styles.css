@@ -2641,6 +2641,56 @@ input[type="number"] {
   color: var(--ink-soft);
 }
 
+/* S242: the yard's garrison, in the shape of the Aparejo crew list. The rows reuse `.crew-row`
+   (border, cream backing, name over its figures) and only add the shop the shipyard's list does
+   not have: a quantity and a buy button, stacked in the row's second column. */
+.fort-garrison {
+  display: grid;
+  gap: 5px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(23, 54, 93, 0.12);
+}
+
+.fort-garrison-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fort-garrison-total {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+
+.fort-garrison-list {
+  gap: 5px;
+  max-height: 34vh;
+}
+
+.fort-garrison-row {
+  grid-template-columns: 1fr 108px;
+  gap: 6px;
+  padding: 6px 7px;
+}
+
+.fort-garrison-buy {
+  display: grid;
+  gap: 4px;
+}
+
+.fort-garrison-buy .btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.fort-garrison-buy .btn:disabled,
+.fort-garrison-buy input:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* The catalogue editor (S80-S82): one card under the tuning blocks, holding a record
    per hull and per piece. It is deliberately a plain column: the player reads a hull
    top to bottom, the same way she reads a ship's papers. */

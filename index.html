@@ -268,6 +268,16 @@
               <button id="fort-repair-btn" class="btn" type="button" data-i18n="shipyard.fort.repairPlain">Reparar</button>
               <button id="fort-gun-btn" class="btn" type="button" data-i18n="shipyard.fort.buyGunPlain">Comprar cañón</button>
             </div>
+            <!-- S242: the yard's garrison, in the shape of the Aparejo crew list. The player asked
+                 for it (verbatim): "si tubiera un panel como el de aparejos, pero para el
+                 astillero". One row per role of FORT_GARRISON_ROLES, filled by renderFort. -->
+            <div class="fort-garrison" id="fort-garrison">
+              <div class="fort-garrison-head">
+                <span class="fort-label" data-i18n="shipyard.fort.garrison">Guarnición</span>
+                <span class="fort-garrison-total" id="fort-garrison-total">—</span>
+              </div>
+              <div id="fort-garrison-list" class="crew-list fort-garrison-list"></div>
+            </div>
             <p class="fort-upgrade-note" id="fort-upgrade-note"></p>
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   PIECES,
   START,
   ammoById,
+  crewRoleById,
   hullById,
   pieceById,
 } from "../data/naval-data.js";
@@ -70,9 +71,9 @@ import { applyRefit, configFromShip, quoteRefit, REFIT } from "../model/refit.js
 import { yardPicture } from "../model/yard-pictures.js";
 import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js";
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
-import { FORT, buyFortGun, fortBoughtGuns, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortRepair, fortRepairQuote } from "../model/fort.js";
+import { FORT, FORT_GARRISON_ROLES, buyFortCrew, buyFortGun, fortBoughtGuns, fortCrewHeadroom, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortGarrison, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
-import { yardEnterable, yardPortClosed } from "../model/yards.js";
+import { withFort, yardEnterable, yardPortClosed } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
@@ -261,6 +262,8 @@ const els = {
   fortRepairBtn: $("#fort-repair-btn"),
   fortGunBtn: $("#fort-gun-btn"),
   fortUpgradeNote: $("#fort-upgrade-note"),
+  fortGarrisonTotal: $("#fort-garrison-total"),
+  fortGarrisonList: $("#fort-garrison-list"),
   fortGunsBabor: $("#fort-guns-babor"),
   fortGunsEstribor: $("#fort-guns-estribor"),
   fortGunsTotal: $("#fort-guns-total"),
@@ -2345,7 +2348,7 @@ function renderFort() {
   // map. Reading `game.fort` — the single fort of S74 — found nothing for a conquered port, so
   // there was nothing to repair and no guns to buy: the player took a yard and could not put her
   // back in order.
-  const fort = fortOfViewedYard() ?? game?.fort;
+  const fort = readViewedFort();
   const victories = Math.max(0, Math.floor(Number(game?.victories) || 0));
   const condition = fort?.condition ?? { hull: 100, crew: 100 };
   const status = fort?.status ?? "fighting";
@@ -2385,11 +2388,141 @@ function renderFort() {
   els.fortRepairBtn.textContent = quote.repairable
     ? t("shipyard.fort.repair", { gold: gold(priceWithPurse(quote.cost, state.gold)) })
     : t("shipyard.fort.repairPlain");
+  // S242: the yard's garrison, one row per role, on every render. A taken yard sells nothing
+  // and a capped role has nothing left to hire, so the rows answer that themselves.
+  renderFortGarrison(fort, { taken });
   els.fortUpgradeNote.textContent = taken
     ? t("shipyard.fort.takenNote")
     : bought > 0
       ? t(bought === 1 ? "shipyard.fort.bought.one" : "shipyard.fort.bought.many", { count: bought })
       : "";
+}
+
+/**
+ * The fort of the yard on screen, wherever her record lives (S242).
+ *
+ * The same route `renderFort` reads, so the panel and the purchase can never disagree about
+ * which yard they are talking about: the map's fort when there is one, the single fort of the
+ * shipped mode otherwise.
+ */
+function readViewedFort() {
+  return fortOfViewedYard() ?? (readFortSave()?.fort ?? null);
+}
+
+/**
+ * Write a patch into the fort the panel is showing (S242).
+ *
+ * This is the half that `syncActiveFort` exists for: in the conquest mode a yard's fort lives in
+ * the map (`world.yards.forts[yardId]`), so a purchase written into `game.fort` would vanish with
+ * the next voyage — the yard would read the old garrison again. When the map holds that fort the
+ * patch goes there through `withFort`, the one rule for writing a yard's fort; otherwise it is the
+ * single fort of the shipped mode and `writeFortSave` is its home.
+ */
+function writeViewedFort(patch) {
+  const yard = screenShipyard();
+  const record = readFortSave();
+  // The same route `syncSeaMooring` takes: the map travels as a serialised world, so it is read
+  // back through `deserializeWorld` before it is patched and written again. Patching the raw
+  // record would leave every field that is not the map's outside the model's validation.
+  const world = record?.world ? deserializeWorld(record.world) : null;
+  const forts = world?.yards?.forts;
+  if (yard && forts && typeof forts === "object" && forts[yard.id] && typeof forts[yard.id] === "object") {
+    const patched = withFort(world.yards, yard.id, { ...forts[yard.id], ...patch });
+    writeFortSave({}, { world: serializeWorld({ ...world, yards: patched }) });
+    return;
+  }
+  writeFortSave(patch);
+}
+
+/**
+ * The garrison list of the yard's own room (S242).
+ *
+ * The player asked for it in the shape of the Aparejo crew list (verbatim): "si tubiera un panel
+ * como el de aparejos, pero para el astillero". So each row reads like a crew row — the role, what
+ * the yard has, the cap she can be brought up to, the price per man — and adds the one thing the
+ * shipyard's list does not need: a buy button, because this list is a shop.
+ *
+ * The rows are rebuilt only when a figure moves. The language, `taken` and the yard's own record
+ * are part of that signature, so a purchase, a yard changing hands or a change of language
+ * repaints the controls, while a quantity being typed in does not lose what the player wrote.
+ */
+let fortGarrisonSignature = null;
+
+function renderFortGarrison(fort, { taken = false } = {}) {
+  if (!els.fortGarrisonList) return;
+  const garrison = fortGarrison(fort ?? {});
+  if (els.fortGarrisonTotal) {
+    els.fortGarrisonTotal.textContent = t("shipyard.fort.garrisonTotal", { count: fmtInt.format(garrison.total) });
+  }
+  const rows = FORT_GARRISON_ROLES.map((role) => {
+    const room = fortCrewHeadroom(fort ?? {}, role);
+    return {
+      role,
+      have: garrison[role],
+      // The cap she can be brought up to: what she holds plus the room the model answers. At or
+      // over the cap there is no room, and the figure reads as what she has, which is the truth.
+      cap: garrison[role] + room,
+      room,
+      hire: Math.max(0, Math.floor(Number(crewRoleById(role)?.hireGold) || 0)),
+    };
+  });
+  // The language is part of the signature: the rows are built from translated words, so a
+  // language change has to rebuild them even when no figure moved (S13). The purse is not: no
+  // row prints it, and a trade elsewhere must not wipe a quantity the player is typing.
+  const signature = [translator.language, taken, fort ? 1 : 0, ...rows.map((row) => `${row.role}:${row.have}:${row.cap}:${row.hire}`)].join("|");
+  if (signature === fortGarrisonSignature) return;
+  fortGarrisonSignature = signature;
+
+  els.fortGarrisonList.innerHTML = "";
+  for (const row of rows) {
+    const roleText = localisedCrewRole(row.role, t);
+    const closed = taken || !fort || row.room <= 0;
+    const node = document.createElement("div");
+    node.className = "crew-row fort-garrison-row";
+    node.innerHTML = `
+      <div>
+        <h4>${roleText.name}</h4>
+        <p>${t("shipyard.fort.garrisonHave", { have: fmtInt.format(row.have), cap: fmtInt.format(row.cap) })}</p>
+        <p>${t("shipyard.fort.garrisonHire", { hire: gold(row.hire) })}</p>
+      </div>
+      <div class="fort-garrison-buy">
+        <label>
+          <span>${t("shipyard.battery.qty")}</span>
+          <input type="number" min="1" max="${Math.max(1, row.room)}" step="1" value="1" data-role="${row.role}" />
+        </label>
+        <button class="btn fort-hire-btn" type="button" data-role="${row.role}">${
+          row.room <= 0 ? t("shipyard.fort.garrisonCapped") : t("shipyard.fort.hire")
+        }</button>
+      </div>
+    `;
+    const input = node.querySelector("input");
+    const button = node.querySelector("button");
+    input.disabled = closed;
+    button.disabled = closed;
+    button.addEventListener("click", () => {
+      // S242: the fort that is bought from is the fort that is written back. Read fresh here,
+      // because the row may be older than the last save, and write it through `writeViewedFort`,
+      // which knows whether that fort lives in the map.
+      const current = readViewedFort();
+      if (!current) return;
+      const qty = Math.max(0, Math.floor(Number(input.value) || 0));
+      const result = buyFortCrew(current, row.role, qty, state.gold);
+      if (!result.applied) return;
+      state.gold = result.gold;
+      savePurse();
+      writeViewedFort({ crew: { ...result.fort.crew }, initialCrew: result.fort.initialCrew });
+      els.goldValue.textContent = gold(state.gold);
+      lastNoticeKey = "shipyard.fort.crewBought";
+      lastAddedName = null;
+      els.purchaseNotice.textContent = t(lastNoticeKey, {
+        role: localisedCrewRole(row.role, t).name,
+        count: fmtInt.format(result.hired),
+        gold: gold(result.cost),
+      });
+      renderFort();
+    });
+    els.fortGarrisonList.appendChild(node);
+  }
 }
 
 /**
