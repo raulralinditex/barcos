@@ -125,6 +125,7 @@ import {
   playerYards,
   withFort,
   yardAttackable,
+  yardEnterable,
   yardPortClosed,
 } from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
@@ -953,11 +954,14 @@ function updatePortArrival() {
   if (arrived) moorAtQuay();
   if (!arrived || state.gameOver || !state.playerCombat) return false;
 
-  // S230-B: a yard the enemy holds is not a port. The captain can tie up there — the water is
-  // the water — but arriving does not open her shop. The player reported it (verbatim): "puedo
-  // entrar en el astillero, pero no conquistarlo".
-  if (portClosed(state.fortCombat) || yardHeldByEnemy(state.activeYardId)) {
-    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(state.activeYardId)?.name ?? "" }), "danger", 3000);
+  // S230-B, S241: a yard the enemy holds is not a port. The captain can tie up there — the water
+  // is the water — but arriving does not open her shop. The player reported it twice (verbatim):
+  // "puedo entrar en el astillero, pero no conquistarlo" and "puedo entrar en el astillero aunque
+  // todavia no se haya rendido". This guard used to read the FORT alone, so an enemy yard nobody
+  // had fought yet — her garrison still `fighting` — opened her shop on arrival.
+  const arrivalYard = state.activeYardId;
+  if (!yardEnterable(state.yards, arrivalYard)) {
+    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(arrivalYard)?.name ?? "" }), "danger", 3000);
     return false;
   }
 
@@ -1837,18 +1841,15 @@ function yardAtPointer(event) {
  * as it stands. Nothing is moved: a visit does not sail the captain anywhere (S163-C).
  */
 /**
- * Whether a yard can be entered (S226-A).
+ * Whether a yard can be entered (S226-A, S241).
  *
- * A save with no map — the shipped mode — answers yes for every yard, which is what it always
- * did. With a map, only the player's own yards open.
+ * The rule is the model's, so the sea and the shipyard screen cannot drift apart: `yardEnterable`
+ * asks the map whose the yard is AND the fort whether her port is open. This used to be written
+ * here, and the arrival below and the shipyard screen each wrote their own half of it — which is
+ * exactly how an enemy yard nobody had fought yet stayed enterable.
  */
 function yardIsOurs(yardId) {
-  if (!state.yards) return true;
-  if (ownerOf(state.yards, yardId) !== "player") return false;
-  // S230-B: the map's owner is not the last word. A fort that struck or was destroyed is holding
-  // the yard for the enemy until the player breaks it, and the map only learns that from the
-  // assault rule — a yard can be theirs while the owner still says otherwise.
-  return !yardHeldByEnemy(yardId);
+  return yardEnterable(state.yards, yardId);
 }
 
 /**

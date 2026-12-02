@@ -24,6 +24,7 @@ import {
   playerYards,
   withFort,
   yardIsNeutral,
+  yardEnterable,
   yardIsUsable,
   yardPortClosed,
   yardAttackable,
@@ -269,6 +270,49 @@ test("S230-B: a yard with no fort record is open, and so is a missing record", (
   assert.equal(yardPortClosed(map, "puerto-casa"), false);
   assert.equal(yardPortClosed(null, "puerto-casa"), false, "a save with no map is the shipped mode");
   assert.equal(yardPortClosed(map, "no-existe"), false);
+});
+
+/* ------------------- S241: a yard that is not the player's is not a door, whatever her garrison */
+
+test("S241: an enemy yard whose garrison is still fighting cannot be entered", () => {
+  // The player reported (verbatim): "puedo entrar en el astillero aunque todavia no se haya
+  // rendido, no deberia poder entrar hasta que el astillero se rinda". S226 and S230-B each asked
+  // half the question: S226 asked the map, S230-B asked the fort. An enemy yard never fought is
+  // the enemy's AND still `fighting`, so it passed both halves on its own and the two doors that
+  // read only the fort — the arrival at sea and the entry hash of the shipyard screen — opened.
+  const map = createYards(3);
+  const untouched = withFort(map, AWAY, fortOf(map, AWAY));
+  assert.equal(ownerOf(untouched, AWAY), OWNER.enemy, "the yard is the enemy's");
+  assert.equal(yardPortClosed(untouched, AWAY), false, "and her garrison has not struck yet");
+  assert.equal(yardEnterable(untouched, AWAY), false, "so it is not a door");
+});
+
+test("S241: an enemy yard whose garrison struck is still not a door until it is taken", () => {
+  // The other half: a fort that struck is closed by S230-B, and the yard is still the enemy's
+  // until the assault hands it over. Neither half alone is the rule.
+  const map = createYards(3);
+  const fort = fortOf(map, AWAY);
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  const struck = withFort(map, AWAY, fort);
+  assert.equal(yardPortClosed(struck, AWAY), true);
+  assert.equal(yardEnterable(struck, AWAY), false, "a struck yard in enemy hands is not a port");
+});
+
+test("S241: taking the yard makes it a door, and her own port always was one", () => {
+  let map = createYards(3);
+  const fort = fortOf(map, AWAY);
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  map = withFort(map, AWAY, fort);
+  assert.equal(yardEnterable(conquerYard(map, AWAY), AWAY), true, "the yard she took is hers to use");
+  assert.equal(yardEnterable(map, HOME), true, "her own port needs no garrison to open");
+});
+
+test("S241: a save with no map is the shipped mode, and every yard opens", () => {
+  // The conquest mode is the only one with owners (S225). Reading a missing map as "not mine"
+  // would shut every port of the shipped game.
+  assert.equal(yardEnterable(null, HOME), true);
+  assert.equal(yardEnterable(undefined, AWAY), true);
+  assert.equal(yardEnterable(createYards(3), "no-existe"), true, "a yard that is not on the map is not a foreign one");
 });
 
 test("S230-B: taking the yard back opens the port again", () => {

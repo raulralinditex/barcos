@@ -72,7 +72,7 @@ import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js"
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, buyFortGun, fortBoughtGuns, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
-import { yardPortClosed } from "../model/yards.js";
+import { yardEnterable, yardPortClosed } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
@@ -3462,12 +3462,17 @@ draftOfCaptainId = captain?.id ?? null;
 // draw the captain's own water.
 const enteredYard = parseEntryHash(window.location.hash).yardId;
 if (enteredYard) viewedYardId = enteredYard;
-// S230-B: a yard in enemy hands does not open, whatever the URL says. The sea refuses the click
-// already; this is the second door — a link, a reload of a page opened before the yard fell, or
-// an entry hash left behind by a save from before this rule. The player is put back on her own
-// water instead of being shown a port that is not hers.
+// S230-B, S241: a yard that is not the player's does not open, whatever the URL says. The sea
+// refuses the click already; this is the second door — a link, a reload of a page opened before
+// the yard fell, an entry hash left behind by a save from before this rule, or the yard a saved
+// mooring put the captain in. The player is put back on her own water instead of being shown a
+// port that is not hers.
+//
+// S241: this used to ask only whether the garrison had struck, so `#flota:<enemy yard>` and the
+// reload after an arrival at an enemy quay both opened her shop. `yardEnterable` asks the map AND
+// the fort, which is the rule the sea's own click already used.
 const openedYard = screenShipyard();
-if (openedYard && yardHeldByEnemy()) {
+if (openedYard && !yardEnterable(readWorldOfSave()?.yards, openedYard.id)) {
   viewedYardId = null;
   // The player is sent to her own water, exactly as the sea refuses the click (S230-B). This is
   // the second door: the click is the first, and a link or a reload of a page opened before the

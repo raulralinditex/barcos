@@ -226,6 +226,33 @@ export function yardPortClosed(yards, yardId) {
 }
 
 /**
+ * Whether the player may walk into a yard (S241): it has to be hers, and her port has to be open.
+ *
+ * The player reported (verbatim): "puedo entrar en el astillero aunque todavia no se haya rendido,
+ * no deberia poder entrar hasta que el astillero se rinda". Two rules each asked half the question
+ * and neither asked the other: S226 asked the MAP (`ownerOf`) and S230-B asked the FORT
+ * (`yardPortClosed`). An enemy yard nobody has fought yet is the enemy's AND still `fighting`, so
+ * it passed both halves separately and the doors that only read the fort — the arrival at sea and
+ * the entry hash of the shipyard screen — opened her shop.
+ *
+ * Both halves are needed and neither alone is the rule: a yard of the enemy's is not a port even
+ * while her garrison stands, and a yard of the player's whose garrison broke in an assault the map
+ * has not recorded yet is shut too. Rendering the garrison IS taking the yard (S226-B), so this
+ * opens by itself the moment the map changes hands.
+ *
+ * A save with no map is the shipped mode: one port, and it is hers. Answering "not mine" there
+ * would shut every door of the game before the map existed.
+ */
+export function yardEnterable(yards, yardId) {
+  if (!shipyardById(yardId)) return true;
+  // No map at all: the shipped mode, where every yard was always a door.
+  if (!yards || typeof yards !== "object") return true;
+  if (!yards.owners || typeof yards.owners !== "object") return true;
+  if (ownerOf(yards, yardId) !== OWNER.player) return false;
+  return !yardPortClosed(yards, yardId);
+}
+
+/**
  * Whether a yard is a target of the player's guns (S231): she must be somebody else's AND have a
  * garrison to break.
  *
