@@ -1,0 +1,40 @@
+odd/tasks/selector-de-graficos.md
+  h_8b9b8fe190c867 1-69
+scripts/smoke-settings-menu.mjs
+  h_8b9b8fe190c867 84-85,88-89,102-103,192-193,195
+scripts/smoke-tabs.mjs
+  h_8b9b8fe190c867 76,78-80
+scripts/smoke-visual-pack.mjs
+  h_8b9b8fe190c867 1-194
+src/i18n/en.js
+  h_8b9b8fe190c867 414-417
+src/i18n/es.js
+  h_8b9b8fe190c867 411-414
+src/model/settings-branches.js
+  h_8b9b8fe190c867 26-27
+src/model/settings.js
+  h_8b9b8fe190c867 33,161-166,266
+src/model/visual-settings.js
+  h_8b9b8fe190c867 1-60
+src/ui/settings-tab.js
+  h_8b9b8fe190c867 135-176,197,201-202,374-375,379-380,387,391-392
+src/ui/styles.css
+  h_8b9b8fe190c867 2384-2396
+src/ui/visual-assets.js
+  h_8b9b8fe190c867 9,41-48,50,119-123
+test/settings-controls.test.js
+  h_8b9b8fe190c867 24-28,36-51,55-57,67
+test/visual-settings.test.js
+  h_8b9b8fe190c867 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c2c7b05c9403ba8208169cc9c374f5fb884b0f0f",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
