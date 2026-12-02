@@ -1,0 +1,24 @@
+odd/tasks/corsarios-y-puertas.md
+  h_8b9b8fe190c867 23-29,37,81-107
+scripts/smoke-yard-gate.mjs
+  h_8b9b8fe190c867 1-190
+src/model/yards.js
+  h_8b9b8fe190c867 228-254
+src/ui/app.js
+  h_8b9b8fe190c867 75,3465-3473,3475
+src/ui/sea.js
+  h_8b9b8fe190c867 128,957-964,1844,1846-1849,1852
+test/yards-map.test.js
+  h_8b9b8fe190c867 27,275-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ca6bc05883658f7a74fcf698826423e8a46247d8",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
