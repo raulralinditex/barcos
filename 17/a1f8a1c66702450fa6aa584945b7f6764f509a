@@ -1,0 +1,18 @@
+odd/tasks/reparar-con-artilleros.md
+  h_8b9b8fe190c867 1-18
+src/model/repair.js
+  h_8b9b8fe190c867 14-15,128-141,208-213,218,220
+test/repair-gunners.test.js
+  h_8b9b8fe190c867 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "17a1f8a1c66702450fa6aa584945b7f6764f509a",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
