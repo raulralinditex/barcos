@@ -31,6 +31,8 @@ import {
   yardsOfMap,
 } from "../src/model/yards.js";
 import { createFortCombatant, damageFort, fortAttackable, fortHeldByEnemy, occupyFort } from "../src/model/fort.js";
+import { shipyardById } from "../src/data/naval-data.js";
+import { yardDisplayName } from "../src/model/shipyard-names.js";
 
 const HOME = "puerto-casa";
 const AWAY = "ensenada-abierta";
@@ -386,4 +388,21 @@ test("S231: without a map there is only the home port, and she is a target only 
 test("S231: a yard whose fort is missing is not a target", () => {
   assert.equal(yardAttackable(createYards(3), "ensenada-abierta", null), false);
   assert.equal(yardAttackable(null, "puerto-casa", null), false);
+});
+
+/* ------------------------------- S245: a yard's name is her nameKey, not a `name` field */
+
+test("S245: a yard ships with a nameKey and no name, so reading `.name` reads nothing", () => {
+  // Every banner that named a shipyard printed "el " and stopped: `shipyardById(id)?.name` read a
+  // field the catalogue never had. The name rule already existed (`yardDisplayName`: the player's,
+  // else the shipped key translated), and this pins the shape the bug depended on.
+  const yard = shipyardById("ensenada-abierta");
+  assert.ok(yard, "the fixture yard must exist");
+  assert.equal(yard.name, undefined, "a yard has no `name` field");
+  assert.equal(typeof yard.nameKey, "string", "she carries a nameKey instead");
+  // The rule answers a real name, and the player's own name wins over the shipped one.
+  const shipped = yardDisplayName(yard, {}, (key) => (key === yard.nameKey ? "Ensenada abierta" : key));
+  assert.equal(shipped, "Ensenada abierta");
+  const renamed = yardDisplayName(yard, { "ensenada-abierta": "Cala del hurto" }, (key) => key);
+  assert.equal(renamed, "Cala del hurto", "the player's name wins");
 });

@@ -130,6 +130,7 @@ import {
   yardPortClosed,
 } from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
+import { parseYardNames, yardDisplayName } from "../model/shipyard-names.js";
 import { createTrail, stepTrail, trailWidthPx } from "../model/damage-trail.js";
 import { normaliseAutoFire, targetForSide } from "../model/autofire.js";
 import { priceWithPurse } from "../model/repair.js";
@@ -962,7 +963,7 @@ function updatePortArrival() {
   // had fought yet — her garrison still `fighting` — opened her shop on arrival.
   const arrivalYard = state.activeYardId;
   if (!yardEnterable(state.yards, arrivalYard)) {
-    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(arrivalYard)?.name ?? "" }), "danger", 3000);
+    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(arrivalYard) }), "danger", 3000);
     return false;
   }
 
@@ -1848,6 +1849,26 @@ function yardAtPointer(event) {
  * as it stands. Nothing is moved: a visit does not sail the captain anywhere (S163-C).
  */
 /**
+ * The name of a yard as the player sees it (S133-B).
+ *
+ * A yard has no `name` of her own: she ships with a `nameKey` and the player may rename her, so
+ * reading `yard.name` printed an empty string — every banner that named a shipyard read "el "
+ * and stopped. The rule for the name already exists (`yardDisplayName`: the player's, else the
+ * shipped one translated), so this asks it instead of reading a field that was never there.
+ */
+function yardNameOfId(yardId) {
+  const yard = yardId ? shipyardById(yardId) : null;
+  if (!yard) return String(yardId ?? "");
+  let names = {};
+  try {
+    names = parseYardNames(localStorage.getItem("barcos:yard-names:v1"));
+  } catch {
+    /* storage disabled: the shipped name is the name */
+  }
+  return yardDisplayName(yard, names, t);
+}
+
+/**
  * Whether a yard can be entered (S226-A, S241).
  *
  * The rule is the model's, so the sea and the shipyard screen cannot drift apart: `yardEnterable`
@@ -1881,7 +1902,7 @@ function enterShipyard(yard) {
   // "que no podre entrar en el hasta que despues de combatir, se rindan". Rending the garrison IS
   // taking the yard, so the door opens by itself the moment it changes hands.
   if (!yardIsOurs(yard.id)) {
-    showBanner(t("sea.banner.yardClosed", { yard: shipyardById(yard.id)?.name ?? yard.id }), "danger", 3000);
+    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(yard.id) }), "danger", 3000);
     return false;
   }
   saveGame();
@@ -2890,7 +2911,7 @@ function hitOccupiedFort(damage) {
     if (!boarding.allowed) {
       // She stays struck and theirs, and the player is told why and what to do about it.
       const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
-      showBanner(t(key, { yard: shipyardById(yardId)?.name ?? "", mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
+      showBanner(t(key, { yard: yardNameOfId(yardId), mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
       return;
     }
   }
@@ -2934,7 +2955,7 @@ function boardStruckYard() {
   const boarding = fortBoardable(state.playerCombat, state.fortCombat);
   if (!boarding.allowed) {
     const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
-    showBanner(t(key, { yard: shipyardById(yardId)?.name ?? "", mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
+    showBanner(t(key, { yard: yardNameOfId(yardId), mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
     return;
   }
   takeTheYard(yardId);
@@ -2968,8 +2989,7 @@ function setYards(nextYards) {
  * is checked on every conquest rather than latched once.
  */
 function announceConquest(yardId) {
-  const yard = shipyardById(yardId);
-  showBanner(t("sea.banner.yardTaken", { yard: yard?.name ?? yardId }), "gold", 5200);
+  showBanner(t("sea.banner.yardTaken", { yard: yardNameOfId(yardId) }), "gold", 5200);
   if (mapWon(state.yards)) {
     showBanner(t("sea.banner.conquestWon"), "gold", 7000);
   }
@@ -3383,7 +3403,7 @@ function updateFortCombat(dt) {
   if (state.yards && state.activeYardId && portClosed(state.fortCombat)) {
     if (ownerOf(state.yards, state.activeYardId) === "player") {
       setYards(loseYard(state.yards, state.activeYardId));
-      const name = shipyardById(state.activeYardId)?.name ?? state.activeYardId;
+      const name = yardNameOfId(state.activeYardId);
       showBanner(t("sea.banner.yardLost", { yard: name }), "danger", 5000);
     }
   }
@@ -4525,7 +4545,7 @@ function frame(now) {
       state.yards = { ...state.yards, owners: { ...state.yards?.owners, [yardId]: "enemy" } };
       state.world = { ...state.world, yardTakenBack: null };
       syncActiveFort();
-      showBanner(t("sea.banner.yardLost", { yard: shipyardById(yardId)?.name ?? yardId }), "danger", 5000);
+      showBanner(t("sea.banner.yardLost", { yard: yardNameOfId(yardId) }), "danger", 5000);
     }
     // S216: the fort the guns can see is the one of the yard she is at, and she moves.
     refreshActiveFort();
