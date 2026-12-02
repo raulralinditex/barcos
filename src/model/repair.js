@@ -11,7 +11,8 @@
  */
 
 import { hullById } from "../data/naval-data.js";
-import { normaliseGold } from "./economy.js";
+import { crewHirePrice, normaliseGold } from "./economy.js";
+import { gunnersRequired } from "./gunnery.js";
 import { withShipCondition } from "./fleet.js";
 
 export const REPAIR = {
@@ -124,7 +125,20 @@ export function shipValue(ship) {
  */
 export function repairCost(ship) {
   if (!needsRepair(ship)) return 0;
-  return Math.max(REPAIR.minCost, Math.round(shipValue(ship) * REPAIR.shareOfPrice * damageShare(ship)));
+  const repair = Math.max(REPAIR.minCost, Math.round(shipValue(ship) * REPAIR.shareOfPrice * damageShare(ship)));
+  return repair + gunnerShortfall(ship).cost;
+}
+
+/**
+ * The artilleros a ship needs for her guns (half a man per gun, the same count the yard
+ * warns about) and the ones she lacks. The missing ones are hired at the crew hire price.
+ * A role the ship does not carry counts as zero.
+ */
+export function gunnerShortfall(ship) {
+  const required = Math.ceil(gunnersRequired(ship?.batteries ?? []));
+  const have = Math.max(0, Math.floor(Number(ship?.crew?.artillero) || 0));
+  const missing = Math.max(0, required - have);
+  return { required, have, missing, cost: missing > 0 ? crewHirePrice({ artillero: missing }) : 0 };
 }
 
 /**
@@ -191,12 +205,19 @@ export function repairShip(ship, gold) {
   const condition = {};
   for (const segment of SEGMENTS) condition[segment] = REPAIR.restored;
 
+  // The gunners her guns need are hired with the repair (their price is in the cost above).
+  const shortfall = gunnerShortfall(ship);
+  const crew = shortfall.missing > 0
+    ? { ...(ship.crew ?? {}), artillero: shortfall.required }
+    : { ...(ship.crew ?? {}) };
+
   return {
     ship: {
       ...ship,
       condition,
+      crew,
       // A repaired hull sails with its full complement again: the dead are replaced.
-      crewAlive: { ...(ship.crew ?? {}) },
+      crewAlive: { ...crew },
     },
     repaired: true,
     reason: "repaired",
