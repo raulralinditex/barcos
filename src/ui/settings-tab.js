@@ -132,6 +132,48 @@ function showStatus(message, kind = "ok") {
  */
 const isSwitch = (field) => field.control === "switch";
 
+/**
+ * Whether a field is drawn as a selector (S240).
+ *
+ * A switch answers yes or no; a selector answers which of two named things, and the graphics
+ * pack is the first of those. The stored value is still the number the model reads, so only the
+ * control changes, exactly as it did when the binary editors became checks (S117).
+ */
+const isSelect = (field) => field.control === "select";
+
+/** The control node for a field: a check, a selector, or a number box in display units. */
+function buildControl(field, id, settings) {
+  if (isSelect(field)) {
+    const select = document.createElement("select");
+    select.id = `field-${id}`;
+    select.dataset.fieldId = id;
+    for (const option of field.options ?? []) {
+      const node = document.createElement("option");
+      node.value = String(option.value);
+      node.textContent = t(option.label);
+      select.append(node);
+    }
+    // The stored number picks the option; a value with no option falls back to the first one.
+    select.value = String(Number(settings[id]) > 0 ? 1 : 0);
+    return select;
+  }
+
+  const input = document.createElement("input");
+  input.id = `field-${id}`;
+  input.dataset.fieldId = id;
+  if (isSwitch(field)) {
+    input.type = "checkbox";
+    input.checked = Number(settings[id]) > 0;
+  } else {
+    input.type = "number";
+    input.min = String(toDisplay(field, field.min));
+    input.max = String(toDisplay(field, field.max));
+    input.step = String(inputStep(field));
+    input.value = String(toDisplay(field, settings[id]));
+  }
+  return input;
+}
+
 /** One row: label, input in display units, unit and the allowed range. */
 function renderField(field, settings) {
   const id = fieldId(field);
@@ -152,24 +194,12 @@ function renderField(field, settings) {
   const control = document.createElement("div");
   control.className = "settings-control";
 
-  const input = document.createElement("input");
-  input.id = `field-${id}`;
-  input.dataset.fieldId = id;
-  // A switch is a checkbox whose checked state is 1 (S117); everything else is a number.
-  if (isSwitch(field)) {
-    input.type = "checkbox";
-    input.checked = Number(settings[id]) > 0;
-  } else {
-    input.type = "number";
-    input.min = String(toDisplay(field, field.min));
-    input.max = String(toDisplay(field, field.max));
-    input.step = String(inputStep(field));
-    input.value = String(toDisplay(field, settings[id]));
-  }
+  const input = buildControl(field, id, settings);
 
   const unit = document.createElement("span");
   unit.className = "settings-unit";
-  unit.textContent = isSwitch(field) ? "" : unitLabel(field);
+  // Neither a check nor a selector carries a unit: the option already says what it means.
+  unit.textContent = isSwitch(field) || isSelect(field) ? "" : unitLabel(field);
 
   control.append(input, unit);
 
@@ -341,22 +371,25 @@ function commitSelection() {
 /** Read the screen back into model units, clamping each field as it goes. */
 function readScreen() {
   const raw = {};
-  for (const input of els.groups.querySelectorAll("input[data-field-id]")) {
+  // A selector is not an <input>, so the controls are queried by their field id alone.
+  for (const input of els.groups.querySelectorAll("[data-field-id]")) {
     const id = input.dataset.fieldId;
     const field = SETTINGS_FIELDS.find((entry) => fieldId(entry) === id);
     if (!field) continue;
-    raw[id] = input.type === "checkbox" ? (input.checked ? 1 : 0) : fromDisplay(field, input.value);
+    if (isSelect(field)) raw[id] = Number(input.value);
+    else raw[id] = input.type === "checkbox" ? (input.checked ? 1 : 0) : fromDisplay(field, input.value);
   }
   return normaliseSettings(raw);
 }
 
 /** Put a clamped value back into the box, so the player sees what was accepted. */
 function syncScreen(settings) {
-  for (const input of els.groups.querySelectorAll("input[data-field-id]")) {
+  for (const input of els.groups.querySelectorAll("[data-field-id]")) {
     const id = input.dataset.fieldId;
     const field = SETTINGS_FIELDS.find((entry) => fieldId(entry) === id);
     if (!field || settings[id] === undefined) continue;
-    if (input.type === "checkbox") input.checked = Number(settings[id]) > 0;
+    if (isSelect(field)) input.value = String(Number(settings[id]) > 0 ? 1 : 0);
+    else if (input.type === "checkbox") input.checked = Number(settings[id]) > 0;
     else input.value = String(toDisplay(field, settings[id]));
   }
 }

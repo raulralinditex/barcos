@@ -21,7 +21,11 @@ import { SETTINGS_FIELDS, fieldId, normaliseSettings } from "../src/model/settin
 const isBinary = (field) => field.min === 0 && field.max === 1 && field.step === 1;
 
 test("controls: every yes/no field declares a check", () => {
-  const numeric = SETTINGS_FIELDS.filter((field) => isBinary(field) && field.control !== "switch").map(fieldId);
+  // S240: a selector is not a check either. The graphics pack is a 0..1 field by shape, but its
+  // two packs have names, so it declares `control: "select"` and is drawn as one.
+  const numeric = SETTINGS_FIELDS
+    .filter((field) => isBinary(field) && field.control !== "switch" && field.control !== "select")
+    .map(fieldId);
   assert.deepEqual(
     numeric,
     [],
@@ -29,10 +33,28 @@ test("controls: every yes/no field declares a check", () => {
   );
 });
 
+test("controls: a selector carries at least two named options and a binary field", () => {
+  // A selector whose options do not fit its range would write a value the model clamps away.
+  const selectors = SETTINGS_FIELDS.filter((field) => field.control === "select");
+  assert.ok(selectors.length > 0, "the graphics pack selector must still be declared");
+  for (const field of selectors) {
+    assert.ok(isBinary(field), `${fieldId(field)} is a selector and must stay a 0..1 field`);
+    assert.ok(Array.isArray(field.options) && field.options.length >= 2, `${fieldId(field)} needs at least two options`);
+    const values = field.options.map((option) => option.value);
+    assert.deepEqual(values, [...new Set(values)], `${fieldId(field)} repeats an option value`);
+    for (const value of values) {
+      assert.ok(value >= field.min && value <= field.max, `${fieldId(field)} offers ${value}, outside its range`);
+      assert.equal(Math.round(value), value, `${fieldId(field)} offers ${value}, which a step of 1 cannot reach`);
+    }
+  }
+});
+
 test("controls: a check is only ever put on a field that really is yes/no", () => {
   // A checkbox can only say 0 or 1, so on a field that takes 0.35 it would silently throw the
   // number away. The declaration has to be rejected there, not trusted.
-  const wrong = SETTINGS_FIELDS.filter((field) => field.control === "switch" && !isBinary(field)).map(fieldId);
+  const wrong = SETTINGS_FIELDS
+    .filter((field) => (field.control === "switch" || field.control === "select") && !isBinary(field))
+    .map(fieldId);
   assert.deepEqual(wrong, [], `these fields are drawn as checks but take more than yes/no: ${JSON.stringify(wrong)}`);
 });
 
@@ -42,7 +64,7 @@ test("controls: a fraction between 0 and 1 stays a number, it is not a yes/no", 
   const shares = SETTINGS_FIELDS.filter((field) => field.min === 0 && field.max === 1 && field.step < 1);
   assert.ok(shares.length > 5, "the settings must still carry fractional 0..1 fields for this to mean anything");
   for (const field of shares) {
-    assert.notEqual(field.control, "switch", `${fieldId(field)} is a fraction and must stay a number`);
+    assert.equal(field.control ?? "number", "number", `${fieldId(field)} is a fraction and must stay a number`);
   }
 });
 

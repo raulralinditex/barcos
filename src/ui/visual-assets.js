@@ -6,6 +6,7 @@
  * a network or decode promise.
  */
 import { iconFrame } from "../model/visual-atlas.js";
+import { assetsVisible, illustratedInForce } from "../model/visual-settings.js";
 
 const ASSET_PATHS = Object.freeze({
   fleetAlly: "../../assets/visual-v1/fleet-ally.svg",
@@ -37,8 +38,16 @@ export function preloadVisualAssets() {
   }
 }
 
-/** An atlas that has decoded pixels, or null so the caller can draw its procedural fallback. */
+/**
+ * An atlas that has decoded pixels and whose pack the player is actually drawing with, or null
+ * so the caller can draw its procedural fallback.
+ *
+ * The pack check lives here and not in the callers: every drawing site asks this same
+ * question, and a pack that is off has to look exactly like art that has not decoded yet — the
+ * procedural fallback, never an empty frame.
+ */
 export function visualImage(key) {
+  if (!assetsVisible(illustratedInForce() ? 1 : 0, key)) return null;
   const image = images?.[key];
   return image?.complete && image.naturalWidth > 0 ? image : null;
 }
@@ -107,6 +116,11 @@ export function drawVisualFrame(ctx, key, source, destination) {
 /** Add a decorative CSS sprite to a label without changing its accessible text. */
 export function applyVisualIcon(node, icon) {
   if (!node) return false;
+  // The classic pack has no icon atlas: the label stays text-only, exactly as it read before.
+  if (!illustratedInForce()) {
+    node.classList.remove("has-visual-icon");
+    return false;
+  }
   const rect = iconFrame(icon);
   if (!rect) return false;
   // 32px source cells scale to 12px icons in the dense HUD. The label stays the accessible name.

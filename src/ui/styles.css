@@ -2381,6 +2381,19 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* S240: the graphics pack selector. The same box as a number input, wide enough for the
+   pack names in either language. */
+.settings-control select {
+  min-width: 190px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
 .settings-unit {
   color: var(--ink-soft);
   font-size: 12px;

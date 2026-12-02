@@ -30,6 +30,7 @@ import { FOG } from "./fog.js";
 import { LEVELS } from "./levels.js";
 import { OARS } from "./oars.js";
 import { DANGER } from "./danger.js";
+import { VISUAL, VISUAL_PACKS } from "./visual-settings.js";
 
 /**
  * The editable fields, grouped by the block they belong to.
@@ -157,6 +158,12 @@ export const SETTINGS_FIELDS = [
   { group: "fog", key: "contactM", label: "settings.fog.contact", scale: "metres", min: 100, max: 3000, step: 50, target: "fog", targetKey: "contactM" },
   { group: "fog", key: "rule", label: "settings.fog.rule", scale: "factor", min: 0, max: 1, step: 1, control: "switch", target: "fog", targetKey: "rule" },
 
+  // S240: which graphics pack the game draws with. The player asked for the selector
+  // ("teniendo ahora dos, pon en configuracion un selector") and named the two sets
+  // ("en esta rama uno y en la rama develop otro"). It is a selector and not a check because
+  // the two packs have names, and its stored value stays a number like every other field.
+  { group: "visual", key: "pack", label: "settings.visual.pack", scale: "factor", min: 0, max: 1, step: 1, control: "select", options: VISUAL_PACKS, target: "visual", targetKey: "pack" },
+
   // S113/S115: the trade. What a sunk hold still pays, how much an enemy carries, and
   // the two prices of each zone. The spread between a zone's buy and sell is the whole
   // economy, so it is the first thing a player who finds the run too rich will move.
@@ -256,7 +263,7 @@ export function enemyFiresAtYard() {
 // squadron one enemy shipyard keeps and how long she takes to replace a lost sail.
 const CONQUEST = { yards: 3, ships: 3, delayS: 90 };
 
-export const SETTINGS_BLOCKS = { oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
+export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
 
 // S220: the conquest block is declared here, not imported from the mode: importing it would make
 // settings depend on the mode registry, which depends on the world, which depends on settings.
