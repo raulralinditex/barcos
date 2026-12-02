@@ -12,7 +12,7 @@
 import { COMBAT, applyDamage } from "./combat.js";
 import { pieceById } from "../data/naval-data.js";
 import { REPAIR } from "./repair.js";
-import { normaliseGold } from "./economy.js";
+import { crewHirePrice, normaliseGold } from "./economy.js";
 import { crewedPieces } from "./gunnery.js";
 
 export const FORT = {
@@ -61,6 +61,24 @@ export const FORT_UPGRADE = {
   /** What putting her from wreck to full costs: her pinch, not a ship price. */
   repairPinch: 800,
 };
+
+/**
+ * How many men a yard may hold of each role (S242).
+ *
+ * The player asked to buy the yard's garrison (verbatim): "el astillero tambien necesita
+ * artilleros y soldados, deberia poder comprar artilleros y soldados para la defensa como en un
+ * barco", and chose the caps (verbatim): "Techo configurable para los dos". They are a live
+ * constant like the rest of the fort's numbers, so the settings screen retunes them (S33), and
+ * their factory values are the crew a yard is born with — without touching anything, a yard
+ * cannot grow, which keeps the shipped balance exactly where it was.
+ */
+export const FORT_GARRISON = {
+  maxGunners: 12,
+  maxSoldiers: 200,
+};
+
+/** The roles a yard's garrison is made of, and the ones she can hire (S242). */
+export const FORT_GARRISON_ROLES = Object.freeze(["artillero", "soldado"]);
 
 const clampGuns = (value, max) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
 
@@ -136,6 +154,80 @@ export function buyFortGun(fort, purse) {
   }
   fort.boughtGuns = fortBoughtGuns(fort) + 1;
   return { fort, gold: gold - fortGunCost(), applied: true, cost: fortGunCost() };
+}
+
+/**
+ * The men a yard holds, as whole numbers and a total (S242).
+ *
+ * A save that carries no `crew` — one written before a yard had a garrison — reads as none of
+ * either, which is the same thing `crewedPieces` and `garrisonSurrenderPct` already answer for an
+ * empty deck. The count is never invented here: what the yard has is what she has.
+ */
+export function fortGarrison(fort) {
+  const count = (role) => {
+    const value = Math.floor(Number(fort?.crew?.[role]));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  };
+  const artillero = count("artillero");
+  const soldado = count("soldado");
+  return { artillero, soldado, total: artillero + soldado };
+}
+
+/**
+ * The cap of one role, or 0 for a role a yard's garrison does not have (S242).
+ *
+ * A role the yard cannot hold is not a cap of zero to argue about: it is a role she has no
+ * business hiring, so `buyFortCrew` refuses it by name rather than by arithmetic.
+ */
+function garrisonCap(role) {
+  if (role === "artillero") return Math.max(0, Math.floor(Number(FORT_GARRISON.maxGunners) || 0));
+  if (role === "soldado") return Math.max(0, Math.floor(Number(FORT_GARRISON.maxSoldiers) || 0));
+  return 0;
+}
+
+/** Room left under a role's cap (S242). Negative room reads as none. */
+export function fortCrewHeadroom(fort, role) {
+  if (!FORT_GARRISON_ROLES.includes(role)) return 0;
+  return Math.max(0, garrisonCap(role) - fortGarrison(fort)[role]);
+}
+
+/**
+ * Hire men for the yard's garrison (S242).
+ *
+ * The player asked to buy the yard's garrison like a hull's (verbatim): "deberia poder comprar
+ * artilleros y soldados para la defensa como en un barco". So this is the same trade the shipyard
+ * already does: the crew hire price of the batch (`crewHirePrice`, the same 45 and 35 of the rest
+ * of the game), refused without room under the cap or without the purse.
+ *
+ * Three answers are not a purchase and none of them touches the yard or the purse: an unknown or
+ * unhireable role, an order of nothing, and a cap already reached. A batch that does not fit is
+ * trimmed to what fits and charged for what it hired, so the player is never charged for men she
+ * did not get.
+ *
+ * The condition is not touched: it is the share of the initial complement still standing, and
+ * hiring men does not heal the ones who fell. It is recomputed from the counts, so the bar tells
+ * the truth about the yard after a purchase instead of keeping a stale percentage.
+ */
+export function buyFortCrew(fort, role, qty, purse) {
+  const gold = normaliseGold(purse);
+  const refused = { fort, gold, applied: false };
+  if (!fort || !FORT_GARRISON_ROLES.includes(role)) return refused;
+  const wanted = Math.max(0, Math.floor(Number(qty) || 0));
+  if (wanted === 0) return refused;
+  const room = fortCrewHeadroom(fort, role);
+  if (room <= 0) return refused;
+  const hiring = Math.min(wanted, room);
+  const cost = crewHirePrice({ [role]: hiring });
+  if (!(cost > 0) || gold < cost) return refused;
+
+  const crew = { ...(fort.crew ?? {}) };
+  crew[role] = fortGarrison(fort)[role] + hiring;
+  // The complement she is measured against grows with her: 100 % is a yard with every man she is
+  // allowed to hold, which is what the bar meant before she could hire at all.
+  const initialCrew = Math.max(1, fortGarrison({ crew }).total);
+  fort.crew = crew;
+  fort.initialCrew = initialCrew;
+  return { fort, gold: gold - cost, applied: true, hired: hiring, cost };
 }
 
 /**

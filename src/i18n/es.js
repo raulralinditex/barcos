@@ -397,6 +397,8 @@ export const es = {
   "settings.fort.guns": "Cañones por banda del astillero",
   "settings.fort.gunners": "Artilleros del astillero",
   "settings.fort.soldiers": "Soldados del astillero",
+  "settings.fort.maxGunners": "Tope de artilleros del astillero",
+  "settings.fort.maxSoldiers": "Tope de soldados del astillero",
   "settings.group.time": "Tiempo",
   "settings.group.zones": "Daño por zona",
   "settings.group.loot": "Botín",

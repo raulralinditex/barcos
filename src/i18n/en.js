@@ -400,6 +400,8 @@ export const en = {
   "settings.fort.guns": "Shipyard guns per broadside",
   "settings.fort.gunners": "Shipyard gunners",
   "settings.fort.soldiers": "Shipyard soldiers",
+  "settings.fort.maxGunners": "Shipyard gunner cap",
+  "settings.fort.maxSoldiers": "Shipyard soldier cap",
   "settings.group.time": "Time",
   "settings.group.zones": "Damage by zone",
   "settings.group.loot": "Loot",

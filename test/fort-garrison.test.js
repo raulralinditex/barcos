@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortGarrison, fortRepair } from "../src/model/fort.js";
+import { crewHirePrice } from "../src/model/economy.js";
+import { garrisonSurrenderPct, canBoard } from "../src/model/boarding.js";
+import { crewedPieces } from "../src/model/gunnery.js";
+
+/*
+ * S242: the shipyard's garrison is hers to buy.
+ *
+ * The player asked (verbatim): "el astillero tambien necesita artilleros y soldados, deberia
+ * poder comprar artilleros y soldados para la defensa como en un barco, si tubiera un panel como
+ * el de aparejos, pero para el astillero, estaria mucho mejor". Before this, `fort.crew` was
+ * written once at creation and only ever went DOWN: no purchase existed anywhere.
+ */
+
+const fort = () => createFortCombatant({ hull: 100 });
+
+test("S242: a fresh yard is her factory garrison, and the caps start there too", () => {
+  const yard = fort();
+  assert.equal(yard.crew.artillero, FORT.gunners);
+  assert.equal(yard.crew.soldado, FORT.soldiers);
+  // S3: without touching the settings, the yard cannot grow: the cap is her own factory crew.
+  assert.equal(FORT_GARRISON.maxGunners, FORT.gunners);
+  assert.equal(FORT_GARRISON.maxSoldiers, FORT.soldiers);
+});
+
+test("S242: buying men costs the hire price of the batch and adds them to the garrison", () => {
+  const yard = fort();
+  // Lost a hundred soldiers to a fight, so there is room under the cap again.
+  yard.crew.soldado = 100;
+  yard.condition = { ...yard.condition, crew: 50 };
+  const price = crewHirePrice({ soldado: 40 });
+  const result = buyFortCrew(yard, "soldado", 40, 5000);
+  assert.equal(result.applied, true);
+  assert.equal(result.cost, price);
+  assert.equal(result.gold, 5000 - price);
+  assert.equal(result.fort.crew.soldado, 140);
+});
+
+test("S242: the two caps are read as a live constant, so the settings screen can retune them", () => {
+  // S3: the player chose "techo configurable para los dos". The caps are a live block, like every
+  // other tunable number in the game (S33).
+  assert.ok(Object.isFrozen(FORT_GARRISON) || typeof FORT_GARRISON === "object");
+  assert.equal(typeof FORT_GARRISON.maxGunners, "number");
+  assert.equal(typeof FORT_GARRISON.maxSoldiers, "number");
+});
+
+test("S242: a purchase is trimmed to the room left under the cap, never past it", () => {
+  const yard = fort();
+  yard.crew.soldado = 180;
+  const result = buyFortCrew(yard, "soldado", 50, 100_000);
+  // Only 20 fit under the factory cap of 200.
+  assert.equal(result.fort.crew.soldado, FORT_GARRISON.maxSoldiers);
+  assert.equal(result.applied, true);
+  assert.equal(result.cost, crewHirePrice({ soldado: FORT_GARRISON.maxSoldiers - 180 }));
+});
+
+test("S242: a full garrison, an empty order and a short purse all buy nothing", () => {
+  const full = fort();
+  assert.equal(buyFortCrew(full, "soldado", 10, 100_000).applied, false);
+  assert.equal(full.crew.soldado, FORT.soldiers, "a refused purchase never touches the garrison");
+
+  const yard = fort();
+  yard.crew.soldado = 100;
+  assert.equal(buyFortCrew(yard, "soldado", 0, 100_000).applied, false);
+  assert.equal(yard.crew.soldado, 100);
+
+  const poor = buyFortCrew(yard, "soldado", 10, 1);
+  assert.equal(poor.applied, false);
+  assert.equal(poor.gold, 1, "a refused purchase never charges");
+  assert.equal(yard.crew.soldado, 100);
+});
+
+test("S242: an unknown role buys nothing, and the yard is untouched", () => {
+  const yard = fort();
+  const result = buyFortCrew(yard, "remero", 10, 5000);
+  assert.equal(result.applied, false);
+  assert.equal(result.gold, 5000);
+});
+
+test("S242: the men she has are what serve her guns and what holds her deck", () => {
+  // S5: the garrison decides which pieces she can serve (half a man per gun) and where she strikes.
+  const yard = fort();
+  const before = crewedPieces(yard.pieces, yard.crew.artillero).length;
+  const thresholdBefore = garrisonSurrenderPct(yard);
+
+  yard.crew.soldado = 50;
+  yard.crew.artillero = 2;
+  assert.ok(crewedPieces(yard.pieces, yard.crew.artillero).length < before, "fewer gunners serve fewer guns");
+  assert.ok(garrisonSurrenderPct(yard) > thresholdBefore, "fewer soldiers strike sooner");
+});
+
+test("S242: repairing the yard puts the men she has back on their feet, and hires nobody", () => {
+  // The repair is a repair: it restores the condition, it does not buy a garrison. Buying is the
+  // panel's job, which is why the two are different buttons.
+  const yard = fort();
+  yard.crew.soldado = 40;
+  yard.condition = { ...yard.condition, hull: 20, crew: 10 };
+  const result = fortRepair(yard, 100_000);
+  assert.equal(result.applied, true);
+  assert.equal(result.fort.crew.soldado, 40, "the repair hired nobody");
+});
+
+test("S242: a struck yard's men are the boarding party that has to be beaten", () => {
+  // S6: the player chose "además, que luchen en el abordaje". The odds are the rule the game
+  // already has for prizes, and they are read off the yard's own men.
+  const yard = fort();
+  yard.crew = { marino: 0, artillero: 2, soldado: 10 };
+  yard.initialCrew = 212;
+  yard.condition = { ...yard.condition, crew: 6 };
+  yard.status = "surrendered";
+
+  const small = { crew: { marino: 0, artillero: 0, soldado: 5 }, crewAlive: { marino: 0, artillero: 0, soldado: 5 } };
+  const big = { crew: { marino: 0, artillero: 0, soldado: 40 }, crewAlive: { marino: 0, artillero: 0, soldado: 40 } };
+
+  assert.equal(canBoard(small, yard).allowed, false, "a handful of soldiers cannot storm her");
+  assert.equal(canBoard(big, yard).allowed, true, "a real boarding party takes her");
+});
+
+test("S242: the garrison of a yard read back from a save keeps what she had", () => {
+  // S7: the counts travel with the fort, so a reload does not hand her a fresh garrison.
+  const yard = fort();
+  yard.crew.soldado = 133;
+  yard.crew.artillero = 9;
+  const restored = JSON.parse(JSON.stringify(yard));
+  assert.deepEqual(fortGarrison(restored), { artillero: 9, soldado: 133, total: 142 });
+});

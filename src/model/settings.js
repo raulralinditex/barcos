@@ -17,7 +17,7 @@ import { REFIT } from "./refit.js";
 import { SALES } from "./sale.js";
 import { COMMERCE, MARKETS, YARD_MARKETS } from "./commerce.js";
 import { GAME_TIME } from "./game-time.js";
-import { FORT, FORT_UPGRADE } from "./fort.js";
+import { FORT, FORT_GARRISON, FORT_UPGRADE } from "./fort.js";
 import { VOYAGE } from "./voyage.js";
 import { WIND } from "./wind.js";
 import { WORLD } from "./world.js";
@@ -88,6 +88,11 @@ export const SETTINGS_FIELDS = [
   { group: "fort", key: "gunsPerSide", label: "settings.fort.guns", scale: "factor", min: 0, max: 20, step: 1, target: "fort", targetKey: "gunsPerSide" },
   { group: "fort", key: "gunners", label: "settings.fort.gunners", scale: "factor", min: 0, max: 100, step: 1, target: "fort", targetKey: "gunners" },
   { group: "fort", key: "soldiers", label: "settings.fort.soldiers", scale: "factor", min: 0, max: 1000, step: 10, target: "fort", targetKey: "soldiers" },
+  // S242: how many men a yard may be brought up to. The player chose both caps to be tunable
+  // (verbatim): "Techo configurable para los dos". They sit beside the garrison they cap, because
+  // a cap that is not next to the number it limits is a number nobody can find.
+  { group: "fort", key: "maxGunners", label: "settings.fort.maxGunners", scale: "factor", min: 0, max: 200, step: 1, target: "fortGarrison", targetKey: "maxGunners" },
+  { group: "fort", key: "maxSoldiers", label: "settings.fort.maxSoldiers", scale: "factor", min: 0, max: 2000, step: 10, target: "fortGarrison", targetKey: "maxSoldiers" },
   { group: "fort", key: "gunsPerVictories", label: "settings.fort.gunsPerVictories", scale: "factor", min: 1, max: 50, step: 1, target: "fort", targetKey: "gunsPerVictories" },
   { group: "fort", key: "shotsPerGun", label: "settings.fort.shotsPerGun", scale: "factor", min: 1, max: 200, step: 5, target: "fort", targetKey: "shotsPerGun" },
 
@@ -263,7 +268,7 @@ export function enemyFiresAtYard() {
 // squadron one enemy shipyard keeps and how long she takes to replace a lost sail.
 const CONQUEST = { yards: 3, ships: 3, delayS: 90 };
 
-export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
+export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
 
 // S220: the conquest block is declared here, not imported from the mode: importing it would make
 // settings depend on the mode registry, which depends on the world, which depends on settings.
