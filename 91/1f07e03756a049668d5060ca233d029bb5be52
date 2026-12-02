@@ -1,0 +1,16 @@
+src/ui/sea.js
+  h_8b9b8fe190c867 133,966,1851-1870,1905,2914,2958,2992,3406,4548
+test/yards-map.test.js
+  h_8b9b8fe190c867 34-35,392-408
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "911f07e03756a049668d5060ca233d029bb5be52",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
