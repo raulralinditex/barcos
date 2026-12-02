@@ -107,6 +107,7 @@ import {
   createFortCombatant,
   damageFort,
   damageOccupiedFort,
+  fortBoardable,
   fortFire,
   fortHeldByEnemy,
   fortIsTarget,
@@ -2854,6 +2855,25 @@ function hitOccupiedFort(damage) {
   // A yard with her own garrison is taken when the fight ends — she struck, or her walls went.
   const stormed = !wasHeld && !activeYardAttackable();
   if (!retaken && !stormed) return;
+
+  // S243: a garrison that struck does not hand the yard over by itself. The player asked for her
+  // men to fight for her (verbatim): "Además, que luchen en el abordaje", and until this rule a
+  // yard whose crew reached the threshold was conquered on that same frame with nobody stepping
+  // aboard. The boarding rule for prizes already answers this question (S160-B), so it is asked
+  // here too: a party that cannot beat her men leaves her struck and waiting, which is a yard the
+  // player can still take by bringing infantry.
+  //
+  // A yard whose WALLS went is not boarded: there is nobody to walk onto.
+  if (stormed && state.fortCombat?.status === "surrendered") {
+    const boarding = fortBoardable(state.playerCombat, state.fortCombat);
+    if (!boarding.allowed) {
+      // The report is what tells the player why the yard did not change hands: without it, a
+      // struck yard that stayed theirs reads as the conquest being broken.
+      const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
+      showBanner(t(key, { yard: shipyardById(yardId)?.name ?? "", mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
+      return;
+    }
+  }
 
   showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
   // S215-A: in the conquest mode the yard changes hands for good. Her fort stays as hers to

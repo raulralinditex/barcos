@@ -13,6 +13,7 @@ import { COMBAT, applyDamage } from "./combat.js";
 import { pieceById } from "../data/naval-data.js";
 import { REPAIR } from "./repair.js";
 import { crewHirePrice, normaliseGold } from "./economy.js";
+import { canBoard } from "./boarding.js";
 import { crewedPieces } from "./gunnery.js";
 
 export const FORT = {
@@ -590,4 +591,22 @@ export function fortPrize(fort) {
   const guns = (fort.pieces ?? []).length;
   const crew = (fort.crew?.soldado ?? 0) + (fort.crew?.artillero ?? 0);
   return guns * 40 + crew * 3;
+}
+
+/**
+ * Whether a struck yard can be walked onto (S243), and why not when she cannot.
+ *
+ * The player asked for the garrison to fight for her (verbatim): "Además, que luchen en el
+ * abordaje". Until this rule a yard whose garrison reached the surrender threshold changed hands
+ * on that same frame — the garrison gave way and the port was the player's, with nobody stepping
+ * aboard. The boarding rule for prizes already existed (S160-B, `canBoard`), and it answers
+ * exactly this question: the soldiers a party carries against every man still on the deck.
+ *
+ * So a yard is boarded, not inherited. `canBoard` reads `status` and the crew counts and does not
+ * care whether the deck belongs to a hull or a fortress, which is why this reuses it instead of
+ * writing a second set of odds that could drift from the first.
+ */
+export function fortBoardable(mine, fort) {
+  if (!fort || fort.status !== "surrendered") return { allowed: false, reason: "not-struck" };
+  return canBoard(mine, fort);
 }

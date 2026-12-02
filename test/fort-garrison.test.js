@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortGarrison, fortRepair } from "../src/model/fort.js";
+import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortBoardable, fortGarrison, fortRepair } from "../src/model/fort.js";
 import { crewHirePrice } from "../src/model/economy.js";
 import { garrisonSurrenderPct, canBoard } from "../src/model/boarding.js";
 import { crewedPieces } from "../src/model/gunnery.js";
@@ -126,4 +126,39 @@ test("S242: the garrison of a yard read back from a save keeps what she had", ()
   yard.crew.artillero = 9;
   const restored = JSON.parse(JSON.stringify(yard));
   assert.deepEqual(fortGarrison(restored), { artillero: 9, soldado: 133, total: 142 });
+});
+
+/* ------------------------------------------- S243: the struck yard has to be boarded (S6) */
+
+test("S243: a struck yard is not taken by her garrison breaking — she has to be boarded", () => {
+  // The player chose (verbatim): "Además, que luchen en el abordaje". Before this, a yard whose
+  // garrison reached the surrender threshold was conquered on that same frame: the garrison gave
+  // way and the port was hers, with nobody walking onto her deck. The boarding rule already
+  // existed for prizes (S160-B); what was missing was asking it about a yard.
+  const yard = fort();
+  yard.status = "surrendered";
+  yard.crew = { marino: 0, artillero: 2, soldado: 30 };
+  yard.condition = { ...yard.condition, crew: 15 };
+
+  const noInfantry = { crew: { marino: 20, artillero: 5, soldado: 0 } };
+  const fewMen = { crew: { marino: 20, artillero: 5, soldado: 4 } };
+  const party = { crew: { marino: 20, artillero: 5, soldado: 60 } };
+
+  assert.equal(fortBoardable(noInfantry, yard).allowed, false, "no soldiers aboard, no boarding");
+  assert.equal(fortBoardable(noInfantry, yard).reason, "no-soldiers");
+  assert.equal(fortBoardable(fewMen, yard).allowed, false, "outnumbered is not a boarding either");
+  assert.equal(fortBoardable(fewMen, yard).reason, "outnumbered");
+  assert.equal(fortBoardable(party, yard).allowed, true, "a real party takes her");
+});
+
+test("S243: a yard still fighting is not boardable, and a struck one with nobody aboard is free", () => {
+  // The two edges: you board what struck, and a yard nobody is left to hold is walked onto.
+  const fighting = fort();
+  assert.equal(fortBoardable({ crew: { soldado: 100 } }, fighting).allowed, false);
+  assert.equal(fortBoardable({ crew: { soldado: 100 } }, fighting).reason, "not-struck");
+
+  const empty = fort();
+  empty.status = "surrendered";
+  empty.crew = { marino: 0, artillero: 0, soldado: 0 };
+  assert.equal(fortBoardable({ crew: { soldado: 1 } }, empty).allowed, true, "nobody left to hold her");
 });
