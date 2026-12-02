@@ -1,0 +1,26 @@
+index.html
+  h_8b9b8fe190c867 271-280
+scripts/smoke-fort-garrison.mjs
+  h_8b9b8fe190c867 1-180
+src/i18n/en.js
+  h_8b9b8fe190c867 40-46
+src/i18n/es.js
+  h_8b9b8fe190c867 38-44
+src/ui/app.js
+  h_8b9b8fe190c867 17,74,76,265-266,2351,2391-2393,2401-2527
+src/ui/styles.css
+  h_8b9b8fe190c867 2644-2693
+test/fort-garrison-panel.test.js
+  h_8b9b8fe190c867 1-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "1d10852b202c4073e83ee08bb158976a447fe53f",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
