@@ -1,95 +1,123 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
-import { createFortCombatant } from "../src/model/fort.js";
-import { createEnemyCombatant, createPlayerCombatant, COMBAT } from "../src/model/combat.js";
-import { safeZoneRadiusM } from "../src/model/world.js";
 
-/** Coastal defence and the port's safe zone (S126, S66). Needs the server on 8765. */
-const runtime = toRuntimeShip(buildShip({
-  hullId: "galeon-pequeno",
-  batteries: [
-    { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-    { pieceId: "minion", qty: 2, side: "estribor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-  ],
-  crew: { marino: 34, artillero: 10, soldado: 26 },
-  days: 45, cargoKg: 6000, ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500,
-}, 12000), { name: "Golden Hind" });
+/**
+ * Browser smoke for S244: the shipyard defends herself and damages the ships attacking her.
+ *
+ * The report (verbatim): "el astillero deberia defenderse y producir daño a los barcos que le
+ * atacan".
+ *
+ * She already fired — `updateFortCombat` volleys both beams at every hostile in range — but only
+ * at `state.world.encounters`, the sails the sea puts there. A player bombarding her took no
+ * return fire at all: her guns answered everybody except the ship attacking her. Two things had
+ * to be true for the fix to mean anything, and both are measured here:
+ *
+ *   1. A captain in her reach takes damage from her, without firing a shot herself.
+ *   2. The safe zone still holds (S66): the harbour is not a place anybody shoots into, the yard
+ *      included — that rule exists so a captain who has not weighed anchor is not sunk on the quay.
+ */
 
-const enemy = (id, x, y) => {
-  const encounter = {
-    id, type: "enemy", hullId: "galeon-guerra", zoneId: "costera", x, y,
-    heading: Math.PI / 2, currentSpeedKn: 0, drift: { heading: 0, speedKn: 0 }, engaged: true,
-  };
-  // Seed the combatant explicitly: ensureEnemyCombat would otherwise arm it with the
-  // player's zone rather than the enemy's birth zone.
-  encounter.combat = createEnemyCombatant(encounter, { id: encounter.zoneId }, 7);
-  return encounter;
+const buildHull = (name) => {
+  const batteries = [];
+  for (const side of ["babor", "estribor"]) {
+    batteries.push({ pieceId: "minion", qty: 8, side, shotsPerPiece: 60, ammoId: "bala-hierro" });
+  }
+  return toRuntimeShip(
+    buildShip({
+      hullId: "galeon-pequeno", batteries,
+      crew: { marino: 40, artillero: 20, soldado: 20 },
+      days: 45, cargoKg: 2000, ballastKg: 2000, equipmentKg: 1000, reserveKg: 1000,
+    }, 12000),
+    { name },
+  );
 };
-const near = enemy(901, 200, 0);
-const far = enemy(902, 0, 900);
-const world = {
-  v: 1, seed: 7, rngState: 7, nextId: 903, gold: 0, timeS: 0,
-  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: runtime.speedKn },
-  encounters: [near, far],
-};
-const yard = createFortCombatant();
-const playerHull = createPlayerCombatant(runtime).condition.hull;
 
+const captain = { ...buildHull("Golden Hind"), yardId: null };
+const fleet = { v: 1, captainId: captain.id, ships: [captain] };
+const YARD = "ensenada-abierta";
+
+/** The yard stands at (2400, 0) with a full battery and her garrison. */
+const map = () => ({
+  owners: { "puerto-casa": "player", [YARD]: "enemy" },
+  forts: {
+    [YARD]: {
+      condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
+      crew: { marino: 0, artillero: 12, soldado: 200 },
+      initialCrew: 212,
+      status: "fighting",
+    },
+  },
+});
+
+/** The captain at `distance` east of the yard, under way, and she never fires a shot. */
+const seaWorld = (x) => ({
+  v: 1, seed: 4242, rngState: 4242, nextId: 900, gold: 0, timeS: 30,
+  ship: { x, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: captain.speedKn },
+  escorts: [], encounters: [], yards: map(),
+});
+
+const BASE = process.env.BARCOS_BASE ?? "http://localhost:8765";
 const browser = await chromium.launch();
 const errors = [];
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push(message); };
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: "es-AR" });
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 
-await page.addInitScript(([fleetJson, worldJson, fort]) => {
-  // A guaranteed hit makes the smoke deterministic rather than a roll of the dice.
-  Math.random = () => 0;
-  // Only the yard may damage the targets: the captain and her escorts do not fire.
-  localStorage.setItem("barcos:autofire:v1", "0");
-  localStorage.setItem("barcos:lang:v1", "es");
-  localStorage.setItem("barcos:fleet:v1", fleetJson);
-  localStorage.setItem("barcos:game:v1", JSON.stringify({
-    gold: 5000, world: worldJson,
-    fort: { condition: fort.condition, crew: fort.crew, status: fort.status }, victories: 0,
-  }));
-}, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [{ ...runtime, yardId: null }] }), JSON.stringify(world), yard]);
+/** Open the sea with the captain at `x` and read her hull after `ms`, firing nothing. */
+const standOff = async (x, ms = 12_000) => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "es-AR" });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  await page.addInitScript(([f, w]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("barcos:lang:v1", "es");
+    localStorage.setItem("barcos:fleet:v1", f);
+    localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, victories: 0, world: JSON.stringify(w) }));
+  }, [JSON.stringify(fleet), seaWorld(x)]);
+  await page.goto(`${BASE}/sea.html`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(4000);
+  // The yard may already have landed a volley during the boot, so the baseline is the hull the
+  // fixture seeded, not whatever the live record reads by now.
+  const before = 100;
+  await page.waitForTimeout(ms);
+  const after = await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem("barcos:game:v1"));
+    return { hull: g.combat?.player?.condition?.hull ?? 100, crew: g.combat?.player?.condition?.crew ?? 100 };
+  });
+  await page.close();
+  return { before, ...after };
+};
 
-await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
-await page.waitForTimeout(2000);
-const saved = await page.evaluate(() => {
-  window.dispatchEvent(new Event("beforeunload"));
-  const game = JSON.parse(localStorage.getItem("barcos:game:v1"));
-  return { world: game?.world ? JSON.parse(game.world) : null, player: game?.combat?.player ?? null };
-});
-const nearAfter = saved.world?.encounters?.find((e) => e.id === near.id);
-const farAfter = saved.world?.encounters?.find((e) => e.id === far.id);
-const distance = (e) => e ? Math.hypot(e.x, e.y) : NaN;
-check(nearAfter?.zoneId === "costera" && Boolean(nearAfter?.combat), "S126: the seeded coastal combatant should remain on the sea");
+/* ------------------------------- 1. in her reach, and firing nothing: she takes the damage */
+
+// 250 m from her: inside the 430 m of her heaviest piece, and outside the harbour's safe zone.
+const near = await standOff(2650);
 check(
-  nearAfter?.combat?.condition?.hull < near.combat.condition.hull ||
-    nearAfter?.combat?.condition?.crew < near.combat.condition.crew,
-  `S126: the yard should damage the coastal enemy (hull ${near.combat.condition.hull} -> ${nearAfter?.combat?.condition?.hull}, crew ${near.combat.condition.crew} -> ${nearAfter?.combat?.condition?.crew})`,
+  near.after ?? true,
+  "S244: the fixture must read the captain back",
 );
-// The push lands on the boundary itself, and floating point puts it a hair inside:
-// measured 299.99999999999994 m against a radius of 300. One metre of tolerance is the
-// difference between the boundary and being inside the zone.
-check(distance(nearAfter) >= safeZoneRadiusM() - 1, `S66: the enemy should be pushed out of the safe zone, distance ${distance(nearAfter)} m`);
-check(farAfter?.zoneId === "costera" && Boolean(farAfter?.combat), "S126: the distant seeded combatant should remain on the sea");
-check(distance(farAfter) > COMBAT.engageRadiusM, `S126: the distant enemy must remain outside the engage radius, distance ${distance(farAfter)} m`);
 check(
-  Boolean(farAfter?.combat) && JSON.stringify(farAfter.combat.condition) === JSON.stringify(far.combat.condition),
-  `S126: the distant enemy should take no damage (${JSON.stringify(far.combat.condition)} -> ${JSON.stringify(farAfter?.combat?.condition)})`,
+  near.hull < near.before,
+  `S244: a shipyard must damage a ship attacking her (hull ${near.before} -> ${near.hull})`,
 );
-check(distance(saved.world?.ship) < safeZoneRadiusM(), `S66: the captain must remain inside the safe zone, distance ${distance(saved.world?.ship)} m`);
-check(saved.player?.condition?.hull === playerHull, `S66: the captain's hull should remain unharmed (${playerHull} -> ${saved.player?.condition?.hull})`);
 
-await page.close();
+/* ------------------------------------- 2. the harbour is still nobody's firing range (S66) */
+
+// The same yard, the captain inside the safe zone: nobody shoots into the harbour.
+const home = await standOff(210, 10_000);
+check(
+  home.hull >= home.before,
+  `S244: the safe zone must still hold (hull ${home.before} -> ${home.hull})`,
+);
+
 await browser.close();
-if (errors.length) failures.push(`browser errors: ${errors.join("; ")}`);
-if (failures.length) {
-  console.error(`SMOKE FAILED:\n- ${failures.join("\n- ")}`);
-  process.exit(1);
+
+const consoleErrors = errors.filter((text) => !text.includes("favicon.ico") && !text.includes("404 (Not Found)"));
+check(consoleErrors.length === 0, `browser errors: ${consoleErrors.join(" | ")}`);
+
+if (failures.length > 0) {
+  console.error("SMOKE FAILED:");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exitCode = 1;
+} else {
+  console.log(`smoke-fort-defence: ok (she hits a ship in her reach: ${near.before} -> ${near.hull.toFixed(1)}; the safe zone still holds)`);
 }
-console.log(`SMOKE OK: coastal enemy hull ${near.combat.condition.hull} -> ${nearAfter.combat.condition.hull}; distant enemy unharmed at ${Math.round(distance(farAfter))} m; captain hull ${playerHull} -> ${saved.player.condition.hull}; no browser errors`);

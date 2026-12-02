@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortBoardable, fortGarrison, fortRepair } from "../src/model/fort.js";
+import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortAttackable, fortBoardable, fortGarrison, fortRepair } from "../src/model/fort.js";
 import { crewHirePrice } from "../src/model/economy.js";
 import { garrisonSurrenderPct, canBoard } from "../src/model/boarding.js";
 import { crewedPieces } from "../src/model/gunnery.js";
@@ -161,4 +161,19 @@ test("S243: a yard still fighting is not boardable, and a struck one with nobody
   empty.status = "surrendered";
   empty.crew = { marino: 0, artillero: 0, soldado: 0 };
   assert.equal(fortBoardable({ crew: { soldado: 1 } }, empty).allowed, true, "nobody left to hold her");
+});
+
+test("S243: a struck enemy yard stays boardable, so infantry can still take her", () => {
+  // The rule this replaces left a dead end: a yard whose garrison struck stopped being a target
+  // (`fortAttackable` is false for `surrendered`), so the hand-over never ran and no later volley
+  // could reach her. A yard the player cannot take is a yard she has to be able to board, so the
+  // question "is she boardable" has to be answerable while she is struck and somebody else's.
+  const yard = fort();
+  yard.status = "surrendered";
+  yard.crew = { marino: 0, artillero: 2, soldado: 6 };
+  yard.condition = { ...yard.condition, crew: 20 };
+  assert.equal(fortBoardable({ crew: { soldado: 30 } }, yard).allowed, true);
+  // And the sea's own question: she is still something to walk onto even though her guns are done.
+  assert.equal(fortAttackable(yard), false, "her guns are done");
+  assert.equal(fortBoardable({ crew: { soldado: 30 } }, yard).allowed, true, "but her deck is not");
 });

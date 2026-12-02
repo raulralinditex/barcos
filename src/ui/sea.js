@@ -1185,6 +1185,12 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "r") {
     event.preventDefault();
     repairAtPort();
+  } else if (key === "b") {
+    // S243: walking onto a yard that has struck. Her guns are done, so she is no longer a target
+    // and no volley can reach her: the boarding is the action the player takes, with the party she
+    // has aboard at that moment.
+    event.preventDefault();
+    if (!event.repeat) boardStruckYard();
   }
   state.ui.keys.add(key);
 });
@@ -2794,6 +2800,21 @@ function activeYardAttackable() {
   return yardAttackable(state.yards, state.activeYardId ?? null, state.fortCombat);
 }
 
+/**
+ * A yard that has struck and is still somebody else's (S243).
+ *
+ * `activeYardAttackable` answers "can her guns be fought", and a struck yard's cannot: she is not a
+ * target any more. That left the hand-over unreachable — the boarding question was asked inside
+ * `hitOccupiedFort`, which only runs on a hit — so a captain who could not board her had no way to
+ * come back with infantry. This is the other question: she has struck and she is not ours yet, so
+ * there is a deck to walk onto.
+ */
+function activeYardBoardable() {
+  if (!state.fortCombat || !state.yards) return false;
+  if (ownerOf(state.yards, state.activeYardId ?? null) === "player") return false;
+  return state.fortCombat.status === "surrendered";
+}
+
 function occupiedFortCombatant() {
   // S226: a yard is a target when it can be attacked at all, not only when the enemy took it
   // from the player. An original enemy shipyard is `fighting` with her own garrison, and she was
@@ -2857,24 +2878,35 @@ function hitOccupiedFort(damage) {
   if (!retaken && !stormed) return;
 
   // S243: a garrison that struck does not hand the yard over by itself. The player asked for her
-  // men to fight for her (verbatim): "Además, que luchen en el abordaje", and until this rule a
-  // yard whose crew reached the threshold was conquered on that same frame with nobody stepping
-  // aboard. The boarding rule for prizes already answers this question (S160-B), so it is asked
-  // here too: a party that cannot beat her men leaves her struck and waiting, which is a yard the
-  // player can still take by bringing infantry.
+  // men to fight for her (verbatim): "Además, que luchen en el abordaje", so the yard is boarded
+  // — and the boarding is an ACTION with its own key (`b`), not a side effect of the volley that
+  // happened to break her. That distinction is the whole rule: asked here, a captain with no
+  // infantry lost the chance for good, because a struck yard stops being a target and no later
+  // volley could reach her again. Asked as an action, she can sail home for troops and come back.
   //
   // A yard whose WALLS went is not boarded: there is nobody to walk onto.
   if (stormed && state.fortCombat?.status === "surrendered") {
     const boarding = fortBoardable(state.playerCombat, state.fortCombat);
     if (!boarding.allowed) {
-      // The report is what tells the player why the yard did not change hands: without it, a
-      // struck yard that stayed theirs reads as the conquest being broken.
+      // She stays struck and theirs, and the player is told why and what to do about it.
       const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
       showBanner(t(key, { yard: shipyardById(yardId)?.name ?? "", mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
       return;
     }
   }
 
+  takeTheYard(yardId);
+}
+
+/**
+ * Hand the yard on screen to the player (S215-A, S230-C, S243).
+ *
+ * One place, because three rules end here: the occupiers of a yard the enemy took being broken, a
+ * garrison striking with a boarding party aboard, and the player walking onto a yard that struck
+ * while she had no infantry at the time. Each one arrives by its own road and none of them should
+ * write the map its own way.
+ */
+function takeTheYard(yardId) {
   showBanner(t("sea.banner.fortRetaken"), "gold", 5000);
   // S215-A: in the conquest mode the yard changes hands for good. Her fort stays as hers to
   // repair and arm (S227), and the port becomes one she can use, which is what "conquistar"
@@ -2884,6 +2916,28 @@ function hitOccupiedFort(damage) {
     announceConquest(yardId);
   }
   saveGame();
+}
+
+/**
+ * Walk onto a yard that has struck (S243), on the player's word.
+ *
+ * The player asked for the garrison to fight for her (verbatim): "Además, que luchen en el
+ * abordaje". A struck yard is not a target any more — her guns are done — so the boarding cannot
+ * ride on a volley: it is the action the player takes, with the party she has aboard at that
+ * moment. That is also what makes the refusal recoverable: she can leave, take soldiers on at a
+ * port, and come back to the same struck yard.
+ */
+function boardStruckYard() {
+  if (state.watcher || state.gameOver || !state.playerCombat) return;
+  if (!activeYardBoardable()) return;
+  const yardId = state.activeYardId ?? null;
+  const boarding = fortBoardable(state.playerCombat, state.fortCombat);
+  if (!boarding.allowed) {
+    const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
+    showBanner(t(key, { yard: shipyardById(yardId)?.name ?? "", mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
+    return;
+  }
+  takeTheYard(yardId);
 }
 
 /**
@@ -3337,6 +3391,17 @@ function updateFortCombat(dt) {
   if (portClosed(state.fortCombat)) return;
   tickCombatant(state.fortCombat, dt);
 
+  // S244: the yard defends herself against the squadrons that came for her, the player's
+  // included. Until this rule she only ever fired at `state.world.encounters` — the enemy sails
+  // the sea put there — so a player bombarding her from two hundred metres took no return fire at
+  // all: her guns answered everybody except the one ship attacking her. The player reported it
+  // (verbatim): "el astillero deberia defenderse y producir daño a los barcos que le atacan".
+  //
+  // The safe zone still holds (S66): it exists so nobody shoots into the harbour, and a captain
+  // who has not weighed anchor is not a target. A yard is not the exception, which is the rule
+  // `occupiedFortFire` already states for the enemy's own occupation.
+  defendAgainstTheSquadrons();
+
   for (const encounter of state.world.encounters) {
     if (encounter.type !== "enemy") continue;
     const distance = Math.hypot(encounter.x, encounter.y);
@@ -3357,6 +3422,48 @@ function updateFortCombat(dt) {
       }
     }
 
+  }
+}
+
+/**
+ * The yard's guns against the player's squadrons (S244).
+ *
+ * A shipyard is a coastal battery as well as a siege objective: her guns do not care whose flag
+ * the hull in range flies. This is the half that was missing — she fired at every enemy sail the
+ * sea carried and at nobody who came to take her — and it is deliberately the same rule the enemy
+ * occupation already uses (`occupiedFortFire`): both beams, each at whatever bears, gated by the
+ * safe zone and by her own guns' reach.
+ *
+ * Every allied hull in range takes her fire, not only the one under the helm: a squadron
+ * bombarding a fortress is a line of ships, and the fortress shoots at the line.
+ */
+function defendAgainstTheSquadrons() {
+  if (!state.world || !state.fortCombat) return;
+  if (!Array.isArray(state.fortCombat.pieces)) return;
+  const line = alliedHulls().filter((hull) => hull.combat && hull.combat.status === "fighting");
+  if (line.length === 0) return;
+  // The yard stands at HER yard (S216), not at the origin. Measuring from (0, 0) — which is what
+  // this did first — put every ship on the wrong side of her guns' reach and she never fired.
+  const at = activeFortPosition();
+  for (const side of ["babor", "estribor"]) {
+    for (const hull of line) {
+      const distance = Math.hypot(hull.x - at.x, hull.y - at.y);
+      // The safe zone is the harbour's own rule (S66): nobody shoots into it, the yard included.
+      if (insideSafeZone(hull)) continue;
+      const { volley } = fortFire(state.fortCombat, side, distance, rnd);
+      for (const shot of volley) {
+        if (!shot.hit) {
+          pushFx("splash", hull.x + (rnd() - 0.5) * 70, hull.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+          continue;
+        }
+        const piece = pieceById(shot.pieceId);
+        const ammo = ammoById(shot.ammoId);
+        if (!piece || !ammo) continue;
+        applyDamage(hull.combat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
+        pushFx("tracer", at.x, at.y, hull.x, hull.y, 0.3);
+        pushFx("hit", hull.x, hull.y, hull.x, hull.y, 0.5);
+      }
+    }
   }
 }
 

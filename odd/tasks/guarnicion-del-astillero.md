@@ -42,10 +42,10 @@ escrito antes de esta regla abre con la dotación que tenía.
 
 - T1 | S242-A/G | RED tests en `test/fort-garrison.test.js` | done | 12 tests, RED observado antes del modelo
 - T2 | S242-B/C/D | modelo: `buyFortCrew`, `fortGarrison`, `fortCrewHeadroom` y bloque `FORT_GARRISON` | done | commit `47403f8`; `npm test` 1371/1371
-- T3 | S242-A/D | panel de guarnición en `index.html` + `renderFort`/handler en `src/ui/app.js` | en curso
-- T4 | S242-A/B | i18n es/en de las filas y del aviso de compra | pending
+- T3 | S242-A/D | panel de guarnición en `index.html` + `renderFort`/handler en `src/ui/app.js` | done | commit `1d10852`; `smoke-fort-garrison` ok
+- T4 | S242-A/B | i18n es/en de las filas y del aviso de compra | done | 7 claves por idioma, en el mismo commit
 - T5 | S242-E/F | abordaje del astillero: el umbral deja de entregarla sola | done | `fortBoardable` + la guarda en `hitOccupiedFort`; `npm test` 1373/1373
-- T6 | S242-A/G | `npm test` y medir en el navegador | pending
+- T6 | S242-A/G | `npm test` y medir en el navegador | done | 1383/1383; `smoke-fort-garrison`, `smoke-fort-boarding`, `smoke-fort-defence` ok
 
 ## Log
 
@@ -62,3 +62,9 @@ L5 (S242-F hecho, y por qué no era sólo cableado). `fortBoardable(mine, fort)`
 Medido: `npm test` 1373/1373 (12 tests de guarnición, 2 nuevos de abordaje) y `smoke-yard-retake.mjs` sigue verde en el camino de retomar, que es el que la guarda podía romper. Lo que no medí todavía: un asedio real en el navegador hasta que la guarnición se rinde sin infantería a bordo, que es el caso que la guarda nueva deja esperando.
 
 L6 (la lección de las specs). El documento se escribió con `S1..S7` y hubo que renumerar a `S242-A..G` al registrar la regla: `S1` a `S7` no dicen nada fuera de su documento y colisionan con cualquier otra feature. Desde acá, las specs de una feature nueva nacen con el número que les toca.
+
+L7 (S242-F, segunda pasada: el callejón sin salida). La primera versión de la regla preguntaba el abordaje **dentro de `hitOccupiedFort`**, que sólo corre cuando un disparo acierta. Un astillero rendido deja de ser blanco (`fortAttackable` es falso para `surrendered`), así que si el jugador no podía abordarla en ese mismo instante, no había ningún disparo posterior que volviera a preguntar: la partida quedaba con un astillero rendido que no se podía tomar ni volver a batir. Lo encontró el smoke, no el razonamiento, y es la razón por la que el abordaje pasó a ser una **acción** con su tecla (`b`, `boardStruckYard`) y no un efecto del disparo. La conquista se extrajo a `takeTheYard`, porque ahora llega por tres caminos distintos.
+
+L8 (S244: el astillero se defiende, pedido en el mismo hilo). Pedido (verbatim): "el astillero deberia defenderse y producir daño a los barcos que le atacan". No era cierto que no se defendiera: `updateFortCombat` dispara ambas bandas a todo hostil en rango. Lo que no hacía era disparar al **jugador** — sólo recorría `state.world.encounters`, las velas que pone el mar, y la capitana no es una de ellas. El arreglo es `defendAgainstTheSquadrons`, con la misma regla que ya usa la ocupación enemiga: ambas bandas, la zona segura respetada, y cada casco aliado en rango recibe. Un detalle que costó dos medidas: la distancia se mide **desde la posición del astillero** (`activeFortPosition`), no desde el origen; con el origen, todo barco quedaba fuera del alcance de sus cañones y no disparaba nunca.
+
+Medido en el navegador con `scripts/smoke-fort-defence.mjs`: la capitana parada a 250 m del astillero, sin disparar un tiro, baja de 100 a 9,6 de casco en doce segundos. A 210 m, dentro de la zona segura del puerto, no recibe nada: S66 sigue en pie.
