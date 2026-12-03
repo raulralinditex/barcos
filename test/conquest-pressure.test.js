@@ -70,3 +70,38 @@ test("S248: taking a yard back to the enemy still works when a siege does it", (
 });
 
 import { loseYard } from "../src/model/yards.js";
+
+/* --------------------- S249: an enemy with no drift record does not kill the frame loop */
+
+import { deserializeWorld } from "../src/model/world.js";
+import { updateWorld } from "../src/model/world.js";
+
+test("S249: a saved enemy that gave up the chase comes back with a drift to sail on", () => {
+  // The player reported (verbatim): "a veces se quedan dibujos de barcos sobre el mar, que no se
+  // mueven ni hacen nada". The cause was a save whose enemy carried `wasEngaged` and no `drift`:
+  // the drift step reads `encounter.drift.speedKn` with no guard, threw on the first tick, and the
+  // frame loop died — the sea kept the last frame, with the sails painted on it, frozen.
+  const saved = JSON.stringify({
+    v: 1, seed: 1, rngState: 1, nextId: 9, gold: 0, timeS: 30,
+    ship: { x: 210, y: 70, heading: 0, currentSpeedKn: 0, speedKn: 5 },
+    escorts: [],
+    encounters: [{ id: 7, type: "enemy", zoneId: "abismo", hullId: "galeon-pequeno", x: 300, y: 80, heading: 0, engaged: false, wasEngaged: true }],
+  });
+  const world = deserializeWorld(saved);
+  assert.ok(world, "the save must open");
+  const enemy = world.encounters.find((encounter) => encounter.type === "enemy");
+  assert.ok(enemy, "the enemy must survive the load");
+  assert.ok(enemy.drift && typeof enemy.drift === "object", "she must come back with a drift record");
+  assert.ok(Number.isFinite(enemy.drift.speedKn), "and a speed to sail on, or the step throws");
+  assert.ok(Number.isFinite(enemy.drift.heading), "and a heading");
+});
+
+test("S249: stepping a world with such an enemy does not throw", () => {
+  const world = deserializeWorld(JSON.stringify({
+    v: 1, seed: 1, rngState: 1, nextId: 9, gold: 0, timeS: 30,
+    ship: { x: 210, y: 70, heading: 0, currentSpeedKn: 0, speedKn: 5 },
+    escorts: [],
+    encounters: [{ id: 7, type: "enemy", zoneId: "abismo", hullId: "galeon-pequeno", x: 300, y: 80, heading: 0, engaged: false, wasEngaged: true }],
+  }));
+  assert.doesNotThrow(() => updateWorld(world, { turn: 0, throttle: 0 }, 1 / 60), "the sea must keep sailing");
+});

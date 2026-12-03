@@ -806,10 +806,17 @@ export function updateWorld(world, input = {}, dt = 0) {
   // its own combat AI, so the drift step hands control over and stays out of the way.
   let encounters = world.encounters.map((encounter) => {
     if (encounter.type !== "enemy" || encounter.engaged) return encounter;
-    const distance = encounter.drift.speedKn * KN_TO_MS * WORLD.arcadeScale * 0.5 * dt;
-    let x = encounter.x + Math.cos(encounter.drift.heading) * distance;
-    let y = encounter.y + Math.sin(encounter.drift.heading) * distance;
-    let heading = encounter.drift.heading;
+    // S249: never trust the record here. `deserializeWorld` guarantees a drift on load, but a live
+    // enemy can lose hers mid-voyage, and this line used to throw on the first tick and take the
+    // whole frame loop with it — the sea froze with the sails painted on it. A sail with no record
+    // drifts on her own heading instead of stopping the world.
+    const drift = encounter.drift && typeof encounter.drift === "object"
+      ? encounter.drift
+      : { heading: Number(encounter.heading) || 0, speedKn: 1 };
+    const distance = drift.speedKn * KN_TO_MS * WORLD.arcadeScale * 0.5 * dt;
+    let x = encounter.x + Math.cos(drift.heading) * distance;
+    let y = encounter.y + Math.sin(drift.heading) * distance;
+    let heading = drift.heading;
     const radius = Math.hypot(x, y);
     if (radius > WORLD.radiusM * 0.98) {
       heading = normalizeAngle(heading + Math.PI);
@@ -825,7 +832,7 @@ export function updateWorld(world, input = {}, dt = 0) {
       y = pushed.y;
       heading = normalizeAngle(heading + Math.PI);
     }
-    return { ...encounter, x, y, drift: { ...encounter.drift, heading } };
+    return { ...encounter, x, y, drift: { ...drift, heading } };
   });
 
   // Collect treasures and wrecks under any hull of the squadron (S128). The captain used
@@ -1348,6 +1355,27 @@ export function serializeWorld(world) {
   });
 }
 
+/**
+ * An enemy with a drift record she can be stepped with (S249).
+ *
+ * The drift is what a sail the player is not fighting follows: her heading and her speed. A save
+ * can carry her without it — one written before the field existed, or one where the disengage rule
+ * dropped her combat and nothing wrote the drift back — and the step reads `drift.speedKn` directly.
+ * So the load is where the shape is guaranteed, not the frame loop: a missing or broken record
+ * falls back to her own heading and the slowest drift the sea uses.
+ */
+function withDrift(encounter) {
+  const heading = Number(encounter.drift?.heading);
+  const speedKn = Number(encounter.drift?.speedKn);
+  return {
+    ...encounter,
+    drift: {
+      heading: Number.isFinite(heading) ? heading : Number(encounter.heading) || 0,
+      speedKn: Number.isFinite(speedKn) && speedKn >= 0 ? speedKn : 1,
+    },
+  };
+}
+
 export function deserializeWorld(json) {
   try {
     const data = JSON.parse(json);
@@ -1393,14 +1421,22 @@ export function deserializeWorld(json) {
       // first reader of `encounter.type` inside `frame()` threw, the animation loop died on that
       // frame and never re-armed, and the player got a sea that painted once and answered nothing.
       encounters: Array.isArray(data.encounters)
-        ? data.encounters.filter(
-            (encounter) =>
-              encounter &&
-              typeof encounter === "object" &&
-              typeof encounter.type === "string" &&
-              Number.isFinite(encounter.x) &&
-              Number.isFinite(encounter.y),
-          )
+        ? data.encounters
+            .filter(
+              (encounter) =>
+                encounter &&
+                typeof encounter === "object" &&
+                typeof encounter.type === "string" &&
+                Number.isFinite(encounter.x) &&
+                Number.isFinite(encounter.y),
+            )
+            // S249: an enemy that gave up the chase keeps her hull and loses her combat, and the
+            // drift step reads `drift.speedKn` with no guard. A save written without that record —
+            // or with a broken one — threw on the first tick, the frame loop died, and the sea
+            // kept the last frame: the sails stayed painted on the water, frozen. The player
+            // reported exactly that (verbatim): "a veces se quedan dibujos de barcos sobre el mar,
+            // que no se mueven ni hacen nada". Every sail comes back with a drift she can sail on.
+            .map((encounter) => (encounter.type === "enemy" ? withDrift(encounter) : encounter))
         : [],
       // A save written before the sea held several commands has none: the squadron in
       // `ship`/`escorts` is the whole sea, which is exactly what that save was (S155).

@@ -84,3 +84,9 @@ Decisión del jugador (verbatim): "Sólo se pierde por asedio real". `enemyPress
 Medido: `test/conquest-pressure.test.js` reescrito (5 tests, RED observado antes del cambio). 2000 ventanas de tiempo sin tocar un solo astillero, y ningún seed con ningún `chance` se lleva nada. `npm test` 1386/1386.
 
 Queda anotado, no arreglado: `loseYard` borra el fuerte entero, así que un astillero perdido pierde también lo que el jugador le había comprado. Con la presión fuera, perder uno ahora exige un asedio, y ahí la ruina tiene sentido; pero la guarnición comprada se va igual.
+
+L12 (S249: barcos pintados que no hacen nada). Reportó (verbatim): "a veces se quedan dibujos de barcos sobre el mar, que no se mueven ni hacen nada". No era un problema de dibujado: era el **bucle de frames muerto**. Un enemigo que dio por perdida la caza conserva el casco y pierde `combat`, y si el registro no trae `drift`, la línea `encounter.drift.speedKn` del paso de deriva tira `Cannot read properties of undefined (reading 'speedKn')` en el primer tick. La excepción mata el `requestAnimationFrame`, el mar deja de actualizarse y queda el último frame con las velas pintadas encima. Reproducido en el navegador con un guardado así: un `pageerror` y el mar congelado.
+
+El arreglo es en dos capas, porque un guardado no es la única fuente. `deserializeWorld` garantiza la forma (`withDrift`: el rumbo y la velocidad de la propia vela cuando faltan), y el paso de deriva ya no confía en el registro: una vela sin `drift` deriva sobre su propio rumbo en vez de parar el mundo. Medido después: cero `pageerror`, y el enemigo se mueve de verdad (`-1294,-358` → `-1345,-295` en ocho segundos). `scripts/smoke-sea-drift.mjs` lo deja pinneado.
+
+La lección, que es la misma de S235: **una excepción dentro de `frame()` no cuesta un frame, cuesta la partida entera.** Cualquier campo que el bucle lea sin guarda es un fusible.
