@@ -2908,7 +2908,7 @@ function hitOccupiedFort(damage) {
   //
   // A yard whose WALLS went is not boarded: there is nobody to walk onto.
   if (stormed && state.fortCombat?.status === "surrendered") {
-    const boarding = fortBoardable(state.playerCombat, state.fortCombat);
+    const boarding = fortBoardable(boardingParty(), state.fortCombat);
     if (!boarding.allowed) {
       // She stays struck and theirs, and the player is told why and what to do about it.
       const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
@@ -2941,6 +2941,17 @@ function takeTheYard(yardId) {
 }
 
 /**
+ * Every hull that would walk onto a yard (S247).
+ *
+ * The squadron under the helm: the captain and the escorts sailing with her. The sea holds the
+ * escorts' combatants in `state.escorts`, which is exactly the line `allies()` builds — so this is
+ * the same list the duel panel shows, and the boarding party is the men aboard those hulls.
+ */
+function boardingParty() {
+  return allies().map((hull) => hull.combat).filter(Boolean);
+}
+
+/**
  * Walk onto a yard that has struck (S243), on the player's word.
  *
  * The player asked for the garrison to fight for her (verbatim): "Además, que luchen en el
@@ -2953,7 +2964,10 @@ function boardStruckYard() {
   if (state.watcher || state.gameOver || !state.playerCombat) return;
   if (!activeYardBoardable()) return;
   const yardId = state.activeYardId ?? null;
-  const boarding = fortBoardable(state.playerCombat, state.fortCombat);
+  // S247: the party is the whole squadron under the helm — the captain and every escort sailing
+  // with her. The player reported it (verbatim): "cuando abordas un astillero la se suman todos
+  // los soldados de toda la flota, no solo la de la capitana", and chose that rule.
+  const boarding = fortBoardable(boardingParty(), state.fortCombat);
   if (!boarding.allowed) {
     const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
     showBanner(t(key, { yard: yardNameOfId(yardId), mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);

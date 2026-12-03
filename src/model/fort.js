@@ -13,7 +13,8 @@ import { COMBAT, applyDamage } from "./combat.js";
 import { pieceById } from "../data/naval-data.js";
 import { REPAIR } from "./repair.js";
 import { crewHirePrice, normaliseGold } from "./economy.js";
-import { canBoard } from "./boarding.js";
+import { BOARDING, boardingOdds, canBoard } from "./boarding.js";
+import { soldiersWorth } from "./oars.js";
 import { crewedPieces } from "./gunnery.js";
 
 export const FORT = {
@@ -608,5 +609,21 @@ export function fortPrize(fort) {
  */
 export function fortBoardable(mine, fort) {
   if (!fort || fort.status !== "surrendered") return { allowed: false, reason: "not-struck" };
-  return canBoard(mine, fort);
+  // S247: the party is the SQUADRON, not only the hull under the helm. The player reported it
+  // (verbatim): "cuando abordas un astillero la se suman todos los soldados de toda la flota, no
+  // solo la de la capitana", and chose the rule (verbatim): "Que sume las escoltas". A squadron
+  // that comes to storm a yard with its infantry is a party, and the men are aboard every hull of
+  // it. A single combatant is still a party of one, so a caller with no squadron needs no array.
+  const party = Array.isArray(mine) ? mine.filter(Boolean) : [mine];
+  if (party.length === 0) return { allowed: false, reason: "no-soldiers", mine: 0, theirs: 0, needed: 0, ratio: 0 };
+  if (party.length === 1) return canBoard(party[0], fort);
+  // The odds are the rule's, computed once over the summed party: the soldiers of every hull, and
+  // the rowers at their share, against every man the yard has left.
+  const mineCount = Math.floor(party.reduce((total, combatant) => total + soldiersWorth(combatant), 0));
+  const defenders = boardingOdds(party[0], fort).theirs;
+  const ratio = defenders > 0 ? mineCount / defenders : mineCount > 0 ? Infinity : 0;
+  const needed = Math.ceil(defenders * BOARDING.menPerEnemyMan);
+  if (mineCount <= 0) return { allowed: false, reason: "no-soldiers", mine: mineCount, theirs: defenders, needed, ratio };
+  if (mineCount < needed) return { allowed: false, reason: "outnumbered", mine: mineCount, theirs: defenders, needed, ratio };
+  return { allowed: true, reason: "taken", mine: mineCount, theirs: defenders, needed, ratio };
 }

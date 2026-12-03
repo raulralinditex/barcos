@@ -177,3 +177,56 @@ test("S243: a struck enemy yard stays boardable, so infantry can still take her"
   assert.equal(fortAttackable(yard), false, "her guns are done");
   assert.equal(fortBoardable({ crew: { soldado: 30 } }, yard).allowed, true, "but her deck is not");
 });
+
+/* ------------------- S247: the boarding party is the squadron, not only the captain */
+
+test("S247: the boarding party sums every hull of the squadron that sails with her", () => {
+  // The player reported (verbatim): "cuando abordas un astillero la se suman todos los soldados de
+  // toda la flota, no solo la de la capitana". He read it as a bug and it was one the other way
+  // round: only the captain counted, so a squadron that came to storm a yard with its infantry
+  // could not walk onto her. He chose the rule (verbatim): "Que sume las escoltas".
+  const yard = fort();
+  yard.status = "surrendered";
+  yard.crew = { marino: 0, artillero: 2, soldado: 40 };
+  yard.initialCrew = 42;
+  yard.condition = { ...yard.condition, crew: 20 };
+
+  const captain = { crew: { soldado: 10 } };
+  const escortA = { crew: { soldado: 20 } };
+  const escortB = { crew: { soldado: 15 } };
+
+  // Alone, ten men cannot beat forty.
+  assert.equal(fortBoardable(captain, yard).allowed, false);
+  // With her squadron, forty-five can — and the odds say so.
+  const squadron = fortBoardable([captain, escortA, escortB], yard);
+  assert.equal(squadron.allowed, true);
+  assert.equal(squadron.mine, 45, "the party is every soldier afloat, added up");
+});
+
+test("S247: a single combatant still boards alone, and rowers still count for half", () => {
+  // The old shape keeps working: one combatant is one party, so a caller that has no squadron
+  // does not have to wrap it in an array.
+  const yard = fort();
+  yard.status = "surrendered";
+  yard.crew = { marino: 0, artillero: 0, soldado: 10 };
+  yard.initialCrew = 10;
+  yard.condition = { ...yard.condition, crew: 20 };
+
+  assert.equal(fortBoardable({ crew: { soldado: 12 } }, yard).allowed, true);
+  // A rower is worth half a soldier (S161), so thirty rowers are fifteen men.
+  const rowers = fortBoardable({ crew: { remero: 30 } }, yard);
+  assert.equal(rowers.allowed, true);
+  assert.equal(rowers.mine, 15);
+});
+
+test("S247: a squadron with no soldiers at all still cannot board", () => {
+  const yard = fort();
+  yard.status = "surrendered";
+  yard.crew = { marino: 0, artillero: 0, soldado: 5 };
+  yard.initialCrew = 5;
+  yard.condition = { ...yard.condition, crew: 20 };
+
+  const empty = fortBoardable([{ crew: { marino: 40 } }, { crew: { marino: 30 } }], yard);
+  assert.equal(empty.allowed, false);
+  assert.equal(empty.reason, "no-soldiers", "sailors do not board a fortress");
+});
