@@ -236,7 +236,7 @@ export const en = {
   "sea.rigging": "Rig",
   "sea.crew": "Crew",
   "sea.rounds": "Rounds P/S",
-  "sea.help": "<strong>↑ / ↓</strong> sail, and time ×1 · ×2 · ×4 · ×8 at the top · <strong>W / S</strong> sail only · <strong>A / D</strong> helm<br /><strong>Q</strong> port broadside · <strong>E</strong> starboard broadside · <strong>R</strong> repair in port · <strong>T</strong> time ×1 · ×2 · ×4 · ×8<br /><strong>1</strong> iron shot · <strong>2</strong> chain shot · <strong>3</strong> hailshot: only the guns that take it change<br /><strong>C</strong> change captain · <strong>G</strong> pick up gold · <strong>click</strong> choose a captain · <strong>double click</strong> sail there<br />Chase the glint of gold and fight the hostile sails",
+  "sea.help": "<strong>↑ / ↓</strong> sail, and time ×1 · ×2 · ×4 · ×8 at the top · <strong>W / S</strong> sail only · <strong>A / D</strong> helm<br /><strong>Q</strong> port broadside · <strong>E</strong> starboard broadside · <strong>B</strong> board a struck shipyard · <strong>R</strong> repair in port · <strong>T</strong> time ×1 · ×2 · ×4 · ×8<br /><strong>1</strong> iron shot · <strong>2</strong> chain shot · <strong>3</strong> hailshot: only the guns that take it change<br /><strong>C</strong> change captain · <strong>G</strong> pick up gold · <strong>click</strong> choose a captain · <strong>double click</strong> sail there<br />Chase the glint of gold and fight the hostile sails",
 
   /* ---------------------------------------------------------------- sea banners */
   "sea.wind.title": "Wind",

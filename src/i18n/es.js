@@ -233,7 +233,7 @@ export const es = {
   "sea.rigging": "Aparejo",
   "sea.crew": "Tripulación",
   "sea.rounds": "Munición B/E",
-  "sea.help": "<strong>↑ / ↓</strong> velamen y, en el tope, tiempo ×1 · ×2 · ×4 · ×8 · <strong>W / S</strong> sólo velamen · <strong>A / D</strong> timón<br /><strong>Q</strong> andanada de babor · <strong>E</strong> andanada de estribor · <strong>R</strong> reparar en puerto · <strong>T</strong> tiempo ×1 · ×2 · ×4 · ×8<br /><strong>1</strong> bala de hierro · <strong>2</strong> cadena · <strong>3</strong> metralla: sólo cambian las piezas que la aceptan<br /><strong>C</strong> cambiar de capitana · <strong>G</strong> recoger doblones · <strong>clic</strong> elegir capitana · <strong>doble clic</strong> navegar hasta ahí<br />Buscá los destellos de oro y batí las velas hostiles",
+  "sea.help": "<strong>↑ / ↓</strong> velamen y, en el tope, tiempo ×1 · ×2 · ×4 · ×8 · <strong>W / S</strong> sólo velamen · <strong>A / D</strong> timón<br /><strong>Q</strong> andanada de babor · <strong>E</strong> andanada de estribor · <strong>B</strong> abordar un astillero rendido · <strong>R</strong> reparar en puerto · <strong>T</strong> tiempo ×1 · ×2 · ×4 · ×8<br /><strong>1</strong> bala de hierro · <strong>2</strong> cadena · <strong>3</strong> metralla: sólo cambian las piezas que la aceptan<br /><strong>C</strong> cambiar de capitana · <strong>G</strong> recoger doblones · <strong>clic</strong> elegir capitana · <strong>doble clic</strong> navegar hasta ahí<br />Buscá los destellos de oro y batí las velas hostiles",
 
   /* ---------------------------------------------------------------- sea banners */
   "sea.wind.title": "Viento",
