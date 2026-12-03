@@ -1,0 +1,22 @@
+odd/tasks/guarnicion-del-astillero.md
+  h_8b9b8fe190c867 71-78
+scripts/smoke-fort-party.mjs
+  h_8b9b8fe190c867 1-82
+src/model/fort.js
+  h_8b9b8fe190c867 16-17,612-628
+src/ui/sea.js
+  h_8b9b8fe190c867 2911,2943-2953,2967-2970
+test/fort-garrison.test.js
+  h_8b9b8fe190c867 180-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b7adf6f85791c55509c37b81c5731dfb40f1dd9d",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
