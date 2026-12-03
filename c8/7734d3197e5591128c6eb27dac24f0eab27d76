@@ -1,0 +1,20 @@
+scripts/smoke-fort-owner.mjs
+  h_8b9b8fe190c867 1-120
+src/model/yards.js
+  h_8b9b8fe190c867 287-306
+src/ui/sea.js
+  h_8b9b8fe190c867 129,3464-3467
+test/yards-map.test.js
+  h_8b9b8fe190c867 27,410-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c87734d3197e5591128c6eb27dac24f0eab27d76",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
