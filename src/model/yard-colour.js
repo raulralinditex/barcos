@@ -11,7 +11,7 @@
  * Pure and UI-free.
  */
 
-import { OWNER } from "./yards.js";
+import { OWNER, ownerOf } from "./yards.js";
 
 /**
  * The colour of one owner.
@@ -30,4 +30,21 @@ export const YARD_COLOURS = Object.freeze({
 /** The colour for an owner, never null: an unknown owner reads as grey. */
 export function yardOwnerColour(owner) {
   return YARD_COLOURS[owner] ?? YARD_COLOURS.unknown;
+}
+
+/**
+ * The colour of a yard's ring on the WATER (S256).
+ *
+ * The chart got the three colours with S254 and the sea did not: the water kept two fixed browns,
+ * so from the helm every harbour looked the same. The player reported it (verbatim): "el dibujo en
+ * el mar del astillero, no muestra los colores rojo, azul y verde, circulo de diferente color segun
+ * sea enemigo, neutral o amigo".
+ *
+ * It answers the same three colours as the chart on purpose: a legend that disagrees with the sea
+ * it explains is worse than no legend. A yard the record does not know, or a save with no map at
+ * all, is nobody's — grey, never the player's.
+ */
+export function yardWaterRingColour(yards, yardId) {
+  if (!yards || typeof yards !== "object") return yardOwnerColour(null);
+  return yardOwnerColour(ownerOf(yards, yardId));
 }

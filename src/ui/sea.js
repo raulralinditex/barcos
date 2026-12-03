@@ -96,7 +96,7 @@ import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
-import { yardOwnerColour } from "../model/yard-colour.js";
+import { yardOwnerColour, yardWaterRingColour } from "../model/yard-colour.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
 import { restoredCombat } from "../model/sea-combat-record.js";
@@ -1363,14 +1363,25 @@ function drawSea(ctx) {
       ctx.stroke();
       ctx.lineWidth = 1;
     }
+    // S256: the ring on the WATER says whose the yard is, in the same three colours the chart
+    // uses — red enemy, blue neutral, green the player's. The player reported it (verbatim): "el
+    // dibujo en el mar del astillero, no muestra los colores rojo, azul y verde". S254 had painted
+    // the chart and stopped there, so from the helm every harbour looked the same brown.
+    const ring = yardWaterRingColour(state.yards, yard.id);
     ctx.beginPath();
     ctx.arc(yard.x, yard.y, yard.mooringM, 0, Math.PI * 2);
-    ctx.fillStyle = yard.id === hoveredYardId ? "#a08e63" : "#8a7a55";
+    // The hover still lights her, without losing whose she is: the same colour, brightened.
+    ctx.fillStyle = ring;
+    ctx.globalAlpha = yard.id === hoveredYardId ? 1 : 0.85;
     ctx.fill();
+    ctx.globalAlpha = 1;
     ctx.beginPath();
     ctx.arc(yard.x, yard.y, yard.mooringM * 0.64, 0, Math.PI * 2);
-    ctx.fillStyle = "#a9955f";
+    // The inner disc is the same owner, deeper: the ring reads as a harbour, not a dot.
+    ctx.fillStyle = ring;
+    ctx.globalAlpha = 0.55;
     ctx.fill();
+    ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     // The font family must be a literal canvas understands: an unparsable `ctx.font` is
     // dropped silently and the anchor is painted at whatever size the context carried.

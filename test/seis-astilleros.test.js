@@ -30,7 +30,7 @@ import {
 } from "../src/model/yards.js";
 import { startingOwnership } from "../src/model/modes/conquest.js";
 import { yardFlagFor } from "../src/model/flag.js";
-import { yardOwnerColour } from "../src/model/yard-colour.js";
+import { yardOwnerColour, yardWaterRingColour } from "../src/model/yard-colour.js";
 import { WORLD, zoneAtRadius } from "../src/model/world.js";
 
 /* ------------------------------------------------------- S251: six yards on the map */
@@ -144,4 +144,34 @@ test("S255: a save written with three yards does not invent owners for the new o
   }
   assert.equal(ownerOf(old, "puerto-casa"), OWNER.player, "and the yards it does know still answer");
   assert.ok(shipyardById("puerto-casa"));
+});
+
+/* ------------------- S256: the yard on the WATER wears the same three colours as the chart */
+
+test("S256: the sea's own yard ring takes the owner's colour, not one fixed brown", () => {
+  // The player reported (verbatim): "el dibujo en el mar del astillero, no muestra los colores rojo,
+  // azul y verde, circulo de diferente color segun sea enemigo, neutral o amigo". S254 painted the
+  // minimap and stopped there: the water kept its two fixed browns, so from the helm every harbour
+  // looked the same until the player read her flag.
+  const map = startingOwnership();
+  const seen = new Set();
+  for (const yardId of Object.keys(map.owners)) {
+    const owner = map.owners[yardId];
+    const ring = yardWaterRingColour(map, yardId);
+    assert.ok(ring && typeof ring === "string", `${yardId} needs a ring colour`);
+    assert.notEqual(ring, "#8a7a55", `${yardId} still uses the old fixed brown`);
+    seen.add(ring);
+  }
+  assert.equal(seen.size, 3, `the water must show three colours, it shows ${[...seen].join(", ")}`);
+  // And the ring agrees with the chart, because a legend that disagrees with the sea is worse
+  // than no legend.
+  for (const yardId of Object.keys(map.owners)) {
+    assert.equal(yardWaterRingColour(map, yardId), yardOwnerColour(map.owners[yardId]));
+  }
+});
+
+test("S256: a yard the sea does not know is not painted as the player's", () => {
+  const map = startingOwnership();
+  assert.equal(yardWaterRingColour(map, "no-existe"), yardOwnerColour(null));
+  assert.equal(yardWaterRingColour(null, "puerto-casa"), yardOwnerColour(null));
 });
