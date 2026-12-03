@@ -1,0 +1,18 @@
+src/model/garrison.js
+  h_8b9b8fe190c867 65-70
+src/model/world.js
+  h_8b9b8fe190c867 18-26,560-566,568-570,587-589,938-946,948,953-959
+test/garrison-spawn.test.js
+  h_8b9b8fe190c867 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "247cd52a827ef3e0ef220bbb47d8c771ed03956e",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
