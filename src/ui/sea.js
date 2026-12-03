@@ -135,6 +135,7 @@ import { parseYardNames, yardDisplayName } from "../model/shipyard-names.js";
 import { createTrail, stepTrail, trailWidthPx } from "../model/damage-trail.js";
 import { normaliseAutoFire, targetForSide } from "../model/autofire.js";
 import { priceWithPurse } from "../model/repair.js";
+import { runGuarded } from "../model/guarded-step.js";
 import { captureableShip, withPrize } from "../model/sale.js";
 import {
   WORLD,
@@ -4518,7 +4519,16 @@ function frame(now) {
   for (let step = 0; step < state.ui.timeScale; step += 1) {
     // The captain's combat state rides along, so her shredded rig slows her (S89).
     const previousTime = state.world.timeS;
-    state.world = updateWorld(state.world, state.gameOver ? {} : { ...readInput(), rigging: state.playerCombat }, dt);
+    // S250: a step that throws must not kill the frame loop. Twice now an exception in here took
+    // the whole voyage with it — S235 an unvalidated encounter, S249 a sail with no drift record —
+    // and the player saw the same thing both times (verbatim): "se quedan dibujos de barcos sobre
+    // el mar, que no se mueven ni hacen nada". The world keeps the value it had, the failure is
+    // reported once, and the sea keeps sailing; the throw still has to be found and fixed.
+    const stepped = runGuarded(
+      () => updateWorld(state.world, state.gameOver ? {} : { ...readInput(), rigging: state.playerCombat }, dt),
+      (error) => reportFrameFailure(error),
+    );
+    if (stepped.ok) state.world = stepped.value;
     // A level was cleared (S140-G): say which level the sea is on now, once. The banner is
     // queued instead of written here, so it never stomps a more specific message of the
     // same moment (a capture, a wreck): it waits for that banner to finish.
@@ -4628,6 +4638,24 @@ function frame(now) {
   hideBannerIfDue(now);
 
   requestAnimationFrame(frame);
+}
+
+/**
+ * Report a frame step that threw (S250), once per kind of failure.
+ *
+ * The point is not to hide the bug but to stop it from killing the voyage: the sea keeps sailing
+ * with the world it had, and the player is told the sea had a bad moment instead of watching a
+ * frozen picture. It is said once per message so a failure that repeats every frame does not turn
+ * the banner into a stutter, and it goes to the console so a developer still sees the stack.
+ */
+let reportedFrameFailure = null;
+
+function reportFrameFailure(error) {
+  const message = error?.message ?? String(error);
+  if (reportedFrameFailure === message) return;
+  reportedFrameFailure = message;
+  console.error("sea: a frame step failed and was skipped", error);
+  showBanner(t("sea.banner.frameFailure"), "danger", 4000);
 }
 
 /**

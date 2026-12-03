@@ -330,6 +330,7 @@ export const es = {
   "sea.port.fleetDone": "Reparada: {name} vuelve a estar en condiciones ({gold} doblones)",
   "sea.banner.repairAway": "Sólo se repara en el puerto base: volvé a la isla del origen",
   "sea.banner.portClosed": "El astillero está en manos enemigas: no se repara hasta recuperarlo.",
+  "sea.banner.frameFailure": "El mar tuvo un fallo en un paso y siguió: si se repite, avisá con la consola abierta.",
   "sea.banner.fortNoInfantry": "La guarnición del {yard} se rindió, pero no llevás soldados para abordarla: batila desde la infantería o traé tropa.",
   "sea.banner.fortOutnumbered": "La guarnición del {yard} se rindió, pero sus hombres ({theirs}) superan a los tuyos ({mine}): no podés abordarla.",
   "sea.banner.fortRetaken": "¡Astillero recuperado! El puerto vuelve a estar abierto.",

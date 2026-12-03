@@ -333,6 +333,7 @@ export const en = {
   "sea.port.fleetDone": "Repaired: the {name} is in fighting order again ({gold} doubloons)",
   "sea.banner.repairAway": "Repairs are done at the home port: sail back to the island you left from",
   "sea.banner.portClosed": "The shipyard is in enemy hands: nothing is repaired until you take it back.",
+  "sea.banner.frameFailure": "The sea hit a bad step and carried on: if it repeats, report it with the console open.",
   "sea.banner.fortNoInfantry": "The {yard} garrison struck, but you carry no soldiers to board her: bring infantry.",
   "sea.banner.fortOutnumbered": "The {yard} garrison struck, but her men ({theirs}) outnumber yours ({mine}): you cannot board her.",
   "sea.banner.fortRetaken": "Shipyard retaken! The port is open again.",
