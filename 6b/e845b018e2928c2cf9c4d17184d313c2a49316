@@ -1,0 +1,18 @@
+src/model/yard-colour.js
+  h_8b9b8fe190c867 14,34-50
+src/ui/sea.js
+  h_8b9b8fe190c867 99,1366-1370,1373-1375,1377,1380-1382,1384
+test/seis-astilleros.test.js
+  h_8b9b8fe190c867 33,148-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6be845b018e2928c2cf9c4d17184d313c2a49316",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
