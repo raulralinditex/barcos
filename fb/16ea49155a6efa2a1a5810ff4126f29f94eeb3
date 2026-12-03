@@ -1,0 +1,20 @@
+odd/tasks/guarnicion-del-astillero.md
+  h_8b9b8fe190c867 87-92
+scripts/smoke-sea-drift.mjs
+  h_8b9b8fe190c867 1-60
+src/model/world.js
+  h_8b9b8fe190c867 809-819,835,1358-1378,1424-1439
+test/conquest-pressure.test.js
+  h_8b9b8fe190c867 73-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "fb16ea49155a6efa2a1a5810ff4126f29f94eeb3",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
