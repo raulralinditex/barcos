@@ -24,6 +24,7 @@ import {
   playerYards,
   withFort,
   yardIsNeutral,
+  yardDefendsItself,
   yardEnterable,
   yardIsUsable,
   yardPortClosed,
@@ -405,4 +406,38 @@ test("S245: a yard ships with a nameKey and no name, so reading `.name` reads no
   assert.equal(shipped, "Ensenada abierta");
   const renamed = yardDisplayName(yard, { "ensenada-abierta": "Cala del hurto" }, (key) => key);
   assert.equal(renamed, "Cala del hurto", "the player's name wins");
+});
+
+/* ------------------------- S246: a yard of the player's does not shoot her own ships */
+
+test("S246: a yard the player owns is not a battery against her own hulls", () => {
+  // The player reported (verbatim): "he podido entrar en el, he reforzado el astillero, pero
+  // cuando he salido me ha vuelto a disparar". `defendAgainstTheSquadrons` fired at every allied
+  // hull in range without asking whose the yard was, so a port the player had just taken shot her
+  // as she left it. A yard's guns are her defence, and her defence has a side.
+  const map = createYards(3);
+  const mine = withFort(map, AWAY, fortOf(map, AWAY));
+  const taken = conquerYard(mine, AWAY);
+  assert.equal(ownerOf(taken, AWAY), OWNER.player);
+  assert.equal(yardDefendsItself(taken, AWAY), false, "her own port must not fire at her");
+  // Before taking her, her guns are the enemy's and they answer.
+  assert.equal(yardDefendsItself(mine, AWAY), true, "a yard somebody else holds fires");
+  // And with no map at all — the shipped mode — the single fort still defends itself.
+  assert.equal(yardDefendsItself(null, null), true, "the shipped mode keeps its one fort firing");
+});
+
+test("S246: taking a yard leaves the fort fighting and hers, which is what the flag reads", () => {
+  // The second half of the report: "la bandera no habia cambiado". The flag is drawn from
+  // `state.yards.owners`, so a yard whose fort changed hands but whose map did not reads as
+  // somebody else's. `conquerYard` is the only writer of that map, and it must leave the fort
+  // fighting — a struck fort in the player's hands is a shut port (S230-B).
+  const map = createYards(3);
+  const fort = fortOf(map, AWAY);
+  damageFort(fort, { hull: 0, rigging: 0, crew: 100_000 });
+  const struck = withFort(map, AWAY, fort);
+  assert.equal(ownerOf(struck, AWAY), OWNER.enemy, "before taking her, she is theirs");
+  const taken = conquerYard(struck, AWAY);
+  assert.equal(ownerOf(taken, AWAY), OWNER.player, "taking her changes the map the flag reads");
+  assert.equal(fortOf(taken, AWAY)?.status, "fighting", "and leaves her fighting, not struck");
+  assert.equal(yardEnterable(taken, AWAY), true, "so her own port opens");
 });

@@ -126,6 +126,7 @@ import {
   playerYards,
   withFort,
   yardAttackable,
+  yardDefendsItself,
   yardEnterable,
   yardPortClosed,
 } from "../model/yards.js";
@@ -3460,6 +3461,10 @@ function updateFortCombat(dt) {
 function defendAgainstTheSquadrons() {
   if (!state.world || !state.fortCombat) return;
   if (!Array.isArray(state.fortCombat.pieces)) return;
+  // S246: a yard the player owns does not fire at her own hulls. The player reported it
+  // (verbatim): "he podido entrar en el, he reforzado el astillero, pero cuando he salido me ha
+  // vuelto a disparar". Her guns are hers to repair and to arm, not to be shot by.
+  if (!yardDefendsItself(state.yards, state.activeYardId ?? null)) return;
   const line = alliedHulls().filter((hull) => hull.combat && hull.combat.status === "fighting");
   if (line.length === 0) return;
   // The yard stands at HER yard (S216), not at the origin. Measuring from (0, 0) — which is what

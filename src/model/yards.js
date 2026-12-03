@@ -284,3 +284,23 @@ export function yardAttackable(yards, yardId, fort) {
   // No map: only a yard that fell is somebody else's.
   return portClosed(fort);
 }
+
+/**
+ * Whether a yard's guns answer the player's squadrons (S246).
+ *
+ * The player reported (verbatim): "he podido entrar en el, he reforzado el astillero, pero cuando
+ * he salido me ha vuelto a disparar". The yard's defence was written without asking whose the yard
+ * was, so a port she had just taken opened fire on her as she left it: her own harbour, shooting
+ * her own hulls. A battery has a side, and the side is the map's.
+ *
+ * Two cases, and the split is the same one `yardAttackable` already makes. A yard somebody else
+ * holds is a battery, and she fires. A yard of the player's is not: her guns are hers to repair
+ * and to arm, not to be shot by. With no map at all — the shipped mode — there is one fort and it
+ * defends the player's only port, which is what it always did.
+ */
+export function yardDefendsItself(yards, yardId) {
+  if (!yards || typeof yards !== "object") return true;
+  if (!yards.owners || typeof yards.owners !== "object") return true;
+  if (!shipyardById(yardId)) return true;
+  return ownerOf(yards, yardId) !== OWNER.player;
+}
