@@ -217,7 +217,12 @@ export const SETTINGS_FIELDS = [
   // numbers of a level are design numbers like any other, so they are tunable here.
   // S220: how many shipyards a conquest map holds. The player asked for it configurable
   // (verbatim): "1-> tres en total por defecto, pero configurable".
-  { group: "conquest", key: "yards", label: "settings.conquest.yards", scale: "factor", min: 2, max: 3, step: 1, target: "conquest", targetKey: "yards" },
+  // S251: the map holds six yards now — one of the player's, two neutral, three the enemy's — so the
+  // range has to allow them. A cap of three would have quietly clamped the map back to the old size.
+  { group: "conquest", key: "yards", label: "settings.conquest.yards", scale: "factor", min: 2, max: 6, step: 1, target: "conquest", targetKey: "yards" },
+  // S251: the neutral ports. Zero is a legal map — every yard past hers is the enemy's — which is
+  // exactly what the mode shipped before the player asked for neutral ports.
+  { group: "conquest", key: "neutralYards", label: "settings.conquest.neutralYards", scale: "factor", min: 0, max: 4, step: 1, target: "conquest", targetKey: "neutralYards" },
   { group: "conquest", key: "ships", label: "settings.conquest.ships", scale: "factor", min: 1, max: 12, step: 1, target: "conquest", targetKey: "ships" },
   { group: "conquest", key: "delayS", label: "settings.conquest.delay", scale: "seconds", min: 5, max: 600, step: 5, target: "conquest", targetKey: "delayS" },
 
@@ -266,7 +271,8 @@ export function enemyFiresAtYard() {
 
 // S222: the conquest block. `yards` is the map's size (S220); `ships` and `delayS` are the
 // squadron one enemy shipyard keeps and how long she takes to replace a lost sail.
-const CONQUEST = { yards: 3, ships: 3, delayS: 90 };
+// S251: six yards, two of them neutral ports.
+const CONQUEST = { yards: 6, neutralYards: 2, ships: 3, delayS: 90 };
 
 export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
 

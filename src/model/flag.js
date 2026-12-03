@@ -66,9 +66,14 @@ export function yardFlag(country) {
  */
 export function yardFlagFor(owner, playerCountry) {
   const mine = yardFlag(playerCountry);
-  if (owner === "player" || owner === null || owner === undefined) return mine;
-  // A foreign yard flies somebody else's colours, and never the player's.
-  return COUNTRIES.find((country) => country !== mine) ?? COUNTRIES[0];
+  if (owner === "player") return mine;
+  // S254: a neutral port is a third thing. She is not the player's — she flies somebody else's
+  // colours — but she is not the enemy either, so she gets her own country rather than the one the
+  // enemy's yards fly. Without this a neutral read exactly like an enemy on the chart.
+  const foreign = COUNTRIES.filter((country) => country !== mine);
+  if (owner === "neutral") return foreign[1] ?? foreign[0] ?? COUNTRIES[0];
+  // An unknown owner keeps the shipped answer: somebody else's colours, never the player's.
+  return foreign[0] ?? COUNTRIES[0];
 }
 
 /**

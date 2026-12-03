@@ -1077,6 +1077,60 @@ export const SHIPYARDS = [
       diamantes: { buy: 1.0, sell: 1.6 },
     },
   },
+  // S251: the conquest map holds six yards — one of the player's, two neutral and three the
+  // enemy's. These three are the ones that were missing, one in each band so the map keeps the
+  // rhythm of the sea: a shallow harbour, an open-water roadstead and a deep-water road.
+  {
+    id: "caleta-de-sal",
+    nameKey: "shipyard.caleta-de-sal",
+    x: 700,
+    y: 900,
+    mooringM: 120,
+    market: {
+      sal: { buy: 0.5, sell: 0.85 },
+      maderas: { buy: 0.55, sell: 0.9 },
+      carbon: { buy: 0.6, sell: 0.95 },
+      hierro: { buy: 0.65, sell: 1.0 },
+      brea: { buy: 0.7, sell: 1.05 },
+      vino: { buy: 1.15, sell: 1.8 },
+      especias: { buy: 1.3, sell: 2.0 },
+      seda: { buy: 1.4, sell: 2.15 },
+    },
+  },
+  {
+    id: "rada-del-mediodia",
+    nameKey: "shipyard.rada-del-mediodia",
+    x: -2200,
+    y: 1400,
+    mooringM: 130,
+    market: {
+      cafe: { buy: 0.7, sell: 1.15 },
+      canela: { buy: 0.75, sell: 1.2 },
+      azucar: { buy: 0.8, sell: 1.25 },
+      tabaco: { buy: 0.85, sell: 1.3 },
+      cuero: { buy: 0.9, sell: 1.35 },
+      sal: { buy: 1.3, sell: 2.0 },
+      hierro: { buy: 1.25, sell: 1.9 },
+      brea: { buy: 1.35, sell: 2.05 },
+    },
+  },
+  {
+    id: "fondeadero-del-fin",
+    nameKey: "shipyard.fondeadero-del-fin",
+    x: 300,
+    y: -3900,
+    mooringM: 150,
+    market: {
+      especias: { buy: 0.65, sell: 1.05 },
+      plata: { buy: 0.7, sell: 1.25 },
+      diamantes: { buy: 0.95, sell: 1.55 },
+      seda: { buy: 1.0, sell: 1.6 },
+      maderas: { buy: 1.7, sell: 2.6 },
+      cuero: { buy: 1.6, sell: 2.5 },
+      lana: { buy: 1.55, sell: 2.4 },
+      vino: { buy: 1.65, sell: 2.55 },
+    },
+  },
 ];
 
 export const shipyardById = (id) => byId(SHIPYARDS, id);

@@ -35,8 +35,17 @@ export const CONQUEST = {
    *
    * S220: this is the editable block, the same shape every other tuning constant has, so the
    * settings screen can move it without the mode knowing about screens.
+   *
+   * S251: six. The player asked for it (verbatim): "en modo conquista, vamos a poner 6 astilleros,
+   * uno el mio, dos neutrales para poder comerciar y reparar, pero nada mas, y tres enemigos".
    */
-  yards: 3,
+  yards: 6,
+  /**
+   * S251: how many of those are neutral ports — places to trade and repair that nobody has to
+   * fight for. The player's decision (verbatim): "dos neutrales para poder comerciar y reparar,
+   * pero nada mas".
+   */
+  neutralYards: 2,
   /**
    * How many of those the player starts owning. One: she begins with her own port, and the rest
    * of the map is somebody else's business (S214-B).
@@ -98,10 +107,20 @@ export function startingOwnership(settings = CONQUEST) {
   // The same shape the map record owns (`yards.js`): who holds each yard, and the forts that
   // defend them. The first version wrote a flat `{id: owner}` and every rule that reads the map
   // answered nothing.
-  // S225-A: the player's decision (verbatim): "por defecto solo esta el astillero mio y los demas
-  // son enemigos". Every yard past hers is the enemy's, with no neutral among them.
+  // S225-A said every yard past hers is the enemy's, with no neutral among them. S251 puts the
+  // neutral ports back, because they are the only place the player can trade and repair without
+  // owning a yard there: the player asked for them by name (verbatim): "dos neutrales para poder
+  // comerciar y reparar, pero nada mas". They sit right after hers, so the enemy's yards are the
+  // outer ones — the far water is the fight, the near water is the market.
+  const neutral = Math.max(0, Math.floor(Number(settings?.neutralYards ?? CONQUEST.neutralYards) || 0));
   return {
-    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, index < mine ? PLAYER : ENEMY])),
+    owners: Object.fromEntries(
+      ids.map((yardId, index) => {
+        if (index < mine) return [yardId, PLAYER];
+        if (index < mine + neutral) return [yardId, NEUTRAL];
+        return [yardId, ENEMY];
+      }),
+    ),
     forts: {},
   };
 }
@@ -238,8 +257,12 @@ export function advance() {
 /** How far into the map the player is: the yards she owns out of the ones the map holds. */
 export function progress(world) {
   const owners = world?.yards?.owners && typeof world.yards.owners === "object" ? world.yards.owners : {};
-  const total = Object.keys(owners).length;
-  const mine = Object.keys(owners).filter((yardId) => owners[yardId] === PLAYER).length;
+  // S253: a neutral port is not an objective. Counting every yard on the map as the target made the
+  // conquest read as six to take when only the enemy's three are — and with two neutral ports the
+  // player can never win, because a neutral is never hers.
+  const ids = Object.keys(owners);
+  const total = ids.filter((yardId) => owners[yardId] !== NEUTRAL).length;
+  const mine = ids.filter((yardId) => owners[yardId] === PLAYER).length;
   return { level: mine, done: mine, target: total };
 }
 

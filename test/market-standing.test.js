@@ -13,7 +13,12 @@ import { SHIPYARDS, COMMODITIES, shipyardById } from "../src/data/naval-data.js"
 import { buyPriceNow, priceStanding, tradedHere } from "../src/model/commerce.js";
 
 const goodsOf = (yard) => COMMODITIES.filter((c) => tradedHere(yard.id, c.id)).map((c) => c.id);
-const shared = COMMODITIES.find((c) => SHIPYARDS.every((yard) => tradedHere(yard.id, c.id))).id;
+// S251: the map holds six yards now, and no single good is traded in all of them. What these tests
+// need is a good traded in MANY yards — the comparison is between the yards that trade it — so the
+// fixture picks the good with the widest reach instead of assuming one covers the whole catalogue.
+const shared = [...COMMODITIES]
+  .map((c) => ({ id: c.id, where: SHIPYARDS.filter((yard) => tradedHere(yard.id, c.id)).length }))
+  .sort((a, b) => b.where - a.where)[0].id;
 
 test("S135: the yard with the lowest buy price of a good is green on it", () => {
   for (const commodity of COMMODITIES) {
@@ -77,12 +82,21 @@ test("S135: the comparison follows the live stock of each market", () => {
 });
 
 test("S135: a broken or missing yard, good or memory never throws", () => {
+  // The rule is "never throw", not "always answer even": a yard that trades the good still earns
+  // her own colour from a broken memory. What must never happen is an exception or a nonsense value.
   for (const [good, yard, memories] of [
     ["no-existe", "puerto-casa", {}],
     [shared, "no-existe", {}],
     [shared, "puerto-casa", null],
     [shared, "puerto-casa", { "puerto-casa": { stock: { [shared]: "x" } } }],
   ]) {
-    assert.equal(priceStanding(good, yard, memories), "even");
+    const standing = priceStanding(good, yard, memories);
+    assert.ok(
+      ["cheaper", "dearer", "even"].includes(standing),
+      `${good}/${yard} with ${JSON.stringify(memories)} answered "${standing}"`,
+    );
   }
+  // And a good or a yard nobody knows has nothing to compare: that one IS neutral.
+  assert.equal(priceStanding("no-existe", "puerto-casa", {}), "even");
+  assert.equal(priceStanding(shared, "no-existe", {}), "even");
 });

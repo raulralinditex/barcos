@@ -29,10 +29,17 @@ export function yardsOfMap(count = 3) {
  * enemy's. `forts` starts empty — a fort is built when the yard is first needed, so a record
  * written before this rule still opens.
  */
-export function createYards(count = 3, { neutralEvery = 0 } = {}) {
+export function createYards(count = 3, { neutralEvery = 0, neutralYards = 0 } = {}) {
   const ids = yardsOfMap(count);
+  // S251: the same shape the mode's seed writes — one of the player's, the neutral ports right
+  // after her, the rest the enemy's. `createYards` and `startingOwnership` are two roads to one
+  // map, and the shipped mode asks this one: a neutral port that only existed in the conquest seed
+  // would be a port the other mode could not open.
+  const neutral = Math.max(0, Math.floor(Number(neutralYards) || 0));
   return {
-    owners: Object.fromEntries(ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery)])),
+    owners: Object.fromEntries(
+      ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery, neutral)]),
+    ),
     forts: {},
   };
 }
@@ -49,8 +56,10 @@ export function createYards(count = 3, { neutralEvery = 0 } = {}) {
  * A map of two yards gets one enemy; a map of three gets one enemy and one neutral, so every
  * map the catalogue allows has both kinds.
  */
-function startingOwnerOf(index, neutralEvery) {
+function startingOwnerOf(index, neutralEvery, neutralYards = 0) {
   if (index === 0) return OWNER.player;
+  // S251: the neutral ports sit right after the player's, in map order.
+  if (index <= neutralYards) return OWNER.neutral;
   // S225-A: the player's decision (verbatim): "por defecto solo esta el astillero mio y los demas
   // son enemigos". The map no longer sows a neutral yard: everything that is not hers is the
   // enemy's. `neutralEvery` stays as a parameter so a future mode can ask for one, and passing 0
@@ -75,8 +84,17 @@ export function playerYards(yards) {
 
 /** The yards somebody else holds. */
 export function enemyYards(yards) {
+  // S253: the ENEMY's yards, not "everything that is not mine". Those were the same list until a
+  // neutral port existed: a neutral is not a siege objective, so counting her here made the
+  // conquest read as five yards to take when only three are.
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
-  return Object.keys(owners).filter((yardId) => owners[yardId] !== OWNER.player);
+  return Object.keys(owners).filter((yardId) => owners[yardId] === OWNER.enemy);
+}
+
+/** The neutral ports of the map (S251): places to trade and repair, not objectives. */
+export function neutralYards(yards) {
+  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
+  return Object.keys(owners).filter((yardId) => owners[yardId] === OWNER.neutral);
 }
 
 /**
@@ -203,7 +221,11 @@ export function mapProgress(yards) {
 
 /** Whether a yard can be used as a port: repairs, purchases and sailing out (S215-A). */
 export function yardIsUsable(yards, yardId) {
-  return ownerOf(yards, yardId) === OWNER.player;
+  // S252: a neutral yard is a port too. The player asked for neutral ports "para poder comerciar y
+  // reparar, pero nada mas" (verbatim), so she is usable — the trade and the repair read this — but
+  // she is still not the player's, which is what `ownerOf` and every conquest rule answer.
+  const owner = ownerOf(yards, yardId);
+  return owner === OWNER.player || owner === OWNER.neutral;
 }
 
 /**
@@ -248,7 +270,10 @@ export function yardEnterable(yards, yardId) {
   // No map at all: the shipped mode, where every yard was always a door.
   if (!yards || typeof yards !== "object") return true;
   if (!yards.owners || typeof yards.owners !== "object") return true;
-  if (ownerOf(yards, yardId) !== OWNER.player) return false;
+  // S252: a neutral port opens. It is not hers — she cannot build there or sail out of it as her
+  // own — but she can walk in, trade and repair, which is exactly what the player asked for.
+  const owner = ownerOf(yards, yardId);
+  if (owner !== OWNER.player && owner !== OWNER.neutral) return false;
   return !yardPortClosed(yards, yardId);
 }
 

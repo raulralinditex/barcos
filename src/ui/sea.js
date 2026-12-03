@@ -96,6 +96,7 @@ import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
+import { yardOwnerColour } from "../model/yard-colour.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
 import { restoredCombat } from "../model/sea-combat-record.js";
@@ -2676,9 +2677,13 @@ function drawMinimap() {
   for (const yard of SHIPYARDS) {
     if (!yardKnown(yard)) continue;
     const held = yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat);
+    // S254: the ring says whose the yard is — red for the enemy, blue for a neutral port, green for
+    // the player's. The player asked for exactly that (verbatim): "pongamos los enemigos en rojo,
+    // los neutrales azules y los mios verdes".
+    const owner = state.yards?.owners?.[yard.id] ?? (yard.home ? "player" : null);
     ctx.beginPath();
     ctx.arc(yard.x, yard.y, 120, 0, Math.PI * 2);
-    ctx.fillStyle = held ? "#d0503c" : "#a9955f";
+    ctx.fillStyle = held ? yardOwnerColour("enemy") : yardOwnerColour(owner);
     ctx.fill();
 
     if (!held) continue;

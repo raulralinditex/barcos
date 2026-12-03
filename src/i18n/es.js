@@ -737,6 +737,7 @@ export const es = {
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} de {target} astilleros",
   "settings.conquest.yards": "Astilleros del mapa",
+  "settings.conquest.neutralYards": "Astilleros neutrales",
   "settings.conquest.ships": "Barcos por astillero enemigo",
   "settings.conquest.delay": "Espera entre barcos (segundos)",
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
@@ -776,6 +777,10 @@ export const es = {
   "shipyard.puerto-casa": "Puerto de casa",
   "shipyard.ensenada-abierta": "Ensenada abierta",
   "shipyard.cala-del-abismo": "Cala del abismo",
+  // S251: los tres astilleros nuevos del mapa de seis.
+  "shipyard.caleta-de-sal": "Caleta de sal",
+  "shipyard.rada-del-mediodia": "Rada del mediodía",
+  "shipyard.fondeadero-del-fin": "Fondeadero del fin",
   "sea.banner.cargoTaken": "La carga del enemigo es tuya: {kg} kg a bordo.",
   "sea.banner.cargoSalvaged": "Rescataste {kg} kg del pecio.",
   "sea.banner.cargoLeft": "No entraba más: {kg} kg quedaron en el agua.",

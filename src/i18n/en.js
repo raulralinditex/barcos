@@ -740,6 +740,7 @@ export const en = {
   /* S140: the level chip next to the yard's name. */
   "shipyard.conquest.chip": "{done} of {target} shipyards",
   "settings.conquest.yards": "Shipyards on the map",
+  "settings.conquest.neutralYards": "Neutral shipyards",
   "settings.conquest.ships": "Ships per enemy shipyard",
   "settings.conquest.delay": "Wait between ships (seconds)",
   "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
@@ -779,6 +780,9 @@ export const en = {
   "shipyard.puerto-casa": "Home port",
   "shipyard.ensenada-abierta": "Open anchorage",
   "shipyard.cala-del-abismo": "Abyss cove",
+  "shipyard.caleta-de-sal": "Salt cove",
+  "shipyard.rada-del-mediodia": "Noon roadstead",
+  "shipyard.fondeadero-del-fin": "World's end anchorage",
   "sea.banner.cargoTaken": "The enemy's cargo is yours: {kg} kg aboard.",
   "sea.banner.cargoSalvaged": "You salvaged {kg} kg from the wreck.",
   "sea.banner.cargoLeft": "No room for more: {kg} kg stayed in the water.",
