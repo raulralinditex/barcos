@@ -1,8 +1,12 @@
 /**
- * S218: the enemy takes a conquered yard back.
+ * S248: a conquered yard is only lost to a real siege, never to a die roll.
  *
- * The player's decision (verbatim): "2->son atacables, se pueden recuperar". A conquered port is
- * not a trophy on a shelf: while one is theirs again, the map is not won.
+ * The player reported (verbatim): "he atacado un astillero, conseguirlo, entrar en el todo bien, he
+ * salido con los barcos, y sin haber entrado ningun barco enemigo, se ha vuelto enemigo otra vez".
+ * The cause was S218's pressure rule: a die rolled every 240 s of world time with an 18 % chance,
+ * with no enemy anywhere near the yard. He chose the rule (verbatim): "Sólo se pierde por asedio
+ * real" — a yard changes hands only when an enemy squadron actually breaks her garrison, which is
+ * the same fight the player fights to take one.
  */
 
 import test from "node:test";
@@ -18,69 +22,51 @@ const FAR = "cala-del-abismo";
 /** A map where the player has taken everything. */
 const taken = () => conquerYard(conquerYard(createYards(3), AWAY), FAR);
 
-/** The first time (in the mode's own step) at which the enemy takes a yard back. */
-function firstRetake(world, options = {}) {
-  const step = options.everyS ?? PRESSURE.everyS;
-  for (let t = step; t <= step * 2000; t += step) {
-    const result = enemyPressure({ ...world, timeS: t }, options);
-    if (result.taken) return { ...result, timeS: t };
-  }
-  return null;
-}
-
-test("S218: a yard the player took can be taken back", () => {
-  const found = firstRetake({ yards: taken(), seed: 7 });
-  assert.ok(found, "the enemy must try, or a conquered map would be permanent");
-  assert.equal(ownerOf(found.yards, found.taken), OWNER.enemy);
-});
-
-test("S218: the home port is never taken", () => {
-  // Losing her own port to a die roll would end the game out of nowhere.
+test("S248: time alone never takes a yard back", () => {
+  // The whole point of the report: the player stood still with no enemy in sight and lost the yard.
+  // Rolling every window for two thousand windows must change nothing.
   const map = taken();
-  for (let seed = 1; seed <= 60; seed += 1) {
-    const found = firstRetake({ yards: map, seed });
-    if (found) assert.notEqual(found.taken, HOME, `seed ${seed} took the home port`);
+  for (let t = PRESSURE.everyS; t <= PRESSURE.everyS * 2000; t += PRESSURE.everyS) {
+    const result = enemyPressure({ yards: map, seed: 7, timeS: t });
+    assert.equal(result.taken, null, `a yard fell to the clock alone at t=${t}`);
+    assert.equal(ownerOf(result.yards, AWAY), OWNER.player, `the bay was lost to the clock at t=${t}`);
   }
 });
 
-test("S218: a map the player has not conquered is never attacked", () => {
-  // Nothing to retake: the enemy already holds everything but her port.
-  const fresh = createYards(3);
-  assert.equal(firstRetake({ yards: fresh, seed: 7 }), null);
-  assert.equal(hasContestedYards(fresh), false);
-});
-
-test("S218: a retaken yard takes the victory away", () => {
-  assert.equal(mapWon(taken()), true);
-  const found = firstRetake({ yards: taken(), seed: 7 });
-  assert.ok(found);
-  assert.equal(mapWon(found.yards), false, "the map is not hers while one yard is the enemy's");
-});
-
-test("S218: the same seed and time always give the same answer", () => {
-  const world = { yards: taken(), seed: 11, timeS: 480 };
-  const a = enemyPressure(world);
-  const b = enemyPressure(world);
-  assert.deepEqual(a.taken, b.taken, "a rule that reads a seed must be deterministic");
-});
-
-test("S218: nothing happens between attempts, and never before the first one", () => {
-  const world = { yards: taken(), seed: 7, timeS: 1 };
-  assert.equal(enemyPressure(world).taken, null, "no attempt before the first window");
-  // A time that is not a multiple of the step is not a window either.
-  const between = { ...world, timeS: PRESSURE.everyS + 1 };
-  assert.equal(enemyPressure(between).taken, null);
-});
-
-test("S218: a chance of zero never takes anything, and one always does", () => {
-  const world = { yards: taken(), seed: 7, timeS: PRESSURE.everyS };
-  assert.equal(enemyPressure(world, { chance: 0 }).taken, null);
-  assert.ok(enemyPressure(world, { chance: 1 }).taken, "a certain attempt must land");
-});
-
-test("S218: broken input never throws", () => {
-  for (const bad of [null, undefined, {}, { yards: null }]) {
-    const result = enemyPressure(bad);
-    assert.equal(result.taken, null);
+test("S248: no seed and no time makes the die take a yard", () => {
+  // The old rule was a die with a chance: any chance above zero lands eventually. There is no
+  // chance left to raise, so a caller that asks for one is asking for a rule that no longer exists.
+  for (let seed = 1; seed <= 40; seed += 1) {
+    for (const chance of [0, 0.18, 1]) {
+      const result = enemyPressure({ yards: taken(), seed, timeS: PRESSURE.everyS }, { chance });
+      assert.equal(result.taken, null, `seed ${seed} took a yard at chance ${chance}`);
+    }
   }
 });
+
+test("S248: a map with no record, a broken one, or one yard still answers", () => {
+  assert.equal(enemyPressure({}).taken, null);
+  assert.equal(enemyPressure({ yards: null }).taken, null);
+  assert.equal(enemyPressure({ yards: {}, seed: 1, timeS: 240 }).taken, null);
+  const map = createYards(3);
+  assert.equal(enemyPressure({ yards: map, seed: 1, timeS: 240 }).taken, null, "nothing of hers to take");
+});
+
+test("S248: the map is still contested while a conquered yard is hers", () => {
+  // The rule that survives is the one the mode reads: a map with a yard of the player's outside her
+  // home port is contested, and winning it means holding every yard.
+  assert.equal(hasContestedYards(taken()), true);
+  assert.equal(hasContestedYards(createYards(3)), false, "a fresh map has only her home port");
+  assert.equal(mapWon(taken()), true, "holding every yard is the win");
+});
+
+test("S248: taking a yard back to the enemy still works when a siege does it", () => {
+  // The siege path is the model's own (`loseYard`), and it must keep working: what was removed is
+  // the die, not the ability to lose a yard.
+  const map = conquerYard(createYards(3), AWAY);
+  assert.equal(ownerOf(map, AWAY), OWNER.player);
+  const lost = loseYard(map, AWAY);
+  assert.equal(ownerOf(lost, AWAY), OWNER.enemy, "a real siege still hands her back");
+});
+
+import { loseYard } from "../src/model/yards.js";
