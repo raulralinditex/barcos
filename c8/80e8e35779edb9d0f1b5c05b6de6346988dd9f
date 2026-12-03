@@ -1,0 +1,18 @@
+odd/tasks/guarnicion-del-astillero.md
+  h_8b9b8fe190c867 79-86
+src/model/conquest-pressure.js
+  h_8b9b8fe190c867 2,4-5,8-12,14-19,22,24-31,33,35-36,40,42-44,46,48
+test/conquest-pressure.test.js
+  h_8b9b8fe190c867 2,4-9,25-27,29-32,36-44,47-52,55-60,63-69,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c880e8e35779edb9d0f1b5c05b6de6346988dd9f",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
