@@ -15,7 +15,15 @@ import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { createEscort, escortStation, formationById, stepEscort } from "./formation.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
-import { advanceGarrisonClock } from "./garrison.js";
+import * as garrisonModule from "./garrison.js";
+import { advanceGarrisonClock, producingYards } from "./garrison.js";
+import { bindGarrison } from "./modes/conquest.js";
+
+// S257: the conquest mode reads its garrison through the module. It used to bind it with a lazy
+// import, so the first frames of a sea — and any sea read before that import resolved — fell back to
+// the flat cap and spawned sails around the captain instead of beside their yards. The world already
+// depends on the garrison and on the mode registry, so binding it here adds no new import cycle.
+bindGarrison(garrisonModule);
 import { referenceSpeedKn } from "./ship-model.js";
 import {
   effortStep,
@@ -549,9 +557,17 @@ export function stepShip(ship, input = {}, dt = 0) {
   return stepHull(ship, input, dt);
 }
 
-function spawnOne(rnd, ship, type, zone, id) {
+/**
+ * How far a sail of a shipyard's garrison appears from her yard (S257): close enough to be seen
+ * from her quay, far enough that she is not born on top of the mooring ring.
+ */
+export const GARRISON_SPAWN = { minM: 400, maxM: 1100 };
+
+function spawnOne(rnd, ship, type, zone, id, near = null) {
   const angle = rnd() * Math.PI * 2;
-  const distance = WORLD.spawnRadiusM * (0.4 + 0.6 * rnd());
+  const distance = near
+    ? near.minM + (near.maxM - near.minM) * rnd()
+    : WORLD.spawnRadiusM * (0.4 + 0.6 * rnd());
   let x = ship.x + Math.cos(angle) * distance;
   let y = ship.y + Math.sin(angle) * distance;
   const radius = Math.hypot(x, y);
@@ -568,7 +584,9 @@ function spawnOne(rnd, ship, type, zone, id) {
   }
 
   // A spawn is never placed inside the safe zone around the shipyard (S66).
-  if (type === "enemy") {
+  // S257: a sail born beside an enemy yard is at her quay, not in the harbour of the captain, so the
+  // safe zone of the origin does not apply to her (it guards the player's own port only).
+  if (type === "enemy" && !near) {
     const safe = spawnOutsideSafeZone(angle, Math.hypot(x - ship.x, y - ship.y));
     const point = { x: ship.x + safe.x, y: ship.y + safe.y };
     if (insideSafeZone(point)) {
@@ -917,13 +935,28 @@ export function updateWorld(world, input = {}, dt = 0) {
   // garrison (the level mode) the whole quota still appears at once, as it always did.
   // A zone nobody has fought in fills to her cap at once; one that lost a sail replaces it one
   // per delay, which is the rule the player asked for.
+  // S257: a garrison's sails come from the enemy shipyards of this water, so they are born beside
+  // one. A yard too far to be seen from the captain sends nobody now: the sail would be dropped as
+  // soon as she was born, and her replacement clock would run for nothing.
+  const reach = WORLD.despawnRadiusM - GARRISON_SPAWN.maxM;
+  const reachable = garrison
+    ? producingYards(world.yards, zone.id)
+        .map((yardId) => shipyardById(yardId))
+        .filter((yard) => yard && Math.hypot(yard.x - ship.x, yard.y - ship.y) <= reach)
+    : [];
   const wanted = garrison
-    ? (fresh ? Math.max(0, cap - here) : maySpawn ? 1 : 0)
+    ? reachable.length === 0 ? 0 : fresh ? Math.max(0, cap - here) : maySpawn ? 1 : 0
     : Math.max(0, cap - here);
   for (let i = 0; i < wanted; i += 1) {
     while (finished.has(nextId)) nextId += 1;
     const id = nextId;
-    encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id), ...mode.stamp(world) });
+    const origin = garrison ? reachable[Math.floor(rnd() * reachable.length)] : null;
+    encounters.push({
+      ...(origin
+        ? spawnOne(rnd, origin, "enemy", zone, id, GARRISON_SPAWN)
+        : spawnOne(rnd, ship, "enemy", zone, id)),
+      ...mode.stamp(world),
+    });
     levelEnemies.push(id);
     finished.add(id);
     nextId += 1;

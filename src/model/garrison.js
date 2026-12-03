@@ -62,6 +62,12 @@ const ZONE_OF_YARD = {
   "puerto-casa": "costera",
   "ensenada-abierta": "abierto",
   "cala-del-abismo": "abismo",
+  // S257: the three yards the six-yard map added. They were missing, so their enemies produced
+  // nothing and a conquest sea had no sails coming from them. The test pins this table to the
+  // geometry, so a future yard cannot be left out the same way.
+  "caleta-de-sal": "costera",
+  "rada-del-mediodia": "abierto",
+  "fondeadero-del-fin": "abismo",
 };
 
 /**
