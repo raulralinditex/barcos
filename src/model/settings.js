@@ -124,6 +124,8 @@ export const SETTINGS_FIELDS = [
   { group: "escort", key: "farM", label: "settings.escort.far", scale: "metres", min: 100, max: 4000, step: 50, target: "escort", targetKey: "farM" },
   { group: "escort", key: "stationToleranceM", label: "settings.escort.tolerance", scale: "metres", min: 1, max: 200, step: 1, target: "escort", targetKey: "stationToleranceM" },
   { group: "escort", key: "closingShare", label: "settings.escort.closing", scale: "percent", min: 0, max: 2, step: 0.05, target: "escort", targetKey: "closingShare" },
+  // S264-C: how long a captain who loses the helm keeps her own speed. Zero turns the rule off.
+  { group: "escort", key: "handoverGraceS", label: "settings.escort.handoverGrace", scale: "seconds", min: 0, max: 120, step: 1, target: "escort", targetKey: "handoverGraceS" },
 
   { group: "trail", key: "holdS", label: "settings.trail.hold", scale: "seconds", min: 0, max: 5, step: 0.1, target: "trail", targetKey: "holdS" },
   { group: "trail", key: "drainS", label: "settings.trail.drain", scale: "seconds", min: 0.1, max: 10, step: 0.1, target: "trail", targetKey: "drainS" },

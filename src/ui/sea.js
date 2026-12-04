@@ -85,6 +85,7 @@ import {
   squadronStatus,
 } from "../model/squadron.js";
 import {
+  ESCORT,
   FORMATIONS,
   createEscort,
   formationById,
@@ -176,6 +177,7 @@ import {
   orderProgress,
   pickUpOrder,
   steerTowards,
+  destinationOf,
 } from "../model/orders.js";
 
 const SHIP_KEY = "barcos:current-ship:v1";
@@ -507,6 +509,15 @@ function saveGame() {
     state.world = {
       ...state.world,
       gold: state.goldEarned,
+      // S264-E: the helm's live order travels with the voyage. A destination is the player's word
+      // on the water and it is what the next captain to take this helm must get back, so the record
+      // carries it instead of only the sail and the helm. No order is a record without a trip, which
+      // is what every save written before this rule has.
+      order: {
+        throttle: state.ui.throttle,
+        turn: 0,
+        ...(state.activeOrder ? { destination: destinationOf(state.activeOrder) } : {}),
+      },
     };
     const payload = {
       gold: state.gold,
@@ -3228,6 +3239,44 @@ function captainCombatOf(id) {
 }
 
 /**
+ * S264-C/S265: the margin a captain who loses the helm keeps her speed, in world seconds.
+ *
+ * Read from the LIVE block, not from the shipped constant: `bootSettings` puts the player's stored
+ * value into `ESCORT` at boot, and the settings screen writes it there too, so this is always the
+ * number the screen shows. A broken or missing value falls back to the shipped one instead of
+ * turning the rule off by accident; a zero is the player switching it off, and it is respected.
+ */
+function graceSeconds() {
+  const live = Number(ESCORT?.handoverGraceS);
+  if (!Number.isFinite(live) || live < 0) return 10;
+  return live;
+}
+
+/**
+ * The live order a parked trip stands for, rebuilt when a captain takes the helm again (S264-E).
+ *
+ * A destination is a point and a pick-up is a point plus the buoys of its round (S181). Both are
+ * read out of the squadron's record, so a captain who was left sailing to a point gets the same
+ * order back instead of a hull with a wheel and no idea where she was going. A record without a
+ * trip yields no order, which is a captain who was only ever under the player's hand.
+ */
+function orderFromDestination(destination, world) {
+  if (!destination || typeof destination !== "object") return null;
+  if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y)) return null;
+  const from = world?.ship ?? null;
+  const base = { x: destination.x, y: destination.y, distanceM: from ? Math.hypot(destination.x - from.x, destination.y - from.y) : 0, arrived: false };
+  if (destination.kind === ORDER.pickUp) {
+    return {
+      ...base,
+      kind: ORDER.pickUp,
+      ...(Number.isFinite(destination.targetId) ? { targetId: destination.targetId } : {}),
+      ...(Array.isArray(destination.ids) && destination.ids.length > 0 ? { ids: [...destination.ids], remaining: destination.ids.length } : {}),
+    };
+  }
+  return { ...base, kind: ORDER.destination };
+}
+
+/**
  * Hand the helm to another captain afloat (S155-D/E), and say who took it.
  *
  * The model does the swap, so nothing is moved and nothing is rebuilt. The screen keeps one
@@ -3247,16 +3296,33 @@ function chooseSquadron(id) {
   // of metres off screen would leave her steering something she cannot see.
   state.camera = null;
 
-  // The squadron that loses the helm keeps everything she is doing: her position, her
-  // formation, her sail and her combatant, so she goes on sailing and fighting without him.
+  // S264-A: the squadron that loses the helm keeps EVERYTHING she is doing — her position, her
+  // formation, her sail and her trip. The player chose it (verbatim): "Conserva todo lo que tenía".
+  //
+  // Before this, the parking wrote `turn: 0` by hand and threw `state.activeOrder` away, so a
+  // captain under a destination lost her helm and her point and stopped dead: the exact defect the
+  // player reported. The trip travels in her record, because the sea's own order code needs the
+  // water's encounters and only this screen has them.
   const previousShip = (state.fleet?.ships ?? []).find((ship) => ship.id === previousId) ?? null;
+  const live = state.activeOrder;
+  // A captain under an order carries the sail and the helm that order gives her, not the keyboard's.
+  const steering = live ? steerTowards(state.world.ship, live) : null;
   const parked = {
     id: previousId,
     name: previousShip?.name ?? state.runtimeShip?.name ?? previousId,
     ship: { ...state.world.ship },
     escorts: state.escorts.map((escort) => ({ ...escort })),
-    order: { throttle: state.ui.throttle, turn: 0 },
+    order: {
+      throttle: steering ? steering.throttle : state.ui.throttle,
+      turn: steering ? steering.turn : 0,
+      // S264-D: the margin starts again every time she loses the helm.
+      graceLeftS: graceSeconds(),
+      ...(live ? { destination: destinationOf(live) } : {}),
+    },
   };
+  // Her live order is parked with her, so taking her helm again gives it back as it was.
+  if (live) state.captainOrders.set(previousId, live);
+  else state.captainOrders.delete(previousId);
   state.captainCombat.set(previousId, state.playerCombat);
 
   // The incoming squadron leaves the parked list and takes the helm with her own combatant.
@@ -3271,11 +3337,27 @@ function chooseSquadron(id) {
   state.world = withActiveSquadron(state.world, chosen.id);
   state.world = { ...state.world, squadrons: state.squadrons.map(stripSquadron) };
 
-  // The helm keeps the sail the squadron had when she was last steered.
-  state.ui.throttle = Math.max(0, Math.min(1, Number(incoming?.order?.throttle) || 0));
+  // S264-E: the incoming captain takes the helm with HER OWN sail and HER OWN trip, never with the
+  // one she inherited from the captain who just left. Her record already holds both, and it is the
+  // model that put her there, so the sea reads it back instead of guessing from the keyboard.
+  const helm = afloatSquadrons(state.world).find((squadron) => squadron.id === chosen.id) ?? chosen;
+  state.ui.throttle = Math.max(0, Math.min(1, Number(helm?.order?.throttle) || 0));
   state.ui.trail = [];
-  // The order belongs to the squadron that was steered: the new one starts with the wheel.
-  state.activeOrder = null;
+  // The order belongs to the squadron that takes the helm: hers comes back with her. A captain who
+  // was never steered has no live order, and a trip parked in her record is rebuilt from it: that
+  // is what makes a handover a handover and not a restart.
+  state.activeOrder = state.captainOrders.get(chosen.id) ?? orderFromDestination(helm?.order?.destination, state.world);
+  state.captainOrders.delete(chosen.id);
+  // The helm's own order travels into the world, so a save taken right after the switch knows which
+  // captain is sailing where. Without this the record only ever held the sail and the helm.
+  state.world = {
+    ...state.world,
+    order: {
+      throttle: state.ui.throttle,
+      turn: 0,
+      ...(state.activeOrder ? { destination: destinationOf(state.activeOrder) } : {}),
+    },
+  };
   showBanner(t("sea.banner.squadronActive", { name: state.runtimeShip.name }), "info", 2200);
   return true;
 }

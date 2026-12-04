@@ -11,7 +11,6 @@
  * the only thing that moves a hull.
  */
 
-import { WORLD } from "./world.js";
 
 export const ORDER = {
   /** Sail to a point and stop being under orders on arrival. */
@@ -24,8 +23,13 @@ export const ORDER = {
  * How close a hull has to be to count as arrived, in metres. The world already pays a
  * treasure within `WORLD.pickupRadiusM`, so a destination is the same radius: an order the
  * player gave on a buoy is collected by the same rule that pays it.
+ *
+ * S264: the number lives HERE and not in `world.js`, because the world imports this file to sail
+ * a squadron nobody steers. Reading `WORLD` from the top of this module made the two wait for each
+ * other and every test died on "Cannot access WORLD before initialization". The two numbers agree
+ * by being the same 60 m, which `test/orders.test.js` pins against the world.
  */
-export const ARRIVAL_RADIUS_M = WORLD.pickupRadiusM;
+export const ARRIVAL_RADIUS_M = 60;
 
 const isPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
 
@@ -191,4 +195,64 @@ export function clearOrder() {
 export function orderDistance(ship, order) {
   if (!isPoint(ship) || !isPoint(order)) return 0;
   return Math.hypot(order.x - ship.x, order.y - ship.y);
+}
+
+/* ---------------------------------------------------------------- S264: a squadron's own trip */
+
+/**
+ * The helm and the sail a squadron keeps when nobody is steering her (S264).
+ *
+ * The player reported it (verbatim): "cuando tenemos dos capitanas a una con una velocidad o un
+ * destino, y cambiamos a otra capitana, la primera se para, si cambiamos a otra capinata la
+ * primera tiene que seguir como si no hubiera perdido el foco durante un tiempo digamos 10
+ * segundo o similar, estos 10 segundos configurables".
+ *
+ * Three answers, in the order the player chose them:
+ *
+ *   - a DESTINATION outlives the helm (S264-B). She sails it to the end, and the grace does not
+ *     touch it: a trip is an order, not a favour. This is why the point travels in the squadron's
+ *     record instead of being thrown away when the helm changes hands.
+ *   - a bare SPEED is a GRACE (S264-C). She keeps it while `graceLeftS` is above zero and comes to
+ *     rest when it runs out, which is what makes a handover feel like a handover instead of a stop.
+ *   - a squadron with neither is simply hove to, as she always was.
+ *
+ * `graceLeftS` of zero is the rule switched off (S265-C): she stops at once.
+ */
+export function sailFor(ship, order, { graceLeftS = 0 } = {}) {
+  const grace = Number(graceLeftS);
+  const destination = order?.destination;
+  if (isPoint(ship) && isPoint(destination)) return steerTowards(ship, destination);
+  const throttle = Number(order?.throttle);
+  const turn = Number(order?.turn);
+  return {
+    throttle: Number.isFinite(grace) && grace > 0 && Number.isFinite(throttle) ? throttle : 0,
+    turn: Number.isFinite(turn) ? turn : 0,
+  };
+}
+
+/**
+ * The destination a live order carries, in the shape a squadron's record keeps (S264-A).
+ *
+ * A pick-up round keeps the ids it set out for, because that list IS the round (S181): without
+ * it the parked captain would work the buoys forever, since the sea tops her quota back up on
+ * every tick. A broken order yields nothing, so parking her is parking a squadron with no trip.
+ */
+export function destinationOf(order) {
+  if (!isPoint(order)) return null;
+  const kind = order.kind === ORDER.pickUp ? ORDER.pickUp : order.kind === ORDER.destination ? ORDER.destination : null;
+  if (!kind) return null;
+  const ids = Array.isArray(order.ids) ? order.ids.filter((id) => Number.isFinite(id)) : [];
+  return {
+    kind,
+    x: order.x,
+    y: order.y,
+    ...(Number.isFinite(order.targetId) ? { targetId: order.targetId } : {}),
+    ...(ids.length > 0 ? { ids } : {}),
+  };
+}
+
+/** Whether the parked squadron has reached the point of her trip (S264-B). */
+export function reachedDestination(ship, destination) {
+  if (!isPoint(ship) || !isPoint(destination)) return false;
+  return Math.hypot(destination.x - ship.x, destination.y - ship.y) <= ARRIVAL_RADIUS_M;
 }

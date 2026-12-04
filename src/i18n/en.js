@@ -562,6 +562,7 @@ export const en = {
   "settings.escort.far": "Distance past which an escort stops seeking the station",
   "settings.escort.tolerance": "Station tolerance",
   "settings.escort.closing": "Extra speed to close the gap",
+  "settings.escort.handoverGrace": "Seconds a captain keeps her speed after losing the helm",
   "settings.trail.hold": "Lost segment: time held whole",
   "settings.trail.drain": "Lost segment: drain time",
   "settings.trail.minPx": "Lost segment: narrowest width in pixels",

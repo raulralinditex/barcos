@@ -29,6 +29,19 @@ export const ESCORT = {
    * speed, to close a gap. Bigger values snap back into formation harder.
    */
   closingShare: 0.6,
+  /**
+   * S264-C: how long a captain who loses the helm keeps her own speed, in seconds of WORLD time.
+   *
+   * The player asked for it (verbatim): "si cambiamos a otra capinata la primera tiene que seguir
+   * como si no hubiera perdido el foco durante un tiempo digamos 10 segundo o similar, estos 10
+   * segundos configurables". It is world time, so the fast-forward shortens it in real time like
+   * everything else the sea does.
+   *
+   * It is a GRACE, not an autopilot: a captain under a destination keeps sailing it until she
+   * arrives, whatever this says (S264-B). Only a bare speed runs out. Zero turns the rule off and
+   * the parked captain stops at once, which is what the sea did before this existed.
+   */
+  handoverGraceS: 10,
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));

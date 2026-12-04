@@ -12,7 +12,8 @@
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
-import { createEscort, escortStation, formationById, stepEscort } from "./formation.js";
+import { ESCORT, createEscort, escortStation, formationById, stepEscort } from "./formation.js";
+import { sailFor } from "./orders.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
 import * as garrisonModule from "./garrison.js";
@@ -266,13 +267,47 @@ function isShip(value) {
  * A squadron's standing orders (S155-D). `throttle` is how much sail she carries and `turn`
  * is the helm she holds; a squadron the player is not steering keeps the last order she was
  * given, which is the whole point of a sea with more than one command on it.
+ *
+ * S264-A: and she keeps her DESTINATION too. A destination cannot be written as a helm and a
+ * sail — the helm that reaches a point is `steerTowards`, which the sea computes every tick — so
+ * the record carries the point and the kind of trip. A save written before this rule has neither
+ * field, and `normaliseOrder` drops them: an old voyage opens exactly as it did.
  */
 function normaliseOrder(order) {
   const throttle = Number(order?.throttle);
   const turn = Number(order?.turn);
-  return {
+  const next = {
     throttle: Number.isFinite(throttle) ? Math.min(1, Math.max(0, throttle)) : 0,
     turn: Number.isFinite(turn) ? Math.min(1, Math.max(-1, turn)) : 0,
+  };
+  const destination = normaliseDestination(order?.destination);
+  if (destination) next.destination = destination;
+  // S264-D: the grace is the squadron's own clock, so it survives the normaliser. Dropping it here
+  // reset the margin on every tick and the grace never ran out.
+  const grace = Number(order?.graceLeftS);
+  if (Number.isFinite(grace) && grace >= 0) next.graceLeftS = grace;
+  return next;
+}
+
+/**
+ * A destination a squadron keeps sailing after she loses the helm (S264-A), or null.
+ *
+ * The shape is the one `orders.js` already uses: the kind of trip, the point, and the buoy ids a
+ * pick-up round named. A point that is not a point is not a destination, so a broken record is a
+ * squadron with no trip instead of a throw in the middle of the frame.
+ */
+function normaliseDestination(value) {
+  if (!value || typeof value !== "object") return null;
+  if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
+  const kind = value.kind === "pickUp" ? "pickUp" : value.kind === "destination" ? "destination" : null;
+  if (!kind) return null;
+  const ids = Array.isArray(value.ids) ? value.ids.filter((id) => Number.isFinite(id)) : [];
+  return {
+    kind,
+    x: value.x,
+    y: value.y,
+    ...(Number.isFinite(value.targetId) ? { targetId: value.targetId } : {}),
+    ...(ids.length > 0 ? { ids } : {}),
   };
 }
 
@@ -1267,9 +1302,14 @@ function revealFleet(known, hulls) {
  */
 function stepSquadron(squadron, wind, dt, oars = null) {
   const order = normaliseOrder(squadron.order);
+  // S264: a squadron nobody is steering still has her own trip. A destination outlives the helm
+  // (S264-B): she sails it until she arrives, whatever the grace says. A bare speed is a GRACE
+  // (S264-C): she keeps it while `handoverGraceS` has not run out, and then comes to rest.
+  const grace = handoverGraceOf(order);
+  const { throttle, turn } = sailFor(squadron.ship, order, { graceLeftS: grace });
   const ship = stepShip(
     squadron.ship,
-    { throttle: order.throttle, turn: order.turn, wind, oars: oars?.forHull(squadron.ship) ?? null },
+    { throttle, turn, wind, oars: oars?.forHull(squadron.ship) ?? null },
     dt,
   );
   const escorts = (Array.isArray(squadron.escorts) ? squadron.escorts : [])
@@ -1282,7 +1322,29 @@ function stepSquadron(squadron, wind, dt, oars = null) {
         dt,
       ),
     );
-  return { ...squadron, ship, escorts, order };
+  // The clock runs on WORLD time, so the fast-forward shortens the grace in real time like every
+  // other rule of the sea. A trip does not spend it: it is not a grace, it is an order (S264-B).
+  const spent = order.destination ? grace : Math.max(0, grace - Math.max(0, Number(dt) || 0));
+  return {
+    ...squadron,
+    ship,
+    escorts,
+    order: { ...order, throttle, turn, graceLeftS: spent },
+  };
+}
+
+/**
+ * How much of the handover grace this squadron has left (S264-C/D).
+ *
+ * The field is the squadron's own clock, carried in her record so the save keeps it. A squadron
+ * the sea has never stepped has no clock yet: she gets the shipped grace on her first tick, which
+ * is what makes losing the helm cost the same for a captain that was just parked.
+ */
+function handoverGraceOf(order) {
+  const left = Number(order?.graceLeftS);
+  if (Number.isFinite(left) && left >= 0) return left;
+  const shipped = Number(ESCORT?.handoverGraceS);
+  return Number.isFinite(shipped) && shipped > 0 ? shipped : 0;
 }
 
 /**

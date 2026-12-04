@@ -121,6 +121,16 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
      * the helm is the player's.
      */
     activeOrder: null,
+    /**
+     * S264-E: the destination every OTHER captain afloat is sailing, by hull id.
+     *
+     * A destination cannot live in her squadron record and be advanced by the sea's own order
+     * code: the arrival check and the pick-up round both need the encounters of the water, which
+     * only the screen has. So the parked record carries the TRIP (the point she keeps sailing) and
+     * this map carries the live order of the captain who is not steered, so taking her helm again
+     * gives her back exactly the order she was following.
+     */
+    captainOrders: new Map(),
     /** The initial position is seeded at boot, so only movement into port counts. */
     wasInPort: false,
     /** The level the sea is showing, so a clear is announced once (S140-G). */

@@ -559,6 +559,7 @@ export const es = {
   "settings.escort.far": "Distancia a la que la escolta deja de buscar el puesto",
   "settings.escort.tolerance": "Tolerancia del puesto",
   "settings.escort.closing": "Velocidad extra para cerrar la distancia",
+  "settings.escort.handoverGrace": "Segundos que una capitana mantiene su velocidad al soltar el timón",
   "settings.trail.hold": "Tramo perdido: tiempo entero",
   "settings.trail.drain": "Tramo perdido: tiempo de desvanecido",
   "settings.trail.minPx": "Tramo perdido: ancho mínimo en píxeles",
