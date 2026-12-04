@@ -231,10 +231,14 @@ const seaWith = (ship, encounters) => ({
   escorts: [], encounters,
 });
 
-test("S58: an unengaged sail is still forgotten past the despawn radius", () => {
+test("S259: a sail is kept until she is beaten, however far she has drifted", () => {
+  // This used to pin the opposite (S58: "an unengaged sail is still forgotten past the despawn
+  // radius"). The player made the rule general (verbatim): "una vez que aparece una nave, esta se
+  // mantiene hasta que sea eliminada". Distance is not a way to lose a ship: only the fight removes
+  // one. S58's other half — an ENGAGED enemy is never erased — still holds and is tested below.
   const far = { id: 1, type: "enemy", hullId: "patache", x: 0, y: 5000, heading: 0, currentSpeedKn: 0, drift: { heading: 0, speedKn: 1 } };
   const world = updateWorld(seaWith({ x: 0, y: 0 }, [far]), {}, 0);
-  assert.equal(world.encounters.some((e) => e.id === 1), false, "a drifting sail left behind is forgotten");
+  assert.equal(world.encounters.some((e) => e.id === 1), true, "a sail left far behind is still on the sea");
 });
 
 test("S58: an engaged enemy is not erased for being far from the player", () => {

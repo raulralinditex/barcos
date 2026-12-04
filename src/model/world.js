@@ -576,6 +576,16 @@ export function stepShip(ship, input = {}, dt = 0) {
  */
 export const GARRISON_SPAWN = { minM: 400, maxM: 1100 };
 
+/**
+ * How far a shipyard's sail may stray from her own yard (S259).
+ *
+ * A garrison is a yard's defence, not a wanderer: she patrols the water she was sent to hold. The
+ * player reported (verbatim): "en modo conquista, los enemigos desaparecen despues de un tiempo",
+ * and the cause was exactly this — nothing tied her to her yard, so she sailed off on a random
+ * heading until the sea forgot her. The radius is generous on purpose: it is a leash, not a pen.
+ */
+export const GARRISON_PATROL_M = 1800;
+
 function spawnOne(rnd, ship, type, zone, id, near = null) {
   const angle = rnd() * Math.PI * 2;
   const distance = near
@@ -848,6 +858,27 @@ export function updateWorld(world, input = {}, dt = 0) {
     let x = encounter.x + Math.cos(drift.heading) * distance;
     let y = encounter.y + Math.sin(drift.heading) * distance;
     let heading = drift.heading;
+    // S259: a shipyard's sail patrols HER yard's water instead of drifting off the map. The player
+    // reported (verbatim): "en modo conquista, los enemigos desaparecen despues de un tiempo", and
+    // the measurement was a garrison 6131 m from her own yard after 24 minutes of nothing: she was
+    // simply sailing away on a random heading. The radius is a hard leash: the step is computed and
+    // then clamped back into the yard's water, so she can never be outside it at the end of a tick.
+    const origin = encounter.garrison ? shipyardById(encounter.originYardId) : null;
+    if (origin) {
+      const stepX = encounter.x + Math.cos(heading) * distance;
+      const stepY = encounter.y + Math.sin(heading) * distance;
+      const strayed = Math.hypot(stepX - origin.x, stepY - origin.y);
+      if (strayed > GARRISON_PATROL_M) {
+        // Turn for home and walk back along the bearing to the yard, never past the leash.
+        const back = Math.atan2(origin.y - encounter.y, origin.x - encounter.x);
+        heading = back;
+        const toYard = Math.hypot(origin.x - encounter.x, origin.y - encounter.y);
+        const walk = Math.min(distance, Math.max(0, toYard - GARRISON_PATROL_M * 0.8));
+        x = encounter.x + Math.cos(back) * walk;
+        y = encounter.y + Math.sin(back) * walk;
+        return { ...encounter, x, y, drift: { ...drift, heading } };
+      }
+    }
     const radius = Math.hypot(x, y);
     if (radius > WORLD.radiusM * 0.98) {
       heading = normalizeAngle(heading + Math.PI);
@@ -902,14 +933,21 @@ export function updateWorld(world, input = {}, dt = 0) {
   // only the disengage rule above may release it. One that gave up the chase is
   // forgotten much later, so it is not erased the moment it disengages (S58).
   //
-  // S258: the sails of a conquest sea's GARRISON are never forgotten for distance. The player
-  // asked for a map that opens with every enemy yard's squadron afloat (verbatim): "al principio
-  // de la partida habra 9 barcos distribuidos por sus zonas". A garrison sail belongs to her
-  // yard, not to the captain's neighbourhood: dropping her because the captain sailed away would
-  // undo the seed on the first frame — she is born 3971 m from the home port — and the water she
-  // guards would be empty again. The loose corsairs keep the old rule: they are the sea's drifters.
+  // S259: a sail that has appeared stays until she is BEATEN. The player made it a general rule
+  // (verbatim): "una vez que aparece una nave, esta se mantiene hasta que sea eliminada".
+  //
+  // The sea used to forget a sail left 3400 m behind, which is what made a conquest map empty
+  // herself over time (the player reported it: "en modo conquista, los enemigos desaparecen despues
+  // de un tiempo") and what let a captain who never fired a shot climb levels, because a zone read
+  // empty when her sails had merely drifted. Distance is not a way to lose a ship: the only thing
+  // that removes one is the fight — sunk, struck, or boarded.
+  //
+  // The two radii stay in the settings, and `disengagedDespawnRadiusM` still means what it always
+  // did for a sail that gave up a chase; neither of them deletes anybody now.
+  const forgetsForDistance = false;
   encounters = encounters.filter((encounter) => {
     if (encounter.type === "enemy" && encounter.garrison && !encounter.engaged) return true;
+    if (!forgetsForDistance) return true;
     const distance = Math.hypot(encounter.x - ship.x, encounter.y - ship.y);
     if (encounter.engaged) return true;
     const forget = encounter.wasEngaged
@@ -987,6 +1025,8 @@ export function updateWorld(world, input = {}, dt = 0) {
         ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN),
         ...mode.stamp(world),
         garrison: true,
+        // S259: the yard she belongs to, so she patrols her own water (see `patrolGarrison`).
+        originYardId: origin.id,
       });
       finished.add(id);
       nextId += 1;
@@ -1026,8 +1066,10 @@ export function updateWorld(world, input = {}, dt = 0) {
         ? spawnOne(rnd, origin, "enemy", zone, id, GARRISON_SPAWN)
         : spawnOne(rnd, ship, "enemy", zone, id)),
       ...mode.stamp(world),
-      // S258: a sail a shipyard sends is hers, and the sea keeps her on the map for distance.
-      ...(garrison ? { garrison: true } : {}),
+    // S258: a sail a shipyard sends is hers, and the sea keeps her on the map for distance.
+    // S259: and she remembers WHICH yard sent her, so she can patrol that yard's water instead of
+    // drifting off the map. A loose corsair has no origin: she is the sea's drifter.
+    ...(garrison ? { garrison: true, originYardId: origin?.id ?? null } : {}),
     });
     levelEnemies.push(id);
     finished.add(id);

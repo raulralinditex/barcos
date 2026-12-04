@@ -302,6 +302,9 @@ export const conquest = {
   zoneGarrison: zoneGarrisonOf,
   // S258: every zone a fresh sea fills on her first frame, so the map opens as a map.
   garrisonZones,
+  // S259: a conquest map is the map. Her enemies belong to the water they hold, so the sea never
+  // forgets a sail for being far from the captain — which is what made them vanish over time.
+  forgetsSailsForDistance: false,
   stamp,
   seed,
   advance,
