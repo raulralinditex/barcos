@@ -743,6 +743,7 @@ export const en = {
   "settings.conquest.neutralYards": "Neutral shipyards",
   "settings.conquest.ships": "Ships per enemy shipyard",
   "settings.conquest.delay": "Wait between ships (seconds)",
+  "settings.conquest.corsairs": "Loose ships at the start",
   "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
   "shipyard.owner.conquered": "{yard} · taken, not repaired",

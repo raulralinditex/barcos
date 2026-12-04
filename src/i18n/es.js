@@ -740,6 +740,7 @@ export const es = {
   "settings.conquest.neutralYards": "Astilleros neutrales",
   "settings.conquest.ships": "Barcos por astillero enemigo",
   "settings.conquest.delay": "Espera entre barcos (segundos)",
+  "settings.conquest.corsairs": "Barcos sueltos al empezar",
   "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
   "shipyard.owner.conquered": "{yard} · conquistada, sin reparar",

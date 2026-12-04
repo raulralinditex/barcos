@@ -186,6 +186,19 @@ export function zoneAtRadius(radiusM) {
 }
 
 /**
+ * One zone of water by her id (S258), or null.
+ *
+ * The sea needs a band's own record when it seeds a zone nobody is standing in: `zoneAtRadius`
+ * answers "which water is this point in", and a garrison needs the other direction.
+ */
+export function zoneById(zoneId) {
+  const band = ZONE_BANDS.find((b) => b.id === zoneId);
+  if (!band) return null;
+  const zone = ZONES.find((z) => z.id === band.id);
+  return { ...zone, ...band, maxRadiusM: bandRadius(band) };
+}
+
+/**
  * The zone a shipyard trades in, read from her position (S112). It lives here and not in
  * the data table because the band a position falls in is the world's rule, not a fact
  * about the yard: one function answers "which water is this?" for every caller.
@@ -888,7 +901,15 @@ export function updateWorld(world, input = {}, dt = 0) {
   // Forget the sails left far behind. An enemy still in combat is never dropped here:
   // only the disengage rule above may release it. One that gave up the chase is
   // forgotten much later, so it is not erased the moment it disengages (S58).
+  //
+  // S258: the sails of a conquest sea's GARRISON are never forgotten for distance. The player
+  // asked for a map that opens with every enemy yard's squadron afloat (verbatim): "al principio
+  // de la partida habra 9 barcos distribuidos por sus zonas". A garrison sail belongs to her
+  // yard, not to the captain's neighbourhood: dropping her because the captain sailed away would
+  // undo the seed on the first frame — she is born 3971 m from the home port — and the water she
+  // guards would be empty again. The loose corsairs keep the old rule: they are the sea's drifters.
   encounters = encounters.filter((encounter) => {
+    if (encounter.type === "enemy" && encounter.garrison && !encounter.engaged) return true;
     const distance = Math.hypot(encounter.x - ship.x, encounter.y - ship.y);
     if (encounter.engaged) return true;
     const forget = encounter.wasEngaged
@@ -912,7 +933,12 @@ export function updateWorld(world, input = {}, dt = 0) {
   // with hers, and `updateWorld` never learns which one is playing.
   const mode = modeOf(world);
   const zone = zoneAtRadius(Math.hypot(ship.x, ship.y));
-  const here = encounters.filter((e) => e.type === "enemy" && e.zoneId === zone.id).length;
+  // S258: only the GARRISON sails count against a zone's cap. The loose corsairs are the sea's
+  // drifters — they belong to no shipyard and are never replaced — so counting them made every
+  // zone read as full and no shipyard ever put a lost sail back. Measured: the coastal water held
+  // 7 (3 garrison + 4 corsairs) against a cap of 3, so `room` was 0 and the 90 s replacement could
+  // never fire. This is the half of the player's report that was still broken.
+  const here = encounters.filter((e) => e.type === "enemy" && e.zoneId === zone.id && !e.corsair).length;
   // S222: a mode may answer with a garrison instead of a flat cap. "Conquista" does: the zone's
   // enemies come from the shipyards that hold her water, she keeps `ships` of them, and a lost
   // one comes back after a delay — or never, if the yard fell.
@@ -923,11 +949,55 @@ export function updateWorld(world, input = {}, dt = 0) {
   // her whole squadron, or a new voyage would start on empty water and fill up over a minute and
   // a half — which is what the player saw as "el mar vacío".
   const fresh = !Number.isFinite(Number(clocks[zone.id]));
+  // S258: the clock is read WITH this step already in it. The player's rule is a delay in seconds
+  // (verbatim): "iran apareciendo los barcos hundidos con un retraso de 90 s". Reading the clock
+  // before the step made the delay a whole tick longer — measured, a 90 s wait only replaced a
+  // sail on the NEXT tick after it, so a coarse step could wait 180 s for a 90 s rule.
   const garrison = typeof mode.zoneGarrison === "function"
-    ? mode.zoneGarrison(world, zone.id, { afloat: here, sinceLast: fresh ? Number.MAX_SAFE_INTEGER : sinceLast })
+    ? mode.zoneGarrison(world, zone.id, {
+        afloat: here,
+        sinceLast: fresh ? Number.MAX_SAFE_INTEGER : sinceLast + Math.max(0, Number(dt) || 0),
+      })
     : null;
   const cap = garrison ? garrison.cap : mode.enemiesPerZone(world);
   const maySpawn = garrison ? garrison.maySpawn : true;
+
+  // S258: the first frame of a conquest sea fills EVERY zone that has a producer, not only the one
+  // the captain is standing in. The player reported it (verbatim): "al principio de la partida
+  // habra 9 barcos distribuidos por sus zonas". Seeding only her own water left the two far enemy
+  // yards empty until she sailed to them, which is not a map: it is one zone with a horizon.
+  //
+  // The seed is the OPENING only: `garrisonSeeded` says the squadrons were put on the water, and
+  // from then on each zone replaces her losses on her own clock, one sail per delay.
+  const zones = garrison && !world.garrisonSeeded && typeof mode.garrisonZones === "function"
+    ? mode.garrisonZones(world)
+    : [];
+  for (const zoneId of zones) {
+    const band = zoneById(zoneId);
+    if (!band) continue;
+    const zoneGarrison = mode.zoneGarrison(world, zoneId, { afloat: 0, sinceLast: Number.MAX_SAFE_INTEGER });
+    const producers = (zoneGarrison.producers ?? []).map((yardId) => shipyardById(yardId)).filter(Boolean);
+    if (producers.length === 0) continue;
+    const full = Math.max(0, Number(zoneGarrison.cap) || 0);
+    for (let i = 0; i < full; i += 1) {
+      while (finished.has(nextId)) nextId += 1;
+      const id = nextId;
+      const origin = producers[Math.floor(rnd() * producers.length)];
+      encounters.push({
+        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN),
+        ...mode.stamp(world),
+        garrison: true,
+      });
+      finished.add(id);
+      nextId += 1;
+    }
+    // A squadron that is already afloat has not lost anybody yet: her clock starts at zero.
+    clocks[zoneId] = 0;
+  }
+  const garrisonSeeded = Boolean(world.garrisonSeeded) || zones.length > 0;
+  // The seed above filled every zone on this very tick, so this tick must not also top the
+  // captain's own water up: that double-counted her garrison (measured: 12 sails for nine).
+  const garrisonSeededThisTick = zones.length > 0;
   // An id is never handed out twice, so the sea cannot hold two sails that answer to the same
   // name: a save whose `nextId` sits behind a live sail would otherwise spawn her twin.
   for (const entry of encounters) if (Number.isFinite(entry.id)) finished.add(entry.id);
@@ -936,16 +1006,16 @@ export function updateWorld(world, input = {}, dt = 0) {
   // A zone nobody has fought in fills to her cap at once; one that lost a sail replaces it one
   // per delay, which is the rule the player asked for.
   // S257: a garrison's sails come from the enemy shipyards of this water, so they are born beside
-  // one. A yard too far to be seen from the captain sends nobody now: the sail would be dropped as
-  // soon as she was born, and her replacement clock would run for nothing.
-  const reach = WORLD.despawnRadiusM - GARRISON_SPAWN.maxM;
+  // one. S258: the distance gate that used to live here is gone, because the garrison of a water
+  // is on the map whether or not the captain is near it: a yard 3971 m away still holds her
+  // squadron, and dropping her for distance would have emptied two thirds of the map.
   const reachable = garrison
     ? producingYards(world.yards, zone.id)
         .map((yardId) => shipyardById(yardId))
-        .filter((yard) => yard && Math.hypot(yard.x - ship.x, yard.y - ship.y) <= reach)
+        .filter(Boolean)
     : [];
   const wanted = garrison
-    ? reachable.length === 0 ? 0 : fresh ? Math.max(0, cap - here) : maySpawn ? 1 : 0
+    ? reachable.length === 0 || garrisonSeededThisTick ? 0 : fresh ? Math.max(0, cap - here) : maySpawn ? 1 : 0
     : Math.max(0, cap - here);
   for (let i = 0; i < wanted; i += 1) {
     while (finished.has(nextId)) nextId += 1;
@@ -956,6 +1026,8 @@ export function updateWorld(world, input = {}, dt = 0) {
         ? spawnOne(rnd, origin, "enemy", zone, id, GARRISON_SPAWN)
         : spawnOne(rnd, ship, "enemy", zone, id)),
       ...mode.stamp(world),
+      // S258: a sail a shipyard sends is hers, and the sea keeps her on the map for distance.
+      ...(garrison ? { garrison: true } : {}),
     });
     levelEnemies.push(id);
     finished.add(id);
@@ -1038,6 +1110,9 @@ export function updateWorld(world, input = {}, dt = 0) {
     // the flag was computed and never carried, so every tick seeded a fresh wave.
     ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
     ...(corsairsSeeded ? { corsairsSeeded: true } : {}),
+    // S258: the opening squadrons were put on the water. From here on each zone replaces her
+    // losses on her own clock, so the seed never runs a second time.
+    ...(garrisonSeeded ? { garrisonSeeded: true } : {}),
   };
 
   // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
@@ -1363,6 +1438,7 @@ export function serializeWorld(world) {
     // or (as it did) none at all.
     ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
     ...(world.corsairsSeeded ? { corsairsSeeded: true } : {}),
+    ...(world.garrisonSeeded ? { garrisonSeeded: true } : {}),
     order: normaliseOrder(world.order),
     squadrons: (Array.isArray(world.squadrons) ? world.squadrons : [])
       .filter(isSquadron)
@@ -1478,6 +1554,7 @@ export function deserializeWorld(json) {
       ...(data.yards && typeof data.yards === "object" ? { yards: data.yards } : {}),
       ...(Number.isFinite(Number(data.corsairs)) ? { corsairs: Number(data.corsairs) } : {}),
       ...(data.corsairsSeeded ? { corsairsSeeded: true } : {}),
+      ...(data.garrisonSeeded ? { garrisonSeeded: true } : {}),
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
         ? data.squadrons.filter(isSquadron).map((squadron) => ({

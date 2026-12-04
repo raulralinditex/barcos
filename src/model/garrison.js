@@ -104,6 +104,26 @@ export function zoneGarrison(yards, zoneId, { afloat = 0, sinceLast = 0, setting
 }
 
 /**
+ * The zones a fresh conquest sea fills on her first frame (S258).
+ *
+ * The player reported it (verbatim): "al principio de la partida habra 9 barcos distribuidos por
+ * sus zonas". The sea used to seed only the water the captain was standing in — measured, seven
+ * sails and all of them coastal — so the two far enemy yards held nobody until she sailed to
+ * them. A map is the fight, and the fight is the whole map: every zone that has a producer opens
+ * with her squadron already afloat.
+ */
+export function zonesWithProducers(yards) {
+  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
+  const zones = new Set();
+  for (const yardId of Object.keys(owners)) {
+    if (ownerOf(yards, yardId) !== OWNER.enemy) continue;
+    const zone = zoneOfYard(yardId);
+    if (zone?.id) zones.add(zone.id);
+  }
+  return [...zones];
+}
+
+/**
  * The clock a zone keeps for her next replacement, advanced one tick (S222-C).
  *
  * The clock only matters while there is room and a producer. A zone that is full keeps her clock

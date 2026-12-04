@@ -184,6 +184,19 @@ export function zoneGarrisonOf(world, zoneId, { afloat = 0, sinceLast = 0 } = {}
   });
 }
 
+/**
+ * The zones a fresh conquest sea fills on her first frame (S258).
+ *
+ * The player reported it (verbatim): "al principio de la partida habra 9 barcos distribuidos por
+ * sus zonas". The sea seeded only the water the captain stood in, so the two far enemy yards held
+ * nobody. The mode answers with every zone that has a producer, and the world fills them all.
+ */
+export function garrisonZones(world) {
+  const module = garrisonModule();
+  if (!module || typeof module.zonesWithProducers !== "function") return [];
+  return module.zonesWithProducers(world?.yards);
+}
+
 /** The garrison module, loaded once and remembered. */
 let garrisonCache = null;
 function garrisonModule() {
@@ -287,6 +300,8 @@ export const conquest = {
   enemiesPerZone: enemiesPerZoneCap,
   // S222: the mode's answer when a zone has shipyards to ask, instead of a flat cap.
   zoneGarrison: zoneGarrisonOf,
+  // S258: every zone a fresh sea fills on her first frame, so the map opens as a map.
+  garrisonZones,
   stamp,
   seed,
   advance,

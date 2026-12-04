@@ -38,7 +38,12 @@ test("S257: a conquest sea spawns its water's sails around the enemy yard that h
   const next = updateWorld(world, {}, 0.1);
   const sails = next.encounters.filter((e) => e.type === "enemy" && !e.corsair);
   assert.ok(sails.length > 0, "the water beside an enemy yard must hold her sails");
-  for (const sail of sails) {
+  // S258: the sea now seeds EVERY zone on her first frame, so the rule this test pins is per
+  // zone, not global: the sails of the coastal water are born beside the yard that holds that
+  // water. Asserting it of every sail on the map was only true while one zone was seeded.
+  const coastal = sails.filter((sail) => sail.zoneId === "costera");
+  assert.ok(coastal.length > 0, "the coastal water must hold her sails");
+  for (const sail of coastal) {
     const d = Math.hypot(sail.x - yard.x, sail.y - yard.y);
     assert.ok(d < 1500, `${sail.hullId} appeared ${Math.round(d)} m from ${yard.id}, not beside her`);
   }
