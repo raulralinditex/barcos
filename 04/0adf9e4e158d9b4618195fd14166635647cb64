@@ -1,0 +1,14 @@
+src/ui/styles.css
+  h_8b9b8fe190c867 950-952
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "040adf9e4e158d9b4618195fd14166635647cb64",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
