@@ -1,0 +1,35 @@
+sea.html
+  s_5119475e8d8351::t_09bdf4f6c8c211 61-75
+src/i18n/en.js
+  s_5119475e8d8351::t_1b1cf9ffe66593 209-210,306-313
+src/i18n/es.js
+  s_5119475e8d8351::t_4b8d06121a2c89 206-207,303-310
+src/model/modes/conquest.js
+  s_5119475e8d8351::t_152d2a8a11f963 151-187,350-352
+src/ui/app.js
+  s_5119475e8d8351::t_b7f520b7d614ce 3495-3518,3659-3667
+src/ui/sea-state.js
+  s_5119475e8d8351::t_1ec982b206425a 99-106
+src/ui/sea.js
+  s_5119475e8d8351::t_40dbb80d5ff94e 164-166,193-199,277-281,3049-3060,4135-4188,4728-4746
+src/ui/styles.css
+  s_5119475e8d8351::t_4e07132492bd2a 2221-2238
+test/conquista-victoria.test.js
+  s_5119475e8d8351::t_d8e117aaf11cc1 1-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c13f1a7aafc354f1556603765ff58414c6ce65bf",
+  "prompts": {},
+  "sessions": {
+    "s_5119475e8d8351": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a242be-313b-720e-b222-9a294838f1eb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
