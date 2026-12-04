@@ -1,0 +1,31 @@
+scripts/smoke-census.mjs
+  s_5119475e8d8351::t_24d49ca3e72e31 1-107
+sea.html
+  s_5119475e8d8351::t_b33b14e0f6b503 21-29
+src/i18n/en.js
+  s_5119475e8d8351::t_0ccfa7c4b164ca 230-236
+src/i18n/es.js
+  s_5119475e8d8351::t_169cb713b962d4 227-233
+src/model/modes/conquest.js
+  s_5119475e8d8351::t_1944998b6e7873 354-383
+src/ui/sea.js
+  s_5119475e8d8351::t_ad5eb37b83c56f 162,168,256-258,4626-4647
+test/conquista-victoria.test.js
+  s_5119475e8d8351::t_164ea6643d05bc 15,140-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d1cef4ded9e60c50ff2a30bdd7084f03d8bf4c14",
+  "prompts": {},
+  "sessions": {
+    "s_5119475e8d8351": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a242be-313b-720e-b222-9a294838f1eb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
