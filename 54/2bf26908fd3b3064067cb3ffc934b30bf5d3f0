@@ -1,0 +1,19 @@
+test/yard-moor.test.js
+  s_347e01eea874db::t_90df0f5d63f901 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "542bf26908fd3b3064067cb3ffc934b30bf5d3f0",
+  "prompts": {},
+  "sessions": {
+    "s_347e01eea874db": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24112-cd98-739f-b498-4163d7bf784f",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
