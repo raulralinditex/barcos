@@ -1,0 +1,19 @@
+scripts/smoke-settings.mjs
+  s_5119475e8d8351::t_b4b008b66099ac 35-40,99-102,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "1d2a6aeee33d2faaf8f93c3b9583f9967ec8d1fe",
+  "prompts": {},
+  "sessions": {
+    "s_5119475e8d8351": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a242be-313b-720e-b222-9a294838f1eb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
