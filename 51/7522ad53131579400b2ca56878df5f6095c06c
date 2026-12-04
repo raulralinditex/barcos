@@ -1,0 +1,16 @@
+scripts/smoke-mobile-layout.mjs
+  h_8b9b8fe190c867 1-154
+src/ui/styles.css
+  h_8b9b8fe190c867 51,54,60-66,85,97-100,148,150-153,160-193,208-209,212-213,222,286-315,609-610,954-958,962,998-1001,1004-1007,1219-1222,1229-1233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "517522ad53131579400b2ca56878df5f6095c06c",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
