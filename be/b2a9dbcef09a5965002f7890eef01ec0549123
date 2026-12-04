@@ -1,0 +1,29 @@
+src/i18n/en.js
+  s_e8cfdad033ae3f::t_5ebdd39271980b 746
+src/i18n/es.js
+  s_e8cfdad033ae3f::t_c7f4959182cbca 743
+src/model/garrison.js
+  s_e8cfdad033ae3f::t_1a0542aabbc378 106-125
+src/model/modes/conquest.js
+  s_e8cfdad033ae3f::t_1d4894bcb1b32d 187-199,303-304
+src/model/settings.js
+  s_e8cfdad033ae3f::t_fe58835aab1945 228-231,279
+test/garrison-spawn.test.js
+  s_e8cfdad033ae3f::t_00c5600db78d96 41-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "beb2a9dbcef09a5965002f7890eef01ec0549123",
+  "prompts": {},
+  "sessions": {
+    "s_e8cfdad033ae3f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24184-076b-7081-bf0b-dd8efc508521",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
