@@ -32,6 +32,12 @@ const runtime = toRuntimeShip(
   { name: "Golden Hind" },
 );
 
+// A hull the sea can steer. `toRuntimeShip` leaves `yardId` undefined, and `yardOf` reads a
+// missing id as the home port — so the sea believed the captain was tied up, went into its
+// watching mode and `readInput` handed back no helm at all: the voyage ran (the clock advanced)
+// and the hull never made a knot. Measured: 0.00 kn under both bonuses before this line.
+const afloat = { ...runtime, yardId: null };
+
 // A seed whose wind is at the top of its range, so the bonus has something to act on.
 const SEED = 2;
 // Sail dead downwind from the start, so the bonus is at its strongest and equal.
@@ -90,8 +96,10 @@ check(shown.rows >= 20, `the screen shows only ${shown.rows} values`);
 // Fort reinforcement (S100/S102) adds its own block to the settings screen, and the trade
 // brings two more (S113): the market prices and the yards' own markets. The automatic
 // refit adds "Reforma". S140 adds the levels block ("Niveles"). S169 removes the sinking
-// block with the rule it tuned, so the count is one lower than it was.
-check(shown.groups.length === 23, `expected twenty-three blocks, got ${shown.groups.join(", ")}`);
+// block with the rule it tuned, so the count is one lower than it was. The conquest mode
+// adds hers ("Conquista") and the danger number adds the last one ("Peligro"): twenty-five
+// blocks, which is what the screen has today.
+check(shown.groups.length === 25, `expected twenty-five blocks, got ${shown.groups.join(", ")}`);
 check(
   shown.groups.some((name) => /Comercio/i.test(name)),
   `the trade block must be on screen, got ${shown.groups.join(", ")}`,
@@ -199,7 +207,7 @@ async function sail(bonus) {
         JSON.stringify({ "wind.maxSpeedBonus": bonusValue, "time.gameSecondsPerDay": 300 }),
       );
     },
-    [JSON.stringify(runtime), JSON.stringify(world(HEADING)), bonus],
+    [JSON.stringify(afloat), JSON.stringify(world(HEADING)), bonus],
   );
   await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   await page.waitForTimeout(500);
