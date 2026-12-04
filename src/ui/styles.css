@@ -48,12 +48,20 @@ h3 {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #fffdf8, #f6f1e6);
+}
+
+/* The header is a single row of four blocks. Each one has to be allowed to shrink, or the
+   widest content (the yard's <option> text) sets the floor and the page scrolls sideways on
+   a phone. `min-width: 0` is what lets a flex item go under its content width. */
+.topbar > * {
+  min-width: 0;
 }
 
 /* ---------- yard selector (S133) ---------- */
@@ -74,6 +82,7 @@ h3 {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .yard-label {
@@ -85,6 +94,10 @@ h3 {
 }
 
 #yard-select {
+  flex: 1 1 auto;
+  /* A <select> sizes itself to its longest option, so it needs an explicit floor of 0 to
+     accept a narrower box and truncate its own label instead of widening the header. */
+  min-width: 0;
   max-width: 190px;
   padding: 4px 6px;
   border: 1px solid var(--line);
@@ -132,14 +145,52 @@ h3 {
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
+  /* When the row wraps and this block ends up alone on the second line, `space-between`
+     would leave it at the left margin; the auto margin keeps it on the right edge. */
+  margin-left: auto;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.brand > div {
+  min-width: 0;
+}
+
+/* The language picker had no rule of its own: it is a native <select>, and left alone it
+   keeps its content width and pushes the header past the viewport. */
+.lang-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lang-label {
+  color: var(--ink-soft);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+#lang-select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf7;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
 }
 
 .brand-mark {
@@ -154,8 +205,12 @@ h3 {
 }
 
 .topbar h1 {
+  min-width: 0;
+  overflow: hidden;
   font-size: 19px;
   color: var(--navy);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* S140: the level chip, next to the yard's name. The player asked for it as a chip
@@ -164,6 +219,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .brand-level {
@@ -225,6 +281,36 @@ h3 {
 
 .purse-delta.pos {
   color: var(--green);
+}
+
+/* ---------- narrow header ---------- */
+
+/* The four blocks do not fit side by side on a phone. They stack in two rows: the yard she
+   is in and her purse first, the picker and the actions under them. Nothing is hidden and no
+   control leaves the viewport. */
+@media (max-width: 700px) {
+  .topbar {
+    padding: 10px 12px;
+  }
+
+  .brand {
+    flex: 1 1 100%;
+  }
+
+  .purse {
+    flex: 0 1 auto;
+    padding: 5px 10px;
+  }
+
+  .yard-picker {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .topbar-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
 }
 
 /* ---------- fleet strip (S7) ---------- */
@@ -520,6 +606,8 @@ h3 {
 
 .country-picker select {
   width: 100%;
+  /* A <select> refuses to go under its longest option unless it is told to. */
+  min-width: 0;
 }
 
 .country-picker select:disabled {
@@ -863,9 +951,15 @@ h3 {
   padding: 6px 16px 0;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
+  /* Five tabs do not fit across a phone. The strip scrolls sideways instead of widening the
+     page: every tab stays reachable by swiping, and the document keeps its own width. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .screen-tab {
+  flex: 0 0 auto;
   padding: 8px 14px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -901,8 +995,15 @@ h3 {
 
 @media (max-width: 1180px) {
   .screen-panel.is-active {
-    grid-template-columns: 1fr;
+    /* `minmax(0, 1fr)` and not `1fr`: a grid item's automatic minimum is its min-content
+       width, and the widest thing in these panels is a native <select>, which sizes itself to
+       its longest option. Without the 0 the single column grows past the viewport. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "left" "ship" "rig";
+  }
+
+  .screen-panel.is-active > .builder-slot > * {
+    min-width: 0;
   }
 }
 
@@ -1115,10 +1216,19 @@ h3 {
   flex: 1;
   display: grid;
   gap: 3px;
+  /* The piece <select> under this label sizes itself to its longest option name, and a flex
+     item's automatic minimum is its min-content width: without the 0 the row refuses to go
+     narrower than the longest gun in the catalogue. */
+  min-width: 0;
   font-size: 11px;
   color: var(--ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.battery-add label select {
+  min-width: 0;
+  width: 100%;
 }
 
 select,
