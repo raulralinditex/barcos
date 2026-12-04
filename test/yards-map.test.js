@@ -441,3 +441,15 @@ test("S246: taking a yard leaves the fort fighting and hers, which is what the f
   assert.equal(fortOf(taken, AWAY)?.status, "fighting", "and leaves her fighting, not struck");
   assert.equal(yardEnterable(taken, AWAY), true, "so her own port opens");
 });
+
+/* ------------------------- a neutral port is a market, not a battery against the captain */
+
+test("a neutral port does not fire on the captain who was let in and is leaving", () => {
+  // The player reported (verbatim): "al pasar por un astillero neutral color azul, he podido entrar,
+  // pero al salir he sido atacado". `yardDefendsItself` answered "not the player's", which includes
+  // the neutral: her guns fired at every hull the captain brought out of the quay.
+  const map = createYards(3, { neutralYards: 1 });
+  const neutral = Object.keys(map.owners).find((yardId) => map.owners[yardId] === OWNER.neutral);
+  assert.ok(neutral, "the fixture needs a neutral yard");
+  assert.equal(yardDefendsItself(map, neutral), false, "a neutral port trades; it does not shoot the captain");
+});

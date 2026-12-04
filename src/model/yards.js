@@ -329,12 +329,14 @@ export function yardAttackable(yards, yardId, fort) {
  *
  * Two cases, and the split is the same one `yardAttackable` already makes. A yard somebody else
  * holds is a battery, and she fires. A yard of the player's is not: her guns are hers to repair
- * and to arm, not to be shot by. With no map at all — the shipped mode — there is one fort and it
- * defends the player's only port, which is what it always did.
+ * and to arm, not to be shot by. A neutral port is neither side's battery: she trades, and her guns
+ * do not answer the captain she let in (the player reported being fired on as she left one). With
+ * no map at all — the shipped mode — there is one fort and it defends the player's only port, which
+ * is what it always did.
  */
 export function yardDefendsItself(yards, yardId) {
   if (!yards || typeof yards !== "object") return true;
   if (!yards.owners || typeof yards.owners !== "object") return true;
   if (!shipyardById(yardId)) return true;
-  return ownerOf(yards, yardId) !== OWNER.player;
+  return ownerOf(yards, yardId) === OWNER.enemy;
 }
