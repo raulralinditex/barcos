@@ -80,6 +80,13 @@ export function reconcileCaptainPosition(fleet, position, { freshlyBought = null
   // bought, so this stays a rule about THAT purchase and not about the captain at all.
   if (freshlyBought && captain.id === freshlyBought && shipyardById(captain.yardId)) return fleet;
   const yardId = shipyardAt(position)?.id ?? null;
+  // S255: a hull that has just put to sea is PLACED at the anchor of the yard she sailed from
+  // (S183-D), so her position is inside that yard's ring on purpose. Reading it as a mooring
+  // undid the departure: she came back tied up at the quay she had just left, the sea read her
+  // as a watcher and the helm was gone. The player reported it (verbatim): "he entrado en un
+  // astillero neutral y al salir he perdido el control del barcdo". `stationYardId` is the fact
+  // that tells the two apart — she is there because she left, not because she is tied up.
+  if (yardId !== null && captain.stationYardId === yardId) return fleet;
   if (captain.yardId === yardId) return fleet;
   return {
     ...fleet,
