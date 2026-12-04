@@ -958,6 +958,13 @@ function updatePortArrival() {
   // opens on screen or she just passes through her mooring ring. The player settled it
   // (verbatim): "Sí: al atracar se amarran allí".
   if (arrived) moorAtQuay();
+  // A yard she cannot enter is said so when she crosses her ring, combat or not: the sea used to
+  // stay silent on this path, and the captain was left wondering why her ship would not move.
+  const crossed = arrived && state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }) : null;
+  if (crossed && quayFor(state.yards, crossed.id) === null) {
+    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(crossed.id) }), "danger", 3000);
+    return false;
+  }
   if (!arrived || state.gameOver || !state.playerCombat) return false;
 
   // S230-B, S241: a yard the enemy holds is not a port. The captain can tie up there — the water
