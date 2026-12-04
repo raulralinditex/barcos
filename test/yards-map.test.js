@@ -106,7 +106,7 @@ test("S215-C: the enemy can take a yard back, and then it is defended again", ()
   assert.equal(fort.condition.hull, 100, "and from a whole garrison, not the ruin it was left in");
 });
 
-test("S215-B: the map is won only when every yard is the player's", () => {
+test("S255: the map is won when no enemy holds a yard, neutrals included", () => {
   let map = createYards(3);
   assert.equal(mapWon(map), false);
   for (const yardId of enemyYards(map)) map = conquerYard(map, yardId);
@@ -185,14 +185,18 @@ test("S221: a neutral yard can be taken like any other", () => {
   assert.equal(yardIsNeutral(taken, "cala-del-abismo"), false, "and it is nobody's neutral afterwards");
 });
 
-test("S221: a neutral yard still counts as somebody else's, so the map is not won", () => {
+test("S255: a neutral yard is no objective, so the map is won without her", () => {
+  // S221 used to pin the opposite ("a neutral yard is not the player's, so the map is not won").
+  // The player settled it (verbatim): "Sólo los enemigos" — a neutral port is a market, and a
+  // neutral is never hers (S255), so demanding it would have made the map unwinnable.
   let map = createYards(3, { neutralEvery: 2 });
   assert.equal(mapWon(map), false);
-  // Take the enemy one only: the neutral one still stands.
+  // Take the enemy one only: the neutral one still stands, and the map is hers.
   map = conquerYard(map, "ensenada-abierta");
-  assert.equal(mapWon(map), false, "a neutral yard is not the player's, so the map is not won");
-  map = conquerYard(map, "cala-del-abismo");
-  assert.equal(mapWon(map), true);
+  assert.equal(mapWon(map), true, "no enemy holds a yard, so the map is won with the neutral standing");
+  assert.deepEqual(mapProgress(map), { done: 2, target: 2 }, "and the neutral is not in the count");
+  // An enemy yard still standing takes the victory away, which is the half that matters.
+  assert.equal(mapWon(createYards(3, { neutralEvery: 2 })), false);
 });
 
 /* ------------------------------------- S226: an enemy yard can be fought, and that is the door */
@@ -355,12 +359,12 @@ test("S231: a yard the player owns is not attackable, even though her fort still
   );
 });
 
-test("S231: an enemy yard is still a target, and a neutral one too", () => {
+test("S255: an enemy yard is a target, and a neutral one is not", () => {
   const map = createYards(3, { neutralEvery: 2 });
   const enemy = fortOf(map, "ensenada-abierta");
   assert.equal(yardAttackable(map, "ensenada-abierta", enemy), true);
   const neutral = fortOf(map, "cala-del-abismo");
-  assert.equal(yardAttackable(map, "cala-del-abismo", neutral), true, "a neutral yard is somebody else's");
+  assert.equal(yardAttackable(map, "cala-del-abismo", neutral), false, "a neutral yard is a market, not a target");
 });
 
 test("S231: the player's own home port is never a target", () => {
@@ -422,8 +426,10 @@ test("S246: a yard the player owns is not a battery against her own hulls", () =
   assert.equal(yardDefendsItself(taken, AWAY), false, "her own port must not fire at her");
   // Before taking her, her guns are the enemy's and they answer.
   assert.equal(yardDefendsItself(mine, AWAY), true, "a yard somebody else holds fires");
-  // And with no map at all — the shipped mode — the single fort still defends itself.
-  assert.equal(yardDefendsItself(null, null), true, "the shipped mode keeps its one fort firing");
+  // And with no map at all — the shipped mode — the one fort is the PLAYER's own port, so it does
+  // not fire at her either. The player reported it (verbatim): "ahora mis propios astilleros me
+  // disparan", in "batalla por nivel", where the sea carries no map record at all.
+  assert.equal(yardDefendsItself(null, null), false, "the shipped mode's one fort is her own port");
 });
 
 test("S246: taking a yard leaves the fort fighting and hers, which is what the flag reads", () => {
@@ -452,4 +458,36 @@ test("a neutral port does not fire on the captain who was let in and is leaving"
   const neutral = Object.keys(map.owners).find((yardId) => map.owners[yardId] === OWNER.neutral);
   assert.ok(neutral, "the fixture needs a neutral yard");
   assert.equal(yardDefendsItself(map, neutral), false, "a neutral port trades; it does not shoot the captain");
+});
+
+/* --------- S255: a neutral port is a market, so nobody's guns point at it — either way round */
+
+test("S255: nobody shoots a neutral port, and a neutral port shoots nobody", () => {
+  // The player reported (verbatim): "cuando me acerco a un astillero neutral todo funciona segun lo
+  // previsto excepto que al salir, visualmente parece que hay una batalla entre el astillero y el
+  // barco, aunque las barras de daño no varian". The two rules had drifted apart: `yardDefendsItself`
+  // already spared her guns (S246) while `yardAttackable` still answered true, so the captain's own
+  // squadron battered a port that could not answer — measured at 100 % → 27 % rigging in 12 s. A port
+  // that does not shoot has nothing to shoot at, and the player settled it (verbatim): "Nunca: es un
+  // mercado, no un blanco".
+  const map = createYards(3, { neutralYards: 1 });
+  const neutral = Object.keys(map.owners).find((yardId) => map.owners[yardId] === OWNER.neutral);
+  assert.ok(neutral, "the fixture needs a neutral yard");
+  const fort = fortOf(map, neutral);
+  assert.equal(yardDefendsItself(map, neutral), false, "her guns stay quiet");
+  assert.equal(yardAttackable(map, neutral, fort), false, "and her walls are not a target either");
+  // The enemy yard next door is still both, which is the half that must not regress.
+  const enemy = Object.keys(map.owners).find((yardId) => map.owners[yardId] === OWNER.enemy);
+  assert.equal(yardDefendsItself(map, enemy), true, "an enemy yard still fires");
+  assert.equal(yardAttackable(map, enemy, fortOf(map, enemy)), true, "and is still fought for");
+});
+
+test("S255: a sea with no map is the shipped mode, and its one fort is the player's own port", () => {
+  // The player reported (verbatim): "ahora mis propios astilleros me disparan", in "batalla por
+  // nivel" — a sea that carries no map record at all. `yardDefendsItself` answered true there, so
+  // her own harbour was a battery against her own hulls. Measured: hull 74 % → 0 % at 330 m with
+  // the duel panel hidden, because she has no hostile row to explain the damage.
+  assert.equal(yardDefendsItself(null, null), false, "her own port does not fire at her");
+  assert.equal(yardDefendsItself(undefined, "puerto-casa"), false, "a missing map is the same sea");
+  assert.equal(yardDefendsItself({}, "puerto-casa"), false, "and so is a map with no owners");
 });

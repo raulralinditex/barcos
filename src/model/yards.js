@@ -105,7 +105,10 @@ export function mapWon(yards) {
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
   const ids = Object.keys(owners);
   if (ids.length === 0) return false;
-  return ids.every((yardId) => owners[yardId] === OWNER.player);
+  // S255: the map is won when no ENEMY holds a yard. The player settled it (verbatim): "Sólo los
+  // enemigos". A neutral port is a market, never a target (S255), so demanding it be hers would
+  // have made a map with a neutral on it impossible to win.
+  return ids.every((yardId) => owners[yardId] !== OWNER.enemy);
 }
 
 /**
@@ -215,8 +218,11 @@ export function fallenYard(yards) {
 /** How many yards of the map are the player's, out of how many the map holds. */
 export function mapProgress(yards) {
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
-  const total = Object.keys(owners).length;
-  return { done: playerYards(yards).length, target: total };
+  // S255: a neutral port is not an objective, so it is neither in the count nor in the target —
+  // the same reading the conquest mode's own `progress` already made.
+  const ids = Object.keys(owners).filter((yardId) => owners[yardId] !== OWNER.neutral);
+  const done = ids.filter((yardId) => owners[yardId] === OWNER.player).length;
+  return { done, target: ids.length };
 }
 
 /** Whether a yard can be used as a port: repairs, purchases and sailing out (S215-A). */
@@ -308,11 +314,17 @@ export function quayFor(yards, yardId) {
  */
 export function yardAttackable(yards, yardId, fort) {
   if (!fort) return false;
-  // With a map, a yard the player owns is not a target. A yard the map does not know is not one
+  // With a map, only the ENEMY's yard is a target. A yard the map does not know is not one
   // either: there is nothing there to fight.
+  //
+  // S255: a neutral port is not one. The player settled it (verbatim): "Nunca: es un mercado, no
+  // un blanco". `yardDefendsItself` already spared her guns (S246), so the two rules disagreed and
+  // the disagreement was visible: the captain tied up at a neutral port watched her own squadron
+  // batter its rigging down to 27 % while the yard never answered. A port that does not shoot has
+  // nothing to shoot at.
   if (yards) {
     if (!shipyardById(yardId)) return false;
-    if (ownerOf(yards, yardId) === OWNER.player) return false;
+    if (ownerOf(yards, yardId) !== OWNER.enemy) return false;
     return fortAttackable(fort);
   }
   // No map: only a yard that fell is somebody else's.
@@ -335,8 +347,14 @@ export function yardAttackable(yards, yardId, fort) {
  * is what it always did.
  */
 export function yardDefendsItself(yards, yardId) {
-  if (!yards || typeof yards !== "object") return true;
-  if (!yards.owners || typeof yards.owners !== "object") return true;
-  if (!shipyardById(yardId)) return true;
+  // S255: a sea with no map is the shipped mode, and its one fort defends the PLAYER's only port.
+  // Answering true there — what this did — turned her own harbour into a battery: the player
+  // reported it (verbatim): "ahora mis propios astilleros me disparan". It was the worst kind of
+  // wrong, because the duel panel was hidden (she has no hostile row), so the hull fell from 74 %
+  // to 0 % with nothing on screen to explain it. The guns of a yard are the guns of whoever holds
+  // her, and the only yard the shipped mode has is hers.
+  if (!yards || typeof yards !== "object") return false;
+  if (!yards.owners || typeof yards.owners !== "object") return false;
+  if (!shipyardById(yardId)) return false;
   return ownerOf(yards, yardId) === OWNER.enemy;
 }
