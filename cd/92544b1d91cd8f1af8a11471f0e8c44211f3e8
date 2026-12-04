@@ -1,0 +1,29 @@
+src/model/fleet.js
+  s_e8cfdad033ae3f::t_028ece67d1c1e3 83-89
+test/neutral-quay.test.js
+  s_347e01eea874db::t_4ade35119d937a 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cd92544b1d91cd8f1af8a11471f0e8c44211f3e8",
+  "prompts": {},
+  "sessions": {
+    "s_347e01eea874db": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24112-cd98-739f-b498-4163d7bf784f",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_e8cfdad033ae3f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24184-076b-7081-bf0b-dd8efc508521",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
