@@ -947,6 +947,9 @@ h3 {
 
 .screen-tabs {
   display: flex;
+  /* Not a flex item that may shrink: with overflow set, the body column would squeeze the strip
+     to its 7px padding and the tabs would vanish. The strip keeps its own height. */
+  flex-shrink: 0;
   gap: 4px;
   padding: 6px 16px 0;
   background: var(--paper);
