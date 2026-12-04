@@ -206,6 +206,8 @@ export const en = {
   /* ---------------------------------------------------------------- sea HUD */
   "sea.banner.yardTaken": "{yard} is yours! The port works for you",
   "sea.banner.conquestWon": "Conquest complete! Every shipyard is yours",
+  // S262: taking the last yard with sails still in the water is the map, not the victory.
+  "sea.banner.mapWonSailsLeft": "The map is yours! {count} enemy sails are still on the water",
   "sea.banner.yardLost": "The enemy retook {yard}",
   "sea.banner.yardUnderAttack": "The enemy is attacking {yard}!",
   "sea.banner.yardClosed": "The shipyard is in enemy hands: break its garrison to get in",
@@ -301,6 +303,14 @@ export const en = {
   "sea.gameOver.surrendered": "The {name} struck its colours",
   "sea.gameOver.purse": "Purse: {gold} doubloons. You need a new ship.",
   "sea.gameOver.back": "Back to the shipyard",
+
+  /* ---------------------------------------------------------------- sea: the victory (S261) */
+  "sea.victory.title": "Conquest won!",
+  "sea.victory.body": "No enemy shipyard is left, and no sail of hers is on the water. The {yards} ports of the map work for you.",
+  "sea.victory.body.one": "No enemy shipyard is left, and no sail of hers is on the water. The one port of the map works for you.",
+  "sea.victory.back": "Back to the shipyard",
+  "sea.victory.again": "Play another conquest",
+  "sea.victory.againHint": "This erases the game: the fleet, the purse and the conquered map. It cannot be undone.",
   "sea.fort.name": "Shipyard",
   "sea.duel.title": "The fight",
   // S194: the two columns of the fight panel.

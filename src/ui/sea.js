@@ -161,6 +161,9 @@ import {
   currentShipyard,
 } from "../model/world.js";
 import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
+import { modeOf } from "../model/modes/index.js";
+// S262: how much water is still dirty, so the banner of the last yard tells the truth.
+import { sailsAfloat } from "../model/modes/conquest.js";
 import { FOG, fogEnabled, fogMask, isDiscovered, isVisible, normaliseDiscovered, visibilityRule } from "../model/fog.js";
 import { toughnessForLevel, victoriesForLevel } from "../model/levels.js";
 import { canBoard, deckFire } from "../model/boarding.js";
@@ -187,6 +190,13 @@ const COUNTRY_KEY = "barcos:country:v1";
  * new voyage plays the shipped mode, which is what it always did.
  */
 const MODE_KEY = "barcos:mode:v1";
+/**
+ * S261-C: a fresh conquest was asked for from the victory screen.
+ *
+ * The shipyard owns the erase, so the sea only leaves the request here; the shipyard reads it
+ * once, opens her own restart dialog with the mode already picked, and removes it.
+ */
+const ERASE_REQUEST_KEY = "barcos:erase-request:v1";
 
 /**
  * The country the player selected in the shipyard: it is the colours of every hull of
@@ -264,6 +274,11 @@ const els = {
   gameoverTitle: $("#gameover-title"),
   gameoverGold: $("#gameover-gold"),
   gameoverBack: $("#gameover-back"),
+  victoryOverlay: $("#victory-overlay"),
+  victoryTitle: $("#victory-title"),
+  victoryBody: $("#victory-body"),
+  victoryBack: $("#victory-back"),
+  victoryAgain: $("#victory-again"),
 };
 
 const fmtInt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
@@ -3031,9 +3046,18 @@ function setYards(nextYards) {
  */
 function announceConquest(yardId) {
   showBanner(t("sea.banner.yardTaken", { yard: yardNameOfId(yardId) }), "gold", 5200);
-  if (mapWon(state.yards)) {
-    showBanner(t("sea.banner.conquestWon"), "gold", 7000);
-  }
+  if (!mapWon(state.yards)) return;
+  // S262: taking the last yard is the MAP. The victory is the map AND the water (S260), so this
+  // banner says which half is still missing instead of claiming a victory the player does not
+  // have yet. Reading `sailsAfloat` here is what keeps the two halves honest.
+  const sails = sailsAfloat(state.world);
+  showBanner(
+    sails === 0
+      ? t("sea.banner.conquestWon")
+      : t("sea.banner.mapWonSailsLeft", { count: fmtInt.format(sails) }),
+    "gold",
+    7000,
+  );
 }
 
 /** Fire one side's guns at the nearest enemy that side bears on. */
@@ -4108,6 +4132,60 @@ function showGameOver() {
   els.gameoverOverlay.classList.remove("is-hidden");
 }
 
+/**
+ * Say that the conquest is won (S261), on the same card as the sinking screen.
+ *
+ * The title is the one the markup already carries, so a language change on the spot is still
+ * translated; the body is the part that depends on this map, and it is written here.
+ */
+function showVictory() {
+  const yards = playerYards(state.yards).length;
+  els.victoryTitle.textContent = t("sea.victory.title");
+  els.victoryBody.textContent = yards === 1 ? t("sea.victory.body.one") : t("sea.victory.body", { yards });
+  els.victoryOverlay.classList.remove("is-hidden");
+}
+
+/**
+ * "Volver al astillero" after winning (S261-B): the voyage is over, what was conquered stays.
+ *
+ * This is NOT the sinking path. That one erases the lost hulls from the fleet sheet, removes the
+ * captain's record and keeps only the purse, because there is no ship to go back to. Here the
+ * fleet is whole and the map is the prize: the sea record is dropped, the purse and the fleet are
+ * written as they stand, and the map goes with the world the shipyard reads.
+ */
+els.victoryBack.addEventListener("click", () => {
+  try {
+    // S261-B: the fleet is whole and the map is the prize, so both are written as they stand.
+    // `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is the
+    // only way the shipyard reads the map just won instead of the one of the last autosave.
+    localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));
+    localStorage.removeItem(SHIP_KEY);
+    saveGame();
+  } catch {
+    /* storage disabled: the shipyard opens with whatever it has */
+  }
+  window.location.href = `./index.html#${SHIPYARD_ENTRY_SCREEN}`;
+});
+
+/**
+ * "Jugar otra conquista" (S261-C): a fresh map, by the road the game already has.
+ *
+ * The player chose it in her own words (verbatim): "Volver al astillero o jugar otra conquista".
+ * The restart dialog in the shipyard already does exactly this — erase the game, then write the
+ * mode for the voyage about to be born (S172/S173) — so this asks for it instead of writing the
+ * keys here: a second erase path is a second set of keys to keep in step.
+ */
+els.victoryAgain.addEventListener("click", () => {
+  try {
+    // The voyage must not be saved on the way out: the game being erased is this one.
+    state.gameOver = true;
+    localStorage.setItem(ERASE_REQUEST_KEY, modeOf(state.world).id);
+  } catch {
+    /* storage disabled: the shipyard still opens, on her own map */
+  }
+  window.location.href = "./index.html#reiniciar";
+});
+
 els.gameoverBack.addEventListener("click", () => {
   try {
     // S175: the player asked for this in her own words — "en el astillero no hay ningun
@@ -4645,6 +4723,25 @@ function frame(now) {
       "danger",
       3000,
     );
+  }
+
+  // S260-C: the conquest is won. It is the mode's own question — a map won, her water clean — so
+  // the sea asks and never decides, and a mode with no victory of her own never shows this.
+  //
+  // The victory is announced ONCE PER GAME, not once per frame: the map stays won, so a latch in
+  // memory came back on every sail out. The flag rides in the world, which is what the save keeps.
+  if (!state.gameOver && !state.victoryShown && !state.world.victoryAnnounced && modeOf(state.world).won?.(state.world) === true) {
+    state.victoryShown = true;
+    state.victoryAt = now;
+    state.ui.throttle = 0;
+    // Written in the same tick that decides it, so a reload right after the win does not
+    // announce it again either.
+    state.world = { ...state.world, victoryAnnounced: true };
+  }
+  if (state.victoryShown && els.victoryOverlay?.classList.contains("is-hidden") && now - state.victoryAt > 1400) {
+    // The card waits for the banner of the same moment to be read (S262): the player is told the
+    // map is hers, and only then is she told the voyage is won.
+    showVictory();
   }
 
   if (state.gameOver && !state.gameOverShown && now - state.gameOverAt > 1400) showGameOver();

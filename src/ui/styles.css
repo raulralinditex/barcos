@@ -2218,6 +2218,24 @@ input[type="number"] {
   font-size: 13.5px;
 }
 
+/* ---------- conquest: the victory (S261) ---------- */
+
+/*
+ * The same card as the sinking screen, because both are the sea ending the voyage: one by losing
+ * the squadron, one by winning the map. The title is gold instead of red, which is the whole of
+ * the difference the player needs to read at a glance.
+ */
+.victory-card h2 {
+  color: var(--gold);
+}
+
+.victory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
 /* ---------- wind rose (S18) ---------- */
 
 .hud-wind {

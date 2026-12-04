@@ -3492,6 +3492,30 @@ function renderModePicker() {
   }
 }
 
+/**
+ * S261-C: the sea asking for a fresh conquest.
+ *
+ * A conquest won offers "jugar otra conquista", and the restart dialog in this screen is already
+ * the one road that erases the game and writes the mode for the voyage about to be born
+ * (S172/S173). So the sea leaves this request and lands here, and this screen opens her own
+ * dialog with the mode already picked: a second erase path would be a second set of keys to keep
+ * in step, and the first one is the one the player knows.
+ *
+ * The request is read once and removed, so a reload of the shipyard does not erase a game the
+ * player has already started.
+ */
+const ERASE_REQUEST_KEY = "barcos:erase-request:v1";
+
+function takeEraseRequest() {
+  try {
+    const asked = localStorage.getItem(ERASE_REQUEST_KEY);
+    if (asked !== null) localStorage.removeItem(ERASE_REQUEST_KEY);
+    return asked;
+  } catch {
+    return null;
+  }
+}
+
 els.eraseBtn.addEventListener("click", () => {
   renderModePicker();
   els.eraseDialog.showModal();
@@ -3632,6 +3656,15 @@ const entry = parseEntryHash(window.location.hash);
 if (entry.yardId) viewedYardId = entry.yardId;
 const targetScreen = entry.screen ?? entryScreen;
 showScreen(targetScreen);
+// S261-C: the sea asked for a fresh conquest. The dialog is this screen's own, opened with the
+// mode already picked, so the player only confirms the erase she just asked for.
+const eraseRequest = takeEraseRequest();
+if (eraseRequest !== null) {
+  const wanted = modeById(eraseRequest);
+  if (allModes().some((mode) => mode.id === wanted.id)) chosenMode = wanted.id;
+  renderModePicker();
+  els.eraseDialog?.showModal();
+}
 try {
   arrivalNotice = parseArrivalNotice(localStorage.getItem(ARRIVAL_NOTICE_KEY));
   localStorage.removeItem(ARRIVAL_NOTICE_KEY);

@@ -21,6 +21,17 @@ Estado: las peticiones anteriores están cerradas. Lo que sigue abierto es lo de
 
 
 
+### `smoke-settings.mjs` está rojo desde antes de S260 (medido, sin tocar)
+
+Reproducido al cerrar la victoria de conquista (`victoria-conquista.md`, L9), y **también con el
+cambio revertido** (`git stash`): no es una regresión de esa feature. Dos causas distintas:
+
+1. Espera **23 bloques** de ajustes y hay **25**: faltan «Conquista» y «Niveles» en su cuenta.
+2. Sus dos casos de viento leen `0,00 kn` con bonus del 20 % y del 200 %, así que la aserción de
+   velocidad falla aunque el campo esté bien.
+
+No se tocó: es un test existente y la regla global pide OK explícito por artefacto.
+
 ### El astillero no se ve en el minimapa con su estado
 
 Único punto abierto de S74 (`escala-y-configuracion.md`, L33 punto a). El astillero pelea de verdad —`updateFortCombat`, `fortFire`, `damageFort`, guardado y restauración de su condición, el puerto cerrado bloqueando reparar y zarpar, y `smoke-fort-combat.mjs` midiendo el asedio—, pero en el minimapa sólo se ve el aro del puerto. Si se quiere que aparezca como objetivo con su barra de guarnición, es trabajo de `drawMinimap` en `src/ui/sea.js`.

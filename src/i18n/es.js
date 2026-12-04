@@ -203,6 +203,8 @@ export const es = {
   /* ---------------------------------------------------------------- sea HUD */
   "sea.banner.yardTaken": "¡{yard} es tuya! El puerto trabaja para vos",
   "sea.banner.conquestWon": "¡Conquista completa! Todos los astilleros son tuyos",
+  // S262: taking the last yard with sails still in the water is the map, not the victory.
+  "sea.banner.mapWonSailsLeft": "¡El mapa es tuyo! Todavía quedan {count} velas enemigas en el agua",
   "sea.banner.yardLost": "El enemigo recuperó {yard}",
   "sea.banner.yardUnderAttack": "¡El enemigo está atacando {yard}!",
   "sea.banner.yardClosed": "El astillero está en manos enemigas: batí su guarnición para entrar",
@@ -298,6 +300,14 @@ export const es = {
   "sea.gameOver.surrendered": "El {name} se rindió",
   "sea.gameOver.purse": "Bolsa: {gold} doblones. Necesitás un barco nuevo.",
   "sea.gameOver.back": "Volver al astillero",
+
+  /* ---------------------------------------------------------------- sea: the victory (S261) */
+  "sea.victory.title": "¡Conquista ganada!",
+  "sea.victory.body": "No queda ningún astillero enemigo ni una vela suya en el agua. Los {yards} puertos del mapa trabajan para vos.",
+  "sea.victory.body.one": "No queda ningún astillero enemigo ni una vela suya en el agua. El puerto del mapa trabaja para vos.",
+  "sea.victory.back": "Volver al astillero",
+  "sea.victory.again": "Jugar otra conquista",
+  "sea.victory.againHint": "Se borra la partida: la flota, la bolsa y el mapa conquistado. No se puede deshacer.",
   "sea.fort.name": "Astillero",
   "sea.duel.title": "El combate",
   // S194: the two columns of the fight panel.

@@ -148,6 +148,43 @@ export function conquestWon(yards) {
   return ids.every((yardId) => owners[yardId] === PLAYER);
 }
 
+/**
+ * How many enemy sails of a world are still under way (S260-B).
+ *
+ * A sail the player has not engaged carries no live combat yet — the sea builds it on the first
+ * volley — so she counts as afloat too. Reading "no combat" as "not fighting, so not there" would
+ * have called a victory with the enemy fleet untouched.
+ *
+ * Only the water is read: a wreck and a treasure are the sea's, not the enemy's, and a hull that
+ * struck her colours or went to the bottom is already out of the fight.
+ */
+export function sailsAfloat(world) {
+  const encounters = Array.isArray(world?.encounters) ? world.encounters : [];
+  return encounters.filter((encounter) => {
+    if (!encounter || typeof encounter !== "object") return false;
+    if (encounter.type !== "enemy") return false;
+    const status = encounter.combat?.status;
+    return status !== "sunk" && status !== "surrendered";
+  }).length;
+}
+
+/**
+ * Whether the conquest is won (S260): no enemy shipyard, and no enemy sail afloat.
+ *
+ * The player asked for the screen (verbatim): "en modo conquista cuando acabas con todos los
+ * astilleros enemigos y barcos enemigos, falta una pantalla de victoria", and chose the two halves
+ * together (verbatim): "Al tomar el último astillero y hundir la última vela". Each half alone is
+ * not a victory: a map with no enemy yard but her sails still hunting is not won, and a clean
+ * water with one yard still hers is not either.
+ *
+ * A record with no map is not a victory, which is the same answer `conquestWon` gives: it is a save
+ * this rule has not seeded yet.
+ */
+export function conquestDecided(world) {
+  if (!conquestWon(world?.yards)) return false;
+  return sailsAfloat(world) === 0;
+}
+
 /** How many hostiles one zone of water holds in this mode, with no yard to ask (S222). */
 export function enemiesPerZoneCap() {
   return Math.max(1, Math.floor(Number(CONQUEST.enemiesPerZone) || 3));
@@ -310,4 +347,7 @@ export const conquest = {
   advance,
   progress,
   progressFromSave,
+  // S260: whether the conquest is decided — the map AND the water. A mode that has no victory of
+  // her own does not answer, which is what keeps the coast played by levels.
+  won: conquestDecided,
 };

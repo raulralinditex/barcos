@@ -1155,6 +1155,9 @@ export function updateWorld(world, input = {}, dt = 0) {
     // S258: the opening squadrons were put on the water. From here on each zone replaces her
     // losses on her own clock, so the seed never runs a second time.
     ...(garrisonSeeded ? { garrisonSeeded: true } : {}),
+    // S260-C: the victory was already announced in this game. It is a fact of the GAME, not of
+    // the frame: the map stays won, so without this the card came back on every sail out.
+    ...(world.victoryAnnounced ? { victoryAnnounced: true } : {}),
   };
 
   // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
@@ -1481,6 +1484,9 @@ export function serializeWorld(world) {
     ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
     ...(world.corsairsSeeded ? { corsairsSeeded: true } : {}),
     ...(world.garrisonSeeded ? { garrisonSeeded: true } : {}),
+    // S260-C: the victory was already announced in this game, so it is not announced again on
+    // the next sail out or after a reload.
+    ...(world.victoryAnnounced ? { victoryAnnounced: true } : {}),
     order: normaliseOrder(world.order),
     squadrons: (Array.isArray(world.squadrons) ? world.squadrons : [])
       .filter(isSquadron)
@@ -1597,6 +1603,7 @@ export function deserializeWorld(json) {
       ...(Number.isFinite(Number(data.corsairs)) ? { corsairs: Number(data.corsairs) } : {}),
       ...(data.corsairsSeeded ? { corsairsSeeded: true } : {}),
       ...(data.garrisonSeeded ? { garrisonSeeded: true } : {}),
+      ...(data.victoryAnnounced ? { victoryAnnounced: true } : {}),
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
         ? data.squadrons.filter(isSquadron).map((squadron) => ({

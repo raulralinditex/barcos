@@ -96,6 +96,14 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
     gameOver: false,
     gameOverAt: 0,
     gameOverShown: false,
+    /**
+     * S260-C: the conquest was won and the screen was already shown. It is a latch, not a
+     * countdown, because the victory is the end of the voyage and not a moment inside it: the
+     * player asked for the screen once, not a screen that comes back every second.
+     */
+    victoryShown: false,
+    /** S260-C: when the victory screen was shown, so it waits for the last banner to be read. */
+    victoryAt: 0,
     /** The one-shot effects of the current frame. */
     fx: [],
     /**

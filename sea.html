@@ -58,6 +58,21 @@
       </div>
     </div>
 
+    <!--
+      S261: the conquest is won. Same card as the sinking screen, because both are the sea
+      telling the player the voyage is over — one by losing, one by winning the map.
+    -->
+    <div id="victory-overlay" class="gameover-overlay victory-overlay is-hidden">
+      <div class="gameover-card victory-card">
+        <h2 id="victory-title" data-i18n="sea.victory.title">¡Conquista ganada!</h2>
+        <p id="victory-body"></p>
+        <div class="victory-actions">
+          <button id="victory-back" class="btn btn-launch" type="button" data-i18n="sea.victory.back">Volver al astillero</button>
+          <button id="victory-again" class="btn" type="button" data-i18n="sea.victory.again">Jugar otra conquista</button>
+        </div>
+      </div>
+    </div>
+
     <div class="hud hud-actions">
       <div class="hud-help" data-i18n-html="sea.help"></div>
     </div>
