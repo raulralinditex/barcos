@@ -18,6 +18,15 @@
              victories already won in the level as its tooltip, so the player can see how close
              the next one is without leaving the water. -->
         <div id="hud-level-row"><dt data-i18n="sea.level">Nivel</dt><dd id="hud-level">—</dd></div>
+        <!--
+          S266: the census of the conquest. The player counted what fits on the screen and read
+          it as a missing fleet, so the sea says out loud how many enemy sails she is holding and
+          where they are. Only a mode with a victory of her own shows this row.
+        -->
+        <div id="hud-census-row" class="is-hidden">
+          <dt data-i18n="sea.census">Velas enemigas</dt>
+          <dd id="hud-census">—</dd>
+        </div>
         <div><dt data-i18n="sea.sail">Velamen</dt><dd id="hud-throttle">0 %</dd></div>
         <!-- S159-E: the oars are automatic, so the screen says how much they are adding
              when they add anything. A hull with no banks of oars never shows this row. -->

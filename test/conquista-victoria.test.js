@@ -12,7 +12,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { conquestDecided, sailsAfloat, startingOwnership, mapYards } from "../src/model/modes/conquest.js";
+import { conquestDecided, sailCensus, sailsAfloat, startingOwnership, mapYards } from "../src/model/modes/conquest.js";
 import { modeOf } from "../src/model/modes/index.js";
 import { createWorld, deserializeWorld, serializeWorld } from "../src/model/world.js";
 
@@ -136,4 +136,37 @@ test("S260-C: the victory is announced once per game, and the save keeps that fa
   // A sea that never won carries nothing: the field is additive, so an old save opens as it was.
   const plain = deserializeWorld(serializeWorld({ ...world, victoryAnnounced: undefined }));
   assert.equal(plain.victoryAnnounced, undefined);
+});
+
+/* ---------------------------------------------------------------- S266: the census */
+
+test("S266: the census counts every enemy sail afloat, by zone, and agrees with the victory", () => {
+  const world = {
+    yards: everyYardMine(),
+    encounters: [
+      { id: 1, type: "enemy", zoneId: "costera" },
+      { id: 2, type: "enemy", zoneId: "costera", combat: { status: "fighting" } },
+      { id: 3, type: "enemy", zoneId: "abierto", garrison: true },
+      { id: 4, type: "enemy", zoneId: "abismo", corsair: true },
+      { id: 5, type: "enemy", zoneId: "abismo", combat: { status: "sunk" } },
+      { id: 6, type: "enemy", zoneId: "abierto", combat: { status: "surrendered" } },
+      { id: 7, type: "wreck", zoneId: "costera" },
+      { id: 8, type: "treasure", zoneId: "costera" },
+    ],
+  };
+  const census = sailCensus(world);
+  assert.equal(census.total, 4, "the four still under way");
+  assert.deepEqual(census.byZone, { costera: 2, abierto: 1, abismo: 1 });
+  // The census and the victory read the SAME water: if they ever disagreed, the player would be
+  // told she is one sail away from winning with the count already at zero.
+  assert.equal(census.total, sailsAfloat(world));
+  // A clean water is a census of nothing, and the victory that comes with it.
+  assert.deepEqual(sailCensus({ ...world, encounters: [] }), { total: 0, byZone: {} });
+  assert.equal(conquestDecided({ ...world, encounters: [] }), true);
+});
+
+test("S266: a broken sea has no census instead of throwing", () => {
+  for (const bad of [null, undefined, {}, { encounters: null }, { encounters: [null, "x"] }]) {
+    assert.deepEqual(sailCensus(bad), { total: 0, byZone: {} });
+  }
 });

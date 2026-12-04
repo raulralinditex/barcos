@@ -351,3 +351,33 @@ export const conquest = {
   // her own does not answer, which is what keeps the coast played by levels.
   won: conquestDecided,
 };
+
+/**
+ * The census the player reads on the water (S266): every enemy sail still afloat, by zone, and how
+ * many there are in all.
+ *
+ * The player reported it (verbatim): "si yo tengo en conffiguracion 3 astilleros enemigos y 5
+ * barcos por astillero mas 8 barcos independientes, cuando empiezo la partida de conquista deberia
+ * haber 23 barcos enemigos en el mar, pero tengo muchos menos". Measured, the 23 were all there —
+ * 15 of garrison and 8 loose — and what she was counting was what fits on the screen: two of the
+ * three squadrons are born more than 2500 m from her port, so the map opens with her looking at a
+ * handful of the fleet. A count she can read is the honest answer: the sea does hold them.
+ *
+ * It counts what `sailsAfloat` counts, so the census and the victory can never disagree, and it
+ * adds the zone of each sail, because "23 in all" is not the same as "23 within reach".
+ */
+export function sailCensus(world) {
+  const encounters = Array.isArray(world?.encounters) ? world.encounters : [];
+  const byZone = {};
+  let total = 0;
+  for (const encounter of encounters) {
+    if (!encounter || typeof encounter !== "object") continue;
+    if (encounter.type !== "enemy") continue;
+    const status = encounter.combat?.status;
+    if (status === "sunk" || status === "surrendered") continue;
+    total += 1;
+    const zoneId = typeof encounter.zoneId === "string" && encounter.zoneId !== "" ? encounter.zoneId : null;
+    if (zoneId) byZone[zoneId] = (byZone[zoneId] ?? 0) + 1;
+  }
+  return { total, byZone };
+}

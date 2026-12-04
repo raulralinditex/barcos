@@ -227,6 +227,13 @@ export const en = {
   "sea.level": "Level",
   "sea.level.title": "Sea level {level}: {done} of {target} victories to reach the next one",
   "sea.level.title.none": "Sea level {level}: {target} victories to reach the next one",
+  // S266: the census of a conquest. The number is the whole sea, and the tooltip says where the
+  // sails are, because "23" and "23 within reach" are not the same thing.
+  "sea.census": "Enemy sails",
+  "sea.census.count": "{count} afloat",
+  "sea.census.none": "none afloat",
+  "sea.census.title": "Enemy sails afloat, by zone: {zones}",
+  "sea.census.zone": "{zone} {count}",
   "sea.sail": "Sail",
   "sea.oars": "Oars",
   "sea.oars.rowing": "{knots} kn · effort {effort} %",

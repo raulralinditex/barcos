@@ -159,12 +159,13 @@ import {
   serializeWorld,
   updateWorld,
   zoneAtRadius,
+  zoneById,
   currentShipyard,
 } from "../model/world.js";
 import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 // S262: how much water is still dirty, so the banner of the last yard tells the truth.
-import { sailsAfloat } from "../model/modes/conquest.js";
+import { sailCensus, sailsAfloat } from "../model/modes/conquest.js";
 import { FOG, fogEnabled, fogMask, isDiscovered, isVisible, normaliseDiscovered, visibilityRule } from "../model/fog.js";
 import { toughnessForLevel, victoriesForLevel } from "../model/levels.js";
 import { canBoard, deckFire } from "../model/boarding.js";
@@ -252,6 +253,9 @@ const els = {
   zone: $("#hud-zone"),
   level: $("#hud-level"),
   levelRow: $("#hud-level-row"),
+  // S266: the census of the conquest, shown only by a mode that has a victory of her own.
+  censusRow: $("#hud-census-row"),
+  census: $("#hud-census"),
   throttle: $("#hud-throttle"),
   speed: $("#hud-speed"),
   heading: $("#hud-heading"),
@@ -4619,6 +4623,28 @@ function updateHud() {
       : t("sea.level.title.none", { level, target });
   }
   els.zone.style.color = zone.id === "abismo" ? "#c9a9ff" : zone.id === "abierto" ? "#9fc7e8" : "#bfe3c9";
+  // S266: the census of a conquest. The player reported a missing fleet (verbatim): "deberia haber
+  // 23 barcos enemigos en el mar, pero tengo muchos menos". Measured, the 23 were all there: two of
+  // the three squadrons are born more than 2500 m from her port, so the map opens with her looking
+  // at a handful of them. The count is the whole sea, and the tooltip says where each zone's sails
+  // are, because "23" and "23 within reach" are different facts.
+  //
+  // Only a mode with a victory of her own shows it: the coast is played by levels, and a census of
+  // hostiles there would be a number with no rule behind it.
+  if (els.censusRow && els.census) {
+    const won = typeof modeOf(state.world).won === "function";
+    els.censusRow.classList.toggle("is-hidden", !won);
+    if (won) {
+      const census = sailCensus(state.world);
+      els.census.textContent = census.total > 0
+        ? t("sea.census.count", { count: fmtInt.format(census.total) })
+        : t("sea.census.none");
+      const zones = Object.entries(census.byZone)
+        .map(([zoneId, count]) => t("sea.census.zone", { zone: localisedZone(zoneById(zoneId), t).name, count: fmtInt.format(count) }))
+        .join(" · ");
+      els.census.title = zones === "" ? t("sea.census.none") : t("sea.census.title", { zones });
+    }
+  }
   // While an order is steering (S155-F/G) the sail on screen is the one the order carries, not
   // the last the player set by hand: a hull making 6 kn under orders with the HUD reading 0 %
   // of sail is the screen lying about the sea.
