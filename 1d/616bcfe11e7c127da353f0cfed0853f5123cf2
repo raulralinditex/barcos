@@ -1,0 +1,19 @@
+test/yards-map.test.js
+  s_347e01eea874db::t_b15a93e57f2e16 444-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "1d616bcfe11e7c127da353f0cfed0853f5123cf2",
+  "prompts": {},
+  "sessions": {
+    "s_347e01eea874db": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24112-cd98-739f-b498-4163d7bf784f",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
