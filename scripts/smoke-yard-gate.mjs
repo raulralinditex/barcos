@@ -128,15 +128,16 @@ check(
   !arrived.includes("index.html"),
   `S241: arriving at an enemy yard whose garrison still fights opened her shop (${arrived})`,
 );
-// She is moored all the same: the water is the water (S192). What must not happen is the door.
-const moored = await atQuay.evaluate((yard) => {
+// An enemy yard is not a mooring: the water is the water, but a captain who can not enter the
+// yard does not tie her squadron to it, or the sea freezes her as a watcher on the next load.
+const moored = await atQuay.evaluate(() => {
   const f = JSON.parse(localStorage.getItem("barcos:fleet:v1") ?? "null");
   const ships = f?.ships ?? [];
   return ships.map((ship) => ship.yardId ?? null);
-}, YARD);
+});
 check(
-  moored.includes(YARD),
-  `S241: the captain should still tie up at the yard she reached, the fleet says ${JSON.stringify(moored)}`,
+  !moored.includes(YARD),
+  `S241: the captain must not tie up at an enemy yard she can not enter, the fleet says ${JSON.stringify(moored)}`,
 );
 await atQuay.close();
 

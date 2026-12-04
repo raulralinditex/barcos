@@ -278,6 +278,15 @@ export function yardEnterable(yards, yardId) {
 }
 
 /**
+ * The yard a captain may tie her squadron to, or null. A mooring is a quay she can walk into: an
+ * enemy yard she has not taken is no quay, so a captain who only sails through her ring is not
+ * tied to her (the sea would freeze her as a watcher on the next load).
+ */
+export function quayFor(yards, yardId) {
+  return yardEnterable(yards, yardId) ? yardId : null;
+}
+
+/**
  * Whether a yard is a target of the player's guns (S231): she must be somebody else's AND have a
  * garrison to break.
  *

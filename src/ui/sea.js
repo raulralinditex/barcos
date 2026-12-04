@@ -129,6 +129,7 @@ import {
   yardAttackable,
   yardDefendsItself,
   yardEnterable,
+  quayFor,
   yardPortClosed,
 } from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
@@ -1013,7 +1014,8 @@ function moorAtQuay() {
   for (const line of lines) {
     if (!line.captainId || !line.hull) continue;
     const yard = currentShipyard({ x: line.hull.x, y: line.hull.y });
-    if (!yard) continue;
+    // An enemy yard she cannot enter is no quay: passing her ring must not tie her there.
+    if (!yard || quayFor(state.yards, yard.id) === null) continue;
     const next = moorSquadron(state.fleet, yard.id, line.captainId, line.escorts.map((escort) => escort.id));
     if (next.ships.every((ship, index) => ship === (state.fleet?.ships ?? [])[index])) continue;
     state.fleet = next;
