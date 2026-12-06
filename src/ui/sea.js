@@ -10,6 +10,14 @@ import { createAppTranslator } from "../i18n/index.js";
 import { localisedAmmo, localisedHull, localisedZone } from "../i18n/terms.js";
 import { compassPoint, windAt, windForecast } from "../model/wind.js";
 import {
+  LAYOUT_KEY,
+  SEA_PANELS,
+  clampPanel,
+  foldPanel,
+  layoutFromRecord,
+  withPanelAt,
+} from "../model/sea-panels.js";
+import {
   COMBAT,
   aiStep,
   applyDamage,
@@ -1296,7 +1304,224 @@ function resizeCanvas() {
   els.canvas.style.height = `${window.innerHeight}px`;
   const ctx = els.canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // S152-C: a window that shrank must not leave a panel where nobody can reach it.
+  clampSeaPanels();
 }
+
+/* ---------------------------------------------------------------- floating panels (S152) */
+
+/**
+ * The panels of the sea, floating.
+ *
+ * The player asked for it (verbatim): "haz los paneles que se ven en el mar flotantes", and
+ * chose both behaviours (verbatim): "Las dos: arrastrables y plegables". The pure half —which
+ * panels exist, where one may sit, what a saved layout means, which are folded— lives in
+ * `src/model/sea-panels.js`. This half only touches the DOM.
+ *
+ * S273 is the rule that keeps this honest: the feature moves panels and hides their bodies. It
+ * never touches what they say. Every readout keeps painting into the same element, folded or not.
+ */
+const seaPanels = { layout: {}, drag: null };
+
+/** The element of each panel of the sea, read once; the screen's own ids decide them. */
+function panelElements() {
+  const found = {};
+  for (const panel of SEA_PANELS) {
+    const element = document.querySelector(`[data-panel="${panel.id}"]`);
+    if (element) found[panel.id] = element;
+  }
+  return found;
+}
+
+/** The visible area a panel has to stay inside (S152-C). */
+function panelView() {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
+/** The measured footprint of every panel, for the clamp. Falls back to the declared size. */
+function panelSizes(elements = panelElements()) {
+  const sizes = {};
+  for (const panel of SEA_PANELS) {
+    const element = elements[panel.id];
+    if (!element) continue;
+    const rect = element.getBoundingClientRect();
+    // A panel that is not painted yet (hidden, or folded) has no rect to measure: the declared
+    // footprint is the honest answer, and it is what the model clamps against.
+    sizes[panel.id] = rect.width > 0 && rect.height > 0 ? { width: rect.width, height: rect.height } : panel.size;
+  }
+  return sizes;
+}
+
+/** Put every panel where the saved layout says, folded or not (S269, S270). */
+function applySeaPanels() {
+  const elements = panelElements();
+  const view = panelView();
+  seaPanels.layout = layoutFromRecord(
+    typeof localStorage === "undefined" ? null : localStorage.getItem(LAYOUT_KEY),
+    { view, sizes: panelSizes(elements) },
+  );
+
+  for (const [id, element] of Object.entries(elements)) {
+    const entry = seaPanels.layout[id];
+    if (entry) {
+      element.style.left = `${entry.x}px`;
+      element.style.top = `${entry.y}px`;
+      // A panel placed by the player stops answering to its CSS corner on both axes, or the
+      // corner it kept would win over the one it was given.
+      element.style.right = "auto";
+      element.style.bottom = "auto";
+    } else {
+      for (const property of ["left", "top", "right", "bottom"]) element.style[property] = "";
+    }
+    setPanelFolded(id, element, entry?.folded === true);
+  }
+}
+
+/** Fold or unfold one panel's body, leaving its handle in sight (S269).
+ *
+ * S273: the fold is a CSS state on the panel itself, never a change to its children. The game
+ * hides and shows parts of these panels with `is-hidden` on every frame; a fold that also
+ * wrote that class would be the screen contradicting itself.
+ */
+function setPanelFolded(id, element, folded) {
+  element.classList.toggle("is-folded", folded);
+  const button = element.querySelector("[data-panel-fold]");
+  if (button) {
+    button.setAttribute("aria-expanded", folded ? "false" : "true");
+    button.setAttribute("aria-label", t(folded ? "sea.panels.unfold" : "sea.panels.fold"));
+  }
+}
+
+/** Remember the whole layout, and never let a storage failure break the screen. */
+function saveSeaPanels() {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(seaPanels.layout));
+  } catch {
+    // A sea with no storage still sails; the panels just forget where they were.
+  }
+}
+
+/** Pull every placed panel back into the visible area (S152-C, called on resize). */
+function clampSeaPanels() {
+  const elements = panelElements();
+  const view = panelView();
+  const sizes = panelSizes(elements);
+  let moved = false;
+  for (const [id, entry] of Object.entries(seaPanels.layout)) {
+    const position = clampPanel(entry, sizes[id] ?? { width: 0, height: 0 }, view);
+    if (position.x === entry.x && position.y === entry.y) continue;
+    seaPanels.layout = withPanelAt(seaPanels.layout, id, position);
+    moved = true;
+    const element = elements[id];
+    if (element) {
+      element.style.left = `${position.x}px`;
+      element.style.top = `${position.y}px`;
+    }
+  }
+  if (moved) saveSeaPanels();
+}
+
+/** The fold button of a panel, added as a child of the panel itself (S269).
+ *
+ * S273: it must NOT live inside the handle. `applyStaticTranslations` rewrites the `textContent`
+ * of every `[data-i18n]` node on boot, and the handles carry that attribute — a button nested in
+ * one was erased the first time the language was applied, which is exactly what the smoke caught.
+ * As a sibling, positioned in the panel's corner, it survives every translation pass.
+ */
+function addPanelFoldButton(element) {
+  if (element.querySelector("[data-panel-fold]")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "panel-fold";
+  button.setAttribute("data-panel-fold", "");
+  button.setAttribute("aria-expanded", "true");
+  button.setAttribute("aria-label", t("sea.panels.fold"));
+  button.addEventListener("click", (event) => {
+    // S268: the title is the handle for dragging, so this click must not start a drag.
+    event.stopPropagation();
+    const id = element.dataset.panel;
+    const folded = !element.classList.contains("is-folded");
+    seaPanels.layout = foldPanel(seaPanels.layout, id, folded);
+    setPanelFolded(id, element, folded);
+    saveSeaPanels();
+  });
+  element.appendChild(button);
+}
+
+/** Whether the pointer is over the fold button, which never starts a drag (S268). */
+const onFoldButton = (target) => target instanceof Element && target.closest("[data-panel-fold]") !== null;
+
+/** Start dragging a panel by its handle (S152-A, S268). */
+function startPanelDrag(event, element) {
+  if (event.button !== 0 || onFoldButton(event.target)) return;
+  const rect = element.getBoundingClientRect();
+  seaPanels.drag = {
+    id: element.dataset.panel,
+    element,
+    offsetX: event.clientX - rect.left,
+    offsetY: event.clientY - rect.top,
+  };
+  element.classList.add("is-dragging");
+  event.preventDefault();
+}
+
+/** Move the panel under the pointer, and let the model decide where it may sit (S270). */
+function movePanelDrag(event) {
+  const drag = seaPanels.drag;
+  if (!drag) return;
+  const rect = drag.element.getBoundingClientRect();
+  const position = clampPanel(
+    { x: event.clientX - drag.offsetX, y: event.clientY - drag.offsetY },
+    { width: rect.width, height: rect.height },
+    panelView(),
+  );
+  drag.element.style.left = `${position.x}px`;
+  drag.element.style.top = `${position.y}px`;
+  drag.element.style.right = "auto";
+  drag.element.style.bottom = "auto";
+  drag.position = position;
+}
+
+/** Drop the panel: the position it was left at is the one that is remembered. */
+function endPanelDrag() {
+  const drag = seaPanels.drag;
+  if (!drag) return;
+  seaPanels.drag = null;
+  drag.element.classList.remove("is-dragging");
+  if (drag.position) {
+    seaPanels.layout = withPanelAt(seaPanels.layout, drag.id, drag.position);
+    saveSeaPanels();
+  }
+}
+
+/** Put every panel back to its corner, unfolded, and forget the saved layout (S272). */
+function resetSeaPanels() {
+  seaPanels.layout = {};
+  try {
+    localStorage.removeItem(LAYOUT_KEY);
+  } catch {
+    // Same as saving: a sea with no storage still sails.
+  }
+  applySeaPanels();
+  showBanner(t("sea.panels.resetDone"), "info", 2400);
+}
+
+/** Wire the panels once, at boot: handles, fold buttons and the button that undoes it all. */
+function wireSeaPanels() {
+  const elements = panelElements();
+  for (const element of Object.values(elements)) {
+    addPanelFoldButton(element);
+    const handle = element.querySelector("[data-panel-handle]");
+    if (handle) {
+      handle.addEventListener("mousedown", (event) => startPanelDrag(event, element));
+    }
+  }
+  window.addEventListener("mousemove", movePanelDrag);
+  window.addEventListener("mouseup", endPanelDrag);
+  document.getElementById("panel-reset")?.addEventListener("click", resetSeaPanels);
+  applySeaPanels();
+}
+
 
 
 
@@ -5316,4 +5541,6 @@ function boot() {
 // S207: the sea opens even when nobody is afloat. This used to bounce the player back to the
 // shipyard, which is why "go to the sea" could not exist: every way in was an order to sail. A
 // watched sea builds a real world around a hull nobody steers (`watcherStand`).
+// S152: the panels are wired before the first frame, so a saved layout is already in place.
+wireSeaPanels();
 boot();

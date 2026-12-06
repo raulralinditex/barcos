@@ -1755,13 +1755,135 @@ input[type="number"] {
   color: var(--gold-bright);
 }
 
-#minimap {
+#minimap-panel {
   position: fixed;
   z-index: 5;
   bottom: 14px;
   right: 14px;
   width: 170px;
+}
+
+/* S152-D: the chart is a panel like the rest, so it carries the bar the titled panels get
+   from their own heading. It stays a 170 px canvas; folding it hides the canvas. */
+#minimap-panel #minimap {
+  display: block;
+  width: 170px;
   height: 170px;
+  border-radius: 10px;
+}
+
+/* ---------- floating panels (S152) ---------- */
+
+/* The handle says out loud that the panel can be taken by it (S268). Only the handle is a
+   handle: the body keeps its own clicks, which is what keeps "Reparar" and the fleet
+   selector working while the panel floats. */
+[data-panel-handle] {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  /* S273: the fold button sits in the panel's corner, over the handle's line; the handle keeps
+     that corner free so a long title never runs under the button. */
+  padding-right: 26px;
+}
+
+[data-panel-handle]:active {
+  cursor: grabbing;
+}
+
+/* The bar of the panels that have no heading of their own: the minimap and the controls.
+   S269: the fold button is no longer a child of the bar — it is a sibling of the handle, in
+   the panel's own corner — so the bar only lays out its title. */
+.panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(201, 189, 164, 0.3);
+}
+
+.panel-bar-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--gold-bright);
+}
+
+/* S269: one click folds. The arrow is drawn with borders so it needs no glyph font.
+   S273: the button lives in the panel's top-right corner, not inside the handle, because
+   `applyStaticTranslations` rewrites the `textContent` of every `[data-i18n]` node on boot and
+   the handles carry that attribute. `.hud` is already `position: fixed`, so the panel is the
+   containing block, and the handle reserves the corner with its own right padding. */
+.panel-fold {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(201, 189, 164, 0.45);
+  border-radius: 4px;
+  background: rgba(16, 28, 42, 0.6);
+  cursor: pointer;
+}
+
+.panel-fold::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--gold-bright);
+  transition: transform 0.15s ease;
+}
+
+.panel-fold:hover {
+  border-color: var(--gold-bright);
+}
+
+.is-folded .panel-fold::before {
+  transform: rotate(-90deg);
+}
+
+/* A folded panel keeps only its handle in sight, and the fold button with it. The body is
+   hidden by rule, not by the game's own `is-hidden`, so nothing the panel says is touched
+   (S273): every readout keeps painting into the same element, folded or not.
+   S269: the fold button is a direct child of the panel too, so it needs its own exception or
+   folding would hide the only control that unfolds. */
+.is-folded > :not([data-panel-handle]):not([data-panel-fold]) {
+  display: none !important;
+}
+
+.is-folded [data-panel-handle] {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.is-dragging {
+  z-index: 7;
+  opacity: 0.92;
+}
+
+/* S152-E: the button that puts everything back. It sits in the corner the panels do not own
+   by default, and it is small on purpose: it is a repair, not a control of the voyage. */
+#panel-reset {
+  position: fixed;
+  z-index: 6;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+#panel-reset:hover {
+  opacity: 1;
 }
 
 .sea-banner {
