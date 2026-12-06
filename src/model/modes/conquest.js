@@ -138,14 +138,25 @@ export function heldByEnemy(yards) {
 }
 
 /**
- * Whether the player has won the map (S215-B): every yard of the map is hers. An empty record
- * is not a victory — it is a save the mode has not seeded yet.
+ * Whether the player has won the map (S215-B): no yard is the enemy's any more.
+ *
+ * S277: a neutral port is not an objective, and this rule used to demand every yard. S253 had
+ * already fixed `progress` for exactly that reason — "with two neutral ports the player can never
+ * win, because a neutral is never hers" — and left this one behind, so the two answers disagreed:
+ * the HUD read 4 of 4 while the victory stayed false. The player reported the consequence with the
+ * map cleared (verbatim): "he acabado con todos los astilleros y barcos enemigos, pero la partida
+ * no acaba".
+ *
+ * So the map is hers when the ENEMY holds nothing: a neutral port she never attacked is not a
+ * loose end, and an enemy yard she left standing is not a victory.
+ *
+ * An empty record is still not a victory — it is a save the mode has not seeded yet.
  */
 export function conquestWon(yards) {
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
   const ids = Object.keys(owners);
   if (ids.length === 0) return false;
-  return ids.every((yardId) => owners[yardId] === PLAYER);
+  return ids.every((yardId) => owners[yardId] !== ENEMY);
 }
 
 /**
