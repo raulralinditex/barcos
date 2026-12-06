@@ -1109,8 +1109,6 @@ export function updateWorld(world, input = {}, dt = 0) {
     levelEnemies.push(id);
     finished.add(id);
     nextId += 1;
-    // The zone's clock starts again with each sail she puts in.
-    if (garrison) clocks[zone.id] = 0;
   }
 
   // S224: the loose sails. They are seeded ONCE, when the voyage opens, and never replaced: a
@@ -1145,12 +1143,70 @@ export function updateWorld(world, input = {}, dt = 0) {
   }
 
   // S222-C: the clock of the zone she is in, advanced one tick. A zone that is full holds her
-  // clock at zero, so the first loss waits a whole delay instead of being replaced at once.
+  // clock at zero, so the first loss waits a whole delay instead of being replaced at once. A zone
+  // that just put a sail in starts counting from zero too: keeping her old clock would read as due
+  // again on the next tick and hand back the whole squadron one sail per tick.
   if (garrison) {
-    clocks[zone.id] = advanceGarrisonClock(sinceLast, dt, {
-      room: garrison.room,
-      producers: (garrison.producers ?? []).length,
+    clocks[zone.id] = wanted > 0
+      ? 0
+      : advanceGarrisonClock(sinceLast, dt, {
+          room: garrison.room,
+          producers: (garrison.producers ?? []).length,
+        });
+  }
+
+  // S275: every OTHER water with an enemy shipyard replaces her losses too, on her own clock.
+  //
+  // The player reported it with the voyage under way (verbatim): "estoy jugando en modo conquista,
+  // he matado las naves enemigas y estas no se reponen aunque los tres astilleros siguen en pie".
+  // The rule above only ever ticked the water the captain happened to be standing in, so the two
+  // far enemy yards held their squadrons on paper and never put one back: a yard 3900 m away is
+  // still a yard, and S222 says every enemy shipyard keeps and replaces her own sails.
+  //
+  // The clock is the same rule as her own water, and it is read WITH this step already in it, so a
+  // 90 s delay replaces on the tick that reaches 90. A zone the sea has no clock for is one nobody
+  // has fought in yet: she opens with her whole squadron, as her own water does.
+  const otherZones = garrison && !garrisonSeededThisTick && typeof mode.garrisonZones === "function"
+    ? mode.garrisonZones(world).filter((zoneId) => zoneId !== zone.id)
+    : [];
+  for (const zoneId of otherZones) {
+    const band = zoneById(zoneId);
+    if (!band) continue;
+    const afloat = encounters.filter((entry) => entry.type === "enemy" && entry.zoneId === zoneId && !entry.corsair).length;
+    const clock = Number(clocks[zoneId]);
+    const never = !Number.isFinite(clock);
+    const state = mode.zoneGarrison(world, zoneId, {
+      afloat,
+      sinceLast: never ? Number.MAX_SAFE_INTEGER : Math.max(0, clock) + Math.max(0, Number(dt) || 0),
     });
+    const yardsHere = (state.producers ?? []).map((yardId) => shipyardById(yardId)).filter(Boolean);
+    if (yardsHere.length === 0) {
+      clocks[zoneId] = 0;
+      continue;
+    }
+    // One sail per delay, never the whole squadron at once: that is the difference between a
+    // garrison and the quota the player removed (S222-C).
+    const room = Math.max(0, Number(state.room) || 0);
+    const wanted = room === 0 ? 0 : never ? room : state.maySpawn ? 1 : 0;
+    for (let i = 0; i < wanted; i += 1) {
+      while (finished.has(nextId)) nextId += 1;
+      const id = nextId;
+      const origin = yardsHere[Math.floor(rnd() * yardsHere.length)];
+      encounters.push({
+        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN),
+        ...mode.stamp(world),
+        garrison: true,
+        originYardId: origin.id,
+      });
+      levelEnemies.push(id);
+      finished.add(id);
+      nextId += 1;
+    }
+    // The clock starts again with each sail she puts in, and a full zone holds hers at zero so the
+    // first loss waits a whole delay (S222-C). A zone that just put one in starts counting from
+    // zero: without the reset the clock kept its 90 s, the next tick read it as due again, and the
+    // whole squadron came back one sail per tick instead of one per delay.
+    clocks[zoneId] = wanted > 0 ? 0 : advanceGarrisonClock(clock, dt, { room, producers: yardsHere.length });
   }
 
   const next = {
@@ -1506,6 +1562,24 @@ export function defeatedEnemyIds(world) {
   return new Set(list.filter((id) => Number.isFinite(id)));
 }
 
+/**
+ * The replacement clock of every water, cleaned (S276).
+ *
+ * Only a zone with a real, non-negative number of seconds has a clock. An entry that is not a
+ * number is dropped, which reads as "never fought here" and is the honest answer for a broken
+ * record: the zone fills her squadron, exactly as a save written before the clock existed did.
+ */
+function normaliseGarrisonClock(clock) {
+  const clean = {};
+  for (const [zoneId, seconds] of Object.entries(clock ?? {})) {
+    const value = Number(seconds);
+    if (typeof zoneId !== "string" || zoneId === "") continue;
+    if (!Number.isFinite(value) || value < 0) continue;
+    clean[zoneId] = value;
+  }
+  return clean;
+}
+
 /** Remember a defeated enemy by id, so the sea can never bring her back (S139). */
 export function markDefeated(world, enemyId) {
   const id = Number(enemyId);
@@ -1546,6 +1620,12 @@ export function serializeWorld(world) {
     ...(Number.isFinite(Number(world.corsairs)) ? { corsairs: Number(world.corsairs) } : {}),
     ...(world.corsairsSeeded ? { corsairsSeeded: true } : {}),
     ...(world.garrisonSeeded ? { garrisonSeeded: true } : {}),
+    // S276: the seconds each water has been waiting for her next sail. Without them a reload read
+    // every zone as "never fought here" and refilled her whole squadron at once, instead of
+    // honouring the delay the player asked for (S222-C).
+    ...(world.garrisonClock && typeof world.garrisonClock === "object"
+      ? { garrisonClock: normaliseGarrisonClock(world.garrisonClock) }
+      : {}),
     // S260-C: the victory was already announced in this game, so it is not announced again on
     // the next sail out or after a reload.
     ...(world.victoryAnnounced ? { victoryAnnounced: true } : {}),
@@ -1665,6 +1745,11 @@ export function deserializeWorld(json) {
       ...(Number.isFinite(Number(data.corsairs)) ? { corsairs: Number(data.corsairs) } : {}),
       ...(data.corsairsSeeded ? { corsairsSeeded: true } : {}),
       ...(data.garrisonSeeded ? { garrisonSeeded: true } : {}),
+      // S276: a save written before the clock travelled has none, and every zone reads as "never
+      // fought here": her whole squadron comes back at once, which is what that save did anyway.
+      ...(data.garrisonClock && typeof data.garrisonClock === "object"
+        ? { garrisonClock: normaliseGarrisonClock(data.garrisonClock) }
+        : {}),
       ...(data.victoryAnnounced ? { victoryAnnounced: true } : {}),
       order: normaliseOrder(data.order),
       squadrons: Array.isArray(data.squadrons)
