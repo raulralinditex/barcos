@@ -20,7 +20,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createEscort, escortStation } from "../src/model/formation.js";
+import { readFileSync } from "node:fs";
+
+import { createEscort, escortStation, prizeJoiningSquadron } from "../src/model/formation.js";
 
 /** A captain moored at her own yard, which is where a convoy usually is when it is jumped. */
 const MOORED_CAPTAIN = { x: 210, y: 70, heading: 0 };
@@ -64,7 +66,6 @@ test("S280: a hull whose real position the sea knows keeps it, and that is where
  * and if she was sunk before the formation moved her, `leaveWreck` read that station and left her
  * wreck at the shipyard. That is the drawing the player kept seeing.
  */
-import { prizeJoiningSquadron } from "../src/model/formation.js";
 
 test("S280: a prize joins where she was taken, not on her station beside the captain", () => {
   const captain = MOORED_CAPTAIN;
@@ -86,4 +87,35 @@ test("S280: a prize with no known position still joins on her station, as before
   const joined = prizeJoiningSquadron([], MOORED_CAPTAIN, { id: "presa-2", speedKn: 6 }, 0, null);
   assert.ok(joined);
   assert.deepEqual({ x: joined.x, y: joined.y }, escortStation(MOORED_CAPTAIN, 0));
+});
+
+test("S280: coordinates that are null or empty are not a capture at (0,0)", () => {
+  // Measured in review (R3-002): `Number(null)`, `Number("")` and `Number(false)` all give 0, so a
+  // `takenAt` whose coordinates are null or blank was read as a capture exactly at the origin and
+  // OVERWROTE the formation station, instead of falling back to it. The fallback test above only
+  // passed a null `takenAt`, never a `takenAt` with null fields, so it missed this.
+  const station = escortStation(MOORED_CAPTAIN, 0);
+  for (const bad of [{ x: null, y: null }, { x: "", y: "" }, { x: false, y: false }]) {
+    const joined = prizeJoiningSquadron([], MOORED_CAPTAIN, { id: "presa-3", speedKn: 6 }, 0, bad);
+    assert.ok(joined);
+    assert.deepEqual(
+      { x: joined.x, y: joined.y },
+      station,
+      `${JSON.stringify(bad)} must fall back to the station, not read as (0,0)`,
+    );
+  }
+});
+
+test("S280: the sea screen hands the capture position to the model", () => {
+  // Found in review (R3-001): every test above calls `prizeJoiningSquadron` directly, so reverting
+  // the caller in `src/ui/sea.js` to the old four-argument call would leave them all green and the
+  // bug would come back. `sea.js` exports nothing, so the caller cannot be driven from a unit test;
+  // what CAN be pinned is the one thing that matters about it — that it passes the encounter as the
+  // fifth argument. A regression that drops it fails here, by name and by line.
+  const source = readFileSync(new URL("../src/ui/sea.js", import.meta.url), "utf8");
+  assert.match(
+    source,
+    /prizeJoiningSquadron\(\s*state\.escorts,\s*state\.world\.ship,\s*prize,\s*state\.escorts\.length,\s*encounter\s*\)/,
+    "joinSquadron must pass the encounter as the capture position, or a prize joins beside the port again",
+  );
 });

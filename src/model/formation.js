@@ -218,8 +218,17 @@ export function prizeJoiningSquadron(line, captain, prize, index = 0, takenAt = 
     captain,
     Number.isFinite(index) ? index : line.length,
   );
-  const x = Number(takenAt?.x);
-  const y = Number(takenAt?.y);
+  // S280: only a real coordinate is a capture position. `Number(null)`, `Number("")` and
+  // `Number(false)` all give 0, so coercing blindly read a blank position as a capture exactly at
+  // the origin and OVERWROTE the formation station instead of falling back to it (found in review,
+  // R3-002). Only a number, or a string that parses as one, counts.
+  const coordinate = (value) => {
+    if (typeof value === "number") return value;
+    if (typeof value === "string" && value.trim() !== "") return Number(value);
+    return NaN;
+  };
+  const x = coordinate(takenAt?.x);
+  const y = coordinate(takenAt?.y);
   const where = Number.isFinite(x) && Number.isFinite(y) ? { x, y, heading: Number(takenAt?.heading) || 0 } : {};
   return { ...escort, ...where, name: prize.name ?? prize.id };
 }
