@@ -1,0 +1,18 @@
+src/model/combat.js
+  h_8b9b8fe190c867 778-783
+src/ui/sea.js
+  h_8b9b8fe190c867 3392-3397
+test/combat-null-target.test.js
+  h_8b9b8fe190c867 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "1dad007e89d41f5b36c81da1af3f714a158a531a",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
