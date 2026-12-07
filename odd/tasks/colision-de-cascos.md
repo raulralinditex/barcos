@@ -96,3 +96,18 @@ escuadra de zabras es más ancha que sus estaciones y la línea se empuja a sí 
 porque el pedido era que los dibujos no se superpongan, y la formación no se toca.
 
 El rango del campo subió a 0..6 para que el valor por defecto (3,5) quepa en su propia escala.
+
+L6 (S290: `smoke-formation`, el último rojo). Estaba rojo desde antes de S283, verificado con
+`git stash`. Eran **tres defectos del test**, no del juego:
+
+1. **La capitana estaba amarrada.** `toRuntimeShip` deja `yardId` sin definir y eso se lee como
+   MOORED, así que el mar abría en modo espectador: sin timón, el capitán nunca zarpaba y todas las
+   lecturas daban cero. Es la misma trampa que S279 arregló en cuatro smokes.
+2. **El `world.ship` no llevaba `id`/`hullId`/`crew`/`batteries`**, y el mar arma el combatiente de la
+   capitana desde ese registro: iba sin cañones, y la escolta no participaba del combate.
+3. **El bloque del astillero afirmaba un estado que la pantalla ya no tiene.** Esperaba tres casillas
+   y hacía clic en la de la escolta. Medido: la sala de flota solo lista los cascos que el puerto
+   puede mandar a la mar, así que una capitana y una escolta que ya zarparon no tienen fila — el
+   clic esperaba 30 s y reventaba con timeout en vez de fallar con un mensaje.
+
+Con los tres corregidos: `SMOKE OK: the marked hulls sail in formation, fight, and can be lost`.

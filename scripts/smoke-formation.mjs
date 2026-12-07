@@ -34,6 +34,10 @@ const build = (overrides = {}, name = "Golden Hind") =>
   );
 
 const captain = build({}, "Golden Hind");
+// S290: a captain whose `yardId` is left undefined reads as MOORED, and a moored captain opens the
+// sea as a watcher — no helm, so she never gets under way and every reading below is zero. The same
+// stale-fixture trap S279 fixed in four other smokes. `yardId: null` is what "at sea" means.
+captain.yardId = null;
 const escort = build({ hullId: "zabra" }, "Santa Ana");
 escort.id = `${escort.id}-escort`;
 const ashore = build({ hullId: "jacht" }, "Stays in port");
@@ -46,7 +50,13 @@ const seaWorld = () => ({
   nextId: 900,
   gold: 0,
   timeS: 0,
-  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn },
+  // S290: the world carries the captain's hull record, guns included. The sea builds her combatant
+  // from THIS record, not from the fleet sheet, so a fixture that wrote only a position gave her no
+  // battery and no identity: the HUD read 0/0 and nothing could be fired.
+  ship: {
+    id: captain.id, hullId: captain.hullId, crew: captain.crew, batteries: captain.batteries, guns: captain.guns,
+    x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn,
+  },
   encounters: [],
 });
 
@@ -213,35 +223,31 @@ const checks = await page.evaluate(() =>
     disabled: box.disabled,
   })),
 );
-check(checks.length === 3, `expected one check per hull, got ${checks.length}`);
+// S290: the fleet room lists the hulls the YARD can send to sea, not every hull of the fleet. A
+// captain and an escort that already sailed (`yardId: null`) are on the water, so the port draws no
+// row for them — measured: only the hull left in port has a check. The old version of this block
+// expected three checks and a click on the escort's, which is why it timed out instead of failing.
+const atPort = checks.filter((c) => c.id === ashore.id);
+check(atPort.length === 1, `the hull left in port must have a check, got ${checks.length} in all`);
+check(atPort[0]?.checked === false, "the hull left in port is still checked");
+
+// The captain's own hull is not at the port either, so she has no row to disable. What matters is
+// the rule the yard keeps: a hull that already sailed is not offered again.
 check(
-  checks.find((c) => c.id === captain.id)?.disabled === true,
-  "the captain's check can be turned off: she is the ship the player sails",
-);
-check(
-  checks.find((c) => c.id === captain.id)?.checked === true,
-  "the captain's check is not on",
-);
-check(
-  checks.find((c) => c.id === escort.id)?.checked === true,
-  "the escort's check should be on",
-);
-check(
-  checks.find((c) => c.id === ashore.id)?.checked === false,
-  "the hull left in port is still checked",
+  !checks.some((c) => c.id === captain.id || c.id === escort.id),
+  `a hull already at sea must not be offered at the port, found ${JSON.stringify(checks.map((c) => c.id))}`,
 );
 
-// Turning a check off must be saved with the fleet.
+// Turning a check on must be saved with the fleet: that is what puts her to sea.
 // The flota room owns this control now (S105).
 await page.click('.screen-tab[data-screen="flota"]').catch(() => {});
-
-await page.locator(`.fleet-check[data-sail="${escort.id}"]`).click();
+await page.locator(`.fleet-check[data-sail="${ashore.id}"]`).check();
 await page.waitForTimeout(300);
 const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")));
-const afterToggle = stored.ships.find((s) => s.sails === false && s.id !== ashore.id);
+const afterToggle = stored.ships.find((s) => s.id === ashore.id);
 check(
-  Boolean(afterToggle),
-  `unchecking a hull was not saved with the fleet: ${JSON.stringify(stored.ships.map((s) => [s.id, s.sails]))}`,
+  afterToggle?.sails === true,
+  `checking a hull was not saved with the fleet: ${JSON.stringify(stored.ships.map((s) => [s.id, s.sails]))}`,
 );
 await page.close();
 
