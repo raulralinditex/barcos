@@ -22,6 +22,7 @@ import { VOYAGE } from "./voyage.js";
 import { WIND } from "./wind.js";
 import { WORLD } from "./world.js";
 import { TURNING } from "./turning.js";
+import { COLLISION } from "./collision.js";
 import { ESCORT } from "./formation.js";
 import { TRAIL } from "./damage-trail.js";
 import { BAR_SCALE } from "./sea-hud.js";
@@ -46,6 +47,11 @@ export const SETTINGS_FIELDS = [
   { group: "wind", key: "forecastS", label: "settings.wind.forecast", scale: "seconds", min: 1, max: 60, step: 1 },
   { group: "wind", key: "minStrengthKn", label: "settings.wind.minStrength", scale: "knots", min: 0, max: 20, step: 0.5 },
   { group: "wind", key: "maxStrengthKn", label: "settings.wind.maxStrength", scale: "knots", min: 5, max: 60, step: 0.5 },
+
+  // S284: how much of her own length a hull claims as radius, so two hulls never share a patch of
+  // water. 1 is the hull herself; the formation gives escorts 95 m between columns, which every
+  // hull of the catalogue fits except the gran buque at 110 m — hence the knob.
+  { group: "collision", key: "factor", label: "settings.collision.factor", scale: "percent", min: 0, max: 3, step: 0.1 },
 
   { group: "world", key: "radiusM", label: "settings.world.radius", scale: "kilometres", min: 1000, max: 20000, step: 100 },
   { group: "world", key: "arcadeScale", label: "settings.world.arcade", scale: "factor", min: 1, max: 40, step: 1 },
@@ -280,7 +286,7 @@ export function enemyFiresAtYard() {
 // S251: six yards, two of them neutral ports.
 const CONQUEST = { yards: 6, neutralYards: 2, ships: 3, delayS: 90, corsairs: 4 };
 
-export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST };
+export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST, collision: COLLISION };
 
 // S220: the conquest block is declared here, not imported from the mode: importing it would make
 // settings depend on the mode registry, which depends on the world, which depends on settings.

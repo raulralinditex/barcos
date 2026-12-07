@@ -17,6 +17,7 @@ import {
   layoutFromRecord,
   withPanelAt,
 } from "../model/sea-panels.js";
+import { separateHulls } from "../model/collision.js";
 import {
   COMBAT,
   aiStep,
@@ -3355,6 +3356,62 @@ function playerAutoFire() {
 }
 
 /** Copy the positions the world computed back onto the escorts that carry combat. */
+/**
+ * Keep two hulls from sharing a patch of water (S283).
+ *
+ * The player asked for it (verbatim): "vamos a hacer ahora que no puedan dos barcos estar en la
+ * misma posicion, los dibujos de los barcos no se pueden superponer", and chose real collision over
+ * a drawing tweak. So the water moves the hulls apart, once every hull has already been moved by
+ * her own physics this tick: doing it before would fight the steering, doing it after is what the
+ * player sees.
+ *
+ * Every hull of every command is on the list, ours and theirs: an enemy that sails into a captain
+ * is separated exactly as two of our own are. The radius comes from her own hull (`hullById`), so
+ * a barge claims 12 m and a gran buque 55, times the factor the settings screen owns (S284).
+ *
+ * The push writes positions only. Heading and speed are untouched, so a hull shoved aside keeps
+ * her way (S286) — braking here is what would jam a squadron in a corner.
+ */
+function separateEveryHull() {
+  const hulls = [];
+  const collect = (entry) => {
+    if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) return;
+    const lengthM = hullById(entry.hullId)?.lengthM;
+    if (!Number.isFinite(lengthM)) return;
+    hulls.push({ entry, x: entry.x, y: entry.y, lengthM });
+  };
+  collect(state.world.ship);
+  for (const escort of state.escorts) collect(escort);
+  for (const squadron of state.squadrons) {
+    collect(squadron.ship);
+    for (const escort of squadron.escorts ?? []) collect(escort);
+  }
+  for (const encounter of state.world.encounters ?? []) {
+    if (encounter.type === "enemy") collect(encounter);
+  }
+  if (hulls.length < 2) return;
+
+  const moved = separateHulls(hulls);
+  let shifted = false;
+  for (const [index, hull] of moved.entries()) {
+    const original = hulls[index];
+    if (hull.x === original.x && hull.y === original.y) continue;
+    original.entry.x = hull.x;
+    original.entry.y = hull.y;
+    shifted = true;
+  }
+  // The world is the record the save writes, so a hull that was pushed has to be pushed there too
+  // or the next reload puts her back inside her neighbour.
+  if (shifted) {
+    state.world = {
+      ...state.world,
+      ship: state.world.ship,
+      escorts: state.escorts.map(({ combat, ...rest }) => rest),
+      squadrons: state.squadrons,
+    };
+  }
+}
+
 function syncEscortsFromWorld() {
   for (const escort of state.escorts) {
     const moved = (state.world.escorts ?? []).find((entry) => entry.id === escort.id);
@@ -5033,6 +5090,9 @@ function frame(now) {
     // and the auto-fire stop reading it before this tick's combat pass runs.
     dropDisengagedTargets();
     processCombat(dt, now);
+    // S283: every hull has moved this tick, so now two that ended up in the same patch of water are
+    // pushed apart. After the physics, never before: pushing first would fight the steering.
+    separateEveryHull();
     state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
     dropTimeOnEngage();
     tickFx(dt);

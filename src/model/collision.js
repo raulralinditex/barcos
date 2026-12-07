@@ -1,0 +1,108 @@
+/**
+ * Two hulls cannot occupy the same patch of water (S283).
+ *
+ * The player asked for it (verbatim): "vamos a hacer ahora que no puedan dos barcos estar en la
+ * misma posicion, los dibujos de los barcos no se pueden superponer", and chose the scope between
+ * three options (verbatim): "Colisión real en el movimiento" — the water moves the hulls apart, it
+ * is not a drawing tweak. She chose the radius too (verbatim): "Intermedio y configurable".
+ *
+ * Why the radius is NOT the drawn size: the sea is drawn at 0.4 px per metre (`PX_PER_M` in
+ * `src/ui/sea.js`), and `shipDrawSize` gives a gran buque 105 px of length. That is 262 m of water
+ * for a hull that measures 55 m: the drawings are deliberately oversized so a ship can be seen. A
+ * radius of 262 m would mean two hulls could never come within half a kilometre, which ends
+ * boarding and close formation. So the radius is the hull's own length, scaled by a factor the
+ * settings screen owns (S284/S285).
+ *
+ * Pure and storage-free: the sea screen asks, this answers.
+ */
+
+/** The editable block, the same shape every other tuning constant has (S33, S220). */
+export const COLLISION = {
+  /**
+   * How much of her own length a hull claims as radius. 1 is the hull herself: a gran buque real
+   * is 55 m, so two of her need 110 m between centres.
+   *
+   * Why it is adjustable (S285): the formation puts escorts 120 m astern of the captain and 95 m
+   * apart across the columns (`ESCORT.stationM`, `ESCORT.columnM`). With the factor at 1, every
+   * hull of the catalogue fits in that spacing except the gran buque, which needs 110 m. A player
+   * with a squadron of colossi can lower this instead of watching her own line shove itself.
+   */
+  factor: 1,
+  /**
+   * How many times a pass is repeated so a pile of hulls comes out clear.
+   *
+   * One pass separates every pair it looks at, but moving a hull for one neighbour can push her
+   * into another, which is what a fleet entering a harbour looks like. Three passes is enough for
+   * the formation the game actually sails in, and it is bounded on purpose: an unbounded loop over
+   * a jammed crowd would spin forever inside a frame.
+   */
+  passes: 3,
+};
+
+const isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
+
+/**
+ * The radius one hull claims, in metres (S284). Zero means "not a hull for this rule" (S287).
+ *
+ * A hull with no readable length claims nothing: a wreck, a doubloon and a shipyard are not hulls,
+ * and a broken record must not make the sea push people around.
+ */
+export function hullRadiusM(hull, { factor = COLLISION.factor } = {}) {
+  const length = Number(hull?.lengthM);
+  if (!isFiniteNumber(length) || length <= 0) return 0;
+  const scale = Number(factor);
+  if (!isFiniteNumber(scale) || scale < 0) return COLLISION.factor * length;
+  return length * scale;
+}
+
+/** Whether an entry of the sea's lists is a hull this rule applies to (S287). */
+function isHull(entry) {
+  return Boolean(entry) && isFiniteNumber(entry.x) && isFiniteNumber(entry.y) && hullRadiusM(entry) > 0;
+}
+
+/**
+ * The same hulls, with any pair that overlaps pushed apart (S283, S286).
+ *
+ * The push moves positions and nothing else: a hull keeps her heading and her speed, because being
+ * shoved aside is not being stopped (S286). Stopping is what would jam a squadron in a corner and
+ * make the helm feel dead.
+ *
+ * Two hulls exactly on top of each other have no bearing to separate along, so they are split along
+ * the x axis — arbitrary but stable, and it never leaves them welded.
+ *
+ * Entries that are not hulls are returned untouched, in their original order (S287).
+ */
+export function separateHulls(hulls, { factor = COLLISION.factor, passes = COLLISION.passes } = {}) {
+  const list = Array.isArray(hulls) ? hulls.map((entry) => ({ ...entry })) : [];
+  const rounds = Math.max(0, Math.floor(Number(passes) || 0));
+  const radii = list.map((entry) => (isHull(entry) ? hullRadiusM(entry, { factor }) : 0));
+
+  for (let round = 0; round < rounds; round += 1) {
+    for (let i = 0; i < list.length; i += 1) {
+      if (radii[i] === 0) continue;
+      for (let j = i + 1; j < list.length; j += 1) {
+        if (radii[j] === 0) continue;
+        const a = list[i];
+        const b = list[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const needed = radii[i] + radii[j];
+        const distance = Math.hypot(dx, dy);
+        if (distance >= needed) continue;
+
+        // Overlapping: each hull takes half of what is missing. Two hulls on the same point are
+        // split along x, which is arbitrary and stable rather than undefined.
+        const overlap = needed - distance;
+        const ux = distance > 1e-9 ? dx / distance : 1;
+        const uy = distance > 1e-9 ? dy / distance : 0;
+        const shift = overlap / 2;
+        a.x -= ux * shift;
+        a.y -= uy * shift;
+        b.x += ux * shift;
+        b.y += uy * shift;
+      }
+    }
+  }
+
+  return list;
+}
