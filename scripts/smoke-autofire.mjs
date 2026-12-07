@@ -31,11 +31,24 @@ const ship = toRuntimeShip(
   ),
   { name: "Captain" },
 );
+// S279: a captain whose `yardId` is left undefined reads as MOORED, and a moored captain opens the
+// sea as a watcher — no helm, no combatant, no guns. The fixture then measured 0/0 rounds with the
+// switch on or off, so it proved nothing about automatic fire. `yardId: null` is what "at sea"
+// means here. This is the same stale-fixture trap S263 fixed in `smoke-settings`.
+ship.yardId = null;
 const fleet = { v: 1, captainId: ship.id, ships: [ship] };
 // East-facing captain: starboard is south. A hostile 250 m to the south is on her starboard beam.
+//
+// S279: the world carries the captain's own hull record, guns included. The sea builds her
+// combatant from THIS record, not from the fleet sheet, so a fixture that wrote only a position
+// gave her no battery at all: the HUD read "0/0" and the smoke could not prove anything about
+// automatic fire — with the switch on or off, nothing could ever be fired.
 const world = {
   v: 1, seed: 2, rngState: 2, nextId: 900, gold: 0, timeS: 0,
-  ship: { x: 600, y: 600, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
+  ship: {
+    id: ship.id, hullId: ship.hullId, crew: ship.crew, batteries: ship.batteries, guns: ship.guns,
+    x: 600, y: 600, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn,
+  },
   escorts: [],
   encounters: [
     { id: 901, type: "enemy", hullId: "galeon-guerra", x: 600, y: 850, heading: 0, currentSpeedKn: 0, drift: { heading: 0, speedKn: 0 } },

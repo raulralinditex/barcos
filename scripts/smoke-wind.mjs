@@ -30,6 +30,10 @@ const runtime = toRuntimeShip(
   ),
   { name: "Golden Hind" },
 );
+// S279: a captain whose `yardId` is left undefined reads as MOORED, and a moored captain opens the
+// sea as a watcher — no helm, so she never sails and every reading is zero ("down=0m head=0m").
+// `yardId: null` is what "at sea" means here.
+runtime.yardId = null;
 
 // A seed whose wind is strong and steady over the first seconds of a voyage, so the
 // downwind and headwind runs differ by more than the noise of one short sail.
@@ -42,7 +46,7 @@ const world = (ship) => ({
   nextId: 900,
   gold: 0,
   timeS: 0,
-  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
+  ship: { id: ship.id, hullId: ship.hullId, crew: ship.crew, batteries: ship.batteries, guns: ship.guns, x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
   encounters: [],
 });
 

@@ -83,9 +83,12 @@ const draggable = await page
   .evaluate((el) => el.getAttribute("draggable"));
 check(draggable === "true", `the row must carry draggable="true", got "${draggable}"`);
 
-// A captain is never handed anywhere: she commands herself.
+// S210 changed this rule on purpose (commit 917ef4e): "a captain can be dragged too — dropping
+// her on another captain demotes her and brings her squadron over". This smoke still asserted the
+// opposite, so it failed against a game that was right. The rule the code keeps is the one worth
+// pinning: a captain is draggable exactly when there is another captain to hand her to.
 const captainDraggable = await page.locator('[data-handover="capA"]').count();
-check(captainDraggable === 0, `a captain must not be draggable, found ${captainDraggable}`);
+check(captainDraggable === 1, `a captain with a peer to answer to must be draggable, found ${captainDraggable}`);
 
 /* 2. Drag her row onto the other captain's block, with real drag events. */
 

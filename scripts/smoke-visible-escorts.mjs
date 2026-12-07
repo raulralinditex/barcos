@@ -43,6 +43,12 @@ async function openVoyage(selected) {
     localStorage.setItem("barcos:lang:v1", "es");
     localStorage.setItem("barcos:fleet:v1", fleetJson);
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, world: worldJson }));
+    // S279: this smoke counts the PROCEDURAL hull fill, so it asks for the pack that draws it.
+    // Since S240 the illustrated pack paints hulls from a vector atlas and the procedural shape is
+    // only the fallback (`drawAtlasHull`), so the colour this test looks for is simply not on
+    // screen under the default pack. Choosing the classic pack is what makes the measurement mean
+    // what it says: "is a hull drawn in this band", against ink the test can name.
+    localStorage.setItem("barcos:settings:v1", JSON.stringify({ "visual.pack": 0 }));
   }, [JSON.stringify(fleet), JSON.stringify(world)]);
   await page.goto("http://localhost:8765/index.html", { waitUntil: "networkidle" });
 // The flota room owns this control now (S105).
@@ -78,6 +84,9 @@ async function snapshot(page) {
     // 48 px to the left. Two separate windows, so neither count can be the other hull.
     const row = Math.round(canvas.height / 2);
     const mid = Math.round(canvas.width / 2);
+    // The procedural hull's fill. This smoke asks for the classic pack (see the init script), which
+    // is the one that draws it: under the illustrated pack the hulls come from a vector atlas and
+    // this colour never reaches the canvas (`drawAtlasHull` keeps the shape as the fallback).
     const HULL = [60, 90, 122];
     const countHull = (from, to) => {
       const band = ctx.getImageData(from, row - 20, to - from, 40).data;
