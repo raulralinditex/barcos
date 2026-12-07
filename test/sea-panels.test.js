@@ -121,3 +121,32 @@ test("S272: resetting the layout forgets every position and unfolds every panel"
   // The record the screen writes when the player asks for order is the absence of a layout.
   assert.equal(LAYOUT_KEY, "barcos:sea-layout:v1");
 });
+
+/**
+ * S281: folding a panel never gives her a position she did not have.
+ *
+ * Found in review of f2dd4d1 (R3-001, CRITICAL, confirmed by the provider's refuter): `foldPanel`
+ * fell back to `{ x: 0, y: 0 }` for a panel with no saved position, so folding a panel the player
+ * had left in her CSS corner recorded the top-left corner of the screen. The next apply or reload
+ * moved her there — she could stack on another panel — which is the opposite of what S269 and S270
+ * promise: a fold changes whether the body shows, never where the panel is.
+ */
+test("S281: folding a panel that was never moved does not record a position", () => {
+  const folded = foldPanel({}, "wind", true);
+  assert.deepEqual(folded, { wind: { folded: true } });
+  // Applied to a window, she keeps no coordinates: her CSS corner still answers for her.
+  const applied = layoutFromRecord(JSON.stringify(folded), { view: VIEW, sizes: { wind: SIZE } });
+  assert.deepEqual(applied, { wind: { folded: true } });
+});
+
+test("S281: unfolding her again leaves no entry at all", () => {
+  const folded = foldPanel({}, "wind", true);
+  assert.deepEqual(foldPanel(folded, "wind", false), {}, "never moved must be written as no entry");
+});
+
+test("S281: a panel that WAS moved keeps her position through a fold and an unfold", () => {
+  const moved = withPanelAt({}, "wind", { x: 300, y: 200 });
+  const folded = foldPanel(moved, "wind", true);
+  assert.deepEqual(folded.wind, { x: 300, y: 200, folded: true });
+  assert.deepEqual(foldPanel(folded, "wind", false).wind, { x: 300, y: 200 });
+});

@@ -69,11 +69,18 @@ export function clampPanel(position, size, view) {
   };
 }
 
-/** One panel's entry from a stored record, or `null` when the entry says nothing usable. */
+/**
+ * One panel's entry from a stored record, or `null` when the entry says nothing usable.
+ *
+ * S281: an entry that carries only the fold flag is a real entry — a panel the player folded
+ * without ever moving her. It keeps no position, so the CSS corner still answers for her.
+ */
 function entryOf(raw, known) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { x, y } = raw;
-  if (!isFiniteNumber(x) || !isFiniteNumber(y)) return null;
+  if (!isFiniteNumber(x) || !isFiniteNumber(y)) {
+    return known.folded === true ? { folded: true } : null;
+  }
   const entry = { x, y };
   if (known.folded === true) entry.folded = true;
   return entry;
@@ -120,6 +127,13 @@ export function layoutFromRecord(raw, { view = null, sizes = {} } = {}) {
 
   const clamped = {};
   for (const [id, entry] of Object.entries(layout)) {
+    // S281: an entry with no position is a panel the player folded and never moved. She keeps her
+    // CSS corner, so there is nothing to clamp — and clamping nothing would read as (0,0), which is
+    // the defect this rule exists to fix.
+    if (!isFiniteNumber(entry.x) || !isFiniteNumber(entry.y)) {
+      clamped[id] = { folded: true };
+      continue;
+    }
     const size = sizes[id] ?? panelById(id)?.size ?? { width: 0, height: 0 };
     const position = clampPanel(entry, size, view);
     clamped[id] = entry.folded ? { ...position, folded: true } : position;
@@ -141,12 +155,34 @@ export function withPanelAt(layout, id, position) {
   return { ...previous, [id]: entry };
 }
 
-/** The same layout with one panel folded or unfolded (S269). Its position is untouched. */
+/**
+ * The same layout with one panel folded or unfolded (S269). Its position is untouched.
+ *
+ * S281: a panel the player has never moved has no position of her own, and folding must not give
+ * her one. This used to fall back to {x: 0, y: 0}, so folding a panel she had left in her CSS
+ * corner recorded the top-left corner of the screen; the next apply or reload moved her there and
+ * she could stack on another panel. That is the opposite of what S269 and S270 promise: a fold
+ * changes whether the body shows, never where the panel is. Found in review (R3-001, CRITICAL).
+ *
+ * So: with no stored position, folding stores ONLY the flag, and unfolding forgets the entry
+ * entirely, which is how "never moved" is written.
+ */
 export function foldPanel(layout, id, folded) {
   if (!PANEL_IDS.has(id)) return layout;
   const previous = normaliseLayout(layout);
-  const entry = previous[id] ?? { x: 0, y: 0 };
-  return { ...previous, [id]: folded ? { ...entry, folded: true } : { x: entry.x, y: entry.y } };
+  const entry = previous[id];
+  if (!entry) return folded ? { ...previous, [id]: { folded: true } } : previous;
+  if (!folded) {
+    // A panel that has no position of her own and is unfolded is simply "never moved": the entry
+    // goes away entirely, which is how an absent layout is written.
+    if (!isFiniteNumber(entry.x) || !isFiniteNumber(entry.y)) {
+      const { [id]: _gone, ...rest } = previous;
+      return rest;
+    }
+    const { x, y } = entry;
+    return { ...previous, [id]: { x, y } };
+  }
+  return { ...previous, [id]: { ...entry, folded: true } };
 }
 
 /** The layout that forgets everything (S272): every panel back to its corner, all unfolded. */

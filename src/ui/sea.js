@@ -1364,7 +1364,11 @@ function applySeaPanels() {
 
   for (const [id, element] of Object.entries(elements)) {
     const entry = seaPanels.layout[id];
-    if (entry) {
+    // S281: only an entry with a real position moves the panel. An entry that carries just the
+    // fold flag is a panel the player folded and never moved, so her CSS corner must still answer
+    // for her — writing `${entry.x}px` on a missing coordinate is how she jumped to the top-left.
+    const placed = entry && Number.isFinite(entry.x) && Number.isFinite(entry.y);
+    if (placed) {
       element.style.left = `${entry.x}px`;
       element.style.top = `${entry.y}px`;
       // A panel placed by the player stops answering to its CSS corner on both axes, or the
@@ -1409,6 +1413,9 @@ function clampSeaPanels() {
   const sizes = panelSizes(elements);
   let moved = false;
   for (const [id, entry] of Object.entries(seaPanels.layout)) {
+    // S281: an entry with no position is a panel the player folded and never moved. There is
+    // nothing to clamp, and clamping her would read as (0,0) — the very defect this rule fixes.
+    if (!Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
     const position = clampPanel(entry, sizes[id] ?? { width: 0, height: 0 }, view);
     if (position.x === entry.x && position.y === entry.y) continue;
     seaPanels.layout = withPanelAt(seaPanels.layout, id, position);
