@@ -775,6 +775,12 @@ function updateStatus(combatant) {
 
 /** Apply one damage packet (hull/rigging/crew points) to a combatant. */
 export function applyDamage(combatant, damage) {
+  // S278: a hull with no combatant is not in the fight, so the fight cannot hurt her. The sea
+  // offered `null` here for an escort that had not engaged yet (`allies()` built the firing line
+  // with `combat: escort.combat`), and reading `.status` off nothing killed the frame loop — the
+  // "sails painted on the water that do not move" family of bugs. Answering "nothing happened"
+  // is the honest answer and keeps the voyage alive.
+  if (!combatant || typeof combatant !== "object") return { combatant, casualties: 0 };
   if (combatant.status !== "fighting") return { combatant, casualties: 0 };
   const toughness = combatant.hullToughness ?? 1;
   combatant.condition.hull = clamp(combatant.condition.hull - damage.hull / toughness, 0, 100);

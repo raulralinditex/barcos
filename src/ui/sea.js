@@ -3389,6 +3389,12 @@ function allies() {
   if (!state.runtimeShip || !state.world?.ship) return [];
   const line = [{ id: state.runtimeShip.id, name: state.runtimeShip.name, ...state.world.ship, combat: state.playerCombat }];
   for (const escort of state.escorts) {
+    // S278: an escort that has not engaged yet has no combatant, and the sea creates it on her
+    // first volley. Offering her to the enemy's target search put a `null` combat on the firing
+    // line, and a shot that landed on her reached `applyDamage(null)`, which read `.status` off
+    // nothing and killed the frame loop. The line is who can be hit, so only a hull with a
+    // fight of her own belongs on it.
+    if (!escort.combat) continue;
     line.push({ id: escort.id, name: escort.name, ...escort, combat: escort.combat });
   }
   return line;
