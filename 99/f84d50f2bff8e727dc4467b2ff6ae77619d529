@@ -1,0 +1,35 @@
+odd/tasks/colision-de-cascos.md
+  s_b1cdf5077a3118::t_253ba80830c4fd 1-80
+scripts/smoke-collision.mjs
+  s_b1cdf5077a3118::t_b4ad3357b9fef3 1-126
+src/i18n/en.js
+  s_b1cdf5077a3118::t_19caefe0eebb73 425,467
+src/i18n/es.js
+  s_b1cdf5077a3118::t_fb59e02f32ce2f 422,464
+src/model/collision.js
+  s_b1cdf5077a3118::t_4b935599822d2f 1-108
+src/model/settings-branches.js
+  s_b1cdf5077a3118::t_1f6485312a756b 27
+src/model/settings.js
+  s_b1cdf5077a3118::t_3c66576ca85fb9 25,51-55,289
+src/ui/sea.js
+  s_b1cdf5077a3118::t_71f6283ab8bbf6 20,3359-3414,5093-5095
+test/collision.test.js
+  s_b1cdf5077a3118::t_1aff7bfa0becd0 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "99f84d50f2bff8e727dc4467b2ff6ae77619d529",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
