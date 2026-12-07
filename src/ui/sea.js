@@ -4114,7 +4114,10 @@ function processCombat(dt, now) {
  * carry what she captured, not a fresh hull's allowance.
  */
 function joinSquadron(prize, encounter) {
-  const joined = prizeJoiningSquadron(state.escorts, state.world.ship, prize, state.escorts.length);
+  // S280: she joins where she was taken, not on her station beside the captain. `encounter` knows
+  // the position; passing it is what keeps a prize captured in open water from appearing beside the
+  // home port — and, if she is sunk before the formation reaches her, from leaving her wreck there.
+  const joined = prizeJoiningSquadron(state.escorts, state.world.ship, prize, state.escorts.length, encounter);
   if (!joined) return;
   const combatant = createPlayerCombatant(prize);
   // Her guns come from the fight she lost, not from a new hull's default battery.

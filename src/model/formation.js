@@ -197,10 +197,19 @@ export function createEscort(spec = {}, captain = {}, index = 0) {
  *
  * The sea builds its escort list once, when the screen loads, so a prize captured at sea
  * used to be saved to the fleet and never drawn: she appeared only after sailing back to a
- * yard and reloading the sea. This returns the escort entry that puts her in the formation
+ * yard and reloading the sea. This returns the escort entry that puts her in the line
  * right now, or null when she is already in the line or the data is not enough to place her.
+ *
+ * S280: `takenAt` is where she was captured, and she joins THERE. Without it she was placed on
+ * her station around the captain, so a prize taken in open water by a captain moored at her port
+ * appeared beside the port — and if she was sunk before the formation moved her, `leaveWreck`
+ * read that station and left her wreck at the shipyard. That is the drawing the player kept
+ * seeing (verbatim): "todavia de vez en cuando cuando barcos enemigos hunden barcos mios,
+ * aparecen todavia el dibulo del barco hundido cerca del astillero principal". A caller that knows
+ * nothing about where she was taken still gets the old answer, so a save written before this
+ * rule keeps working.
  */
-export function prizeJoiningSquadron(line, captain, prize, index = 0) {
+export function prizeJoiningSquadron(line, captain, prize, index = 0, takenAt = null) {
   if (!Array.isArray(line) || !captain || typeof captain.x !== "number" || typeof captain.y !== "number") return null;
   if (!prize || typeof prize.id !== "string" || prize.id.length === 0) return null;
   if (line.some((escort) => escort?.id === prize.id)) return null;
@@ -209,7 +218,10 @@ export function prizeJoiningSquadron(line, captain, prize, index = 0) {
     captain,
     Number.isFinite(index) ? index : line.length,
   );
-  return { ...escort, name: prize.name ?? prize.id };
+  const x = Number(takenAt?.x);
+  const y = Number(takenAt?.y);
+  const where = Number.isFinite(x) && Number.isFinite(y) ? { x, y, heading: Number(takenAt?.heading) || 0 } : {};
+  return { ...escort, ...where, name: prize.name ?? prize.id };
 }
 
 /**
