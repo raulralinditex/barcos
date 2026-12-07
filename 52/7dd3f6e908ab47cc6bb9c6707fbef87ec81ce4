@@ -1,0 +1,21 @@
+src/model/sea-panels.js
+  s_b1cdf5077a3118::t_b3d1f70c81254f 72-77,81-83,130-136,158-169,173-185
+test/sea-panels.test.js
+  s_b1cdf5077a3118::t_9cc99d159de406 124-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "527dd3f6e908ab47cc6bb9c6707fbef87ec81ce4",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
