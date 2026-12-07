@@ -1,0 +1,16 @@
+src/model/sea-panels.js
+  h_8b9b8fe190c867 155-158
+src/model/world.js
+  h_8b9b8fe190c867 1180-1184,1194-1199,1585-1590
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f748bc19aad25e041403cc52a04f7cbac9b06d56",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
