@@ -86,6 +86,10 @@ check(
 
 // Turn it off in the settings: the button comes back and nothing saves by itself.
 await page.click('.screen-tab[data-screen="configuracion"]');
+// S168: `config.html` opens on the `sea` branch and `refit` lives under `yard`, so the field is in
+// the DOM but not visible. Reading it did not need it on screen; ticking it does, and Playwright
+// waits 30 s for visibility before failing — which is why this smoke timed out instead of failing.
+await page.click('[data-branch-pick="yard"]');
 await page.locator('[id="field-refit.autoSave"]').uncheck();
 await page.click("#settings-apply");
 await page.click('.screen-tab[data-screen="flota"]');

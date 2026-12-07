@@ -86,20 +86,32 @@ const storedSwitch = (page) =>
   }, KEY);
 
 let page = await open("config.html");
+// S168: the screen opens on the `sea` branch and `combat` lives under `fight`, so the field is in
+// the DOM but not visible. Reading its attributes did not need it on screen; ticking it does, and
+// Playwright waits 30 s for visibility before failing. This is the same fix `smoke-shipyard-layout`
+// already carries.
+await page.click('[data-branch-pick="fight"]');
 const field = page.locator(FIELD);
 check((await field.count()) === 1, "the settings screen has no automatic-fire field");
 if (await field.count()) {
-  check((await field.inputValue()) === "1", "automatic fire must start on");
+  // S168: the field is a checkbox now, so it is read as one. A checkbox carries no `value` to
+  // compare against "1"/"0" and `fill()` does not apply to it at all, which is why this smoke
+  // timed out instead of failing: the two states are proved by ticking, not by filling.
+  check((await field.getAttribute("type")) === "checkbox", "the switch must be a checkbox");
+  check((await field.isChecked()) === true, "automatic fire must start on");
   const label = (await page.locator(".settings-row", { has: field }).locator(".settings-label").textContent())?.trim() ?? "";
   check(/disparo autom/i.test(label), `the Spanish label is wrong: "${label}"`);
-  await field.fill("0");
+  await field.uncheck();
+  check((await field.isChecked()) === false, "the switch cannot be turned off");
   await page.locator("#settings-apply").click();
   await page.waitForTimeout(300);
   check((await storedSwitch(page)) === 0, "turning the switch off was not saved");
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForTimeout(400);
-  check((await page.locator(FIELD).inputValue()) === "0", "the switch came back on after a reload");
-  await page.locator(FIELD).fill("1");
+  // The reload puts the screen back on the `sea` branch, so the field has to be reached again.
+  await page.click('[data-branch-pick="fight"]');
+  check((await page.locator(FIELD).isChecked()) === false, "the switch came back on after a reload");
+  await page.locator(FIELD).check();
   await page.locator("#settings-apply").click();
   await page.waitForTimeout(300);
   check((await storedSwitch(page)) === 1, "turning the switch on was not saved");
