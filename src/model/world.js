@@ -1177,7 +1177,11 @@ export function updateWorld(world, input = {}, dt = 0) {
     const never = !Number.isFinite(clock);
     const state = mode.zoneGarrison(world, zoneId, {
       afloat,
-      sinceLast: never ? Number.MAX_SAFE_INTEGER : Math.max(0, clock) + Math.max(0, Number(dt) || 0),
+      // S282: a zone the sea has no clock for is one nobody has fought in yet, so her clock starts
+      // here rather than being read as "due since forever". Reading it as `MAX_SAFE_INTEGER` made
+      // `maySpawn` true on the very first tick, which put one sail in per frame. The delay is the
+      // rule (S222-C): a lost sail comes back after it, and a zone that never lost one waits it too.
+      sinceLast: never ? 0 : Math.max(0, clock) + Math.max(0, Number(dt) || 0),
     });
     const yardsHere = (state.producers ?? []).map((yardId) => shipyardById(yardId)).filter(Boolean);
     if (yardsHere.length === 0) {
@@ -1187,7 +1191,12 @@ export function updateWorld(world, input = {}, dt = 0) {
     // One sail per delay, never the whole squadron at once: that is the difference between a
     // garrison and the quota the player removed (S222-C).
     const room = Math.max(0, Number(state.room) || 0);
-    const wanted = room === 0 ? 0 : never ? room : state.maySpawn ? 1 : 0;
+    // S282: one sail per delay, never the whole squadron at once (S222-C). A zone with no saved
+    // clock was read as "never fought here" and given the WHOLE garrison in one frame — which for a
+    // water that had lost her sails before S276 was the quota the player removed. A zone whose
+    // squadron has never been put on the water is the one case that fills at once, and the opening
+    // seed above already covers it. Found in review (R3-003).
+    const wanted = room === 0 ? 0 : state.maySpawn ? 1 : 0;
     for (let i = 0; i < wanted; i += 1) {
       while (finished.has(nextId)) nextId += 1;
       const id = nextId;
@@ -1572,10 +1581,13 @@ export function defeatedEnemyIds(world) {
 function normaliseGarrisonClock(clock) {
   const clean = {};
   for (const [zoneId, seconds] of Object.entries(clock ?? {})) {
-    const value = Number(seconds);
     if (typeof zoneId !== "string" || zoneId === "") continue;
-    if (!Number.isFinite(value) || value < 0) continue;
-    clean[zoneId] = value;
+    // S282: only a real number is a clock. `Number(null)`, `Number("")` and `Number(false)` all give
+    // 0, so a malformed save entry was kept as a real zero instead of being dropped — which reads
+    // as "this water was just fought in" when nothing is known about it. Found in review (R3-004).
+    if (typeof seconds !== "number") continue;
+    if (!Number.isFinite(seconds) || seconds < 0) continue;
+    clean[zoneId] = seconds;
   }
   return clean;
 }

@@ -152,6 +152,10 @@ export function withPanelAt(layout, id, position) {
   if (!PANEL_IDS.has(id)) return layout;
   const previous = normaliseLayout(layout);
   const entry = { x: position?.x ?? 0, y: position?.y ?? 0 };
+  // S282: moving a panel must not forget that she was folded. `clampSeaPanels` moves a folded panel
+  // on a resize, and dropping the flag here made the next reload unfold her — the per-panel fold
+  // memory S269 promises. Found in review (R3-002).
+  if (previous[id]?.folded === true) entry.folded = true;
   return { ...previous, [id]: entry };
 }
 
