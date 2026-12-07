@@ -17,6 +17,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { COLLISION, hullRadiusM, separateHulls } from "../src/model/collision.js";
+import { SETTINGS_FIELDS } from "../src/model/settings.js";
 
 /** A hull at a position, with the length the catalogue gives her. */
 const hull = (id, x, y, lengthM, extra = {}) => ({ id, x, y, lengthM, heading: 0, currentSpeedKn: 6, ...extra });
@@ -113,4 +114,36 @@ test("S283: three hulls in a pile all end up clear of each other", () => {
       assert.ok(gap > 39, `hulls ${i} and ${j} must be apart, got ${gap}`);
     }
   }
+});
+
+/**
+ * S291: the rule cannot be switched off by a setting.
+ *
+ * Found in review of 99f84d5 (R3-001, CRITICAL, confirmed by the provider's refuter): the settings
+ * field allowed a factor of 0, and `hullRadiusM` returned a radius of 0 for every hull — which the
+ * separation loop skips. A player could therefore pick a value the screen offered and turn the rule
+ * off entirely, with two hulls sharing a point again.
+ */
+test("S291: a factor that cannot separate anybody falls back to the shipped one", () => {
+  for (const zero of [0, -1, -0.5, "0"]) {
+    assert.equal(
+      hullRadiusM({ lengthM: 20 }, { factor: zero }),
+      20 * COLLISION.factor,
+      `a factor of ${JSON.stringify(zero)} must not switch the rule off`,
+    );
+  }
+  // And the sea still separates them.
+  const a = hull("a", 0, 0, 20);
+  const b = hull("b", 0, 0, 20);
+  const moved = separateHulls([a, b], { factor: 0 });
+  const gap = Math.hypot(moved[1].x - moved[0].x, moved[1].y - moved[0].y);
+  assert.ok(gap > 0, `two hulls must still come apart with a zero factor, got ${gap}`);
+});
+
+test("S291: the settings screen cannot offer a factor of zero", () => {
+  // The other half of the same rule: the value the player can pick is bounded away from zero, so
+  // the fallback above is a safety net and not the only defence.
+  const field = SETTINGS_FIELDS.find((f) => f.group === "collision" && f.key === "factor");
+  assert.ok(field, "the collision factor must be a settings field");
+  assert.ok(field.min > 0, `the factor's minimum must be above zero, it is ${field.min}`);
 });

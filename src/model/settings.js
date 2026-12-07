@@ -51,7 +51,7 @@ export const SETTINGS_FIELDS = [
   // S284: how much of her own length a hull claims as radius, so two hulls never share a patch of
   // water. 1 is the hull herself; the formation gives escorts 95 m between columns, which every
   // hull of the catalogue fits except the gran buque at 110 m — hence the knob.
-  { group: "collision", key: "factor", label: "settings.collision.factor", scale: "percent", min: 0, max: 6, step: 0.1 },
+  { group: "collision", key: "factor", label: "settings.collision.factor", scale: "percent", min: 0.1, max: 6, step: 0.1 },
 
   { group: "world", key: "radiusM", label: "settings.world.radius", scale: "kilometres", min: 1000, max: 20000, step: 100 },
   { group: "world", key: "arcadeScale", label: "settings.world.arcade", scale: "factor", min: 1, max: 40, step: 1 },

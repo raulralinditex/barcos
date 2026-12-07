@@ -59,7 +59,11 @@ export function hullRadiusM(hull, { factor = COLLISION.factor } = {}) {
   const length = Number(hull?.lengthM);
   if (!isFiniteNumber(length) || length <= 0) return 0;
   const scale = Number(factor);
-  if (!isFiniteNumber(scale) || scale < 0) return COLLISION.factor * length;
+  // S291: a factor of zero would switch the rule off for every hull, and the settings screen could
+  // reach it. The player's rule is that two hulls never share a patch of water (S283), so a factor
+  // that cannot separate anybody is not a setting: it falls back to the shipped one. Found in review
+  // (R3-001, CRITICAL, confirmed by the provider's refuter).
+  if (!isFiniteNumber(scale) || scale <= 0) return COLLISION.factor * length;
   return length * scale;
 }
 
