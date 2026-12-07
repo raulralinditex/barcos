@@ -1,0 +1,21 @@
+src/model/formation.js
+  s_b1cdf5077a3118::t_9529ed91eb4cdd 221-238,246
+test/wreck-position.test.js
+  s_b1cdf5077a3118::t_007565d3e60ec5 24,108-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ef1afe2e279ffff460985d575e9a55d03a2dc6de",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
