@@ -1,0 +1,25 @@
+odd/tasks/colision-de-cascos.md
+  s_b1cdf5077a3118::t_33c579eb3a067f 81-98
+src/model/collision.js
+  s_b1cdf5077a3118::t_cd7d58a0f0de52 22,24-36,38
+src/model/settings.js
+  s_b1cdf5077a3118::t_3c1e2b092c564c 54
+test/collision.test.js
+  s_b1cdf5077a3118::t_5a21abfdf95427 24-32,34,46-47,50,62,71,83,109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "369bb34a7234e0ae1845601c979c9239459241a5",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
