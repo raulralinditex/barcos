@@ -1,0 +1,21 @@
+odd/tasks/colision-de-cascos.md
+  s_b1cdf5077a3118::t_9a31c78db09892 99-113
+scripts/smoke-formation.mjs
+  s_b1cdf5077a3118::t_85c4b8e571b550 37-40,53-59,226-235,237-238,241,244,247,249-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "265eba92ba1e43e2015ad30d932c570a9a868e18",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
