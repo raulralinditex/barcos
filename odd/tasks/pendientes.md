@@ -136,3 +136,27 @@ Dos causas, las dos en `stepEscort` (`src/model/formation.js`):
 Arreglo (decisión del usuario: "Velocidad estable, rumbo siempre corregido"): zona muerta en el blanco de velocidad, medida desde el borde de la tolerancia, y el rumbo se corrige siempre (a media caña dentro de la tolerancia).
 
 Evidencia: `test/escort-steady.test.js` (4 tests) con RED observado — el serrucho fallaba con banda 1,05 kn. Después: banda **0,00 kn** en el modelo y **0,09 kn** en el navegador, con la escolta a 0 m de su estación. `npm test` 637/637. Smokes `smoke-fleet`, `smoke-escort-dock`, `smoke-escort-hud` y `smoke-formation` verdes.
+
+## Abierto: `smoke-escort-hud.mjs`, con la evidencia medida (sin arreglar)
+
+Único smoke del mar que sigue rojo y que **no** se cerró. Al cerrar S279 se midió todo esto:
+
+- El test espera barras de **108 / 94 / 70 px** y el canvas dibuja **105 / 78**.
+- La causa no es el ancho: `drawBarsFor` usa `Math.round(BAR.width * widthShare)` y `hullBarShare`
+  usa raíz cuadrada, exactamente lo que el test supone.
+- **Sí hay un defecto del test, encontrado y no aplicado**: calcula la dureza del enemigo con
+  `hullToughness(hullById("patache"))` pelado, pero el juego la multiplica por
+  `toughnessForLevel(level)` (`src/model/combat.js:300`). Ese arreglo solo no alcanza para ponerlo
+  verde.
+- El fixture tenía **dos defectos más, ya identificados**: `enemy()` daba a todos los enemigos el
+  mismo `id: 901` (el segundo pisaba al primero), y `seaWorld().ship` no llevaba la identidad del
+  casco. Con los dos corregidos el canvas **sí** muestra tres longitudes a 700 ms.
+- **Lo que queda sin explicar**: la longitud de la barra de la escolta **cambia con el tiempo**
+  (medido: 91 px a 700 ms, 88 px a 3000 ms, 78 px en otras corridas), porque la escolta se mueve y
+  su bloque se reescala. Ninguna proporción fija coincide de forma estable con el modelo
+  (0.74 medido frente a 0.87 de la escolta y 0.65 del enemigo). Fijar píxeles exactos no puede
+  funcionar mientras la barra dependa del movimiento.
+
+Lo que haría falta para cerrarlo: decidir si S59 se prueba con la escolta **parada** (congelando su
+posición en el fixture) o midiendo solo el orden de las longitudes. Es una decisión de test, no un
+bug del juego, y quedó sin tomar.
