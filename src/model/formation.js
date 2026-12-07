@@ -218,10 +218,24 @@ export function prizeJoiningSquadron(line, captain, prize, index = 0, takenAt = 
     captain,
     Number.isFinite(index) ? index : line.length,
   );
-  // S280: only a real coordinate is a capture position. `Number(null)`, `Number("")` and
-  // `Number(false)` all give 0, so coercing blindly read a blank position as a capture exactly at
-  // the origin and OVERWROTE the formation station instead of falling back to it (found in review,
-  // R3-002). Only a number, or a string that parses as one, counts.
+  const where = capturePosition(takenAt);
+  return { ...escort, ...where, name: prize.name ?? prize.id };
+}
+
+/**
+ * Where a captured hull joins the line (S280), read out of the encounter she was taken from.
+ *
+ * S280: only a real coordinate is a capture position. `Number(null)`, `Number("")` and
+ * `Number(false)` all give 0, so coercing blindly read a blank position as a capture exactly at
+ * the origin and OVERWROTE the formation station instead of falling back to it (found in review,
+ * R3-002). Only a number, or a string that parses as one, counts.
+ *
+ * Exported on its own so the rule can be proved from a test: `src/ui/sea.js` exports nothing, so a
+ * source-text assertion was the only way to reach its caller and it proved nothing (found in
+ * review of 53c4e55). A blank answer here means "place her on her station", which is what a caller
+ * that knows no position gets.
+ */
+export function capturePosition(takenAt) {
   const coordinate = (value) => {
     if (typeof value === "number") return value;
     if (typeof value === "string" && value.trim() !== "") return Number(value);
@@ -229,8 +243,7 @@ export function prizeJoiningSquadron(line, captain, prize, index = 0, takenAt = 
   };
   const x = coordinate(takenAt?.x);
   const y = coordinate(takenAt?.y);
-  const where = Number.isFinite(x) && Number.isFinite(y) ? { x, y, heading: Number(takenAt?.heading) || 0 } : {};
-  return { ...escort, ...where, name: prize.name ?? prize.id };
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y, heading: Number(takenAt?.heading) || 0 } : {};
 }
 
 /**

@@ -20,9 +20,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { readFileSync } from "node:fs";
 
-import { createEscort, escortStation, prizeJoiningSquadron } from "../src/model/formation.js";
+import { capturePosition, createEscort, escortStation, prizeJoiningSquadron } from "../src/model/formation.js";
 
 /** A captain moored at her own yard, which is where a convoy usually is when it is jumped. */
 const MOORED_CAPTAIN = { x: 210, y: 70, heading: 0 };
@@ -106,16 +105,21 @@ test("S280: coordinates that are null or empty are not a capture at (0,0)", () =
   }
 });
 
-test("S280: the sea screen hands the capture position to the model", () => {
-  // Found in review (R3-001): every test above calls `prizeJoiningSquadron` directly, so reverting
-  // the caller in `src/ui/sea.js` to the old four-argument call would leave them all green and the
-  // bug would come back. `sea.js` exports nothing, so the caller cannot be driven from a unit test;
-  // what CAN be pinned is the one thing that matters about it — that it passes the encounter as the
-  // fifth argument. A regression that drops it fails here, by name and by line.
-  const source = readFileSync(new URL("../src/ui/sea.js", import.meta.url), "utf8");
-  assert.match(
-    source,
-    /prizeJoiningSquadron\(\s*state\.escorts,\s*state\.world\.ship,\s*prize,\s*state\.escorts\.length,\s*encounter\s*\)/,
-    "joinSquadron must pass the encounter as the capture position, or a prize joins beside the port again",
-  );
+test("S280: the capture position is a rule of its own, and a blank one falls back", () => {
+  // Found in review of 53c4e55 (R3-001): the earlier version of this test asserted the source text
+  // of `src/ui/sea.js` with a regex, which can pass on a commented-out call and fail on a harmless
+  // reformat — it proved nothing about behaviour. The rule now lives in `capturePosition`, so it is
+  // exercised directly: a real coordinate is a position, and anything blank is "put her on station".
+  assert.deepEqual(capturePosition({ x: -1800, y: 2900, heading: 1.5 }), { x: -1800, y: 2900, heading: 1.5 });
+  for (const blank of [null, undefined, {}, { x: null, y: null }, { x: "", y: "" }, { x: false, y: false }]) {
+    assert.deepEqual(capturePosition(blank), {}, `${JSON.stringify(blank)} must mean "on station"`);
+  }
+});
+
+test("S280: joining uses that rule, so the two cannot drift apart", () => {
+  // The integration the source assertion was trying to protect, proved by behaviour instead: what
+  // `prizeJoiningSquadron` places is exactly what `capturePosition` answers.
+  const where = { x: -1800, y: 2900, heading: 1.5 };
+  const joined = prizeJoiningSquadron([], MOORED_CAPTAIN, { id: "presa-9", speedKn: 6 }, 0, where);
+  assert.deepEqual({ x: joined.x, y: joined.y, heading: joined.heading }, capturePosition(where));
 });
