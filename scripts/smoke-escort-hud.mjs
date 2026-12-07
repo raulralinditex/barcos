@@ -4,6 +4,7 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 import { hullBarShare } from "../src/model/sea-hud.js";
 import { createPlayerCombatant, hullToughness } from "../src/model/combat.js";
 import { hullById } from "../src/data/naval-data.js";
+import { toughnessForLevel } from "../src/model/levels.js";
 
 /**
  * Browser smoke for the fleet's state at sea (S42, S43, S54, S59). Needs the local server on 8765.
@@ -41,12 +42,17 @@ const build = (hullId, name) =>
 // lightest hull in the captain's chair the escort's bar would be the longest one and the
 // "no bars while out of gunshot" check below could not tell which ship it saw.
 const captain = build("zabra", "Captain");
+// S279: a captain whose `yardId` is left undefined reads as MOORED, and a moored captain opens the
+// sea as a watcher — no helm, no combatant of her own. Measured: with her moored the canvas showed
+// only two bar lengths (105 and 78) instead of the three this scenario is about, because the third
+// hull never entered the fight. `yardId: null` is what "at sea" means here.
+captain.yardId = null;
 const escort = build("galeon-pequeno", "Escort");
 escort.id = `${escort.id}-escort`;
 const fleet = { v: 1, captainId: captain.id, ships: [captain, { ...escort, sails: true, yardId: null }] };
 
-const enemy = (x, y, hullId = "patache") => ({
-  id: 901,
+const enemy = (x, y, hullId = "patache", id = 901) => ({
+  id,
   type: "enemy",
   hullId,
   x,
@@ -63,7 +69,13 @@ const seaWorld = ({ escorts = [], encounters = [] } = {}) => ({
   nextId: 900,
   gold: 0,
   timeS: 0,
-  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn },
+  // S279: the world carries the captain's hull record, guns included. The sea builds her combatant
+  // from THIS record, so a fixture that wrote only a position left her without a battery and
+  // without the identity the bar rules key on.
+  ship: {
+    id: captain.id, hullId: captain.hullId, crew: captain.crew, batteries: captain.batteries, guns: captain.guns,
+    x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: captain.speedKn,
+  },
   escorts,
   encounters,
 });
@@ -122,7 +134,10 @@ const has = (runs, expected) => runs.some((run) => Math.abs(run.len - expected) 
 const toughness = {
   captain: createPlayerCombatant(captain).hullToughness,
   escort: createPlayerCombatant(escort).hullToughness,
-  enemy: hullToughness(hullById("patache")),
+  // S279: the enemy's endurance is not `hullToughness(hull)` alone. `ensureEnemyCombat` builds her
+  // with `toughnessForLevel(world.level)` (`combat.js:300`: `hullToughness(hull) * factor`), so the
+  // bare hull value was a number the game never uses.
+  enemy: hullToughness(hullById("patache")) * toughnessForLevel(1),
 };
 const reference = Math.max(toughness.captain, toughness.escort, toughness.enemy);
 const expected = {
@@ -137,7 +152,7 @@ const expected = {
 let page = await openSea(
   seaWorld({
     escorts: [{ id: escort.id, x: 0, y: 330, heading: 0, currentSpeedKn: 0, speedKn: escort.speedKn }],
-    encounters: [enemy(0, -450), { ...enemy(400, 400), id: 902 }],
+    encounters: [enemy(0, -450, "patache", 901), enemy(400, 400, "patache", 902)],
   }),
 );
 const runs = await hullBarRuns(page);

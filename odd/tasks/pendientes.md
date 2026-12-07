@@ -78,50 +78,56 @@ Las tres preguntas que bloqueaban el comercio se contestaron en esa ficha (L1-L1
 
 ## Estado del repositorio
 
-- Rama `feat/comercio-y-astilleros`, sobre `feat/t7-combate-costados`. Merge y PR los hace el usuario.
-- Cerradas hasta S122. `npm test` son **726 tests** y los smokes son **52** `scripts/smoke-*.mjs`.
-- Para jugar: `python3 -m http.server 8765` en la raíz y abrir `http://localhost:8765/index.html`.
+Medido al cerrar S279.
+
+- Rama **`design`**. Merge y PR los hace el usuario.
+- `npm test`: **1464 pass / 0 fail**. Hay **121** `scripts/smoke-*.mjs`.
+- Para jugar: `/usr/bin/python3 -m http.server 8765` en la raíz y abrir
+  `http://localhost:8765/index.html`. **`python3` a secas falla** en este repo: el shim de asdf no
+  tiene versión fijada y sale con código 126.
 - Los smokes necesitan ese servidor y `npx playwright install chromium` la primera vez.
 - `git` pasa por un wrapper que falla con 401: usar `/usr/bin/git`.
 - Regla global vigente: no editar tests existentes sin confirmación explícita del usuario.
-- Verificación completa: `npm test` y los smokes `scripts/smoke-*.mjs`, uno por vez (tardan de 2 s a 36 s cada uno). En macOS no existe el comando `timeout`: no usarlo como prefijo.
-- `scripts/smoke-escort-hud.mjs` es **flaky**: puede fallar la lectura del minimapa ("S42: the escort is missing") bajo carga y pasar al reintentar. No es una regresión de nada.
-- El árbol de trabajo está limpio: todo lo cerrado hasta S122 está commiteado.
+- Verificación completa: `npm test` y los smokes `scripts/smoke-*.mjs`, uno por vez (tardan de 2 s a
+  36 s cada uno). En macOS no existe el comando `timeout`: no usarlo como prefijo.
+- **Correr un smoke sin pipe**: `node scripts/x.mjs | tail -3` devuelve el código de salida de `tail`,
+  no del smoke, así que un rojo **parece** verde.
+- Todos los smokes del mar y de ajustes están verdes tras S279. `smoke-escort-hud` dejó de ser flaky
+  al arreglar su fixture.
 
-## Abierto: dos smokes rojos de ajustes (medidos, sin tocar)
+## Cerrado: los dos smokes de ajustes que estaban rojos (S279, commit `7909a24`)
 
-Reproducidos al cerrar S168 (`editores-binarios.md`, L89) y **vuelto a medir al cerrar S277**. La
-regla global pide OK explícito por artefacto y son smokes existentes.
+Reproducidos al cerrar S168 y vueltos a medir al cerrar S277. Los dos eran **consecuencia de S168**,
+que convirtió los campos de ajustes en casillas y los repartió por ramas. Ninguno era un bug del juego:
 
-1. ~~**`scripts/smoke-settings.mjs`**~~ — **ya está verde** desde `1d2a6ae` (S263). Medido: imprime
-   `SMOKE OK`.
-2. **`scripts/smoke-autofire.mjs:95`** — hace `field.fill("0")` sobre `combat.autofire`, que desde
-   S168 es una casilla: `fill` no aplica y da timeout de 30 s. **Es consecuencia de S168.** Hay que
-   probar los dos estados con `uncheck()`/`check()` y abrir antes la rama `fight`, como ya hace
-   `smoke-shipyard-layout`. Sigue rojo.
-3. **`scripts/smoke-refit-autosave.mjs:89`** — hace `uncheck()` sobre `refit.autoSave` sin abrir la
-   rama `yard`, y la pantalla abre en `sea`: timeout de 30 s. Ya estaba rojo en `HEAD`. Sigue rojo.
+1. **`scripts/smoke-settings.mjs`** — ya estaba verde desde `1d2a6ae` (S263); la nota solo no se había
+   actualizado.
+2. **`scripts/smoke-autofire.mjs`** — hacía `field.fill("0")` sobre `combat.autofire`, que desde S168
+   es un checkbox: `fill` no aplica y da timeout de 30 s. Ahora lo lee como casilla y prueba sus dos
+   estados con `uncheck()`/`check()`, abriendo antes la rama `fight`.
+3. **`scripts/smoke-refit-autosave.mjs`** — hacía `uncheck()` sobre `refit.autoSave` sin abrir la rama
+   `yard`, y `config.html` abre en `sea`: timeout de 30 s. Ahora abre la rama primero.
 
-Patrón común de los dos timeouts, y es la trampa del harness, no del juego: `config.html` abre en la rama `sea`, y los campos de las otras ramas están en el DOM pero **no visibles**. Leer atributos con `evaluate()` no pide visibilidad; hacer `fill`/`check`/`uncheck` sí, y Playwright espera 30 s antes de fallar.
+**La trampa del harness, que es lo que hacía estos dos difíciles de ver**: `config.html` abre en la
+rama `sea`, y los campos de las otras ramas están en el DOM pero **no visibles**. Leer atributos con
+`evaluate()` no pide visibilidad; hacer `fill`/`check`/`uncheck` sí, y Playwright espera 30 s antes de
+fallar.
 
-## Abierto: cuatro smokes del mar rojos, preexistentes (medidos con `git stash`)
+## Cerrado: los cuatro smokes del mar que estaban rojos (S279, commit `888213c`)
 
-Medidos al cerrar S277. Los cuatro se reproducen **idénticamente sin los cambios de la sesión**
-(`git stash push -u`, correr, `git stash pop`), así que no son regresiones de S152, S275-S276 ni
-S277. No se tocaron: la regla global pide OK explícito por artefacto.
+Medidos al cerrar S277 y verificados con `git stash push -u`: los cuatro fallaban **idénticamente sin
+los cambios de la sesión**, así que no eran regresiones. Los cuatro eran **fixtures**, no bugs del
+juego. Tres causas, todas ya conocidas de otras fichas:
 
-1. **`scripts/smoke-wind.mjs`** — «downwind should cover more ground: down=0m head=0m» y «downwind
-   should be faster: down=0 head=0». Las dos lecturas dan cero, que suena a que el barco no avanza
-   en el fixture, no a que el viento esté mal.
-2. **`scripts/smoke-handover-drag.mjs`** — «a captain must not be draggable, found 1».
-3. **`scripts/smoke-visible-escorts.mjs`** — AssertionError «the captain remains visible when
-   sailing alone».
-4. **`scripts/smoke-escort-hud.mjs`** — «the captain's hull bar should be 108 px, runs:
-   104,104,104,78,78,78». Barra de 104 px donde el test espera 108.
-
-**Trampa del harness, medida**: `node scripts/x.mjs | tail -3` devuelve el código de salida de
-`tail`, no el del smoke, así que un smoke rojo **parece** verde (`EXIT=0`). Correr siempre sin pipe
-o mirar el código del primer comando.
+1. **`scripts/smoke-wind.mjs`** — «down=0m head=0m»: la capitana estaba **amarrada** (`yardId` sin
+   definir ⇒ el mar abría en modo espectador, sin timón). Su `world.ship` tampoco llevaba el casco.
+2. **`scripts/smoke-autofire.mjs`** — mismo `yardId` y mismo `world.ship` incompleto, más su bloque de
+   ajustes (`fill()` sobre un checkbox bajo la rama `fight`, consecuencia de S168).
+3. **`scripts/smoke-handover-drag.mjs`** — afirmaba «a captain must not be draggable», pero **S210
+   cambió esa regla a propósito** (`917ef4e`): una capitana se arrastra sobre otra para degradarla.
+4. **`scripts/smoke-visible-escorts.mjs`** — contaba el relleno procedural del casco (`#3c5a7a`), que
+   el pack ilustrado no pinta: `drawAtlasHull` deja la forma procedural solo como respaldo. El smoke
+   ahora pide el pack clásico, que es el dibujo que mide.
 
 ## Cerrado: las escoltas hacían bolutas (S96)
 
@@ -137,26 +143,23 @@ Arreglo (decisión del usuario: "Velocidad estable, rumbo siempre corregido"): z
 
 Evidencia: `test/escort-steady.test.js` (4 tests) con RED observado — el serrucho fallaba con banda 1,05 kn. Después: banda **0,00 kn** en el modelo y **0,09 kn** en el navegador, con la escolta a 0 m de su estación. `npm test` 637/637. Smokes `smoke-fleet`, `smoke-escort-dock`, `smoke-escort-hud` y `smoke-formation` verdes.
 
-## Abierto: `smoke-escort-hud.mjs`, con la evidencia medida (sin arreglar)
+## Cerrado: `smoke-escort-hud.mjs` (S279)
 
-Único smoke del mar que sigue rojo y que **no** se cerró. Al cerrar S279 se midió todo esto:
+Estuvo rojo desde antes de S277. **No era un bug del juego**: el fixture sembraba un mar que no podía
+pelear. Cuatro defectos, todos en el script:
 
-- El test espera barras de **108 / 94 / 70 px** y el canvas dibuja **105 / 78**.
-- La causa no es el ancho: `drawBarsFor` usa `Math.round(BAR.width * widthShare)` y `hullBarShare`
-  usa raíz cuadrada, exactamente lo que el test supone.
-- **Sí hay un defecto del test, encontrado y no aplicado**: calcula la dureza del enemigo con
-  `hullToughness(hullById("patache"))` pelado, pero el juego la multiplica por
-  `toughnessForLevel(level)` (`src/model/combat.js:300`). Ese arreglo solo no alcanza para ponerlo
-  verde.
-- El fixture tenía **dos defectos más, ya identificados**: `enemy()` daba a todos los enemigos el
-  mismo `id: 901` (el segundo pisaba al primero), y `seaWorld().ship` no llevaba la identidad del
-  casco. Con los dos corregidos el canvas **sí** muestra tres longitudes a 700 ms.
-- **Lo que queda sin explicar**: la longitud de la barra de la escolta **cambia con el tiempo**
-  (medido: 91 px a 700 ms, 88 px a 3000 ms, 78 px en otras corridas), porque la escolta se mueve y
-  su bloque se reescala. Ninguna proporción fija coincide de forma estable con el modelo
-  (0.74 medido frente a 0.87 de la escolta y 0.65 del enemigo). Fijar píxeles exactos no puede
-  funcionar mientras la barra dependa del movimiento.
+1. **La capitana estaba amarrada.** `toRuntimeShip` deja `yardId` sin definir, y eso se lee como
+   MOORED: el mar abría en modo espectador, sin combatiente propio. Medido: el canvas mostraba solo
+   **dos** longitudes de barra (105 y 78) en vez de las tres del escenario, porque el tercer casco
+   nunca entraba en la pelea. `yardId: null` es «en la mar». Misma trampa que S263 arregló en
+   `smoke-settings`.
+2. **`enemy()` daba a todos los enemigos `id: 901`**, así que el segundo pisaba al primero.
+3. **`seaWorld().ship` no llevaba `id`/`hullId`/`crew`/`batteries`/`guns`**: el mar construye el
+   combatiente de la capitana desde ese registro, así que iba sin cañones ni identidad.
+4. **La dureza del enemigo se calculaba sin su factor de nivel.** El juego la multiplica por
+   `toughnessForLevel(level)` (`src/model/combat.js:300`); el test usaba `hullToughness(hull)` pelado,
+   un número que el juego nunca usa.
 
-Lo que haría falta para cerrarlo: decidir si S59 se prueba con la escolta **parada** (congelando su
-posición en el fixture) o midiendo solo el orden de las longitudes. Es una decisión de test, no un
-bug del juego, y quedó sin tomar.
+Con los cuatro corregidos el smoke reporta **exactamente 108 / 94 / 70 px**, que es lo que el modelo
+siempre predijo: la regla de S59 nunca estuvo mal, el fixture sí. Verde y estable en tres corridas
+seguidas; `npm test` 1464/0.
