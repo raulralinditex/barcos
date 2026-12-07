@@ -21,16 +21,16 @@ Estado: las peticiones anteriores están cerradas. Lo que sigue abierto es lo de
 
 
 
-### `smoke-settings.mjs` está rojo desde antes de S260 (medido, sin tocar)
+### `smoke-settings.mjs`: estaba rojo, ya está verde (S263, commit `1d2a6ae`)
 
-Reproducido al cerrar la victoria de conquista (`victoria-conquista.md`, L9), y **también con el
-cambio revertido** (`git stash`): no es una regresión de esa feature. Dos causas distintas:
+Estuvo rojo desde antes de S260 por dos causas distintas:
 
-1. Espera **23 bloques** de ajustes y hay **25**: faltan «Conquista» y «Niveles» en su cuenta.
-2. Sus dos casos de viento leen `0,00 kn` con bonus del 20 % y del 200 %, así que la aserción de
-   velocidad falla aunque el campo esté bien.
+1. Esperaba **23 bloques** de ajustes y había **25**: faltaban «Conquista» y «Niveles» en su cuenta.
+2. Sus dos casos de viento leían `0,00 kn` con bonus del 20 % y del 200 %, así que la aserción de
+   velocidad fallaba aunque el campo estuviera bien.
 
-No se tocó: es un test existente y la regla global pide OK explícito por artefacto.
+Arreglado en `1d2a6ae` (`odd/tasks/smoke-ajustes-rojo.md`, S263), con OK del usuario por ser un test
+que ya existía. Medido al cerrar S277: `node scripts/smoke-settings.mjs` imprime **SMOKE OK**.
 
 ### El astillero no se ve en el minimapa con su estado
 
@@ -88,15 +88,40 @@ Las tres preguntas que bloqueaban el comercio se contestaron en esa ficha (L1-L1
 - `scripts/smoke-escort-hud.mjs` es **flaky**: puede fallar la lectura del minimapa ("S42: the escort is missing") bajo carga y pasar al reintentar. No es una regresión de nada.
 - El árbol de trabajo está limpio: todo lo cerrado hasta S122 está commiteado.
 
-## Abierto: tres smokes rojos que nadie arregló (medidos, sin tocar)
+## Abierto: dos smokes rojos de ajustes (medidos, sin tocar)
 
-Reproducidos al cerrar S168 (`editores-binarios.md`, L89). Ninguno se tocó: la regla global pide OK explícito por artefacto y son smokes existentes, fuera del alcance de la ficha que los encontró.
+Reproducidos al cerrar S168 (`editores-binarios.md`, L89) y **vuelto a medir al cerrar S277**. La
+regla global pide OK explícito por artefacto y son smokes existentes.
 
-1. **`scripts/smoke-settings.mjs:94`** — espera 22 bloques de ajustes y hay 24. Faltan «Niebla» (S167) y «Peligro» (S142) en la cuenta. Ya estaba rojo en `HEAD` antes de S168.
-2. **`scripts/smoke-autofire.mjs:95`** — hace `field.fill("0")` sobre `combat.autofire`, que desde S168 es una casilla: `fill` no aplica y da timeout de 30 s. **Es consecuencia de S168.** Hay que probar los dos estados con `uncheck()`/`check()` y abrir antes la rama `fight`, como ya hace `smoke-shipyard-layout`.
-3. **`scripts/smoke-refit-autosave.mjs:89`** — hace `uncheck()` sobre `refit.autoSave` sin abrir la rama `yard`, y la pantalla abre en `sea`: timeout de 30 s. Ya estaba rojo en `HEAD`.
+1. ~~**`scripts/smoke-settings.mjs`**~~ — **ya está verde** desde `1d2a6ae` (S263). Medido: imprime
+   `SMOKE OK`.
+2. **`scripts/smoke-autofire.mjs:95`** — hace `field.fill("0")` sobre `combat.autofire`, que desde
+   S168 es una casilla: `fill` no aplica y da timeout de 30 s. **Es consecuencia de S168.** Hay que
+   probar los dos estados con `uncheck()`/`check()` y abrir antes la rama `fight`, como ya hace
+   `smoke-shipyard-layout`. Sigue rojo.
+3. **`scripts/smoke-refit-autosave.mjs:89`** — hace `uncheck()` sobre `refit.autoSave` sin abrir la
+   rama `yard`, y la pantalla abre en `sea`: timeout de 30 s. Ya estaba rojo en `HEAD`. Sigue rojo.
 
 Patrón común de los dos timeouts, y es la trampa del harness, no del juego: `config.html` abre en la rama `sea`, y los campos de las otras ramas están en el DOM pero **no visibles**. Leer atributos con `evaluate()` no pide visibilidad; hacer `fill`/`check`/`uncheck` sí, y Playwright espera 30 s antes de fallar.
+
+## Abierto: cuatro smokes del mar rojos, preexistentes (medidos con `git stash`)
+
+Medidos al cerrar S277. Los cuatro se reproducen **idénticamente sin los cambios de la sesión**
+(`git stash push -u`, correr, `git stash pop`), así que no son regresiones de S152, S275-S276 ni
+S277. No se tocaron: la regla global pide OK explícito por artefacto.
+
+1. **`scripts/smoke-wind.mjs`** — «downwind should cover more ground: down=0m head=0m» y «downwind
+   should be faster: down=0 head=0». Las dos lecturas dan cero, que suena a que el barco no avanza
+   en el fixture, no a que el viento esté mal.
+2. **`scripts/smoke-handover-drag.mjs`** — «a captain must not be draggable, found 1».
+3. **`scripts/smoke-visible-escorts.mjs`** — AssertionError «the captain remains visible when
+   sailing alone».
+4. **`scripts/smoke-escort-hud.mjs`** — «the captain's hull bar should be 108 px, runs:
+   104,104,104,78,78,78». Barra de 104 px donde el test espera 108.
+
+**Trampa del harness, medida**: `node scripts/x.mjs | tail -3` devuelve el código de salida de
+`tail`, no el del smoke, así que un smoke rojo **parece** verde (`EXIT=0`). Correr siempre sin pipe
+o mirar el código del primer comando.
 
 ## Cerrado: las escoltas hacían bolutas (S96)
 
