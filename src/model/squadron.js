@@ -17,6 +17,25 @@ export function alliedTargets(allies) {
 }
 
 /**
+ * The line the enemy's target search is allowed to see (S278).
+ *
+ * A hull with no combatant is not in the fight: the sea creates an escort's combatant on her first
+ * volley, so before that she has none. Offering her anyway put a `null` combat on the firing line,
+ * and a shot that landed on her reached `applyDamage(null)`, which read `.status` off nothing and
+ * killed the frame loop — the "sails painted on the water that do not move" family of bugs.
+ *
+ * This lives here, and not inside `src/ui/sea.js`, because that module exports nothing: a rule
+ * written there can only be checked by reading its source, which proves nothing (found in review
+ * of 1dad007, twice). Here it is a function a test can call.
+ *
+ * A hull that HAS a combatant is kept even if she is sunk or struck: `alliedTargets` is the one
+ * that decides who is still fighting, and filtering twice would hide a hull the fight is about.
+ */
+export function firingLine(hulls) {
+  return (hulls ?? []).filter((hull) => Boolean(hull?.combat));
+}
+
+/**
  * The allied hull an enemy aims at: the nearest one still in the fight. With a fleet
  * in formation this is usually an escort, which is the point of having them.
  */

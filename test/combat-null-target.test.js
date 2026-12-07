@@ -57,3 +57,34 @@ test("S278: a hull that already struck or sank takes no more damage", () => {
     assert.equal(done.condition.hull, 100, `a ${status} hull must keep her hull`);
   }
 });
+
+/**
+ * S278, the half the first version of this file left unproved.
+ *
+ * Found in review of 1dad007 (R3-002): the cases above only call `applyDamage(null)`. The other
+ * half of the fix — the filter that keeps an escort with no combatant OFF the firing line — lives
+ * in `src/ui/sea.js`, which exports nothing, so nothing could prove it. The rule now lives in the
+ * model as `firingLine`, and this proves it there.
+ */
+import { firingLine } from "../src/model/squadron.js";
+
+test("S278: a hull with no combatant is not offered to the fight", () => {
+  const engaged = { id: "esc1", x: 0, y: 0, combat: combatant() };
+  const unengaged = { id: "esc2", x: 10, y: 10, combat: null };
+  const missing = { id: "esc3", x: 20, y: 20 };
+  const line = firingLine([engaged, unengaged, missing]);
+  assert.deepEqual(line.map((hull) => hull.id), ["esc1"]);
+});
+
+test("S278: a hull that HAS a combatant stays on the line, whatever her status", () => {
+  // The filter is about "can this hull be hit", not "is she winning": who is still fighting is
+  // `alliedTargets`'s question, and filtering twice here would hide a hull the fight is about.
+  const sunk = { id: "esc1", combat: { ...combatant(), status: "sunk" } };
+  const struck = { id: "esc2", combat: { ...combatant(), status: "surrendered" } };
+  const line = firingLine([sunk, struck]);
+  assert.deepEqual(line.map((hull) => hull.id), ["esc1", "esc2"]);
+});
+
+test("S278: an empty or broken line is an empty line", () => {
+  for (const bad of [null, undefined, []]) assert.deepEqual(firingLine(bad), []);
+});

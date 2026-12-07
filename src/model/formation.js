@@ -323,3 +323,21 @@ export function stepEscort(escort, station, input = {}, dt = 0) {
 
   return { ...escort, x, y, heading, currentSpeedKn };
 }
+
+/**
+ * The line after a prize joins it (S280), as one pure step.
+ *
+ * The sea used to call `prizeJoiningSquadron` and then append the result itself, so the one thing
+ * that matters — that the encounter is handed over as the capture position — lived in
+ * `src/ui/sea.js`, which exports nothing. A test could not reach it, and the source-text assertion
+ * that tried to (commit 53c4e55) proved nothing: it would pass on a commented-out call and fail on
+ * a harmless reformat. Found in review of 1dad007, twice.
+ *
+ * Here it is a function a test can call: hand it the line, the captain, the prize and the
+ * encounter, and it answers the new line — with the hull where she was taken.
+ */
+export function lineWithPrize(line, captain, prize, encounter, combatant = null) {
+  const joined = prizeJoiningSquadron(line, captain, prize, (line ?? []).length, encounter);
+  if (!joined) return null;
+  return [...(line ?? []), combatant ? { ...joined, combat: combatant } : joined];
+}

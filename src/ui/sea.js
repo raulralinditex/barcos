@@ -88,6 +88,7 @@ import { buildReserves, burnReserves, squadronSupply, wagesFor } from "../model/
 import {
   closestTarget,
   escortFire,
+  firingLine,
   nextCommandShip,
   pruneAllies,
   squadronStatus,
@@ -98,7 +99,7 @@ import {
   createEscort,
   formationById,
   nextFormation,
-  prizeJoiningSquadron,
+  lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
 import { siegeWarning } from "../model/yard-siege.js";
@@ -3393,11 +3394,10 @@ function allies() {
     // first volley. Offering her to the enemy's target search put a `null` combat on the firing
     // line, and a shot that landed on her reached `applyDamage(null)`, which read `.status` off
     // nothing and killed the frame loop. The line is who can be hit, so only a hull with a
-    // fight of her own belongs on it.
-    if (!escort.combat) continue;
+    // fight of her own belongs on it. The rule lives in the model so a test can prove it.
     line.push({ id: escort.id, name: escort.name, ...escort, combat: escort.combat });
   }
-  return line;
+  return firingLine(line);
 }
 
 /**
@@ -4114,11 +4114,6 @@ function processCombat(dt, now) {
  * carry what she captured, not a fresh hull's allowance.
  */
 function joinSquadron(prize, encounter) {
-  // S280: she joins where she was taken, not on her station beside the captain. `encounter` knows
-  // the position; passing it is what keeps a prize captured in open water from appearing beside the
-  // home port — and, if she is sunk before the formation reaches her, from leaving her wreck there.
-  const joined = prizeJoiningSquadron(state.escorts, state.world.ship, prize, state.escorts.length, encounter);
-  if (!joined) return;
   const combatant = createPlayerCombatant(prize);
   // Her guns come from the fight she lost, not from a new hull's default battery.
   if (Array.isArray(encounter?.combat?.pieces)) {
@@ -4130,7 +4125,11 @@ function joinSquadron(prize, encounter) {
     if (pieces.length > 0) combatant.pieces = pieces;
   }
   refreshStatus(combatant);
-  state.escorts = [...state.escorts, { ...joined, combat: combatant }];
+  // S280: the whole step is one pure call in the model, so a test can prove that the encounter is
+  // handed over as the capture position — the thing that keeps her from joining beside the port.
+  const line = lineWithPrize(state.escorts, state.world.ship, prize, encounter, combatant);
+  if (!line) return;
+  state.escorts = line;
   state.supplyByHull = { ...state.supplyByHull, [prize.id]: supplySeconds(prize.days ?? 0) };
   state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
   saveGame();

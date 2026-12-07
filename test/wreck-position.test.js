@@ -21,7 +21,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 
-import { capturePosition, createEscort, escortStation, prizeJoiningSquadron } from "../src/model/formation.js";
+import { capturePosition, createEscort, escortStation, lineWithPrize, prizeJoiningSquadron } from "../src/model/formation.js";
 
 /** A captain moored at her own yard, which is where a convoy usually is when it is jumped. */
 const MOORED_CAPTAIN = { x: 210, y: 70, heading: 0 };
@@ -122,4 +122,25 @@ test("S280: joining uses that rule, so the two cannot drift apart", () => {
   const where = { x: -1800, y: 2900, heading: 1.5 };
   const joined = prizeJoiningSquadron([], MOORED_CAPTAIN, { id: "presa-9", speedKn: 6 }, 0, where);
   assert.deepEqual({ x: joined.x, y: joined.y, heading: joined.heading }, capturePosition(where));
+});
+
+test("S280: the step that joins a prize puts her where she was taken, in one call", () => {
+  // Found in review of 1dad007 (R3-001): the earlier version could only assert the SOURCE TEXT of
+  // `src/ui/sea.js`, because that module exports nothing. It would pass on a commented-out call and
+  // fail on a harmless reformat, so it proved nothing about the integration where the bug lived.
+  // The step is now `lineWithPrize` in the model, so the integration is exercised directly: hand it
+  // the line, the captain, the prize and the encounter, and the new line has her where she was taken.
+  const takenAt = { x: -1800, y: 2900, heading: 1.5 };
+  const line = lineWithPrize([], MOORED_CAPTAIN, { id: "presa-7", speedKn: 6 }, takenAt, { status: "fighting" });
+  assert.ok(line, "the prize must join");
+  assert.equal(line.length, 1);
+  assert.deepEqual({ x: line[0].x, y: line[0].y }, { x: takenAt.x, y: takenAt.y });
+  assert.equal(line[0].id, "presa-7");
+  assert.deepEqual(line[0].combat, { status: "fighting" });
+});
+
+test("S280: a prize already in the line is not added twice, and the line is not mutated", () => {
+  const existing = [{ id: "presa-8", x: 0, y: 0, combat: { status: "fighting" } }];
+  assert.equal(lineWithPrize(existing, MOORED_CAPTAIN, { id: "presa-8", speedKn: 6 }, { x: 1, y: 2 }), null);
+  assert.equal(existing.length, 1, "the caller's line must not be touched");
 });
