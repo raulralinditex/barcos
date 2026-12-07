@@ -1,0 +1,19 @@
+odd/tasks/pendientes.md
+  s_b1cdf5077a3118::t_7c996a874254f0 139-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "de889ec0d751b1abc710167119d54eac752cea8e",
+  "prompts": {},
+  "sessions": {
+    "s_b1cdf5077a3118": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24d27-d34a-7031-8644-fc9e8ab87944",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
