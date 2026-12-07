@@ -19,15 +19,23 @@
 /** The editable block, the same shape every other tuning constant has (S33, S220). */
 export const COLLISION = {
   /**
-   * How much of her own length a hull claims as radius. 1 is the hull herself: a gran buque real
-   * is 55 m, so two of her need 110 m between centres.
+   * How much of her own length a hull claims as radius.
    *
-   * Why it is adjustable (S285): the formation puts escorts 120 m astern of the captain and 95 m
-   * apart across the columns (`ESCORT.stationM`, `ESCORT.columnM`). With the factor at 1, every
-   * hull of the catalogue fits in that spacing except the gran buque, which needs 110 m. A player
-   * with a squadron of colossi can lower this instead of watching her own line shove itself.
+   * S289: it is 3.5, not 1, because the player's rule is about what she SEES (verbatim): "los
+   * dibujos de los barcos no se pueden superponer". The sea is drawn at 0.4 px per metre, so a
+   * zabra's 73 px drawing covers 182 m of water while her hull measures 26 m. A radius of her own
+   * length separated the hulls at 52 m and left the drawings 130 m into each other — the rule
+   * worked and nothing changed on screen, which is exactly what the player reported.
+   *
+   * At 3.5 two zabras keep 182 m and their drawings just touch.
+   *
+   * The consequence, chosen by the player (verbatim, between three options): "Factor alto y
+   * formación como está". The formation puts escorts 120 m astern of the captain and 95 m apart
+   * across the columns (`ESCORT.stationM`, `ESCORT.columnM`), so a squadron of zabras is now wider
+   * than its stations and the line pushes against itself. That is deliberate: the drawings were
+   * asked to stay apart, and the formation was asked to stay as it was.
    */
-  factor: 1,
+  factor: 3.5,
   /**
    * How many times a pass is repeated so a pile of hulls comes out clear.
    *

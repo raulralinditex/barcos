@@ -78,3 +78,21 @@ dos cascos quedan a **0 m** y el smoke falla, así que prueba lo que dice.
 limpia, falla idénticamente sin la colisión («the captain did not get under way (0)»). No es una
 regresión de esta ficha. Su fixture escribe `world.ship` sin `hullId`, que es el mismo patrón de
 fixture podrido de S279.
+
+L5 (el jugador reportó que no se veía nada, y tenía razón). Pedido (verbatim): "no veo que funcione
+las colisiones". **La regla funcionaba; el número era el equivocado.**
+
+Medido: con el factor en 1,0 el radio era la eslora real, así que dos zabras se separaban a 52 m.
+Pero el mar se dibuja a 0,4 px/m y el dibujo de una zabra son 73 px, o sea **183 m de agua**: los
+dibujos seguían metidos 131 m uno dentro del otro. La colisión separaba los cascos y la pantalla no
+cambiaba, que es exactamente lo que el jugador vio.
+
+Decisión del jugador (verbatim, entre tres opciones): "Factor alto y formación como está". El factor
+pasa a **3,5**: dos zabras quedan a 182 m y sus dibujos apenas se tocan. Medido en el navegador con
+una escuadra de tres zabras: 182, 196 y 229 m entre pares, todos por encima de los 183 m del dibujo.
+
+La consecuencia, aceptada: la formación pone las escoltas a 120 m y las columnas a 95 m, así que una
+escuadra de zabras es más ancha que sus estaciones y la línea se empuja a sí misma. Se eligió así
+porque el pedido era que los dibujos no se superpongan, y la formación no se toca.
+
+El rango del campo subió a 0..6 para que el valor por defecto (3,5) quepa en su propia escala.
