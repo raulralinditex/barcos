@@ -1,0 +1,14 @@
+odd/tasks/pendientes.md
+  h_8b9b8fe190c867 24,26,28-30,32-33,91,93-94,96-103,107-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "37825f397c1c6ef0200a86d1cb29c67c6136c3b7",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
