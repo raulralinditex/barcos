@@ -39,6 +39,9 @@ const ship = toRuntimeShip(
   { name: "Capitana" },
 );
 ship.condition = { hull: 100, rigging: 100, crew: 100, morale: 100 };
+// `yardId: null` is "at sea" (fleet.js yardOf): a captain with no yardId reads as moored at the home
+// port, the sea opens as a watcher with no helm, and the dry-hull banner never fires.
+ship.yardId = null;
 
 /** Her four guns came back from a fight with ten rounds each: sixty rounds are owed. */
 const racks = (shotsLeft) => ({

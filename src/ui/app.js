@@ -498,7 +498,12 @@ function renderHulls() {
       if (state.hullId === hull.id) return;
       // The rig of the hull she picks: her own defaults, never the previous hull's rig.
       draftOfCaptainId = null;
+      // S159-H, player's decision (verbatim) "Conservar la tripulación": the men she already
+      // hired stay aboard on a hull change. Only the rowers the new hull cannot seat are
+      // dropped; every other role and every other default of the loadout is left as it is.
+      const crew = { ...state.crew };
       applyHullDefaults(hull);
+      state.crew = withoutUnseatableRowers(hull, crew);
       render();
     });
     els.hullList.appendChild(card);
@@ -2979,8 +2984,6 @@ els.fleetRearmBtn?.addEventListener("click", () => {
     state.gold = result.gold;
     spent += result.quote.cost;
     done = true;
-    // The rounds live in the sea save's racks, so the rearm is written there too (S121).
-    writeRackedRounds(target.id, result.live);
   }
 
   const hull = fleet.ships.find((entry) => entry.id === target.id) ?? null;
@@ -3001,6 +3004,10 @@ els.fleetRearmBtn?.addEventListener("click", () => {
   // The gunners hired are aboard, so the sea save's crew follows the sheet (S23).
   const after = fleet.ships.find((entry) => entry.id === target.id) ?? null;
   if (after) savePurse(after, target.id === captainShip(fleet)?.id, { refit: true });
+  // The rounds live in the sea save's racks, so the rearm is written there too (S121). It goes
+  // AFTER the refit save above: that save drops a hull's saved guns on purpose (S50), so writing
+  // the racks first would let the rearm erase the very rounds it just sold.
+  writeRackedRounds(target.id, result?.live);
   writeFortSave({}, { gold: state.gold });
   els.goldValue.textContent = gold(state.gold);
   const hired = gunners?.count ?? 0;
