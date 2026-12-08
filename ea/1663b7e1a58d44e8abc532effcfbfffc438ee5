@@ -1,0 +1,26 @@
+scripts/smoke-anchor-yard.mjs
+  h_8b9b8fe190c867 12-17
+scripts/smoke-catalogue.mjs
+  h_8b9b8fe190c867 35-38
+scripts/smoke-damage-trail.mjs
+  h_8b9b8fe190c867 18-24,34-37,53-59
+scripts/smoke-gunnery.mjs
+  h_8b9b8fe190c867 51-57,63-65
+scripts/smoke-refit.mjs
+  h_8b9b8fe190c867 47-50,73,106,126-143,146,159-161
+scripts/smoke-settings-menu.mjs
+  h_8b9b8fe190c867 88,102-104,193-194,196
+scripts/smoke-two-hulls.mjs
+  h_8b9b8fe190c867 171-175,180-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ea1663b7e1a58d44e8abc532effcfbfffc438ee5",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
