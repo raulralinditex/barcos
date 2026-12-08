@@ -1,0 +1,21 @@
+odd/tasks/muelles-en-astilleros.md
+  s_d960c57bb6615f::t_11a8e35823b438 33-36,49-51,67-70
+src/ui/sea.js
+  s_d960c57bb6615f::t_302e46fd2c556e 2792-2817,2819-2820
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6ad11462034ef0af360c6c45f59f92647091d508",
+  "prompts": {},
+  "sessions": {
+    "s_d960c57bb6615f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a256c6-fe98-7131-80aa-fde921efd0bd",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
