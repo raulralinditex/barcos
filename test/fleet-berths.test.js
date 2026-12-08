@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import * as fleetModel from "../src/model/fleet.js";
+import { SHIPYARDS, shipyardById } from "../src/data/naval-data.js";
+import { berthsOf } from "../src/model/quay.js";
+
+// S291: a moored hull holds exactly one berth of her shipyard, and gives it back when she sails.
+// The fixtures are the small fleets the other fleet tests build: a captain, her own command, and
+// the yards of the real catalogue.
+
+const home = "puerto-casa";
+const away = "cala-del-abismo";
+const ship = (id, fields = {}) => ({ id, name: id, speedKn: 5, ...fields });
+const indexesOf = (yardId) => new Set(berthsOf(shipyardById(yardId)).map((berth) => berth.index));
+const berthsAt = (fleet, yardId) =>
+  fleet.ships.filter((entry) => entry.yardId === yardId).map((entry) => entry.berth);
+
+/** A captain and her squadron, all at sea, ready to come into a yard. */
+const atSea = (...ids) => ({
+  captainId: ids[0],
+  ships: ids.map((id, index) => ship(id, {
+    yardId: null,
+    commandId: ids[0],
+    sails: index === 0 ? true : true,
+  })),
+});
+
+test("S291 A: every hull moored at a yard holds one berth of that yard, and no two share it", () => {
+  const fleet = atSea("captain", "escort", "consort");
+  const moored = fleetModel.moorSquadron(fleet, home, "captain");
+  const valid = indexesOf(home);
+  const here = moored.ships.filter((entry) => entry.yardId === home);
+  assert.equal(here.length, 3, "the whole squadron moors");
+  for (const hull of here) {
+    assert.equal(typeof hull.berth, "number", `${hull.id} holds a berth`);
+    assert.ok(Number.isInteger(hull.berth), `${hull.id} holds a whole berth index`);
+    assert.ok(valid.has(hull.berth), `${hull.id} holds a berth that exists at ${home}`);
+  }
+  const held = here.map((hull) => hull.berth);
+  assert.equal(new Set(held).size, held.length, "no two hulls share one berth");
+  // A yard she did not moor at is not touched.
+  const other = fleetModel.moorSquadron({ ...atSea("captain"), ships: [
+    ship("captain", { yardId: null, commandId: "captain" }),
+    ship("remote", { yardId: away, commandId: "captain", berth: 3 }),
+  ] }, home, "captain");
+  assert.equal(other.ships.find((entry) => entry.id === "remote").berth, 3, "a hull at another yard keeps her berth");
+});
+
+test("S291 B: a hull that already holds a berth keeps it when another squadron moors later", () => {
+  const first = fleetModel.moorSquadron(atSea("captain"), home, "captain");
+  const captainBerth = first.ships.find((entry) => entry.id === "captain").berth;
+  assert.equal(typeof captainBerth, "number");
+  const later = fleetModel.moorSquadron({
+    ...first,
+    ships: [...first.ships, ship("other", { yardId: null, commandId: "other" }), ship("mate", { yardId: null, commandId: "other" })],
+  }, home, "other");
+  assert.equal(later.ships.find((entry) => entry.id === "captain").berth, captainBerth, "the earlier hull is not reshuffled");
+  const here = later.ships.filter((entry) => entry.yardId === home);
+  const held = here.map((hull) => hull.berth);
+  assert.equal(held.length, 3, "all three hulls are moored");
+  assert.ok(held.every((berth) => Number.isInteger(berth)), "the new hulls got berths too");
+  assert.equal(new Set(held).size, held.length, "still no two hulls share one berth");
+});
+
+test("S291 C: sailing clears the berth and frees it for the next mooring", () => {
+  // A hull of her command already tied up at the yard: a departure is not hers to sail.
+  const moored = fleetModel.moorSquadron(fleetModel.withBerths({
+    captainId: "captain",
+    ships: [
+      ship("captain", { yardId: null, commandId: "captain" }),
+      ship("escort", { yardId: null, commandId: "captain", sails: true }),
+      ship("stays", { yardId: home, commandId: "captain", sails: false }),
+    ],
+  }, home), home, "captain");
+  const freed = moored.ships.filter((entry) => entry.id !== "stays").map((entry) => entry.berth);
+  assert.equal(freed.length, 2);
+  const departed = fleetModel.departYard(moored, home, "captain");
+  assert.equal(departed.ships.find((entry) => entry.id === "captain").berth, null, "the sailing captain releases her berth");
+  assert.equal(departed.ships.find((entry) => entry.id === "escort").berth, null, "her escort releases hers too");
+  assert.ok(Number.isInteger(departed.ships.find((entry) => entry.id === "stays").berth), "a hull that stays keeps hers");
+  const arrived = fleetModel.moorSquadron({
+    ...departed,
+    ships: [...departed.ships, ship("new", { yardId: null, commandId: "new" })],
+  }, home, "new");
+  const newBerth = arrived.ships.find((entry) => entry.id === "new").berth;
+  assert.ok(freed.includes(newBerth), "the freed index is handed to the next mooring");
+});
+
+test("S291 D: with every berth taken, a further hull moors with no berth and nothing crashes", () => {
+  const capacity = berthsOf(shipyardById(home)).length;
+  assert.ok(capacity > 0);
+  const ids = Array.from({ length: capacity + 1 }, (_, index) => `hull-${index}`);
+  const moored = fleetModel.moorSquadron(atSea(...ids), home, "hull-0");
+  const here = moored.ships.filter((entry) => entry.yardId === home);
+  assert.equal(here.length, capacity + 1, "every hull is still moored");
+  const held = here.map((hull) => hull.berth).filter((berth) => berth !== null);
+  assert.equal(held.length, capacity, "every berth is taken");
+  assert.equal(new Set(held).size, capacity, "and no berth is held twice");
+  assert.ok(here.some((hull) => hull.berth === null), "the surplus hull has no berth");
+  for (const hull of here.filter((entry) => entry.berth !== null)) {
+    assert.ok(indexesOf(home).has(hull.berth), "a held berth exists at the yard");
+  }
+});
+
+test("S291 E: a saved and reloaded fleet keeps each hull's berth", () => {
+  const moored = fleetModel.moorSquadron(atSea("captain", "escort"), home, "captain");
+  const before = moored.ships.map((entry) => entry.berth);
+  assert.ok(before.every((berth) => Number.isInteger(berth)));
+  const reloaded = fleetModel.deserializeFleet(fleetModel.serializeFleet(moored));
+  assert.deepEqual(reloaded.ships.map((entry) => entry.berth), before);
+});
+
+test("S291 preserve: the catalogue's yards are the ones the berths come from", () => {
+  assert.ok(SHIPYARDS.some((yard) => yard.id === home));
+  assert.ok(SHIPYARDS.some((yard) => yard.id === away));
+});

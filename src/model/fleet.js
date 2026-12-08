@@ -12,6 +12,7 @@
 
 import { SHIPYARDS, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { holdOf } from "./commerce.js";
+import { berthsOf, nearestFreeBerth } from "./quay.js";
 import { isWreck } from "./sinking.js";
 
 const homeYardId = () => (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null;
@@ -183,7 +184,8 @@ export function departYard(fleet, yardId, captainId = null) {
     if (!leaves) return ship;
     // The anchor she has to appear at (S183-D): the sea places a squadron at the yard it
     // sailed from instead of on a ring around the captain of the helm.
-    return { ...ship, yardId: null, ...(ship.id === sailing ? { stationYardId: yardId } : {}) };
+    // S291: the berth she held is free again the moment she puts to sea.
+    return { ...ship, yardId: null, berth: null, ...(ship.id === sailing ? { stationYardId: yardId } : {}) };
   }) };
 }
 
@@ -345,7 +347,61 @@ export function moorSquadron(fleet, yardId, captainId, escortIds = null) {
   });
   // Unchanged is the same fleet, so a caller can tell "moored" from "already there" by identity.
   if (moored.every((ship, index) => ship === ships[index])) return { ...fleet, ships };
-  return { ...fleet, ships: moored };
+  // S291: whoever just came in takes a free berth of the yard she arrived at.
+  return withBerths({ ...fleet, ships: moored }, yardId);
+}
+
+/**
+ * Give every hull moored at this yard a berth of it, and never two the same (S291).
+ *
+ * A hull that already holds a berth that exists at this yard keeps it, so mooring a second
+ * squadron does not reshuffle the places of the first one. Only hulls without a berth (or with
+ * one that is taken twice, or that belongs to another yard's layout) are placed.
+ *
+ * Which berth: the nearest free one. The fleet sheet does not know where a hull floats — that is
+ * the sea's position — and a hull only moors once she is inside the ring, so every berth of the
+ * yard is equally close to her arrival. The tie goes to the lower index (`nearestFreeBerth`), so
+ * the places fill in catalogue order: the first ring, then the overflow ring (S292).
+ *
+ * A yard with every berth taken leaves the surplus hulls moored with `berth: null` instead of
+ * throwing: they are still tied up, they just have no place to be drawn in (S292).
+ */
+export function withBerths(fleet, yardId) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  const yard = shipyardById(yardId);
+  if (!yard) return { ...fleet, ships };
+  const berths = berthsOf(yard);
+  const exists = new Set(berths.map((berth) => berth.index));
+  const here = ships.filter((ship) => ship && yardOf(ship) === yardId);
+  const taken = new Set();
+  const keeps = new Set();
+  for (const ship of here) {
+    const index = ship.berth;
+    if (Number.isInteger(index) && exists.has(index) && !taken.has(index)) {
+      taken.add(index);
+      keeps.add(ship.id);
+    }
+  }
+  // The yard's own anchor stands in for the hull's arrival point (see above).
+  const point = { x: Number(yard.x) || 0, y: Number(yard.y) || 0 };
+  const placed = new Map();
+  for (const ship of here) {
+    if (keeps.has(ship.id)) continue;
+    const berth = nearestFreeBerth(berths, taken, point);
+    if (!berth) {
+      placed.set(ship.id, null);
+      continue;
+    }
+    taken.add(berth.index);
+    placed.set(ship.id, berth.index);
+  }
+  const assigned = ships.map((ship) => {
+    if (!ship || yardOf(ship) !== yardId) return ship;
+    const berth = placed.has(ship.id) ? placed.get(ship.id) : ship.berth;
+    return berth === ship.berth ? ship : { ...ship, berth };
+  });
+  if (assigned.every((ship, index) => ship === ships[index])) return { ...fleet, ships };
+  return { ...fleet, ships: assigned };
 }
 
 /** A captain at sea is not moored at a shipyard. */
