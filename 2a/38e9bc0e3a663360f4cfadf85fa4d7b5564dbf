@@ -1,0 +1,19 @@
+src/model/fleet.js
+  s_5b03b1f43be2ff::t_dbd9e0dd6b47e2 15,187-188,350-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2a38e9bc0e3a663360f4cfadf85fa4d7b5564dbf",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
