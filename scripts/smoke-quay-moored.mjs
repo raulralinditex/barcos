@@ -109,16 +109,17 @@ try {
 
   /**
    * Count the hull pixels in a box around the screen position of one berth, and report where the
-   * sample was taken so a failure can be read without re-running the smoke.
+   * sample was taken so a failure can be read without re-running the smoke. `half` is the side of
+   * the box in screen pixels: the anchor sample uses a tighter box, because the flag and the
+   * ring's own furniture sit around the yard centre.
    */
-  const sample = async (berth) => page.evaluate(({ berth, colours, tolerance, pxPerM }) => {
+  const sample = async (berth, { half = 35 } = {}) => page.evaluate(({ berth, colours, tolerance, pxPerM, half }) => {
     const canvas = document.querySelector("#sea-canvas");
     const dpr = window.devicePixelRatio || 1;
     const save = JSON.parse(localStorage.getItem("barcos:game:v1") ?? "null");
     const view = JSON.parse(save?.world ?? "null")?.ship ?? { x: 0, y: 0 };
     const x = window.innerWidth / 2 + (berth.x - view.x) * pxPerM;
     const y = window.innerHeight / 2 + (berth.y - view.y) * pxPerM;
-    const half = 35;
     const ctx = canvas.getContext("2d");
     const left = Math.max(0, Math.round((x - half) * dpr));
     const top = Math.max(0, Math.round((y - half) * dpr));
@@ -143,7 +144,7 @@ try {
       onScreen: x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight,
       matches,
     };
-  }, { berth, colours: HULL_COLOURS, tolerance: COLOUR_TOLERANCE, pxPerM: PX_PER_M });
+  }, { berth, colours: HULL_COLOURS, tolerance: COLOUR_TOLERANCE, pxPerM: PX_PER_M, half });
 
   const watcherOf = async () => page.evaluate(() => {
     const fleet = JSON.parse(localStorage.getItem("barcos:fleet:v1") ?? "null");
@@ -189,6 +190,30 @@ try {
       `only ${secondRing.matches} hull pixels were painted there`,
   );
 
+  /* ------------------------------------------- 4. she is drawn ONLY in her berth (S295) */
+
+  // The player decided (verbatim): "Dibujar sólo en su plaza". The watcher stand-in sits on the
+  // yard's anchor, so the sea used to paint her twice: once here and once at her berth. The same
+  // fixture as the first check, with the camera on the anchor (the stand-in's world position).
+  await seed([hull("cap", { yardId: home.id, berth: 0 })], world(home.x, home.y));
+  const anchor = await sample(home, { half: 12 });
+  const berthUnderAnchor = await sample(berths[0], { half: 12 });
+  check(
+    anchor.onScreen,
+    `S295: the yard centre must be on screen, it is at ${anchor.x},${anchor.y}`,
+  );
+  check(
+    berthUnderAnchor.matches > 40,
+    `S295: the moored captain must still be drawn in her berth (${berthUnderAnchor.x},${berthUnderAnchor.y}); ` +
+      `only ${berthUnderAnchor.matches} hull pixels were painted there`,
+  );
+  check(
+    anchor.matches <= 12,
+    `S295: in watcher mode a moored captain must be drawn only in her berth, never also at her ` +
+      `world position (the anchor): ${anchor.matches} hull pixels were painted at ` +
+      `${anchor.x},${anchor.y}`,
+  );
+
   check(errors.length === 0, `the sea must not throw: ${errors.join(" | ")}`);
 } finally {
   await browser.close();
@@ -200,5 +225,5 @@ if (failures.length > 0) {
 }
 console.log(
   `SMOKE OK: a hull moored in the first ring is drawn at her berth, the overflow ring is drawn too, ` +
-    `and a hull with no berth is not drawn`,
+    `a hull with no berth is not drawn, and a moored watcher is drawn only in her berth`,
 );

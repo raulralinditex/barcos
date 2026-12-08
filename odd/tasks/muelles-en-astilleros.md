@@ -30,6 +30,10 @@ S294. **Lo que ya funciona no cambia.** Entrar al anillo sigue amarrando a la ca
 (`quayFor`, S192). Atracar, reparar y comprar no cambian de regla; sólo cambia dónde se ven los
 barcos y que no se cruza el muelle.
 
+S295. **En el modo vigía, la capitana amarrada se dibuja sólo en su plaza, nunca también en su
+posición del mundo (el ancla).** Decisión del jugador (elegida entre dos, verbatim): "Dibujar sólo
+en su plaza".
+
 ## Tasks
 
 - T1 — S289, S293: `src/model/collision.js` admite obstáculos fijos (el muelle), además de los
@@ -42,6 +46,9 @@ barcos y que no se cruza el muelle.
   inline. Commit: pendiente.
 - T5 — S289–S294: smoke de navegador que mide que el barco no cruza el muelle y que el amarrado se
   ve en su plaza. Ruta: inline. Commit: pendiente.
+- T6-part — S295: en `src/ui/sea.js` el vigía no dibuja el casco de pie en su posición del mundo
+  cuando ese casco ya se dibuja amarrado en su plaza; smoke en `scripts/smoke-quay-moored.mjs`.
+  Ruta: inline. Commit: pendiente.
 
 ## Log
 
@@ -57,3 +64,7 @@ L3 (estado medido antes de tocar). `src/model/collision.js` ya separa cascos ent
 `src/data/naval-data.js:1014+` con `mooringM` 110-160 m. Los amarrados se leen de `yardOf` en
 `src/model/fleet.js:135`. El ancla se dibuja en `src/ui/sea.js:1626` y tapa a la capitana amarrada
 (`src/ui/sea.js:2221`).
+
+L4 (decisión del jugador, verbatim: "Dibujar sólo en su plaza"). En el modo vigía la capitana
+amarrada se dibujaba dos veces: una en su plaza (`drawMooredHulls`) y otra en su posición del mundo,
+el ancla (`drawPlayerShip`). Ahora se dibuja sólo en su plaza (S295).

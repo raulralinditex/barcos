@@ -2789,7 +2789,35 @@ function drawRangeArcs(ctx, combatant, x, y, heading, { captain }) {
   }
 }
 
+/**
+ * Whether the hull standing in for the captain is already drawn moored in her berth (S295).
+ *
+ * The player decided it (verbatim): "Dibujar sólo en su plaza". A watched sea stands on a hull
+ * that is tied up at a yard, and the world keeps her where the save wrote her — on the yard's
+ * anchor. `drawMooredHulls` paints her in her berth, so painting her again at that world position
+ * drew the same captain twice. `drawMooredHulls` walks the yards and paints what `shipsAtYard`
+ * lists there, in the berths `berthsOf` names; this asks exactly that question, so the two can
+ * never disagree about which hull is already on the water in her place.
+ *
+ * A captain who is really sailing is never a watcher, and a watcher whose stand-in has no berth
+ * (`berth: null`, or a borrowed fallback hull the fleet does not own) is drawn as before: this
+ * only silences the second copy.
+ */
+function captainDrawnMoored() {
+  if (!state.watcher) return false;
+  const id = state.runtimeShip?.id;
+  if (typeof id !== "string") return false;
+  for (const yard of SHIPYARDS) {
+    const moored = shipsAtYard(state.fleet, yard.id).find((ship) => ship.id === id);
+    if (!moored) continue;
+    return Number.isInteger(moored.berth) && berthsOf(yard).some((berth) => berth.index === moored.berth);
+  }
+  return false;
+}
+
 function drawPlayerShip(ctx) {
+  // S295: a moored captain in watcher mode is drawn only in her berth, never also at the anchor.
+  if (captainDrawnMoored()) return;
   const ship = state.world.ship;
   const hull = hullById(state.runtimeShip.hullId);
   const flag = flagFor({ hullId: state.runtimeShip.hullId, isFleet: true, captainHullId: state.runtimeShip.hullId, country: playerCountry });
