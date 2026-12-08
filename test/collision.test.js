@@ -147,3 +147,72 @@ test("S291: the settings screen cannot offer a factor of zero", () => {
   assert.ok(field, "the collision factor must be a settings field");
   assert.ok(field.min > 0, `the factor's minimum must be above zero, it is ${field.min}`);
 });
+
+/*
+ * S289/S293: a quay is a fixed obstacle. It has a position and a radius, it never moves, and a hull
+ * — ours or theirs — that enters it is pushed out. The obstacle itself is not a hull (S287): it is
+ * never returned moved.
+ */
+
+test("S289: a hull that sails onto a quay is pushed out to its edge", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const [ship] = separateHulls([hull("a", 40, 0, 26)], { obstacles: [quay] });
+  const distance = Math.hypot(ship.x - quay.x, ship.y - quay.y);
+  assert.ok(
+    distance >= quay.radiusM + hullRadiusM(ship) - 1e-6,
+    `the hull must end outside the quay plus her own radius, it is ${distance.toFixed(1)} m out`,
+  );
+});
+
+test("S289: a hull that does not reach the quay is left exactly where it was", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const [ship] = separateHulls([hull("a", 400, 0, 26)], { obstacles: [quay] });
+  assert.equal(ship.x, 400);
+  assert.equal(ship.y, 0);
+});
+
+test("S289: the quay does not move when a hull is pushed off it", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const out = separateHulls([hull("a", 40, 0, 26)], { obstacles: [quay] });
+  assert.equal(quay.x, 0);
+  assert.equal(quay.y, 0);
+  assert.equal(out.length, 1, "the quay is not a hull, so it is not in the returned list");
+});
+
+test("S293: a hull of another bandera is pushed off the quay the same way", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const enemy = hull("enemy", 0, 60, 26, { bando: "enemy" });
+  const [ship] = separateHulls([enemy], { obstacles: [quay] });
+  const distance = Math.hypot(ship.x, ship.y);
+  assert.ok(distance >= quay.radiusM + hullRadiusM(ship) - 1e-6, "an enemy hull crosses a quay no more than ours");
+  assert.equal(ship.bando, "enemy", "the push keeps the hull's own fields");
+});
+
+test("S286/S289: a hull pushed off a quay keeps her heading and her speed", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const [ship] = separateHulls([hull("a", 40, 0, 26, { heading: 1.2, currentSpeedKn: 5 })], {
+    obstacles: [quay],
+  });
+  assert.equal(ship.heading, 1.2);
+  assert.equal(ship.currentSpeedKn, 5);
+});
+
+test("S289: with no obstacles, the old pair rule is unchanged", () => {
+  const plain = separateHulls([hull("a", 0, 0, 26), hull("b", 10, 0, 26)]);
+  const withEmpty = separateHulls([hull("a", 0, 0, 26), hull("b", 10, 0, 26)], { obstacles: [] });
+  assert.deepEqual(withEmpty, plain);
+});
+
+test("S289: a pile against a quay and another hull comes out clear of both", () => {
+  const quay = { x: 0, y: 0, radiusM: 100 };
+  const out = separateHulls(
+    [hull("a", 90, 0, 26), hull("b", 90, 40, 26)],
+    { obstacles: [quay] },
+  );
+  for (const ship of out) {
+    const distance = Math.hypot(ship.x, ship.y);
+    assert.ok(distance >= quay.radiusM + hullRadiusM(ship) - 1e-6, `${ship.id} is inside the quay`);
+  }
+  const [a, b] = out;
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= hullRadiusM(a) + hullRadiusM(b) - 1e-6, "the two hulls overlap");
+});

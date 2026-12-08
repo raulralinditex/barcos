@@ -84,10 +84,14 @@ function isHull(entry) {
  *
  * Entries that are not hulls are returned untouched, in their original order (S287).
  */
-export function separateHulls(hulls, { factor = COLLISION.factor, passes = COLLISION.passes } = {}) {
+export function separateHulls(
+  hulls,
+  { factor = COLLISION.factor, passes = COLLISION.passes, obstacles = [] } = {},
+) {
   const list = Array.isArray(hulls) ? hulls.map((entry) => ({ ...entry })) : [];
   const rounds = Math.max(0, Math.floor(Number(passes) || 0));
   const radii = list.map((entry) => (isHull(entry) ? hullRadiusM(entry, { factor }) : 0));
+  const quays = readQuays(obstacles);
 
   for (let round = 0; round < rounds; round += 1) {
     for (let i = 0; i < list.length; i += 1) {
@@ -113,8 +117,36 @@ export function separateHulls(hulls, { factor = COLLISION.factor, passes = COLLI
         b.x += ux * shift;
         b.y += uy * shift;
       }
+      for (const quay of quays) {
+        pushOffQuay(list[i], radii[i], quay);
+      }
     }
   }
 
   return list;
+}
+
+/**
+ * S289/S293: a fixed obstacle (a shipyard's quay) never moves. A hull that reaches it is pushed
+ * radially out to the quay's edge plus her own radius. A hull exactly on the centre has no bearing,
+ * so it is pushed along x, the same arbitrary and stable choice as two hulls on one point.
+ */
+function pushOffQuay(hull, hullRadius, quay) {
+  const dx = hull.x - quay.x;
+  const dy = hull.y - quay.y;
+  const needed = quay.radiusM + hullRadius;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= needed) return;
+  const ux = distance > 1e-9 ? dx / distance : 1;
+  const uy = distance > 1e-9 ? dy / distance : 0;
+  hull.x = quay.x + ux * needed;
+  hull.y = quay.y + uy * needed;
+}
+
+/** The fixed obstacles that count: a finite centre and a positive radius. Anything else is ignored. */
+function readQuays(obstacles) {
+  if (!Array.isArray(obstacles)) return [];
+  return obstacles
+    .filter((q) => q && isFiniteNumber(q.x) && isFiniteNumber(q.y) && isFiniteNumber(q.radiusM) && q.radiusM > 0)
+    .map((q) => ({ x: q.x, y: q.y, radiusM: q.radiusM }));
 }
