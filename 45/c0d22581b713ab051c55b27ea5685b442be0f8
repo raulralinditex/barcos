@@ -1,0 +1,21 @@
+src/model/collision.js
+  s_5b03b1f43be2ff::t_33edf07daa0b8a 87-90,94,120-122,128-152
+test/collision.test.js
+  s_5b03b1f43be2ff::t_d3bab3a06cf93e 150-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "45c0d22581b713ab051c55b27ea5685b442be0f8",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
