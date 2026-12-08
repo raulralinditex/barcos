@@ -49,10 +49,12 @@ try {
   }
   if (initialGuns !== "4") failures.push(`boot guns: expected 4, got ${initialGuns}`);
   if (failures.length) throw new Error(failures.join("\n"));
-  // A boot with a fleet selects the captain for the refit and lands in Flota (S105).
+  // S129: booting in Comprar does NOT enter refit mode. The editor is still filled with the
+  // captain, but `refitId` stays null: #refit-mode is empty and no hull card is marked as
+  // being refitted, so the cards respond and the button offers a purchase instead of a refit.
   assert.equal(await page.locator("#ship-name").inputValue(), captain.name);
-  assert.equal(await page.locator("#refit-mode").textContent(), `Reformando: ${captain.name}`);
-  assert.ok(await page.locator(`[data-ship-id="${captain.id}"]`).evaluate((el) => el.classList.contains("is-refitting")));
+  assert.equal((await page.locator("#refit-mode").textContent()).trim(), "");
+  assert.ok(!(await page.locator(`[data-ship-id="${captain.id}"]`).evaluate((el) => el.classList.contains("is-refitting"))));
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("barcos:fleet:v1"))), JSON.parse(fleetJson));
 
   // Existing explicit selection still copies the other ship's config. The fleet strip
