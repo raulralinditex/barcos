@@ -194,3 +194,9 @@ Desbloqueado por decisión del usuario en L42 (S78): los tres smokes corren de n
 Pendiente sin empezar: S75, catálogo editable (16 bloques de tuning ~90 campos; crear cascos y armas nuevos; margen histórico por campo sacado de la procedencia R4/R6 del dato; los cascos nuevos sin margen). Orden decidido: S74 antes, ya cumplido.
 
 Decisión mía a revisar: el lugre de 1826 en `barca-costera-2` (anacrónico para un casco de 1586) está incluido y marcado en el crédito; si el usuario prefiere no mostrarlo, se quita.
+
+Nota de smoke-state (confirmada por el usuario): el smoke de estado mide la barra enemiga con un mínimo
+de **1 px** y no de 4. Con la escala de raíz cuadrada de S59 un patache frente a un galeón pesado mide
+2-3 px: la barra no está vacía, sólo corta. La comprobación que sigue (la barra del enemigo es menos de
+un cuarto de la del jugador) es la que sostiene la escala compartida. Fixture de la capitana corregido
+en el mismo commit (`yardId: null` y registro del barco completo).
