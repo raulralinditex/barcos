@@ -60,6 +60,7 @@ S84. **La pantalla sigue diciendo la verdad.** Los smokes y la documentación se
 - T104 — Disparo automático como campo de Configuración y "Zarpar" al pie; `smoke-shipyard-layout` y `smoke-autofire` con RED. `S88` — inline — hecho (6905b12)
 - T105 — Aplicar el aparejo al cálculo de velocidad en `stepHull`; test `S89` y `smoke-rigging-speed` con RED. `S89` — inline — hecho (a8c298b)
 - T106 — Reescribir los 6 smokes que fijaban S49/S51 y la disposición vieja del panel de flota. `S86,S88` — worker — hecho (002b99d, 829efec, 95d1af6)
+- T107 — `newHull` da aparejo por defecto: el `defaultLoadout` del casco histórico con `arqueo` medio más cercano, clonado; un `defaultLoadout` explícito se respeta. Tests en `test/catalogue-default-rig.test.js`. `S80` — worker — Commit: pendiente
 
 ## Log
 
@@ -112,6 +113,10 @@ S89. El aparejo dañado frena de verdad. Pedido (verbatim, L55).
 - La curva pasa a la física compartida (`stepHull`, S57), así que alcanza a la capitana, a las escoltas y a los enemigos, cada uno con su propio aparejo. Un llamador que no sabe nada de combate navega con aparejo entero.
 - Medido: aparejo entero 6,6 kn; desarbolado 0,7 kn en el navegador y 30 % exacto en el modelo.
 - Evidencia: test `S89` en `test/world.test.js` (RED observado: `stepHull is not defined` primero, luego la aserción de velocidad) y `scripts/smoke-rigging-speed.mjs` con RED observado — sin la regla da 2,2 kn, el 33 % que deja la inercia de aceleración del mar, contra el ~30 % que la curva significa. El umbral del smoke se calibró con ese RED: un "más lento que entero" a secas pasaba sin el arreglo y no probaba nada.
+
+L56 (verbatim, decisión del jugador entre tres opciones): "Dar aparejo por defecto" — un casco creado en el catálogo lleva aparejo por defecto.
+
+L57: El defecto que el jugador vio: `newHull` construía el registro y llamaba a `deriveHull`, pero nunca ponía `defaultLoadout`, así que el primer clic en la tarjeta del casco nuevo rompía el astillero con "Cannot read properties of undefined (reading 'batteries')" (`applyHullDefaults`, `src/ui/app.js:428`). El aparejo no se inventa: se toma del casco histórico cuyo punto medio de `arqueo` está más cerca (empate al primero de `HULLS`) y se clona, porque es el único aparejo que el modelo ya acepta para un casco de ese tamaño; un `defaultLoadout` explícito del llamador se respeta tal cual. Evidencia: `test/catalogue-default-rig.test.js` con RED observado (5 de 5 rojos, el primero por `defaultLoadout` ausente) y GREEN; `npm test` 1522/1522; `scripts/smoke-catalogue.mjs` sale en 0, ya sin el fallo de la tarjeta ("SMOKE OK: a hull created on the settings screen is stored, sold and buildable").
 
 S90. El daño de las escoltas llega al Astillero. Defecto encontrado por un worker al reescribir los smokes de S86.
 - El mar guardaba la condición de la **capitana** en la hoja de flota, pero no la de las escoltas: la de ellas quedaba sólo en el guardado del mar. El Astillero lee la hoja de flota, así que una escolta al 30 % de casco volvía mostrando el 80 % que dijera la hoja vieja, y el precio de reparación se calculaba sobre ese número.

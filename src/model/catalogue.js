@@ -164,6 +164,39 @@ export function catalogueIdFrom(name, taken = new Set()) {
   return `${base}-${index}`;
 }
 
+/** A deep copy, so a hull's rig is never a reference into the shipped catalogue. */
+const cloneLoadout = (loadout) => structuredClone(loadout);
+
+/**
+ * The rig a new hull sails with (decision "Dar aparejo por defecto").
+ *
+ * The rig cannot be invented: it has to be one the model already accepts for a hull of
+ * that size (`buildShip` -> `validateShip`), so it is the `defaultLoadout` of the shipped
+ * hull whose arqueo midpoint sits closest to this one's. Pure and deterministic: a tie
+ * goes to the first such hull in `HULLS`, and a catalogue with no rigs at all yields
+ * `undefined` rather than throwing.
+ */
+export function defaultRigFor(arqueo) {
+  const [low, high] = Array.isArray(arqueo) ? arqueo.map(Number) : [NaN, NaN];
+  const mid = (low + high) / 2;
+  if (!Number.isFinite(mid)) return undefined;
+  let best;
+  let bestDistance = Infinity;
+  for (const hull of HULLS) {
+    if (!hull || !hull.defaultLoadout) continue;
+    const [shippedLow, shippedHigh] = Array.isArray(hull.arqueo) ? hull.arqueo.map(Number) : [NaN, NaN];
+    const shippedMid = (shippedLow + shippedHigh) / 2;
+    if (!Number.isFinite(shippedMid)) continue;
+    const distance = Math.abs(shippedMid - mid);
+    // Strict `<` keeps the first hull on a tie, which is what makes this deterministic.
+    if (distance < bestDistance) {
+      best = hull.defaultLoadout;
+      bestDistance = distance;
+    }
+  }
+  return best === undefined ? undefined : cloneLoadout(best);
+}
+
 /**
  * A brand new hull (S80). Returns null when it is not usable, so the screen can refuse
  * it without a half-built record ever reaching the catalogue.
@@ -195,6 +228,12 @@ export function newHull(input, taken = new Set()) {
     crewMin: Number(input.crewMin) || 0,
     priceGold: Number(input.priceGold) || 0,
   };
+  // A hull the screen builds carries a rig like any shipped one (decision "Dar aparejo
+  // por defecto"): the buy screen reads it, and an explicit one is respected as given.
+  const rig = input.defaultLoadout && typeof input.defaultLoadout === "object"
+    ? cloneLoadout(input.defaultLoadout)
+    : defaultRigFor(arqueo);
+  if (rig !== undefined) record.defaultLoadout = rig;
   return deriveHull(record);
 }
 
