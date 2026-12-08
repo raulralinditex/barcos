@@ -1,4 +1,9 @@
 import { chromium } from "playwright";
+import { HULLS } from "../src/data/naval-data.js";
+
+// The crew a nao armada starts with: the catalogue's own default, not a number typed here (S159-H,
+// player's decision "Tripulación por defecto del casco").
+const naoDefault = HULLS.find((hull) => hull.id === "nao-armada").defaultLoadout.crew;
 
 /**
  * Browser smoke for S159-H: a hull with no banks of oars is offered no rowers.
@@ -86,8 +91,8 @@ check(
   `S159-H: moving to a nao armada must drop the rowers she cannot seat, the save says ${JSON.stringify(afterHullChange)}`,
 );
 check(
-  afterHullChange.marino === seated.marino && afterHullChange.soldado === seated.soldado,
-  `S159-H: the other roles must survive the hull change, ${JSON.stringify(seated)} -> ${JSON.stringify(afterHullChange)}`,
+  afterHullChange.marino === naoDefault.marino && afterHullChange.soldado === naoDefault.soldado && afterHullChange.artillero === naoDefault.artillero,
+  `S159-H: a hull change gives the new hull her own default crew (${JSON.stringify(naoDefault)}), the save says ${JSON.stringify(afterHullChange)}`,
 );
 const reopened = await roles(page);
 check(
