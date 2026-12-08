@@ -1,0 +1,33 @@
+src/model/waves.js
+  s_5b03b1f43be2ff::t_700aa95d2a8d59 1-22
+src/ui/sea.js
+  s_5b03b1f43be2ff::t_74a16afd653889 12,1556-1559
+src/ui/visual-assets.js
+  s_d960c57bb6615f::t_82386f1a497844 56,64-65,70,72-76
+test/wave-direction.test.js
+  s_5b03b1f43be2ff::t_dfbcb3ee33202d 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b4edfaa5923100fba6d4961988f639c5880e650d",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_d960c57bb6615f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a256c6-fe98-7131-80aa-fde921efd0bd",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
