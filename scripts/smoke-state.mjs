@@ -51,7 +51,12 @@ const seaWorld = (ship, encounters = []) => ({
   nextId: 900,
   gold: 0,
   timeS: 0,
-  ship: { x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
+  // The sea builds the captain's combatant from THIS record (S279): without the identity, crew and
+  // guns she fights with no battery and the bar rules cannot key on her hull.
+  ship: {
+    id: ship.id, hullId: ship.hullId, crew: ship.crew, batteries: ship.batteries, guns: ship.guns,
+    x: 0, y: 0, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn,
+  },
   encounters,
 });
 
@@ -71,6 +76,9 @@ async function newSea({ ship, world, gold = 5000, locale = "es" } = {}) {
       // S47: these checks are about firing by hand (Q/E) and about the bars, so the automatic fire stays off.
       localStorage.setItem("barcos:autofire:v1", "0");
       const s = JSON.parse(shipJson);
+      // `toRuntimeShip` leaves yardId undefined, which reads as MOORED: the sea would open as a
+      // watcher with no player combatant. `null` is "at sea".
+      s.yardId = null;
       localStorage.setItem(
         "barcos:fleet:v1",
         JSON.stringify({ v: 1, ships: [s], captainId: s.id }),
@@ -224,7 +232,10 @@ const readyPlayer = await barRun(page, playerBox, "ready");
 // a tight window: the player's own full bar is only ~120 px away and must not be read
 const readyEnemy = await barRun(page, around(centre.x, centre.y + 300 * 0.4, 60), "ready");
 check(readyPlayer >= 40, `the heavy player's damage bar is not full (${readyPlayer} px)`);
-check(readyEnemy >= 4, `the enemy's damage bar is empty (${readyEnemy} px)`);
+// S59: the length is the hull's real endurance (square-rooted), so a patache next to a heavy
+// galleon is a few px, not a stub of a fixed minimum. "Not empty" is one px; the next check
+// holds the scale.
+check(readyEnemy >= 1, `the enemy's damage bar is empty (${readyEnemy} px)`);
 check(
   readyEnemy < readyPlayer * 0.25,
   `the damage bars do not share a scale: a weak patache fills as much as a heavy player (player=${readyPlayer} enemy=${readyEnemy} px)`,
@@ -384,6 +395,8 @@ async function newSeaFleet({ ships, gold = 5000, locale = "es" } = {}) {
       // S47: these checks are about firing by hand (Q/E) and about the bars, so the automatic fire stays off.
       localStorage.setItem("barcos:autofire:v1", "0");
       const list = JSON.parse(shipsJson);
+      // Same trap as above: an unset yardId on the captain moors her.
+      list[0].yardId = null;
       localStorage.setItem(
         "barcos:fleet:v1",
         JSON.stringify({ v: 1, ships: list, captainId: list[0].id }),
