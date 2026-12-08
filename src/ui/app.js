@@ -498,12 +498,9 @@ function renderHulls() {
       if (state.hullId === hull.id) return;
       // The rig of the hull she picks: her own defaults, never the previous hull's rig.
       draftOfCaptainId = null;
-      // S159-H, player's decision (verbatim) "Conservar la tripulación": the men she already
-      // hired stay aboard on a hull change. Only the rowers the new hull cannot seat are
-      // dropped; every other role and every other default of the loadout is left as it is.
-      const crew = { ...state.crew };
+      // The rig of the hull she picks: her own defaults, never the previous hull's rig, crew
+      // included (the crew is the hull's own default, so a bigger hull starts with her full crew).
       applyHullDefaults(hull);
-      state.crew = withoutUnseatableRowers(hull, crew);
       render();
     });
     els.hullList.appendChild(card);
