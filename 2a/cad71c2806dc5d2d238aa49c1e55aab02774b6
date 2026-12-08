@@ -1,0 +1,19 @@
+scripts/smoke-state.mjs
+  s_5b03b1f43be2ff::t_378a3cccbf3f3a 54-59,79-81,235-238,398-399
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2acad71c2806dc5d2d238aa49c1e55aab02774b6",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
