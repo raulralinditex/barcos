@@ -19,6 +19,7 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHulls } from "../model/collision.js";
+import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
   aiStep,
@@ -60,6 +61,7 @@ import {
   removeShip,
   withLiveCondition,
   commandSailingWith,
+  shipsAtYard,
   shipsAvailableAtYard,
   serializeFleet,
   setCaptain,
@@ -1666,6 +1668,8 @@ function drawSea(ctx) {
     ctx.textAlign = "center";
     ctx.fillText("⚓", yard.x, yard.y + 32);
     drawYardFlag(ctx, yard);
+    // S290/S292: the player's own hulls tied up here are drawn in their berths, bow to the quay.
+    drawMooredHulls(ctx, yard);
   }
 
   // A yard the enemy holds flies her colours over the anchor (S93): the player has to be
@@ -2612,6 +2616,34 @@ function drawFlag(ctx, countryId, { x = -10, y = 0, size = 26 } = {}) {
   ctx.strokeStyle = "rgba(10,18,28,0.55)";
   ctx.lineWidth = 1;
   ctx.strokeRect(x - size, y - height / 2, size, height);
+}
+
+/*
+ * S290/S292: the player's own hulls moored at a shipyard, each in her berth.
+ *
+ * The player asked for it (verbatim): "unos muelles en los astilleros donde los barcos que esten
+ * en el astillero se puedan ver amarrados en el mapa", and chose that only her own hulls are
+ * drawn moored (an enemy does not dock in sight) and that the surplus goes to a second ring
+ * rather than going unseen. The places are `berthsOf`'s, the same list the fleet sheet writes
+ * `berth` from (S291), so the hull is drawn exactly where her record says she is.
+ *
+ * They are drawn with the sea's own hull renderer (`drawEscortShip`), so a moored hull looks like
+ * the ones under way: same hull, same colours, same scale. A hull with no berth (`berth: null`,
+ * every place taken) is not drawn at all. The heading is the bearing to the yard's centre, so
+ * every bow points at the quay.
+ */
+function drawMooredHulls(ctx, yard) {
+  const berths = berthsOf(yard);
+  if (berths.length === 0) return;
+  const byIndex = new Map(berths.map((berth) => [berth.index, berth]));
+  for (const ship of shipsAtYard(state.fleet, yard.id)) {
+    if (!Number.isInteger(ship?.berth)) continue;
+    const berth = byIndex.get(ship.berth);
+    if (!berth) continue;
+    // The bow points at the quay: the hull is drawn along +X at heading 0 (see `drawEscortShip`).
+    const heading = Math.atan2(yard.y - berth.y, yard.x - berth.x);
+    drawEscortShip(ctx, { id: ship.id, x: berth.x, y: berth.y, heading });
+  }
 }
 
 /**
