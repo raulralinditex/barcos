@@ -1,0 +1,29 @@
+scripts/smoke-rearm.mjs
+  s_5b03b1f43be2ff::t_a729575c707aeb 42-44
+src/ui/app.js
+  s_40eb48f1679a96::t_af03a8251837e4 501-504,506,3007-3010
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "96ea7aa8df4f11f2baa863bb150620c7bcb9d548",
+  "prompts": {},
+  "sessions": {
+    "s_40eb48f1679a96": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25717-7730-706a-ade7-83615213a918",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
