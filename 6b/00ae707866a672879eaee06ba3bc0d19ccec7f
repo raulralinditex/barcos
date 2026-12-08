@@ -1,0 +1,18 @@
+odd/tasks/catalogo-editable.md
+  h_8b9b8fe190c867 63,117-120
+src/model/catalogue.js
+  h_8b9b8fe190c867 167-199,231-236
+test/catalogue-default-rig.test.js
+  h_8b9b8fe190c867 1-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6b00ae707866a672879eaee06ba3bc0d19ccec7f",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
