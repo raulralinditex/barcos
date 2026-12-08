@@ -53,7 +53,7 @@ export function visualImage(key) {
 }
 
 /** A cached repeating tile for one Canvas context; the scale changes only its visual frequency. */
-export function visualPattern(ctx, key, scale = 1) {
+export function visualPattern(ctx, key, scale = 1, angle = 0) {
   const image = visualImage(key);
   if (!ctx || !image || !Number.isFinite(scale) || scale <= 0) return null;
   let cache = patterns.get(ctx);
@@ -61,15 +61,19 @@ export function visualPattern(ctx, key, scale = 1) {
     cache = new Map();
     patterns.set(ctx, cache);
   }
-  const cacheKey = `${key}:${scale}`;
+  const turn = Number.isFinite(angle) ? angle : 0;
+  const cacheKey = `${key}:${scale}:${turn}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
 
   const pattern = ctx.createPattern(image, "repeat");
   if (!pattern) return null;
-  if (scale !== 1) {
+  if (scale !== 1 || turn !== 0) {
     if (typeof pattern.setTransform === "function" && typeof DOMMatrix === "function") {
-      pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, 0, 0]));
-    } else {
+      // The tile is turned by `turn` and scaled by `scale`: its crests follow the wind (S-waves).
+      const c = Math.cos(turn) * scale;
+      const s = Math.sin(turn) * scale;
+      pattern.setTransform(new DOMMatrix([c, s, -s, c, 0, 0]));
+    } else if (scale !== 1) {
       // Older mobile Canvas implementations lack CanvasPattern.setTransform; a cached scaled
       // canvas gives the same tile frequency without a per-frame allocation.
       const tileKey = `${key}:${scale}`;

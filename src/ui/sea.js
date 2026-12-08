@@ -9,6 +9,7 @@ import { HULLS, SHIPYARDS, ammoById, hullById, pieceById, shipyardById } from ".
 import { createAppTranslator } from "../i18n/index.js";
 import { localisedAmmo, localisedHull, localisedZone } from "../i18n/terms.js";
 import { compassPoint, windAt, windForecast } from "../model/wind.js";
+import { waveTileAngle } from "../model/waves.js";
 import {
   LAYOUT_KEY,
   SEA_PANELS,
@@ -1552,7 +1553,10 @@ function drawSea(ctx) {
   // S240: overlay the approved open-water pattern in screen-space logical pixels. It is an
   // alpha-only SVG, so the existing zone gradient remains the color and the old gradient is the
   // fallback if the image has not decoded yet.
-  const oceanPattern = visualPattern(ctx, "ocean", 2);
+  // The crests of the open-water tile are perpendicular to the wind (S-waves, the player's request):
+  // the tile turns by the wind's direction plus a quarter turn, read from the same wind the sea uses.
+  const waveAngle = state.world ? waveTileAngle(windAt(state.world.seed, state.world.timeS).direction) : 0;
+  const oceanPattern = visualPattern(ctx, "ocean", 2, waveAngle);
   if (oceanPattern) {
     ctx.save();
     ctx.globalAlpha = 0.42;
