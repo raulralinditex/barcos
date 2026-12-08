@@ -1,0 +1,21 @@
+src/model/quay.js
+  s_5b03b1f43be2ff::t_df361fbd6f0ce7 1-78
+test/quay.test.js
+  s_5b03b1f43be2ff::t_90ea0bc9370087 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c12344cfa5c5c6563328609aae6e1d407ff557a7",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
