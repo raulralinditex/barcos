@@ -44,7 +44,10 @@ try {
     await page.click("#launch-btn");
   }
   let current = await save();
-  const escort = current.fleet.ships[0], captain = current.fleet.ships[1];
+  // S179: a hull bought where a captain already commands joins her command, so the FIRST hull
+  // bought here is the yard's captain and the second is her escort. `captainId` stays with the
+  // first one; only the expectation was stale, not the rule.
+  const captain = current.fleet.ships[0], escort = current.fleet.ships[1];
   assert.equal(current.fleet.captainId, captain.id);
   await page.evaluate(({ escortId, captainId }) => {
     const fleet = JSON.parse(localStorage.getItem("barcos:fleet:v1"));
@@ -67,7 +70,7 @@ try {
   await page.click('.screen-tab[data-screen="flota"]');
   await page.locator(`.fleet-item[data-ship-id="${escort.id}"] .fleet-check`).uncheck();
   current = await save();
-  const before = current.fleet.ships[0], purse = current.game.gold;
+  const before = current.fleet.ships.find(s => s.id === escort.id), purse = current.game.gold;
   assert.equal(before.sails, false);
   assert.ok(await page.locator("#country-select").isDisabled());
   await page.locator(`.fleet-item[data-ship-id="${escort.id}"] .fleet-ship`).click();
@@ -100,7 +103,7 @@ try {
   await page.fill("#ship-name", "Escort refitted");
   await page.click("#launch-btn");
   current = await save();
-  const updated = current.fleet.ships[0];
+  const updated = current.fleet.ships.find(s => s.id === escort.id);
   assert.equal(updated.id, escort.id);
   assert.equal(updated.name, "Escort refitted");
   assert.equal(updated.sails, false);
@@ -120,9 +123,27 @@ try {
   await page.click('.screen-tab[data-screen="flota"]');
   await page.locator(`.fleet-item[data-ship-id="${escort.id}"] [data-captain]`).click();
   assert.equal((await save()).fleet.captainId, escort.id);
+  // Promoting the escort does not make the old captain a plain hull: `setCaptain` only stamps
+  // the promoted hull's `commandId`, so she still commands herself and carries no promote
+  // button. The S210 gesture is what the game offers for that: drag her row onto the new
+  // captain's block to demote her, and the button appears.
+  const demoted = await page.evaluate(([fromId, toId]) => {
+    const row = document.querySelector(`[data-handover="${fromId}"]`);
+    const block = document.querySelector(`[data-drop-captain="${toId}"]`);
+    if (!row || !block) return false;
+    const dataTransfer = new DataTransfer();
+    const fire = (target, type) =>
+      target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    fire(row, "dragstart");
+    fire(block, "dragover");
+    fire(block, "drop");
+    fire(row, "dragend");
+    return true;
+  }, [captain.id, escort.id]);
+  assert.equal(demoted, true, "the old captain must be demoted onto the new one");
   await page.locator(`.fleet-item[data-ship-id="${captain.id}"] [data-captain]`).click();
   current = await save();
-  const oldCaptain = current.fleet.ships[1], oldGold = current.game.gold;
+  const oldCaptain = current.fleet.ships.find(s => s.id === captain.id), oldGold = current.game.gold;
   await page.locator(`.fleet-item[data-ship-id="${captain.id}"] .fleet-ship`).click();
   await page.click("#new-ship-btn");
   assert.equal(await page.locator("#launch-btn").textContent(), "Añadir a la flota");
@@ -135,8 +156,9 @@ try {
   await page.click("#launch-btn");
   current = await save();
   close(current.game.gold, oldGold - refund);
-  assert.equal(current.fleet.ships[1].id, captain.id);
-  assert.deepEqual(current.fleet.ships[1].condition, oldCaptain.condition);
+  assert.equal(current.fleet.ships.find(s => s.id === captain.id).id, captain.id);
+  const savedCaptain = current.fleet.ships.find(s => s.id === captain.id);
+  assert.deepEqual(savedCaptain.condition, oldCaptain.condition);
   assert.deepEqual(current.game.combat.player.condition, oldCaptain.condition);
   assert.equal("pieces" in current.game.combat.player, false);
   assert.deepEqual(current.game.combat.escorts[escort.id].crew, updated.crewAlive);

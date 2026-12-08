@@ -85,7 +85,7 @@ check(
 // which is why the count is written out rather than a number the test has to keep guessing.
 const first = await shownBlocks();
 check(
-  first.sort().join(",") === "conquest,fog,levels,time,visual,voyage,wind,world",
+  first.sort().join(",") === "collision,conquest,fog,levels,time,visual,voyage,wind,world",
   `the first branch must show its blocks, got ${first.join(",")}`,
 );
 check(
@@ -99,8 +99,9 @@ check(
 
 // The blocks of the other branches are hidden, not gone: they are still in the DOM.
 const mounted = await page.locator(".settings-card").count();
-// 25: S240 adds the graphics block ("Gráficos") with the pack selector.
-check(mounted === 25, `every block must stay mounted, found ${mounted}`);
+// 26: S240 adds the graphics block ("Gráficos") with the pack selector, and the sea branch also
+// carries the collision block ("Colisión"), which is the twenty-sixth.
+check(mounted === 26, `every block must stay mounted, found ${mounted}`);
 check(
   (await page.locator(".settings-card .settings-row").count()) > 20,
   "the rows of the hidden blocks must still be in the DOM",
@@ -189,10 +190,10 @@ check(
 // never to an empty screen: a lost block falls back to its own branch, a lost branch to
 // the first one, and a block asked for under the wrong branch to that branch.
 const staleCases = [
-  { saved: "ghost", expected: "conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch" },
-  { saved: "nope/nope", expected: "conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch and block" },
+  { saved: "ghost", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch" },
+  { saved: "nope/nope", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch and block" },
   { saved: "fight/ghost", expected: "bars,combat,danger,escort,oars,trail,turning,zones", why: "a block that no longer exists" },
-  { saved: "sea/danger", expected: "conquest,fog,levels,time,visual,voyage,wind,world", why: "a block of another branch" },
+  { saved: "sea/danger", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "a block of another branch" },
 ];
 for (const { saved, expected, why } of staleCases) {
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [NAV_KEY, saved]);

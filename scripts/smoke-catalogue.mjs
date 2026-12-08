@@ -32,6 +32,10 @@ attach(page);
 
 await page.goto("http://localhost:8765/config.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
+// S143: the screen shows one branch at a time and opens on `sea`, so the catalogue's fields are
+// in the DOM but not visible. `fill` needs visibility, so the branch has to be picked first.
+await page.click('[data-branch-pick="catalogue"]');
+await page.waitForTimeout(300);
 
 /* ------------------------------------------------ the catalogue is on the screen */
 

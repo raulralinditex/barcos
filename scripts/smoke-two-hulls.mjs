@@ -168,10 +168,29 @@ try {
 
   // Switching back before sailing restores the old captain's own gun state. An escort
   // without a saved combatant must start from her fleet sheet rather than inherit A's.
+  //
+  // Promoting B does not make A stop being a captain: `setCaptain` only stamps the promoted
+  // hull's `commandId`, so A keeps commanding herself and the promote button this block needs
+  // never appears on her row. Getting A back to a plain hull is the S210 gesture, which is the
+  // rule the game has: drag A's row onto B's block to demote her, then promote her again.
   {
     const { context, page } = await setup();
     try {
       await page.locator(`[data-captain="${b.id}"]`).click();
+      const demoted = await page.evaluate(([aId, bId]) => {
+        const row = document.querySelector(`[data-handover="${aId}"]`);
+        const block = document.querySelector(`[data-drop-captain="${bId}"]`);
+        if (!row || !block) return false;
+        const dataTransfer = new DataTransfer();
+        const fire = (target, type) =>
+          target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+        fire(row, "dragstart");
+        fire(block, "dragover");
+        fire(block, "drop");
+        fire(row, "dragend");
+        return true;
+      }, [a.id, b.id]);
+      check("promotion back demotes the old captain", demoted, true);
       await page.locator(`[data-captain="${a.id}"]`).click();
       const { fleet, game } = await snapshot(page);
       check("promotion back captain", fleet.captainId, a.id);

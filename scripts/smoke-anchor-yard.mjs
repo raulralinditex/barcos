@@ -9,6 +9,12 @@ const ship = toRuntimeShip(buildShip({ hullId: "galeon-pequeno", batteries: [],
   crew: { marino: 34, artillero: 10, soldado: 26 }, days: 45, cargoKg: 6000,
   ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500 }, 12000), { name: "Captain" });
 ship.condition = { hull: 42, rigging: 61, crew: 100, morale: 70 };
+// `yardId: null` is what "at sea" means (`fleet.js:20-23` `yardOf`): a missing `yardId` reads as
+// MOORED at the home yard, and a moored captain opens the sea as a watcher with no helm — so the
+// throttle keys did nothing and the arrival this smoke measures never happened.
+ship.yardId = null;
+// She starts just outside the home port's ring (110 m, `SHIPYARD_MOORING_M`) and heads for the
+// quay: arriving is the event that sends the sea to the shipyard.
 const world = { v: 1, seed: 424242, rngState: 424242, nextId: 900, gold: 0, timeS: 0,
   ship: { x: 115, y: 0, heading: Math.PI, currentSpeedKn: 0, speedKn: ship.speedKn }, encounters: [] };
 const browser = await chromium.launch();

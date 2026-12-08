@@ -48,14 +48,21 @@ const ship = toRuntimeShip(buildShip({
   cargoKg: 6000, ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500,
 }, 12000), { name: "Gunnery smoke" });
 const world = { v: 1, seed: 424242, rngState: 424242, nextId: 900, gold: 0, timeS: 0,
-  ship: { x: 210, y: 70, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
-  encounters: [{ id: 901, type: "enemy", x: 210, y: 270, hullId: "patache", zoneId: "costera", drift: { heading: 0, speedKn: 0 } }],
+  // Clear of the home port on purpose: the yard's own battery answers any enemy within
+  // `COMBAT.engageRadiusM` (620 m) of the origin, and a target parked at (210, 270) was
+  // sometimes sunk by the fort before the player's key was read, which left the volley
+  // checks measuring a wreck. Both hulls sit well outside that radius, 200 m apart and
+  // broadside to broadside, which is all this smoke needs.
+  ship: { x: 900, y: 70, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
+  encounters: [{ id: 901, type: "enemy", x: 900, y: 270, hullId: "patache", zoneId: "costera", drift: { heading: 0, speedKn: 0 } }],
 };
 
 async function voyage(gunners, settings) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   attach(page);
-  const captain = { ...ship, crewAlive: { ...ship.crew, artillero: gunners } };
+  // `yardId: null` is "at sea" (`fleet.js:20-23` `yardOf`): without it the captain reads as moored
+  // and the sea opens as a watcher with no player combatant to measure.
+  const captain = { ...ship, yardId: null, crewAlive: { ...ship.crew, artillero: gunners } };
   await page.addInitScript(([captain, world, settings]) => {
     localStorage.setItem("barcos:lang:v1", "es");
     localStorage.setItem("barcos:autofire:v1", "0");
