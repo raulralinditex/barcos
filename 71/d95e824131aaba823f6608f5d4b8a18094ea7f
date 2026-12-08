@@ -1,0 +1,19 @@
+odd/tasks/escala-y-configuracion.md
+  s_5b03b1f43be2ff::t_27435309e9172e 197-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "71d95e824131aaba823f6608f5d4b8a18094ea7f",
+  "prompts": {},
+  "sessions": {
+    "s_5b03b1f43be2ff": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2569b-5b9b-7352-b3fb-ec6e661b322a",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
