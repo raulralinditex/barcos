@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
-import { serializeFleet } from "../src/model/fleet.js";
+import { deserializeFleet, serializeFleet } from "../src/model/fleet.js";
 
 // Needs the local server on 8765. The captain is deliberately not the first ship.
 const config = {
@@ -55,7 +55,12 @@ try {
   assert.equal(await page.locator("#ship-name").inputValue(), captain.name);
   assert.equal((await page.locator("#refit-mode").textContent()).trim(), "");
   assert.ok(!(await page.locator(`[data-ship-id="${captain.id}"]`).evaluate((el) => el.classList.contains("is-refitting"))));
-  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("barcos:fleet:v1"))), JSON.parse(fleetJson));
+  // The boot reads the fleet through the game's own normaliser (commandId, sails, yardId defaults), so
+  // the stored fleet must equal what that normaliser makes of the seed, not the raw seed text.
+  assert.deepEqual(
+    JSON.parse(await page.evaluate(() => localStorage.getItem("barcos:fleet:v1"))),
+    JSON.parse(serializeFleet(deserializeFleet(fleetJson))),
+  );
 
   // Existing explicit selection still copies the other ship's config. The fleet strip
   // lives in the Flota room (S105) and a boot with a fleet already opens there.
