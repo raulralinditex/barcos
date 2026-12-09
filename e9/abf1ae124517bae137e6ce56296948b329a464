@@ -1,0 +1,14 @@
+scripts/smoke-refit-boot.mjs
+  h_8b9b8fe190c867 4,58-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e9abf1ae124517bae137e6ce56296948b329a464",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
