@@ -1,0 +1,23 @@
+odd/tasks/niveles-conquista.md
+  s_a4081ff1ce3ee7::t_dead55c7b3cd8f 92-116
+src/model/conquest-next.js
+  s_a4081ff1ce3ee7::t_8b0c22f8b5e201 20-23,25,39,41-47,49,52,71-79,81
+test/conquest-next.test.js
+  s_a4081ff1ce3ee7::t_b0434f78d316f9 76-78,90-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d82303f81b8ae249e1a99e163e496c032a83ce2a",
+  "prompts": {},
+  "sessions": {
+    "s_a4081ff1ce3ee7": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25aaf-5d00-760c-a39c-a50d4b28a853",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
