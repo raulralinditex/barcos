@@ -16,6 +16,7 @@
  */
 
 import { SHIPYARDS } from "../../data/naval-data.js";
+import { normaliseLevel } from "../levels.js";
 
 /** The owners a yard can have. Kept here so the mode does not import the map record. */
 const PLAYER = "player";
@@ -62,15 +63,94 @@ export const CONQUEST = {
   garrisonDelayS: 90,
   /** S224-C: how many loose sails a conquest sea carries. */
   corsairs: 4,
+  /**
+   * S297-A/B/C: what every level past the first adds to the map — one enemy shipyard, one sail per
+   * enemy yard and one loose sail. Zero is a legal value: with all three at zero the difficulty is
+   * switched off and every level is the first one (S297-D).
+   */
+  levelYards: 1,
+  levelShips: 1,
+  levelCorsairs: 1,
 };
 
-/** The shipyards this mode's map uses, in catalogue order: the first `yards` of them. */
-export function mapYards(settings = CONQUEST) {
-  // S220: the live block the settings screen writes, or the mode's own default. `settings.js`
-  // owns the editable copy — importing it here would make the two depend on each other — and
-  // `settingsBlock()` is how the mode asks for it without a cycle.
-  const live = settingsBlock("conquest") ?? settings ?? CONQUEST;
-  const count = Math.max(1, Math.floor(Number(live?.yards) || CONQUEST.yards));
+/** A whole number at least `floor`, or the fallback when the value is not a number at all. */
+function whole(value, fallback, floor = 0) {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (value === null || value === undefined || typeof value === "boolean" || !Number.isFinite(numeric)) {
+    return fallback;
+  }
+  return Math.max(floor, Math.floor(numeric));
+}
+
+/**
+ * The settings a plan is read from: what the caller passed, or the mode's own defaults (S220).
+ *
+ * The plan is pure, so it never reads the live block on her own: `seed` and the garrison pass it in,
+ * which is what keeps one answer for a level and no hidden state behind a pure function.
+ */
+function planSettings(settings) {
+  if (settings && typeof settings === "object") return settings;
+  return CONQUEST;
+}
+
+/**
+ * The difficulty of one conquest level, as one pure answer (S296-B): how many shipyards the map
+ * holds, how many of them are neutral, how many sails each enemy yard keeps in her water and how
+ * many loose sails the sea carries.
+ *
+ * The player asked for it (verbatim): "esa dificultad sera configurable en incremento de astilleros
+ * enemigos, incremento de buques enemigos por astilleros y incremento de barcos independientes". So
+ * every level past the first adds `levelYards`, `levelShips` and `levelCorsairs` (S297-A/B/C), and
+ * with the three at zero the climb is off (S297-D).
+ *
+ * The map stops at the catalogue (S298-B): a level cannot hold a shipyard that does not exist, so
+ * `yards` is capped by `SHIPYARDS.length` — six today, twelve when the catalogue grows. The sails
+ * per yard and the loose sails have no such ceiling and keep climbing.
+ */
+export function conquestPlan(level = 1, settings = null) {
+  const base = planSettings(settings);
+  const steps = normaliseLevel(level) - 1;
+  const baseYards = whole(base?.yards, CONQUEST.yards, 1);
+  const perLevelYards = whole(base?.levelYards, CONQUEST.levelYards, 0);
+  const yards = Math.min(SHIPYARDS.length, Math.max(1, baseYards + steps * perLevelYards));
+  // S251: the player's own port first, the neutral ports right after it, the enemy's the rest. The
+  // neutral ports do not grow with the level: every new yard the level adds is the enemy's.
+  const neutralYards = Math.min(whole(base?.neutralYards, CONQUEST.neutralYards, 0), Math.max(0, yards - 1));
+  const enemyYards = Math.max(0, yards - 1 - neutralYards);
+  const baseShips = whole(base?.ships ?? base?.garrisonShips, CONQUEST.garrisonShips, 0);
+  const perLevelShips = whole(base?.levelShips, CONQUEST.levelShips, 0);
+  const baseCorsairs = whole(base?.corsairs, CONQUEST.corsairs, 0);
+  const perLevelCorsairs = whole(base?.levelCorsairs, CONQUEST.levelCorsairs, 0);
+  return {
+    yards,
+    neutralYards,
+    enemyYards,
+    shipsPerYard: Math.max(0, baseShips + steps * perLevelShips),
+    corsairs: Math.max(0, baseCorsairs + steps * perLevelCorsairs),
+  };
+}
+
+/** Whether a record is a plan and not a settings block: a plan says how many yards are the enemy's. */
+function isPlan(value) {
+  return Boolean(value) && typeof value === "object" && Number.isFinite(Number(value.enemyYards));
+}
+
+/**
+ * The shipyards this mode's map uses, in catalogue order: the first `yards` of them.
+ *
+ * S296-B: an explicit number (or an explicit block) is the answer, so a plan the caller computed
+ * reaches the map. Only a caller that names nothing reads the live settings block — the defect this
+ * replaces was the live block winning over the argument, which made a plan have no effect at all.
+ */
+export function mapYards(settings = null) {
+  const explicit = typeof settings === "number"
+    ? settings
+    : settings && typeof settings === "object"
+      ? settings.yards
+      : null;
+  const count = explicit === null || explicit === undefined
+    ? whole(settingsBlock("conquest")?.yards, CONQUEST.yards, 1)
+    : whole(explicit, CONQUEST.yards, 1);
   return SHIPYARDS.slice(0, Math.min(count, SHIPYARDS.length)).map((yard) => yard.id);
 }
 
@@ -101,9 +181,12 @@ function settingsBlock(group) {
  * The ownership record a fresh conquest opens with: the first yard is the player's, the rest
  * are held by the enemy. Pure, so the seed and a test ask the same question.
  */
-export function startingOwnership(settings = CONQUEST) {
-  const ids = mapYards(settings);
-  const mine = Math.max(1, Math.floor(Number(settings?.startingYards) || CONQUEST.startingYards));
+export function startingOwnership(plan = null) {
+  // S296-B: a plan is the answer; a settings block (or nothing) is read as level 1 with those
+  // settings, which is what every caller written before levels existed passes.
+  const resolved = isPlan(plan) ? plan : conquestPlan(1, plan);
+  const ids = mapYards(resolved.yards);
+  const mine = Math.max(1, Math.floor(Number(CONQUEST.startingYards) || 1));
   // The same shape the map record owns (`yards.js`): who holds each yard, and the forts that
   // defend them. The first version wrote a flat `{id: owner}` and every rule that reads the map
   // answered nothing.
@@ -112,7 +195,7 @@ export function startingOwnership(settings = CONQUEST) {
   // owning a yard there: the player asked for them by name (verbatim): "dos neutrales para poder
   // comerciar y reparar, pero nada mas". They sit right after hers, so the enemy's yards are the
   // outer ones — the far water is the fight, the near water is the market.
-  const neutral = Math.max(0, Math.floor(Number(settings?.neutralYards ?? CONQUEST.neutralYards) || 0));
+  const neutral = Math.max(0, Math.floor(Number(resolved.neutralYards) || 0));
   return {
     owners: Object.fromEntries(
       ids.map((yardId, index) => {
@@ -220,7 +303,7 @@ export function zoneGarrisonOf(world, zoneId, { afloat = 0, sinceLast = 0 } = {}
   // the answer is the flat cap: a zone of the mode's own size, which is what the mode did before
   // the garrisons existed. It never throws and never invents a producer.
   if (!module) {
-    const settings = garrisonSettings();
+    const settings = garrisonSettings(world);
     const cap = Math.max(0, Math.floor(Number(settings.ships) || 0));
     const room = Math.max(0, cap - Math.max(0, Math.floor(Number(afloat) || 0)));
     return { cap, room, maySpawn: room > 0 && Number(sinceLast) >= settings.delayS, producers: [] };
@@ -228,7 +311,7 @@ export function zoneGarrisonOf(world, zoneId, { afloat = 0, sinceLast = 0 } = {}
   return module.zoneGarrison(world?.yards, zoneId, {
     afloat,
     sinceLast,
-    settings: garrisonSettings(),
+    settings: garrisonSettings(world),
   });
 }
 
@@ -259,11 +342,17 @@ export function bindGarrison(module) {
 // The module connects itself as soon as it is available, so no caller has to remember.
 import("../garrison.js").then((module) => bindGarrison(module)).catch(() => {});
 
-/** The garrison settings in force, read from the live block the screen writes (S222-B/C). */
-function garrisonSettings() {
+/**
+ * The garrison settings in force, read from the live block the screen writes (S222-B/C).
+ *
+ * S297-B: how many sails a yard keeps is the level's, not the flat setting: a level past the first
+ * adds `levelShips` per enemy yard. The delay is not a difficulty number and does not grow.
+ */
+function garrisonSettings(world = null) {
   const live = settingsBlock("conquest") ?? {};
+  const plan = conquestPlan(world?.conquestLevel, live);
   return {
-    ships: Number.isFinite(Number(live.ships)) ? Number(live.ships) : CONQUEST.garrisonShips,
+    ships: plan.shipsPerYard,
     delayS: Number.isFinite(Number(live.delayS)) ? Number(live.delayS) : CONQUEST.garrisonDelayS,
   };
 }
@@ -282,24 +371,25 @@ export function stamp() {
  */
 export function seed(world) {
   const base = world && typeof world === "object" ? world : {};
+  // S296-A: the level rides with the world, and a save written before it existed opens at level 1.
+  const level = normaliseLevel(base.conquestLevel);
+  const plan = conquestPlan(level, settingsBlock("conquest"));
   // The mode is stamped on the world by `createWorld` before this runs, and a seed that
   // replaced the record would erase it: the world would come back as the shipped mode.
   return {
     ...base,
     mode: base.mode ?? id,
-    yards: startingOwnership(),
+    conquestLevel: level,
+    yards: startingOwnership(plan),
     // S224: the loose sails are seeded once, with the map. They are not replaced afterwards, so
     // this is the only moment they appear.
-    corsairs: corsairsToSeed(),
+    corsairs: corsairsToSeed(level),
   };
 }
 
-/** How many corsairs a fresh conquest seeds, from the settings in force (S224-C). */
-function corsairsToSeed() {
-  const live = settingsBlock("conquest") ?? {};
-  const value = Number(live.corsairs);
-  const ships = Number.isFinite(value) ? value : CONQUEST.corsairs;
-  return Math.max(0, Math.floor(ships));
+/** How many corsairs a fresh conquest seeds, from the plan of her level (S224-C/S297-C). */
+function corsairsToSeed(level = 1) {
+  return conquestPlan(level, settingsBlock("conquest")).corsairs;
 }
 
 /**
@@ -325,6 +415,23 @@ export function progress(world) {
   const total = ids.filter((yardId) => owners[yardId] !== NEUTRAL).length;
   const mine = ids.filter((yardId) => owners[yardId] === PLAYER).length;
   return { level: mine, done: mine, target: total };
+}
+
+/** The conquest level a world is played at, read on its own (S301-B). Junk or missing is level 1. */
+export function conquestLevelOf(world) {
+  return normaliseLevel(world?.conquestLevel);
+}
+
+/**
+ * The difficulty of the sea the player goes back to after this victory (S301-A).
+ *
+ * The victory card names the next level and what it brings, so it asks the same plan the next sea
+ * is seeded from, read from the live settings block (`conquestPlan` answers the shipped defaults
+ * when given no block).
+ */
+export function nextLevelPlan(world) {
+  const level = normaliseLevel(world?.conquestLevel) + 1;
+  return { level, ...conquestPlan(level, settingsBlock("conquest") ?? null) };
 }
 
 /** The same answer read out of a stored record, without loading the sea. */

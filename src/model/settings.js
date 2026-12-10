@@ -237,6 +237,11 @@ export const SETTINGS_FIELDS = [
   // barcos idependientes al principio de la partida seran configurables". Zero is a legal sea —
   // only the garrisons — which is why the floor is 0 and not 1.
   { group: "conquest", key: "corsairs", label: "settings.conquest.corsairs", scale: "factor", min: 0, max: 20, step: 1, target: "conquest", targetKey: "corsairs" },
+  // S297-A/B/C: what every conquest level past the first adds to the map. They are increments, not
+  // totals: zero is a legal value and switches the climb off (S297-D), which is why every floor is 0.
+  { group: "conquest", key: "levelYards", label: "settings.conquest.levelYards", scale: "factor", min: 0, max: 6, step: 1, target: "conquest", targetKey: "levelYards" },
+  { group: "conquest", key: "levelShips", label: "settings.conquest.levelShips", scale: "factor", min: 0, max: 12, step: 1, target: "conquest", targetKey: "levelShips" },
+  { group: "conquest", key: "levelCorsairs", label: "settings.conquest.levelCorsairs", scale: "factor", min: 0, max: 20, step: 1, target: "conquest", targetKey: "levelCorsairs" },
 
   { group: "levels", key: "baseEnemies", label: "settings.levels.baseEnemies", scale: "factor", min: 1, max: 30, step: 1, target: "levels", targetKey: "baseEnemies" },
   { group: "levels", key: "growth", label: "settings.levels.growth", scale: "factor", min: 1, max: 3, step: 0.05, target: "levels", targetKey: "growth" },
@@ -284,7 +289,9 @@ export function enemyFiresAtYard() {
 // S222: the conquest block. `yards` is the map's size (S220); `ships` and `delayS` are the
 // squadron one enemy shipyard keeps and how long she takes to replace a lost sail.
 // S251: six yards, two of them neutral ports.
-const CONQUEST = { yards: 6, neutralYards: 2, ships: 3, delayS: 90, corsairs: 4 };
+// S297-A/B/C: `levelYards`, `levelShips` and `levelCorsairs` are what every level past the first
+// adds — one more enemy yard, one more sail per enemy yard and one more loose sail.
+const CONQUEST = { yards: 6, neutralYards: 2, ships: 3, delayS: 90, corsairs: 4, levelYards: 1, levelShips: 1, levelCorsairs: 1 };
 
 export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST, collision: COLLISION };
 
