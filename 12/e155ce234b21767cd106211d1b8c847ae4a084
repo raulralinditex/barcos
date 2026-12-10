@@ -1,0 +1,30 @@
+scripts/smoke-conquest-map.mjs
+  h_8b9b8fe190c867 1-124
+scripts/smoke-tabs.mjs
+  h_8b9b8fe190c867 76,80
+scripts/smoke-victory.mjs
+  h_8b9b8fe190c867 123,144-145
+src/i18n/en.js
+  h_8b9b8fe190c867 323,767,773-777,817-823
+src/i18n/es.js
+  h_8b9b8fe190c867 320,764,770-774,815-821
+src/model/yards.js
+  h_8b9b8fe190c867 79-92
+src/ui/app.js
+  h_8b9b8fe190c867 99,1595-1607,1618-1619,1631,1634
+test/conquest-map-yards.test.js
+  h_8b9b8fe190c867 1-35
+test/conquest-victory-text.test.js
+  h_8b9b8fe190c867 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "12e155ce234b21767cd106211d1b8c847ae4a084",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
