@@ -195,6 +195,7 @@ import {
   pickUpOrder,
   steerTowards,
   destinationOf,
+  recallOrder,
 } from "../model/orders.js";
 
 const SHIP_KEY = "barcos:current-ship:v1";
@@ -1045,6 +1046,28 @@ function updatePortArrival() {
  * held afloat beside her, so a hull the sea never had cannot be moored by this. Returns true
  * when the sheet changed, so a caller can tell "moored" from "already there".
  */
+/**
+ * Fill the hulls that ran dry, now that the squadron is moored (S302-E).
+ *
+ * A hull's own provisions are her `days`, the same number a new rig carries (S195-B), so a
+ * restocked hull is exactly a hull that has just been fitted out. Only a hull at zero is filled:
+ * a squadron that still has supply is not restocked for free on every visit to a quay.
+ */
+function refillDryHulls() {
+  const ships = state.fleet?.ships ?? [];
+  const full = {};
+  for (const ship of ships) {
+    if (!ship || typeof ship.id !== "string") continue;
+    if (!ship.yardId) continue;
+    if (Number(state.supplyByHull[ship.id]) > 0) continue;
+    const days = Number(ship.days);
+    if (!Number.isFinite(days) || days <= 0) continue;
+    full[ship.id] = supplySeconds(days);
+  }
+  if (Object.keys(full).length === 0) return;
+  state.supplyByHull = { ...state.supplyByHull, ...full };
+}
+
 function moorAtQuay() {
   if (state.gameOver) return false;
   // S207-G: watching does not moor anybody. The player came to look at the water, not to tie a
@@ -1075,6 +1098,11 @@ function moorAtQuay() {
     moored.push(line.captainId);
   }
   if (moored.length === 0) return false;
+  // S302-E: a dry hull that ties up at a yard of the player's takes on provisions again. The yard
+  // is the refuge the recall sails to, so arriving has to mean something. Only the hulls that ran
+  // dry are filled: this is not a repair, and a squadron with supply left is not restocked for
+  // free on every visit.
+  refillDryHulls();
   writeFleetSave();
   return true;
 }
@@ -4570,7 +4598,28 @@ function burnVoyageSupply(dt) {
   if (owed > 0) state.gold = Math.max(0, state.gold - owed);
   if (result.dried.length > 0) {
     showBanner(t("sea.banner.noSupply", { name: hullName(result.dried[0]) }), "danger", 4000);
+    // S302: a dry squadron sails back to the nearest shipyard of the player's. The recall replaces
+    // whatever order was in force (S302-C), and it travels in `state.activeOrder`, which the save
+    // writes with the voyage (S302-D).
+    recallToOwnYard();
   }
+}
+
+/**
+ * Send the squadron home when she runs dry (S302).
+ *
+ * The supply is per hull, but an escort never sails on her own (S302-A), so the unit that goes back
+ * is the squadron. A squadron already sailing to a yard of hers is not reordered: `recallOrder`
+ * answers null for her, which is what keeps this from firing on every frame (S302-F).
+ */
+function recallToOwnYard() {
+  if (!state.world) return;
+  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder);
+  if (!order) return;
+  state.activeOrder = order;
+  // The helm is handed the order the same way a double click hands it one.
+  state.ui.throttle = 1;
+  showBanner(t("sea.banner.supplyRecall", { yard: yardNameOfId(order.yardId) }), "gold", 5200);
 }
 
 function showGameOver() {

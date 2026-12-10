@@ -105,6 +105,32 @@ export function enemyYards(yards) {
   return Object.keys(owners).filter((yardId) => owners[yardId] === OWNER.enemy);
 }
 
+/**
+ * The nearest shipyard of the PLAYER'S, or null (S302-B).
+ *
+ * A squadron that runs dry sails back to her own nearest port. "Her own" is the player's and not
+ * a neutral's: a neutral port is a market (S255), not a refuge, and a yard she has not taken is
+ * somebody else's water. The distance is to the yard's own anchor, which is what the helm sails
+ * to. A map with no yard of hers, or a broken point, has no answer instead of a guess.
+ */
+export function nearestOwnYard(yards, point) {
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const yardId of playerYards(yards)) {
+    const yard = shipyardById(yardId);
+    if (!yard) continue;
+    const distance = Math.hypot(yard.x - x, yard.y - y);
+    if (distance < bestDistance) {
+      best = yardId;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /** The neutral ports of the map (S251): places to trade and repair, not objectives. */
 export function neutralYards(yards) {
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};

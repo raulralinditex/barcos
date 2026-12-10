@@ -300,6 +300,8 @@ export const es = {
   "shipyard.fort.detail": "{guns} cañones · {victories} victorias · faltan {needed} para el próximo",
   "shipyard.fort.closed": "El astillero está en manos enemigas: se puede zarpar, pero no se repara hasta recuperarlo.",
   "sea.banner.noSupply": "¡Sin provisiones en el {name}! Hay que volver al astillero",
+  // S303: la vuelta automática al astillero propio cuando la escuadra se queda sin suministro.
+  "sea.banner.supplyRecall": "Sin suministro: la escuadra vuelve a {yard}.",
   "sea.banner.ammo": "{ammo}: {switched} piezas cargadas",
   "sea.banner.ammoMixed": "{ammo}: {switched} piezas cargadas · {kept} mantienen la suya",
   "sea.ammo": "Cargado",

@@ -303,6 +303,8 @@ export const en = {
   "shipyard.fort.detail": "{guns} guns · {victories} victories · {needed} to the next",
   "shipyard.fort.closed": "The shipyard is in enemy hands: you can sail, but nothing is repaired until you take it back.",
   "sea.banner.noSupply": "No provisions on the {name}! Head back to a shipyard",
+  // S303: the automatic recall to her own shipyard when the squadron runs out of supply.
+  "sea.banner.supplyRecall": "Out of supply: the squadron is going back to {yard}.",
   "sea.banner.ammo": "{ammo}: {switched} guns loaded",
   "sea.banner.ammoMixed": "{ammo}: {switched} guns loaded · {kept} keep theirs",
   "sea.ammo": "Loaded",

@@ -11,6 +11,9 @@
  * the only thing that moves a hull.
  */
 
+import { shipyardById } from "../data/naval-data.js";
+import { nearestOwnYard } from "./yards.js";
+
 
 export const ORDER = {
   /** Sail to a point and stop being under orders on arrival. */
@@ -52,6 +55,34 @@ export function destinationOrder(point, from) {
     distanceM: Math.hypot(point.x - origin.x, point.y - origin.y),
     arrived: false,
   };
+}
+
+/**
+ * The order that sends a dry squadron back to the nearest shipyard of her own (S302).
+ *
+ * A hull that runs out of supply is not stopped today: she sails on with nothing aboard. The
+ * player asked for the consequence (verbatim): "cuando un barco se queda sin suministro, se va al
+ * astillero propio mas cercano". The answer is a plain destination order aimed at that yard's
+ * anchor, with the yard's id on it so the screen can name her.
+ *
+ * `current` is the order already in force. A squadron already sailing to a yard of hers is not
+ * reordered on every frame (S302-F), so this answers null when there is nothing to change. No yard
+ * of hers is no order at all: the sea keeps the plain warning it always had.
+ */
+export function recallOrder(yards, from, current = null) {
+  if (!isPoint(from)) return null;
+  const yardId = nearestOwnYard(yards, from);
+  if (!yardId) return null;
+  const yard = shipyardById(yardId);
+  if (!yard) return null;
+  // Already sailing there: the same yard, or a destination that IS her anchor (a player's own
+  // double click on the quay builds the second one). Nothing to change, so nothing comes back.
+  if (current && current.kind === ORDER.destination) {
+    const sameYard = current.yardId === yardId;
+    const sameSpot = Math.hypot(Number(current.x) - yard.x, Number(current.y) - yard.y) < 1;
+    if (sameYard || sameSpot) return null;
+  }
+  return { ...destinationOrder({ x: yard.x, y: yard.y }, from), yardId };
 }
 
 /**
