@@ -177,6 +177,9 @@ import {
 } from "../model/world.js";
 import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
+import { nextConquestSea } from "../model/conquest-next.js";
+import { yardInPlay } from "../model/yards.js";
+import { nextLevelPlan } from "../model/modes/conquest.js";
 // S262: how much water is still dirty, so the banner of the last yard tells the truth.
 import { sailCensus, sailsAfloat } from "../model/modes/conquest.js";
 import { FOG, fogEnabled, fogMask, isDiscovered, isVisible, normaliseDiscovered, visibilityRule } from "../model/fog.js";
@@ -1630,8 +1633,8 @@ function drawSea(ctx) {
   // Every shipyard, from the table (S112): a new yard appears here without touching
   // this function, which is the whole point of the list being data.
   for (const yard of SHIPYARDS) {
-    // A quay she has not lit is not on her sea yet (S167-E).
-    if (!yardKnown(yard)) continue;
+    // A quay she has not lit is not on her sea yet (S167-E). S300: nor is a yard the map does not hold.
+    if (!yardKnown(yard) || !yardInPlay(state.world, yard.id)) continue;
     // An anchor under the pointer says it can be entered (S163-G): a ring around the quay
     // and a brighter mark, so the player sees the sea answering her before she clicks.
     if (yard.id === hoveredYardId) {
@@ -2129,7 +2132,9 @@ function yardAtPointer(event) {
   if (!state.world || !els.canvas) return null;
   const rect = els.canvas.getBoundingClientRect();
   const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
-  return nearestShipyard(at, YARD_CLICK_RADIUS_M);
+  const yard = nearestShipyard(at, YARD_CLICK_RADIUS_M);
+  // S300: a yard the conquest map does not hold cannot be sailed to.
+  return yard && yardInPlay(state.world, yard.id) ? yard : null;
 }
 
 /**
@@ -3023,7 +3028,7 @@ function drawMinimap() {
   // chart and be unreadable.
   const markPx = 1 / scale;
   for (const yard of SHIPYARDS) {
-    if (!yardKnown(yard)) continue;
+    if (!yardKnown(yard) || !yardInPlay(state.world, yard.id)) continue;
     const held = yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat);
     // S254: the ring says whose the yard is — red for the enemy, blue for a neutral port, green for
     // the player's. The player asked for exactly that (verbatim): "pongamos los enemigos en rojo,
@@ -4586,9 +4591,11 @@ function showGameOver() {
  * translated; the body is the part that depends on this map, and it is written here.
  */
 function showVictory() {
-  const yards = playerYards(state.yards).length;
+  // S301-A: the card names the level the player goes back to and what that sea brings, read from
+  // the same plan the next sea is seeded from (`nextLevelPlan`).
+  const next = nextLevelPlan(state.world);
   els.victoryTitle.textContent = t("sea.victory.title");
-  els.victoryBody.textContent = yards === 1 ? t("sea.victory.body.one") : t("sea.victory.body", { yards });
+  els.victoryBody.textContent = t("sea.victory.body", { level: next.level, enemyYards: next.enemyYards, ships: next.shipsPerYard });
   els.victoryOverlay.classList.remove("is-hidden");
 }
 
@@ -4602,9 +4609,18 @@ function showVictory() {
  */
 els.victoryBack.addEventListener("click", () => {
   try {
-    // S261-B: the fleet is whole and the map is the prize, so both are written as they stand.
-    // `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is the
-    // only way the shipyard reads the map just won instead of the one of the last autosave.
+    // S299: the fleet, the purse and the markets go on as they stand; the sea is the only thing that
+    // resets. The next sea is one level harder, with the map back at its starting ownership, and
+    // every hull moored at a quay that is no longer hers comes home (`nextConquestSea`).
+    const next = nextConquestSea(state.world, {
+      fleet: state.fleet,
+      ship: state.runtimeShip,
+      seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
+    });
+    state.fleet = next.fleet;
+    state.world = next.world;
+    // S261-B: `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is
+    // the only way the shipyard reads the new map instead of the one of the last autosave.
     localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));
     localStorage.removeItem(SHIP_KEY);
     saveGame();

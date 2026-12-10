@@ -683,7 +683,7 @@ function spawnOne(rnd, ship, type, zone, id, near = null) {
  * what every caller written before modes existed keeps, and it is stamped on the world so
  * the sea and the saves know which rule they are playing.
  */
-export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT_MODE_ID) {
+export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT_MODE_ID, options = {}) {
   const world = {
     seed: seed >>> 0,
     rngState: seed >>> 0,
@@ -761,6 +761,9 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
   });
   // A fresh sea opens with the mode's own start (S171): before modes, this was always the
   // level 1 quota. The mode decides now, and "batalla por nivel" decides exactly that.
+  // S296-A: a conquest sea carries the level it is played at. Only a caller that names one writes
+  // it, so every other world keeps the exact shape it always had.
+  if (options?.level !== undefined) world.conquestLevel = normaliseLevel(options.level);
   return updateWorld(modeOf(world).seed(world), {}, 0);
 }
 
@@ -1233,6 +1236,8 @@ export function updateWorld(world, input = {}, dt = 0) {
     level,
     levelEnemies,
     levelVictories,
+    // S296-A: the conquest level survives every tick, or the next sea would open at level 1 again.
+    ...(Number.isFinite(Number(world.conquestLevel)) ? { conquestLevel: normaliseLevel(world.conquestLevel) } : {}),
     // S222: the replacement clock of each zone of water.
     garrisonClock: clocks,
     // S224: the corsairs are seeded once and never again. The flag means "the wave IS in the
@@ -1659,6 +1664,7 @@ export function serializeWorld(world) {
       ? world.levelEnemies.filter((id) => Number.isFinite(id))
       : [],
     levelVictories: normaliseVictories(world.levelVictories),
+    ...(Number.isFinite(Number(world.conquestLevel)) ? { conquestLevel: normaliseLevel(world.conquestLevel) } : {}),
     // The effort left in every crew at the oars (S159-D): a hull that sprinted stays tired.
     oarEffort: normaliseEffort(world.oarEffort),
     // The sea the player has lit (S167-F). What she has seen, she keeps.
@@ -1781,6 +1787,7 @@ export function deserializeWorld(json) {
         : [],
       // A save written before S150 knows no victories, which is a level that has won none.
       levelVictories: normaliseVictories(data.levelVictories),
+      ...(Number.isFinite(Number(data.conquestLevel)) ? { conquestLevel: normaliseLevel(data.conquestLevel) } : {}),
       // A save written before the oars existed opens with rested crews (S159-I).
       oarEffort: normaliseEffort(data.oarEffort),
       // A save written before the fog opens with nothing discovered (S167-F). The fog is
