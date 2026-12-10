@@ -1,0 +1,31 @@
+odd/tasks/vuelta-por-suministro.md
+  s_a4081ff1ce3ee7::t_3bee49309e7f50 1-45
+scripts/smoke-supply-recall.mjs
+  s_a4081ff1ce3ee7::t_21d6cc53a0f8de 1-164
+src/i18n/en.js
+  s_a4081ff1ce3ee7::t_69034e4572f270 306-307
+src/i18n/es.js
+  s_a4081ff1ce3ee7::t_4a1d275a4ebf11 303-304
+src/model/orders.js
+  s_a4081ff1ce3ee7::t_adc5b9adf7be86 14-16,60-87
+src/model/yards.js
+  s_a4081ff1ce3ee7::t_72706867ffd5ae 108-133
+src/ui/sea.js
+  s_a4081ff1ce3ee7::t_5ae112a223a83f 198,1049-1070,1101-1105,4601-4604,4608-4624
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2e0de1c19e10b1af62d19110b491030caa6be60f",
+  "prompts": {},
+  "sessions": {
+    "s_a4081ff1ce3ee7": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25aaf-5d00-760c-a39c-a50d4b28a853",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
