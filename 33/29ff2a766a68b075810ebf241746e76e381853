@@ -1,0 +1,21 @@
+src/model/world.js
+  s_a4081ff1ce3ee7::t_d776c688f3f1d6 686,764-766,1239-1240,1667,1790
+src/ui/sea.js
+  s_a4081ff1ce3ee7::t_ee76fb7a32d080 180-182,1636-1637,2135-2137,3031,4594-4596,4598,4612-4623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3329ff2a766a68b075810ebf241746e76e381853",
+  "prompts": {},
+  "sessions": {
+    "s_a4081ff1ce3ee7": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25aaf-5d00-760c-a39c-a50d4b28a853",
+        "model": "claude-haiku-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
