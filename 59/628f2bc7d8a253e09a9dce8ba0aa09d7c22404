@@ -1,0 +1,18 @@
+src/data/naval-data.js
+  h_8b9b8fe190c867 1134-1235
+src/model/garrison.js
+  h_8b9b8fe190c867 71-78
+test/conquest-catalogue.test.js
+  h_8b9b8fe190c867 1-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "59628f2bc7d8a253e09a9dce8ba0aa09d7c22404",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
