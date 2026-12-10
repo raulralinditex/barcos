@@ -96,6 +96,7 @@ import { currentShipyard, deserializeWorld, serializeWorld, shipyardZone } from 
 // saved record names its mode; a record with none plays the shipped one, as it always did.
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
 import { COMMODITIES, SHIPYARDS, shipyardById } from "../data/naval-data.js";
+import { conquestLevelOf } from "../model/modes/conquest.js";
 // S133: the yard selector of the title bar, the editable names and the automatic voyage.
 import {
   parseYardNames,
@@ -1591,6 +1592,19 @@ function modeOfSavedRecord(record) {
   return world?.mode ?? record?.mode ?? null;
 }
 
+/** The world a stored record carries, parsed when it is still the serialised string (S301-B). */
+function savedWorldOf(record) {
+  let world = record?.world;
+  if (typeof world === "string") {
+    try {
+      world = JSON.parse(world);
+    } catch {
+      world = null;
+    }
+  }
+  return world && typeof world === "object" ? world : null;
+}
+
 function renderLevelChip() {
   if (!els.brandLevel) return;
   const record = readFortSave();
@@ -1601,6 +1615,8 @@ function renderLevelChip() {
   // player held two of three yards.
   const mode = modeById(modeOfSavedRecord(record));
   const progress = mode.progressFromSave(record);
+  // S301-B: a conquest shows the level it is played at, read from the saved world itself.
+  const conquestLevel = conquestLevelOf(savedWorldOf(record));
   // A mode with no level of her own has no chip to show.
   if (!progress) {
     els.brandLevel.hidden = true;
@@ -1612,10 +1628,10 @@ function renderLevelChip() {
   // map to hold, so the chip counts yards instead of naming a level. Without this the player
   // could not tell how close she was to winning without counting the ports herself.
   els.brandLevel.textContent = mode.id === "conquista"
-    ? t("shipyard.conquest.chip", { done, target })
+    ? t("shipyard.conquest.chip", { level: conquestLevel, done, target })
     : t("shipyard.level", { level });
   els.brandLevel.title = mode.id === "conquista"
-    ? t("shipyard.conquest.title", { done, target })
+    ? t("shipyard.conquest.title", { level: conquestLevel, done, target })
     : done > 0
       ? t("shipyard.level.title", { level, done, target })
       : t("shipyard.level.title.none", { level, target });

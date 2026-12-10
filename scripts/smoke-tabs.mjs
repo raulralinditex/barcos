@@ -73,11 +73,11 @@ check(String(await page.$eval("#purchase-notice", (n) => n.textContent)).include
 
 // --- Configuración: the settings screen is in the room --------------------------------
 await page.click('.screen-tab[data-screen="configuracion"]');
-// 25: S142 added the danger block ("Peligro"), S160/S161 the oars block ("Remos"), S167 the fog
+// 26: the groups the screen mounts today. S142 added the danger block ("Peligro"), S160/S161 the oars block ("Remos"), S167 the fog
 // block ("Niebla") and S220 the conquest block ("Conquista"), which the fixed number here had not
 // caught up with each time. S169 removed the sinking block with the rule it tuned. S240 adds the
 // graphics block ("Gráficos"), which carries the pack selector.
-check((await page.locator(".settings-card").count()) === 25, `the settings tab mounts every block, got ${await page.locator(".settings-card").count()}`);
+check((await page.locator(".settings-card").count()) === 26, `the settings tab mounts every block, got ${await page.locator(".settings-card").count()}`);
 await page.fill("#field-wind\\.maxSpeedBonus", "500");
 await page.click("#settings-apply");
 await page.waitForTimeout(200);

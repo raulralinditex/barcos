@@ -320,8 +320,7 @@ export const en = {
 
   /* ---------------------------------------------------------------- sea: the victory (S261) */
   "sea.victory.title": "Conquest won!",
-  "sea.victory.body": "No enemy shipyard is left, and no sail of hers is on the water. The {yards} ports of the map work for you.",
-  "sea.victory.body.one": "No enemy shipyard is left, and no sail of hers is on the water. The one port of the map works for you.",
+  "sea.victory.body": "No enemy shipyard is left, and no sail of hers is on the water. You go back to the shipyard: the sea restarts at level {level}, with {enemyYards} enemy shipyards and {ships} ships per shipyard.",
   "sea.victory.back": "Back to the shipyard",
   "sea.victory.again": "Play another conquest",
   "sea.victory.againHint": "This erases the game: the fleet, the purse and the conquered map. It cannot be undone.",
@@ -765,13 +764,17 @@ export const en = {
   /* ---------------------------------------------------------------- S133: yard selector */
   "shipyard.yard.label": "Shipyard",
   /* S140: the level chip next to the yard's name. */
-  "shipyard.conquest.chip": "{done} of {target} shipyards",
+  "shipyard.conquest.chip": "Level {level} · {done} of {target} shipyards",
   "settings.conquest.yards": "Shipyards on the map",
   "settings.conquest.neutralYards": "Neutral shipyards",
   "settings.conquest.ships": "Ships per enemy shipyard",
   "settings.conquest.delay": "Wait between ships (seconds)",
   "settings.conquest.corsairs": "Loose ships at the start",
-  "shipyard.conquest.title": "Conquest: you hold {done} of {target} shipyards. When every one is yours, you win.",
+  /* S297-A/B/C: the three difficulty increments per conquest level. */
+  "settings.conquest.levelYards": "New enemy shipyards per level",
+  "settings.conquest.levelShips": "Ships per enemy shipyard, more per level",
+  "settings.conquest.levelCorsairs": "Loose ships, more per level",
+  "shipyard.conquest.title": "Conquest, level {level}: you hold {done} of {target} shipyards. When every one is yours, you win.",
   "shipyard.owner.player": "{yard} · yours",
   "shipyard.owner.conquered": "{yard} · taken, not repaired",
   "shipyard.owner.enemy": "{yard} · enemy",
@@ -811,6 +814,13 @@ export const en = {
   "shipyard.caleta-de-sal": "Salt cove",
   "shipyard.rada-del-mediodia": "Noon roadstead",
   "shipyard.fondeadero-del-fin": "World's end anchorage",
+  // S298-A: the six yards the catalogue gains for the conquest levels.
+  "shipyard.bahia-de-los-faros": "Lighthouse bay",
+  "shipyard.rada-del-levante": "Eastern roadstead",
+  "shipyard.fondeadero-de-las-brumas": "Mist anchorage",
+  "shipyard.caleta-del-sur": "South cove",
+  "shipyard.ensenada-del-oeste": "West inlet",
+  "shipyard.cala-profunda": "Deep cove",
   "sea.banner.cargoTaken": "The enemy's cargo is yours: {kg} kg aboard.",
   "sea.banner.cargoSalvaged": "You salvaged {kg} kg from the wreck.",
   "sea.banner.cargoLeft": "No room for more: {kg} kg stayed in the water.",

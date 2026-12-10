@@ -76,6 +76,20 @@ export function ownerOf(yards, yardId) {
   return owner === OWNER.player || owner === OWNER.enemy || owner === OWNER.neutral ? owner : null;
 }
 
+/**
+ * Whether a yard is in play on this sea (S300).
+ *
+ * A conquest map holds some of the catalogue, not all of it: the yards past the map's size are not
+ * on the water, so they are not drawn, not picked as a destination and not a market. Only a
+ * conquest sea with a map is filtered; every other mode keeps the whole catalogue it always had.
+ */
+export function yardInPlay(world, yardId) {
+  if (world?.mode !== "conquista") return true;
+  const owners = world?.yards?.owners;
+  if (!owners || typeof owners !== "object" || Object.keys(owners).length === 0) return true;
+  return ownerOf(world.yards, yardId) !== null;
+}
+
 /** The yards the player owns, in map order. */
 export function playerYards(yards) {
   const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};

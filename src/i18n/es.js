@@ -317,8 +317,7 @@ export const es = {
 
   /* ---------------------------------------------------------------- sea: the victory (S261) */
   "sea.victory.title": "¡Conquista ganada!",
-  "sea.victory.body": "No queda ningún astillero enemigo ni una vela suya en el agua. Los {yards} puertos del mapa trabajan para vos.",
-  "sea.victory.body.one": "No queda ningún astillero enemigo ni una vela suya en el agua. El puerto del mapa trabaja para vos.",
+  "sea.victory.body": "No queda ningún astillero enemigo ni una vela suya en el agua. Volvés al astillero: el mar se reinicia en el nivel {level}, con {enemyYards} astilleros enemigos y {ships} barcos por astillero.",
   "sea.victory.back": "Volver al astillero",
   "sea.victory.again": "Jugar otra conquista",
   "sea.victory.againHint": "Se borra la partida: la flota, la bolsa y el mapa conquistado. No se puede deshacer.",
@@ -762,13 +761,17 @@ export const es = {
   /* ---------------------------------------------------------------- S133: yard selector */
   "shipyard.yard.label": "Astillero",
   /* S140: the level chip next to the yard's name. */
-  "shipyard.conquest.chip": "{done} de {target} astilleros",
+  "shipyard.conquest.chip": "Nivel {level} · {done} de {target} astilleros",
   "settings.conquest.yards": "Astilleros del mapa",
   "settings.conquest.neutralYards": "Astilleros neutrales",
   "settings.conquest.ships": "Barcos por astillero enemigo",
   "settings.conquest.delay": "Espera entre barcos (segundos)",
   "settings.conquest.corsairs": "Barcos sueltos al empezar",
-  "shipyard.conquest.title": "Conquista: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
+  /* S297-A/B/C: los tres incrementos de dificultad por nivel de conquista. */
+  "settings.conquest.levelYards": "Astilleros enemigos nuevos por nivel",
+  "settings.conquest.levelShips": "Barcos por astillero enemigo, más por nivel",
+  "settings.conquest.levelCorsairs": "Barcos sueltos, más por nivel",
+  "shipyard.conquest.title": "Conquista, nivel {level}: tenés {done} de {target} astilleros. Cuando sean todos tuyos, ganás.",
   "shipyard.owner.player": "{yard} · tuya",
   "shipyard.owner.conquered": "{yard} · conquistada, sin reparar",
   "shipyard.owner.enemy": "{yard} · enemiga",
@@ -809,6 +812,13 @@ export const es = {
   "shipyard.caleta-de-sal": "Caleta de sal",
   "shipyard.rada-del-mediodia": "Rada del mediodía",
   "shipyard.fondeadero-del-fin": "Fondeadero del fin",
+  // S298-A: los seis astilleros que el catálogo gana para los niveles de conquista.
+  "shipyard.bahia-de-los-faros": "Bahía de los faros",
+  "shipyard.rada-del-levante": "Rada del levante",
+  "shipyard.fondeadero-de-las-brumas": "Fondeadero de las brumas",
+  "shipyard.caleta-del-sur": "Caleta del sur",
+  "shipyard.ensenada-del-oeste": "Ensenada del oeste",
+  "shipyard.cala-profunda": "Cala profunda",
   "sea.banner.cargoTaken": "La carga del enemigo es tuya: {kg} kg a bordo.",
   "sea.banner.cargoSalvaged": "Rescataste {kg} kg del pecio.",
   "sea.banner.cargoLeft": "No entraba más: {kg} kg quedaron en el agua.",

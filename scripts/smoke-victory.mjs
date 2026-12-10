@@ -120,7 +120,7 @@ try {
   check(victory.hasCard, "S261: the victory card must be in the sea's markup");
   check(victory.shown, "S260-C: a won conquest must raise the victory card on its own");
   check(victory.title === "¡Conquista ganada!", `S261: the card must be titled, it reads "${victory.title}"`);
-  check(/puertos del mapa/.test(victory.body ?? ""), `S261: the card must say what was won, it reads "${victory.body}"`);
+  check(/nivel \d+/.test(victory.body ?? ""), `S301-A: the card must name the level it goes back to, it reads "${victory.body}"`);
   check(victory.again === "Jugar otra conquista", `S261-C: the second button must be there, it reads "${victory.again}"`);
 
   /* ------------------- 3. "Volver al astillero" keeps the fleet and the map */
@@ -141,8 +141,8 @@ try {
   const keptWorld = back.game?.world ? JSON.parse(back.game.world) : null;
   const keptOwners = keptWorld?.yards?.owners ?? {};
   check(
-    Object.values(keptOwners).filter((owner) => owner === "player").length === mapYards().length,
-    "S261-B: the conquered map must survive the victory",
+    Object.values(keptOwners).filter((owner) => owner === "player").length === 1 && keptWorld?.conquestLevel === 2,
+    `S299-A: the sea must reset to level 2 with only her home port, it reads level ${keptWorld?.conquestLevel}`,
   );
 
   /* ------------- 4. "Jugar otra conquista" asks for a fresh map, mode already picked */
