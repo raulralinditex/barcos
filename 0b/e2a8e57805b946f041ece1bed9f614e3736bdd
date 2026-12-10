@@ -1,0 +1,19 @@
+odd/tasks/niveles-conquista.md
+  s_a4081ff1ce3ee7::t_2ae588370acaa9 86-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0be2a8e57805b946f041ece1bed9f614e3736bdd",
+  "prompts": {},
+  "sessions": {
+    "s_a4081ff1ce3ee7": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25aaf-5d00-760c-a39c-a50d4b28a853",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
