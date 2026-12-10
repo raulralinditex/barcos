@@ -83,3 +83,9 @@ y el guardado del mar al salir pisaba el registro inyectado; ahora cada caso abr
 L9 (verificación final observada). `npm test` **1559 pass / 0 fail**. Smokes en OK: `smoke-victory`,
 `smoke-conquest-map`, `smoke-anchor-yard`, `smoke-go-to-sea`, `smoke-gameover-return`, `smoke-levels`,
 `smoke-fog`, `smoke-tabs`, `smoke-fort-owner`.
+
+L10 (forma de entrega, para cuando se publique). La rama `design` está 353 commits por delante de
+`origin/main` y acumula ~80k líneas autoradas: la feature de niveles de conquista es un slice pequeño dentro
+de esa rama, no la rama entera. El primer commit de la feature es `e1e1e8f` (nivel y dificultad); los
+siguientes van encima. Decidir si esto se publica como PR propio, como parte de la rama `design` o como
+rama nueva recortada queda para el jugador: no se publica ni se empuja nada desde acá.
