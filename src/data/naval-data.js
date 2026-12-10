@@ -1131,6 +1131,108 @@ export const SHIPYARDS = [
       vino: { buy: 1.65, sell: 2.55 },
     },
   },
+  // S298-A: the catalogue grows by six yards so a conquest level has new enemy ports to use. They
+  // go AFTER the six above, because those six are the level-1 map and must not move. One per band
+  // again — two coastal, two open-water, two abyssal — so the sea keeps its rhythm, and the last one
+  // is abyssal, which is what `test/shipyard-zones.test.js` pins. Each market is her own list: no two
+  // yards trade the same goods, so a cargo always has a different harbour to try.
+  {
+    id: "bahia-de-los-faros",
+    nameKey: "shipyard.bahia-de-los-faros",
+    x: -800,
+    y: -600,
+    mooringM: 120,
+    market: {
+      sal: { buy: 0.58, sell: 0.92 },
+      maderas: { buy: 0.52, sell: 0.85 },
+      carbon: { buy: 0.57, sell: 0.9 },
+      vino: { buy: 0.68, sell: 1.05 },
+      hierro: { buy: 0.62, sell: 0.98 },
+      brea: { buy: 0.66, sell: 1.02 },
+      cuero: { buy: 0.72, sell: 1.08 },
+    },
+  },
+  {
+    id: "rada-del-levante",
+    nameKey: "shipyard.rada-del-levante",
+    x: 1600,
+    y: -1800,
+    mooringM: 130,
+    market: {
+      tabaco: { buy: 0.7, sell: 1.15 },
+      cafe: { buy: 0.72, sell: 1.18 },
+      canela: { buy: 0.78, sell: 1.25 },
+      azucar: { buy: 0.83, sell: 1.3 },
+      plata: { buy: 0.82, sell: 1.35 },
+      especias: { buy: 1.05, sell: 1.7 },
+      seda: { buy: 1.15, sell: 1.85 },
+    },
+  },
+  {
+    id: "fondeadero-de-las-brumas",
+    nameKey: "shipyard.fondeadero-de-las-brumas",
+    x: -3900,
+    y: -1200,
+    mooringM: 150,
+    market: {
+      cuero: { buy: 0.78, sell: 1.15 },
+      lana: { buy: 0.72, sell: 1.1 },
+      tabaco: { buy: 0.66, sell: 1.05 },
+      azucar: { buy: 0.86, sell: 1.28 },
+      plata: { buy: 0.78, sell: 1.32 },
+      diamantes: { buy: 0.88, sell: 1.42 },
+      carbon: { buy: 0.62, sell: 0.98 },
+    },
+  },
+  {
+    id: "caleta-del-sur",
+    nameKey: "shipyard.caleta-del-sur",
+    x: -500,
+    y: 950,
+    mooringM: 120,
+    market: {
+      sal: { buy: 0.62, sell: 0.95 },
+      vino: { buy: 0.72, sell: 1.08 },
+      hierro: { buy: 0.68, sell: 1.02 },
+      lana: { buy: 0.65, sell: 1.0 },
+      brea: { buy: 0.72, sell: 1.1 },
+      especias: { buy: 1.2, sell: 1.9 },
+      cobre: { buy: 0.68, sell: 1.05 },
+    },
+  },
+  {
+    id: "ensenada-del-oeste",
+    nameKey: "shipyard.ensenada-del-oeste",
+    x: -1700,
+    y: -2300,
+    mooringM: 130,
+    market: {
+      cafe: { buy: 0.78, sell: 1.22 },
+      canela: { buy: 0.88, sell: 1.3 },
+      azucar: { buy: 0.9, sell: 1.35 },
+      cuero: { buy: 0.95, sell: 1.45 },
+      plata: { buy: 0.85, sell: 1.4 },
+      seda: { buy: 1.05, sell: 1.55 },
+      diamantes: { buy: 1.05, sell: 1.6 },
+    },
+  },
+  {
+    id: "cala-profunda",
+    nameKey: "shipyard.cala-profunda",
+    x: 3000,
+    y: 3000,
+    mooringM: 160,
+    market: {
+      maderas: { buy: 1.5, sell: 2.3 },
+      carbon: { buy: 1.45, sell: 2.25 },
+      sal: { buy: 1.35, sell: 2.1 },
+      tabaco: { buy: 1.5, sell: 2.4 },
+      especias: { buy: 0.68, sell: 1.1 },
+      plata: { buy: 0.72, sell: 1.3 },
+      seda: { buy: 0.95, sell: 1.5 },
+      diamantes: { buy: 0.92, sell: 1.55 },
+    },
+  },
 ];
 
 export const shipyardById = (id) => byId(SHIPYARDS, id);

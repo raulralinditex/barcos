@@ -68,6 +68,14 @@ const ZONE_OF_YARD = {
   "caleta-de-sal": "costera",
   "rada-del-mediodia": "abierto",
   "fondeadero-del-fin": "abismo",
+  // S298-A: the six yards the catalogue gained so a conquest level can add enemy ports. Two per
+  // band, and the last of the catalogue is abyssal, which is what the zone test pins.
+  "bahia-de-los-faros": "costera",
+  "rada-del-levante": "abierto",
+  "fondeadero-de-las-brumas": "abismo",
+  "caleta-del-sur": "costera",
+  "ensenada-del-oeste": "abierto",
+  "cala-profunda": "abismo",
 };
 
 /**
