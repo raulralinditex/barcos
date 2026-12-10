@@ -89,3 +89,28 @@ L10 (forma de entrega, para cuando se publique). La rama `design` está 353 comm
 de esa rama, no la rama entera. El primer commit de la feature es `e1e1e8f` (nivel y dificultad); los
 siguientes van encima. Decidir si esto se publica como PR propio, como parte de la rama `design` o como
 rama nueva recortada queda para el jugador: no se publica ni se empuja nada desde acá.
+
+L11 (reporte del jugador, verbatim): "jugando en modo conquista, cuando le doy a volver al astillero para
+seguir en el nivel 2, mis barcos desaparecen, ademas la victoria es cuando conquisto los astilleros enemigos,
+ademas los astilleros enemigos no producen barcos, solo aparecen los barcos independientes del principio".
+
+Reproducido en el navegador antes de tocar nada. **Un solo defecto, con un síntoma claro y dos que no lo
+eran.**
+
+- **Los barcos desaparecen (defecto mío, S299-C).** `returnHomeFleet` dejaba en el mar los cascos con
+  `yardId: null` "porque navegaban", y el mundo nuevo nace con la capitana en `x:210, y:70` —agua abierta,
+  fuera del anillo del puerto de casa—. El mar guarda esa posición, y al abrir el astillero
+  `reconcileCaptainPosition` (S196) deduce el amarre de la posición: agua abierta ⇒ `yardId: null`. El
+  astillero lista sólo los cascos amarrados al muelle que muestra (`localFleet`, S192-A), así que la flota
+  salía vacía. Medido: `panelHulls: 1` antes, `2` después. El viaje terminó: ahora **todo** casco vuelve a
+  casa, y la capitana nace sobre el muelle de su puerto, para que los dos registros coincidan.
+- **La victoria: no era un defecto.** El jugador aclaró que quiere las dos condiciones (verbatim: eligió
+  "Astilleros y además el agua limpia"). La regla no cambió.
+- **Los astilleros "no producen": no era un defecto.** Medido en el modelo: el nivel 2 siembra 16 velas de
+  guarnición y 5 sueltas, y al hundirlas cada zona repone una cada 90 s (`{costera:1, abierto:1, abismo:1}`
+  a los 95 s, 4 por zona a los 400 s). Lo que el jugador veía como "sólo los independientes" era la
+  primera tanda: las cinco sueltas nacen cerca y las 16 de guarnición están repartidas por tres zonas, dos
+  de ellas a más de 2500 m.
+
+`npm test` **1560 pass / 0 fail** (9 en `test/conquest-next.test.js`, uno nuevo: el mundo nuevo abre con la
+escuadra amarrada en casa y la capitana sobre el muelle). `scripts/smoke-victory.mjs` en OK.

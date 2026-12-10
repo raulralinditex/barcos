@@ -73,7 +73,9 @@ test("S299-C: a hull moored at a quay that is no longer hers goes home", () => {
   const byId = Object.fromEntries(back.ships.map((entry) => [entry.id, entry]));
   assert.equal(byId.cap.yardId, home);
   assert.equal(byId.b2.yardId, home);
-  assert.equal(byId.b3.yardId, null, "a hull at sea is not moored, so it does not move");
+  // The voyage is over, so even the hull under way comes home: the shipyard lists moored hulls only,
+  // and a captain left at sea is a captain the player does not find (S299-C).
+  assert.equal(byId.b3.yardId, home);
   assert.equal(byId.b4.yardId, home);
   assert.equal(byId.b4.berth, 1, "a hull already at home keeps her berth");
 });
@@ -85,6 +87,24 @@ test("S299-C: a station left at a foreign quay is cleared", () => {
   };
   const back = returnHomeFleet(fleet);
   assert.equal(back.ships[0].stationYardId, null);
+  assert.equal(back.ships[0].yardId, homeYardId(), "and she is moored at home, not left at sea");
+});
+
+test("S299-C: the new voyage opens with the squadron moored at home, not in open water", () => {
+  // The sea's position settles the fleet's mooring (S196): open water reads as `yardId: null`, so a
+  // captain left at 210,70 came back to a shipyard that listed nobody. The player reported it
+  // (verbatim): "cuando le doy a volver al astillero para seguir en el nivel 2, mis barcos desaparecen".
+  const first = createWorld(7, ship, 0, null, "conquista");
+  const fleet = { captainId: "cap", ships: [{ id: "cap", hullId: "patache", yardId: null, berth: null }] };
+  const next = nextConquestSea(first, { fleet, ship, seed: 3 });
+  const home = homeYardId();
+  assert.equal(next.fleet.ships[0].yardId, home);
+  const yard = next.world.yards.owners;
+  assert.equal(Object.keys(yard).length > 0, true);
+  // And she stands on the quay, so the two records agree and the sea does not undo the mooring.
+  const homeYard = { x: 0, y: 0 };
+  assert.equal(next.world.ship.x, homeYard.x);
+  assert.equal(next.world.ship.y, homeYard.y);
 });
 
 test("S299: a broken fleet is no fleet, and the sea still opens", () => {

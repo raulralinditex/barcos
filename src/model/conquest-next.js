@@ -17,8 +17,12 @@ import { createWorld } from "./world.js";
 import { id as CONQUEST_ID } from "./modes/conquest.js";
 
 /** The yard the player starts from: the one the catalogue marks as home, or the first one. */
+export function homeYard() {
+  return SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0] ?? null;
+}
+
 export function homeYardId() {
-  return (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null;
+  return homeYard()?.id ?? null;
 }
 
 /**
@@ -32,16 +36,20 @@ export function returnHomeFleet(fleet) {
   const home = homeYardId();
   const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
   if (!home) return { ...fleet, ships };
-  const moved = ships.map((ship) => {
+  const moored = ships.map((ship) => {
     if (!ship || typeof ship !== "object") return ship;
-    // A stationYardId names the quay a hull sailed from; that quay is no longer the player's, and a
-    // hull at sea would be anchored at it on the next start, so it goes whether or not she is moored.
+    // The voyage is over: EVERY hull comes home, including the one that was under way. The sea
+    // writes `yardId: null` for a hull that sails, and the shipyard lists only the hulls moored at
+    // the quay it is showing, so a captain left at sea came back to an empty shipyard. That is
+    // exactly what the player reported (verbatim): "cuando le doy a volver al astillero para seguir
+    // en el nivel 2, mis barcos desaparecen".
+    //
+    // A stationYardId names the quay a hull sailed from; that quay is not the player's any more.
     const station = ship.stationYardId && ship.stationYardId !== home ? { stationYardId: null } : {};
-    // `null` is the sea, and a missing `yardId` is the home port by the fleet's own rule.
-    if (!ship.yardId || ship.yardId === home) return Object.keys(station).length ? { ...ship, ...station } : ship;
+    if (ship.yardId === home) return { ...ship, ...station };
     return { ...ship, ...station, yardId: home, berth: null };
   });
-  return withBerths({ ...fleet, ships: moved }, home);
+  return withBerths({ ...fleet, ships: moored }, home);
 }
 
 /**
@@ -60,8 +68,17 @@ export function nextConquestSea(world, { fleet = null, ship = { id: null, hullId
   const level = normaliseLevel(world?.conquestLevel) + 1;
   const fresh = createWorld(seed, ship, gold, fleet, CONQUEST_ID, { level });
   const kept = world?.discovered ? { discovered: world.discovered } : {};
+  // The new voyage opens with the squadron moored at home, not in the open water a fresh world
+  // places a captain in. The sea's position settles the fleet's mooring (S196), and open water
+  // reads as `yardId: null`, so the shipyard — which lists the hulls of the quay it shows — came
+  // up empty. The player reported exactly that (verbatim): "cuando le doy a volver al astillero
+  // para seguir en el nivel 2, mis barcos desaparecen".
+  const home = homeYard();
+  const atHome = home
+    ? { ship: { ...fresh.ship, x: home.x, y: home.y } }
+    : {};
   return {
-    world: { ...fresh, ...kept },
+    world: { ...fresh, ...atHome, ...kept },
     fleet: returnHomeFleet(fleet),
     level,
   };
