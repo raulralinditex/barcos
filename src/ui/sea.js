@@ -158,10 +158,12 @@ import { captureableShip, withPrize } from "../model/sale.js";
 import {
   WORLD,
   afloatSquadrons,
+  advanceRng,
   clampToSafeZone,
   insideSafeZone,
   nearestSquadron,
   safeZoneRadiusM,
+  spreadRng,
   withActiveSquadron,
   withAfloatSquadrons,
   ZONE_BANDS,
@@ -3166,7 +3168,36 @@ function drawMinimapHull(ctx, hull, colour) {
 
 /* ---------------------------------------------------------------- combat */
 
-const rnd = () => Math.random();
+/**
+ * The fight's dice (S306): one draw out of the world's own cursor, never `Math.random`.
+ *
+ * `fireBroadside`, `escortFire`, `fortFire`, `occupierFire` and `aiStep` all take a generator as an
+ * argument — the model was never the problem, the screen was handing them `Math.random`. A draw
+ * taken here advances `state.world.rngState`, which travels in the save (S307), so a fight is
+ * reproducible from the seed alone: two clients, or the same test run twice, sink the same ships.
+ *
+ * It lives on the world instead of on `state` because the world is the one thing that is
+ * serialised, and because the sea's own spawns draw from the same cursor: two sequences out of one
+ * cursor is what keeps the sea and the fight from spending each other's draws.
+ */
+function combatRnd() {
+  const drawn = advanceRng(state.world.rngState);
+  state.world = { ...state.world, rngState: drawn.state };
+  return drawn.value;
+}
+
+/**
+ * A fraction for decoration only — the splash of a missed shot, never a result (S308).
+ *
+ * It depends on the sea's seed and on a per-shot salt, and it spends no draw, so a splash can never
+ * change which shots hit. Drawing the splash from `combatRnd` would have made the fight depend on
+ * how many shots had missed before it.
+ */
+let fxSalt = 0;
+function fxRnd() {
+  fxSalt += 1;
+  return spreadRng(state.world, fxSalt);
+}
 
 function currentZone() {
   return zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
@@ -3455,7 +3486,7 @@ function firePlayerBroadside(side, { auto = false } = {}) {
   const isFort = target.id === "fort";
   const targetCombat = isFort ? state.fortCombat : ensureEnemyCombat(target);
   if (!targetCombat) return;
-  const { volley } = fireBroadside(state.playerCombat, side, targetDistance, rnd);
+  const { volley } = fireBroadside(state.playerCombat, side, targetDistance, combatRnd);
   if (volley.length === 0) {
     if (!auto) showBanner(t("sea.banner.reloading", { side: t(`sea.sides.${side}`) }), "info", 1200);
     return;
@@ -3468,7 +3499,7 @@ function firePlayerBroadside(side, { auto = false } = {}) {
       else applyDamage(targetCombat, shot.damage);
       pushFx("hit", target.x, target.y, target.x, target.y, 0.5);
     } else {
-      pushFx("splash", target.x + (rnd() - 0.5) * 70, target.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+      pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
     }
   }
 }
@@ -3830,7 +3861,7 @@ function escortsFire() {
       // keeps her own yards out of it (S231).
       const isFort = target.id === "fort";
       if (isFort && !activeYardAttackable()) continue;
-      const { volley, side } = escortFire(escort, target, rnd);
+      const { volley, side } = escortFire(escort, target, combatRnd);
       if (!volley.length) continue;
       for (const shot of volley) {
         pushFx("tracer", escort.x, escort.y, target.x, target.y, 0.3);
@@ -3839,7 +3870,7 @@ function escortsFire() {
           else applyDamage(target.combat, shot.damage);
           pushFx("hit", target.x, target.y, target.x, target.y, 0.5);
         } else {
-          pushFx("splash", target.x + (rnd() - 0.5) * 70, target.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+          pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
         }
       }
       // Only the squadron under the helm reports her own fire: a banner per hull of every
@@ -3875,11 +3906,11 @@ function escortsFire() {
       // S230-A: same rule for every hull of the squadron — a yard that can be attacked is a
       // target, whether the enemy took it from the player or it was always hers.
       if (isFort && !activeYardAttackable()) continue;
-      const { volley } = fireBroadside(captain.combat, side, distance, rnd);
+      const { volley } = fireBroadside(captain.combat, side, distance, combatRnd);
       for (const shot of volley) {
         pushFx("tracer", captain.x, captain.y, target.x, target.y, 0.3);
         if (!shot.hit) {
-          pushFx("splash", target.x + (rnd() - 0.5) * 70, target.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+          pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
           continue;
         }
         if (isFort) hitOccupiedFort(shot.damage);
@@ -4001,7 +4032,7 @@ function updateFortCombat(dt) {
 
     // The yard fires both beams, each at whatever bears; the range gate is her own guns'.
     for (const side of ["babor", "estribor"]) {
-      const { volley } = fortFire(state.fortCombat, side, distance, rnd);
+      const { volley } = fortFire(state.fortCombat, side, distance, combatRnd);
       for (const shot of volley) {
         if (!shot.hit) continue;
         const piece = pieceById(shot.pieceId);
@@ -4044,10 +4075,10 @@ function defendAgainstTheSquadrons() {
       const distance = Math.hypot(hull.x - at.x, hull.y - at.y);
       // The safe zone is the harbour's own rule (S66): nobody shoots into it, the yard included.
       if (insideSafeZone(hull)) continue;
-      const { volley } = fortFire(state.fortCombat, side, distance, rnd);
+      const { volley } = fortFire(state.fortCombat, side, distance, combatRnd);
       for (const shot of volley) {
         if (!shot.hit) {
-          pushFx("splash", hull.x + (rnd() - 0.5) * 70, hull.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+          pushFx("splash", hull.x + (fxRnd() - 0.5) * 70, hull.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
           continue;
         }
         const piece = pieceById(shot.pieceId);
@@ -4084,10 +4115,10 @@ function occupiedFortFire(dt) {
   tickCombatant(state.fortCombat, dt);
   const distance = Math.hypot(state.world.ship.x, state.world.ship.y);
   for (const side of ["babor", "estribor"]) {
-    const { volley } = occupierFire(state.fortCombat, side, distance, rnd);
+    const { volley } = occupierFire(state.fortCombat, side, distance, combatRnd);
     for (const shot of volley) {
       if (!shot.hit) {
-        pushFx("splash", state.world.ship.x + (rnd() - 0.5) * 70, state.world.ship.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+        pushFx("splash", state.world.ship.x + (fxRnd() - 0.5) * 70, state.world.ship.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
         continue;
       }
       const piece = pieceById(shot.pieceId);
@@ -4218,7 +4249,7 @@ function processCombat(dt, now) {
       combat: state.playerCombat,
     };
     // The enemy hull feels the same wind the captain feels (S57).
-    const result = aiStep(encounter, aimedAt, dt, rnd, { wind: windAt(state.world.seed, state.world.timeS) });
+    const result = aiStep(encounter, aimedAt, dt, combatRnd, { wind: windAt(state.world.seed, state.world.timeS) });
 
     // A fortification is not manoeuvred against (S74): a squadron bombarding the yard
     // fires from where it lies, because the yard cannot be out-turned and her walls are
@@ -4230,7 +4261,7 @@ function processCombat(dt, now) {
       yardAssaulted = true;
       const at = Math.hypot(encounter.x, encounter.y);
       for (const side of ["babor", "estribor"]) {
-        const { volley: fortVolley } = fireBroadside(combat, side, at, rnd);
+        const { volley: fortVolley } = fireBroadside(combat, side, at, combatRnd);
         for (const shot of fortVolley) {
           if (!shot.hit) continue;
           damageFort(state.fortCombat, shot.damage);
@@ -4267,7 +4298,7 @@ function processCombat(dt, now) {
         } else applyDamage(aimedAt.combat, shot.damage);
         pushFx("hit", aimedAt.x, aimedAt.y, aimedAt.x, aimedAt.y, 0.5);
       } else {
-        pushFx("splash", aimedAt.x + (rnd() - 0.5) * 70, aimedAt.y + (rnd() - 0.5) * 70, 0, 0, 0.6);
+        pushFx("splash", aimedAt.x + (fxRnd() - 0.5) * 70, aimedAt.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
       }
     }
   }
