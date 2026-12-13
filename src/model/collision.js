@@ -67,6 +67,88 @@ export function hullRadiusM(hull, { factor = COLLISION.factor } = {}) {
   return length * scale;
 }
 
+/**
+ * The sea's hulls, with any pair that overlaps pushed apart (S311).
+ *
+ * The screen used to do this itself (`src/ui/sea.js:3530`): gather the hulls out of four different
+ * state fields, call `separateHulls`, write the corrected positions back into the live objects and
+ * re-assemble `state.world` by hand. That wrapper is the one thing a headless tick cannot use,
+ * because it reads the browser's `state` — and it is the reason a server could not share the rule.
+ *
+ * This is the same separation, over the world record instead of over the screen. Pure: the world
+ * passed in is never touched, and the one returned is a new record. `resolveLength` is how a hull
+ * entry (which carries a `hullId`, not a `lengthM`) finds her own length; the screen passes the
+ * catalogue's reader, and a test can pass its own.
+ *
+ * The groups are the ones the sea has always separated: the helm's squadron, the other squadrons,
+ * and the enemy sails. A treasure, a wreck and a shipyard are not hulls (S287) and keep their water.
+ */
+export function separateHullsInWorld(world, { resolveLength, ...options } = {}) {
+  if (!world || typeof world !== "object") return world;
+  const lengthOf = (entry) => {
+    if (!entry || typeof entry !== "object") return undefined;
+    if (isFiniteNumber(entry.lengthM)) return entry.lengthM;
+    return typeof resolveLength === "function" ? resolveLength(entry) : undefined;
+  };
+
+  // Every hull that shares the water, in the order the screen gathered them. The index is what
+  // lets the result be written back to the exact entry it came from.
+  const gathered = [];
+  const collect = (entry) => {
+    if (!entry || !isFiniteNumber(entry.x) || !isFiniteNumber(entry.y)) return -1;
+    const lengthM = lengthOf(entry);
+    if (!isFiniteNumber(lengthM)) return -1;
+    gathered.push({ entry, x: entry.x, y: entry.y, lengthM });
+    return gathered.length - 1;
+  };
+
+  const shipAt = collect(world.ship);
+  const escortsAt = (Array.isArray(world.escorts) ? world.escorts : []).map(collect);
+  const squadronsAt = (Array.isArray(world.squadrons) ? world.squadrons : []).map((squadron) => ({
+    shipAt: collect(squadron?.ship),
+    escortsAt: (Array.isArray(squadron?.escorts) ? squadron.escorts : []).map(collect),
+  }));
+  const encountersAt = (Array.isArray(world.encounters) ? world.encounters : []).map((encounter) =>
+    encounter?.type === "enemy" ? collect(encounter) : -1,
+  );
+
+  if (gathered.length < 2) return world;
+
+  const moved = separateHulls(gathered, options);
+  // Write the corrected positions into copies of the entries, never into the caller's objects.
+  const at = (index) => {
+    if (index < 0 || index >= moved.length) return null;
+    const before = gathered[index];
+    const after = moved[index];
+    if (after.x === before.x && after.y === before.y) return null;
+    return { x: after.x, y: after.y };
+  };
+  const applyTo = (entry, index) => {
+    const shift = at(index);
+    return shift ? { ...entry, x: shift.x, y: shift.y } : entry;
+  };
+
+  return {
+    ...world,
+    ship: applyTo(world.ship, shipAt),
+    escorts: (Array.isArray(world.escorts) ? world.escorts : []).map((entry, i) => applyTo(entry, escortsAt[i])),
+    squadrons: (Array.isArray(world.squadrons) ? world.squadrons : []).map((squadron, i) => {
+      const marks = squadronsAt[i] ?? { shipAt: -1, escortsAt: [] };
+      if (!squadron || typeof squadron !== "object") return squadron;
+      return {
+        ...squadron,
+        ship: applyTo(squadron.ship, marks.shipAt),
+        escorts: (Array.isArray(squadron.escorts) ? squadron.escorts : []).map((entry, j) =>
+          applyTo(entry, marks.escortsAt[j] ?? -1),
+        ),
+      };
+    }),
+    encounters: (Array.isArray(world.encounters) ? world.encounters : []).map((entry, i) =>
+      encountersAt[i] >= 0 ? applyTo(entry, encountersAt[i]) : entry,
+    ),
+  };
+}
+
 /** Whether an entry of the sea's lists is a hull this rule applies to (S287). */
 function isHull(entry) {
   return Boolean(entry) && isFiniteNumber(entry.x) && isFiniteNumber(entry.y) && hullRadiusM(entry) > 0;

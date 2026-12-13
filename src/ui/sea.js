@@ -18,7 +18,7 @@ import {
   layoutFromRecord,
   withPanelAt,
 } from "../model/sea-panels.js";
-import { separateHulls } from "../model/collision.js";
+import { separateHullsInWorld } from "../model/collision.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -3527,44 +3527,48 @@ function playerAutoFire() {
  * The push writes positions only. Heading and speed are untouched, so a hull shoved aside keeps
  * her way (S286) — braking here is what would jam a squadron in a corner.
  */
+/**
+ * Push apart every hull that ended the tick in the same patch of water (S283, S311).
+ *
+ * The rule is the model's (`separateHullsInWorld`, `collision.js`): a headless tick has to be able
+ * to separate the same sea without a screen, so the screen may not keep its own copy of it. This is
+ * the whole wrapper left: hand the world over with the catalogue's reader for a hull's length, and
+ * write the corrected record back. The escorts carry their combatant in `state`, so they are put
+ * back in their own shape after the separation.
+ */
 function separateEveryHull() {
-  const hulls = [];
-  const collect = (entry) => {
-    if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) return;
-    const lengthM = hullById(entry.hullId)?.lengthM;
-    if (!Number.isFinite(lengthM)) return;
-    hulls.push({ entry, x: entry.x, y: entry.y, lengthM });
+  const separated = separateHullsInWorld(state.world, {
+    resolveLength: (entry) => hullById(entry.hullId)?.lengthM,
+  });
+  if (separated === state.world) return;
+  // The escorts ride along in `state`, not in the world, so the world's own list is the stripped
+  // one and the screen's copies are the ones holding the combatants.
+  const byId = new Map(state.escorts.map((escort) => [escort.id, escort]));
+  for (const moved of separated.escorts ?? []) {
+    const live = byId.get(moved.id);
+    if (!live) continue;
+    live.x = moved.x;
+    live.y = moved.y;
+  }
+  for (const squadron of state.squadrons ?? []) {
+    const moved = (separated.squadrons ?? []).find((candidate) => candidate.id === squadron.id);
+    if (!moved) continue;
+    if (squadron.ship && moved.ship) {
+      squadron.ship.x = moved.ship.x;
+      squadron.ship.y = moved.ship.y;
+    }
+    for (const escort of squadron.escorts ?? []) {
+      const at = (moved.escorts ?? []).find((candidate) => candidate.id === escort.id);
+      if (!at) continue;
+      escort.x = at.x;
+      escort.y = at.y;
+    }
+  }
+  state.world = {
+    ...separated,
+    escorts: state.escorts.map(({ combat, ...rest }) => rest),
+    squadrons: state.squadrons,
   };
-  collect(state.world.ship);
-  for (const escort of state.escorts) collect(escort);
-  for (const squadron of state.squadrons) {
-    collect(squadron.ship);
-    for (const escort of squadron.escorts ?? []) collect(escort);
-  }
-  for (const encounter of state.world.encounters ?? []) {
-    if (encounter.type === "enemy") collect(encounter);
-  }
-  if (hulls.length < 2) return;
-
-  const moved = separateHulls(hulls);
-  let shifted = false;
-  for (const [index, hull] of moved.entries()) {
-    const original = hulls[index];
-    if (hull.x === original.x && hull.y === original.y) continue;
-    original.entry.x = hull.x;
-    original.entry.y = hull.y;
-    shifted = true;
-  }
-  // The world is the record the save writes, so a hull that was pushed has to be pushed there too
-  // or the next reload puts her back inside her neighbour.
-  if (shifted) {
-    state.world = {
-      ...state.world,
-      ship: state.world.ship,
-      escorts: state.escorts.map(({ combat, ...rest }) => rest),
-      squadrons: state.squadrons,
-    };
-  }
 }
 
 function syncEscortsFromWorld() {
