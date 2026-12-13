@@ -153,3 +153,21 @@ estribor. `sideForBearing` (`combat.js:132`) dice que estribor es `bearing = hea
 
 Verificación: `npm test` **1612 pass / 0 fail** (8 nuevos). Smokes verdes: `smoke-combat`,
 `smoke-autofire`, `smoke-gunnery`, `smoke-danger`. Preexistente sin tocar: `smoke-ammo-switch`.
+
+L11 (T2, segunda función). `fireEscortBroadside({ lines, targets, rnd, mayAttackFort, isFortTarget })` en
+`sea-combat.js` devuelve `{ events }`, un evento `escort-volley` por casco que dispara, con sus tiros.
+Reusa `closestTarget` y `escortFire` (`squadron.js`), que ya eran puros. `mayAttackFort` viaja como
+callback porque es conocimiento del mapa (S230-A), no de la pelea.
+
+`escortsFire` en la pantalla pasó a pintar eventos; el `quiet` de cada línea viaja en la entrada
+porque es una decisión de pantalla, no de regla.
+
+Un defecto propio, encontrado por los smokes: mi reemplazo de `escortsFire` **borró
+`deckFireVolley` entera**, y el error fue `pageerror: deckFireVolley is not defined`, que tumbó cinco
+smokes. Recuperada del commit anterior y reinsertada. Lección: cuando reemplazo un bloque por índices,
+tengo que verificar que la función siguiente sigue ahí.
+
+Evidencia: `test/sea-combat-broadside.test.js` (14 tests). Verificación: `npm test` **1618/0**.
+Smokes verdes: `smoke-combat`, `smoke-escort-hud`, `smoke-autofire`, `smoke-escort-range`,
+`smoke-fleet-squadrons`. Preexistentes medidos con `git stash push -u`: `smoke-escort-dock`,
+`smoke-ammo-switch`, `smoke-yard-retake`.

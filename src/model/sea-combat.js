@@ -15,6 +15,7 @@
  */
 
 import { targetForSide } from "./autofire.js";
+import { closestTarget, escortFire } from "./squadron.js";
 import { applyDamage, fireBroadside } from "./combat.js";
 
 /**
@@ -93,4 +94,73 @@ export function fireCaptainBroadside({
   }
 
   return { fired: true, reason: "fired", volley, target: shotAt, events };
+}
+
+/**
+ * Every escort's broadside, fired at whatever she bears on (S316).
+ *
+ * `escortsFire` in the sea did the same three jobs the captain's did — pick the closest target,
+ * fire, paint — but for a whole list of hulls across two commands. The picking and the firing are
+ * `closestTarget` and `escortFire` (`squadron.js`), both already pure; what this adds is the loop
+ * over the commands and the events, so the sea keeps only the painting.
+ *
+ * `lines` is the commands in the order the sea fires them: the one under the helm, then the others.
+ * `quiet` says whether a command's fire is worth announcing, which is a decision about the screen
+ * and therefore travels in the input, not in the rule.
+ *
+ * The fort is a special target: `activeYardAttackable` decides whether it may be shot at, and the
+ * damage goes through the caller's own rule for a yard (S93). Both arrive as callbacks because they
+ * are the sea's knowledge of the map, not the fight's.
+ */
+export function fireEscortBroadside({
+  lines = [],
+  targets = [],
+  rnd,
+  mayAttackFort = () => true,
+  isFortTarget = (target) => target?.id === "fort",
+} = {}) {
+  const events = [];
+  for (const [lineIndex, line] of lines.entries()) {
+    for (const escort of line?.escorts ?? []) {
+      const target = closestTarget(targets, escort);
+      if (!target) continue;
+      const isFort = isFortTarget(target);
+      if (isFort && !mayAttackFort()) continue;
+
+      const { volley, side } = escortFire(escort, target, rnd);
+      if (!volley.length) continue;
+
+      const fired = [];
+      for (const shot of volley) {
+        if (!shot.hit) {
+          fired.push({ kind: "splash", at: { x: target.x, y: target.y }, spreadM: 70 });
+          continue;
+        }
+        if (!isFort) {
+          const applied = applyDamage(target.combat, shot.damage);
+          target.combat = applied.combatant ?? target.combat;
+        }
+        fired.push({
+          kind: "hit",
+          at: { x: target.x, y: target.y },
+          targetId: target.id,
+          damage: shot.damage,
+          ...(isFort ? { fortOnly: true } : {}),
+        });
+      }
+      events.push({
+        kind: "escort-volley",
+        lineIndex,
+        quiet: Boolean(line?.quiet),
+        escortId: escort.id,
+        escortName: escort.name,
+        side,
+        from: { x: escort.x, y: escort.y },
+        to: { x: target.x, y: target.y },
+        targetId: target.id,
+        shots: fired,
+      });
+    }
+  }
+  return { events };
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fireCaptainBroadside } from "../src/model/sea-combat.js";
+import { fireCaptainBroadside, fireEscortBroadside } from "../src/model/sea-combat.js";
 import { createFortCombatant } from "../src/model/fort.js";
 import { mulberry32 } from "../src/model/world.js";
 
@@ -194,4 +194,71 @@ test("S315: a captain with no combatant fires nothing at all", () => {
   });
   assert.equal(result.fired, false);
   assert.equal(result.reason, "no-combatant");
+});
+
+/* ------------------------------------ S316: the escorts' broadside is the same pure step */
+
+test("S316: an escort with nothing in reach fires nothing and reports nothing", () => {
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const result = fireEscortBroadside({ lines: [{ escorts: [escort] }], targets: [], rnd: seededRnd(1) });
+  assert.deepEqual(result.events, [], "a quiet sea reports no volley");
+});
+
+test("S316: an escort that bears fires, and the volley is one event", () => {
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const target = enemyAt("t1", 0, 200);
+  const result = fireEscortBroadside({ lines: [{ escorts: [escort] }], targets: [target], rnd: seededRnd(7) });
+  assert.equal(result.events.length, 1, `one hull, one volley: ${JSON.stringify(result.events)}`);
+  const volley = result.events[0];
+  assert.equal(volley.kind, "escort-volley");
+  assert.equal(volley.escortId, "e1");
+  assert.ok(volley.shots.length > 0, "the volley reports its shots");
+});
+
+test("S316: a landing shot costs the target hull, in her own record", () => {
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const target = enemyAt("t1", 0, 200);
+  const before = target.combat.condition.hull;
+  fireEscortBroadside({ lines: [{ escorts: [escort] }], targets: [target], rnd: seededRnd(7) });
+  assert.ok(target.combat.condition.hull < before, "an escort's hit must cost the same hull as anyone's");
+});
+
+test("S316: a command the player is not steering still fires, and is marked quiet", () => {
+  // S155-C: a captain the player is not steering fights for herself, or the sea shows a squadron
+  // that takes fire and never answers it.
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const target = enemyAt("t1", 0, 200);
+  const result = fireEscortBroadside({
+    lines: [{ escorts: [escort], quiet: true }],
+    targets: [target],
+    rnd: seededRnd(7),
+  });
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].quiet, true, "a far command's fire is not announced");
+});
+
+test("S316: the yard is skipped when the map says she cannot be attacked", () => {
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const fort = { id: "fort", x: 0, y: 200 };
+  const result = fireEscortBroadside({
+    lines: [{ escorts: [escort] }],
+    targets: [fort],
+    rnd: seededRnd(7),
+    mayAttackFort: () => false,
+  });
+  assert.deepEqual(result.events, [], "S230-A: an unattackable yard is not shot at");
+});
+
+test("S316: a fort hit is reported without applying a sail's damage to her", () => {
+  const escort = { id: "e1", name: "Escolta", x: 0, y: 0, heading: 0, hullId: "barca-costera", combat: gunned() };
+  const fort = { id: "fort", x: 0, y: 200 };
+  const result = fireEscortBroadside({ lines: [{ escorts: [escort] }], targets: [fort], rnd: seededRnd(7) });
+  // A barca's guns are short: she may not reach at all, and that is not a failure of the rule.
+  // What matters is that IF she fires, a landing shot on a yard is marked as the caller's to apply.
+  for (const volley of result.events) {
+    for (const shot of volley.shots) {
+      if (shot.kind !== "hit") continue;
+      assert.equal(shot.fortOnly, true, "the caller applies a yard's own damage rule");
+    }
+  }
 });

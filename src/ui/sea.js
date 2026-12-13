@@ -19,7 +19,7 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHullsInWorld } from "../model/collision.js";
-import { fireCaptainBroadside } from "../model/sea-combat.js";
+import { fireCaptainBroadside, fireEscortBroadside } from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -3299,6 +3299,38 @@ function activeFortPosition() {
   return { x: yard?.x ?? 0, y: yard?.y ?? 0 };
 }
 
+function deckFireVolley() {
+  if (state.gameOver) return;
+  const targets = state.world.encounters.filter(
+    (encounter) => encounter.type === "enemy" && encounter.combat?.status === "fighting",
+  );
+  if (targets.length === 0) return;
+  const lines = [
+    { hulls: allies(), quiet: false },
+    ...state.squadrons.map((squadron) => ({ hulls: squadron.escorts ?? [], quiet: true })),
+  ];
+  for (const line of lines) {
+    for (const hull of line.hulls) {
+      const target = closestTarget(targets, hull);
+      if (!target) continue;
+      const distance = Math.hypot(hull.x - target.x, hull.y - target.y);
+      const fire = deckFire(hull.combat ?? hull, distance);
+      if (fire.crew <= 0) continue;
+      // The deck fire is crew damage and nothing else, applied through the same rule every
+      // other wound goes through, so the casualties are counted the one way.
+      applyDamage(target.combat, fire);
+      pushFx("hit", target.x, target.y, target.x, target.y, 0.35);
+      if (!line.quiet) {
+        showBanner(
+          t("sea.banner.deckFire", { name: hull.name ?? state.runtimeShip.name }),
+          "info",
+          1200,
+        );
+      }
+    }
+  }
+}
+
 function occupiedFortTarget() {
   const combat = occupiedFortCombatant();
   if (!combat) return null;
@@ -3845,119 +3877,38 @@ function escortsFire() {
   const sails = state.world.encounters.filter((e) => e.type === "enemy" && e.combat?.status === "fighting");
   const targets = fortTarget ? [...sails, fortTarget] : sails;
   // The squadron under the helm, hull by hull, and then every other command (S155-C): a
-  // captain the player is not steering still fights for herself, or the sea would be showing
-  // a squadron that takes fire and never answers it.
+  // captain the player is not steering still fights for herself.
   const lines = [
     { escorts: state.escorts, quiet: false },
     ...state.squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
   ];
-  for (const line of lines) {
-    for (const escort of line.escorts) {
-      const target = closestTarget(targets, escort);
-      if (!target) continue;
-      // S230-A: the yard is shot at when it can be ATTACKED, not only when the enemy took it
-      // from the player. `fortHeldByEnemy` is true only for a yard that struck and was occupied
-      // (S93), so an original enemy yard (S226) was skipped here and only the captain under the
-      // helm ever fired at her — the player reported it (verbatim): "mis naves no disparan
-      // todas". `activeYardAttackable` covers both ways a yard can be the enemy's, and the map
-      // keeps her own yards out of it (S231).
-      const isFort = target.id === "fort";
-      if (isFort && !activeYardAttackable()) continue;
-      const { volley, side } = escortFire(escort, target, combatRnd);
-      if (!volley.length) continue;
-      for (const shot of volley) {
-        pushFx("tracer", escort.x, escort.y, target.x, target.y, 0.3);
-        if (shot.hit) {
-          if (isFort) hitOccupiedFort(shot.damage);
-          else applyDamage(target.combat, shot.damage);
-          pushFx("hit", target.x, target.y, target.x, target.y, 0.5);
-        } else {
-          pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
-        }
-      }
-      // Only the squadron under the helm reports her own fire: a banner per hull of every
-      // command on the water would bury the screen.
-      if (!line.quiet) {
-        showBanner(t("sea.banner.escortFire", { name: escort.name, side: t(`sea.sides.${side}`) }), "info", 1400);
+
+  // S316: the firing is the model's (`fireEscortBroadside`); this screen paints what it reports.
+  const { events } = fireEscortBroadside({
+    lines,
+    targets,
+    rnd: combatRnd,
+    mayAttackFort: () => activeYardAttackable(),
+  });
+
+  for (const volley of events) {
+    for (const shot of volley.shots) {
+      if (shot.kind === "hit") {
+        if (shot.fortOnly) hitOccupiedFort(shot.damage);
+        pushFx("hit", shot.at.x, shot.at.y, shot.at.x, shot.at.y, 0.5);
+      } else {
+        pushFx("splash", shot.at.x + (fxRnd() - 0.5) * shot.spreadM, shot.at.y + (fxRnd() - 0.5) * shot.spreadM, 0, 0, 0.6);
       }
     }
-  }
-
-  // The captains fire too (S155-C, S200): each with her own guns and her own rounds, at
-  // whatever bears, exactly as the hull under the helm does when the yard's auto-fire is on.
-  //
-  // The player reported it (verbatim): "cuando tengo dos capitanas, y una no esta activa, no
-  // responde al fuego enemigo". `captainsAfloat` already named her, but this loop reads
-  // `alliedHulls`, which is every HULL of every command — and a hull is not a captain: her
-  // entries carry no `active` flag and no combat of their own beyond the escort record, so the
-  // filter found nobody and the second captain took fire without ever answering it.
-  for (const captain of captainsAfloat().filter((entry) => !entry.active)) {
-    if (!captain.combat || captain.combat.status !== "fighting") continue;
-    // What bears is decided by the guns of the hull, not by the nearest sail (S200-B): the
-    // same rule the captain under the helm uses, so both captains shoot where they can.
-    const seen = targets.filter((target) => target.id === "fort" || encounterVisible(target));
-    // S230-A: each captain fires with HER guns, not with the range of the hull under the helm.
-    // A short-ranged captain was refused a target her own battery could reach.
-    const reach = playerMaxRangeM() || 0;
-    const ownReach = Math.max(0, ...(captain.combat?.pieces ?? []).map((p) => pieceById(p.pieceId)?.rangeM ?? 0));
-    for (const side of ["babor", "estribor"]) {
-      const hit = targetForSide(captain, seen, side, ownReach > 0 ? ownReach : reach, []);
-      if (!hit) continue;
-      const { target, distance } = hit;
-      const isFort = target.id === "fort";
-      // S230-A: same rule for every hull of the squadron — a yard that can be attacked is a
-      // target, whether the enemy took it from the player or it was always hers.
-      if (isFort && !activeYardAttackable()) continue;
-      const { volley } = fireBroadside(captain.combat, side, distance, combatRnd);
-      for (const shot of volley) {
-        pushFx("tracer", captain.x, captain.y, target.x, target.y, 0.3);
-        if (!shot.hit) {
-          pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
-          continue;
-        }
-        if (isFort) hitOccupiedFort(shot.damage);
-        else applyDamage(target.combat, shot.damage);
-        pushFx("hit", target.x, target.y, target.x, target.y, 0.5);
-      }
-    }
-  }
-}
-
-/**
- * The soldiers' fire from the deck (S160-C): light arms at close range, crew damage only.
- *
- * A musket does not hole a hull, so this never touches the casemate: it is the reason to
- * close the range, and the way a hull with soldiers aboard wins a fight it would otherwise
- * only trade shot for shot. The rule lives in the boarding model; this only carries it.
- */
-function deckFireVolley() {
-  if (state.gameOver) return;
-  const targets = state.world.encounters.filter(
-    (encounter) => encounter.type === "enemy" && encounter.combat?.status === "fighting",
-  );
-  if (targets.length === 0) return;
-  const lines = [
-    { hulls: allies(), quiet: false },
-    ...state.squadrons.map((squadron) => ({ hulls: squadron.escorts ?? [], quiet: true })),
-  ];
-  for (const line of lines) {
-    for (const hull of line.hulls) {
-      const target = closestTarget(targets, hull);
-      if (!target) continue;
-      const distance = Math.hypot(hull.x - target.x, hull.y - target.y);
-      const fire = deckFire(hull.combat ?? hull, distance);
-      if (fire.crew <= 0) continue;
-      // The deck fire is crew damage and nothing else, applied through the same rule every
-      // other wound goes through, so the casualties are counted the one way.
-      applyDamage(target.combat, fire);
-      pushFx("hit", target.x, target.y, target.x, target.y, 0.35);
-      if (!line.quiet) {
-        showBanner(
-          t("sea.banner.deckFire", { name: hull.name ?? state.runtimeShip.name }),
-          "info",
-          1200,
-        );
-      }
+    pushFx("tracer", volley.from.x, volley.from.y, volley.to.x, volley.to.y, 0.3);
+    // Only the squadron under the helm reports her own fire: a banner per hull of every
+    // command on the water would bury the screen.
+    if (!volley.quiet) {
+      showBanner(
+        t("sea.banner.escortFire", { name: volley.escortName, side: t(`sea.sides.${volley.side}`) }),
+        "info",
+        1400,
+      );
     }
   }
 }
