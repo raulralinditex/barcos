@@ -1,0 +1,27 @@
+odd/tasks/pendientes.md
+  s_30ffd677f3697f::t_829206b468a3f0 35-44
+scripts/smoke-minimap-fort.mjs
+  s_30ffd677f3697f::t_7ee7169239da3a 4-5,10,12-13,15-31,56-79,81-88,93,104-105,107,110,115-123,125,130,134-151,153-161,167,169-171,173-184,187,189-191,193-194,197-198,201,204-209,214-215
+src/model/fort.js
+  s_30ffd677f3697f::t_8e4dd875776a12 469-512
+src/ui/sea.js
+  s_30ffd677f3697f::t_048b6b30ae5ad0 127,131,2229-2247,3081-3083,3086-3087,3089,3092,3095-3098,3106
+test/fort-map-bar.test.js
+  s_30ffd677f3697f::t_4f791f4bcc7f6b 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e0cfe26dc968f27242b5f79fc4d7e8ef3bf389bc",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
