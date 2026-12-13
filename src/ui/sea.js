@@ -19,6 +19,7 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHullsInWorld } from "../model/collision.js";
+import { fireCaptainBroadside } from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -3456,38 +3457,47 @@ function announceConquest(yardId) {
 function firePlayerBroadside(side, { auto = false } = {}) {
   // S207-D: nobody fires for a hull nobody commands.
   if (state.watcher) return;
-  if (!state.playerCombat || state.gameOver || state.playerCombat.status !== "fighting") return;
+  if (!state.playerCombat || state.gameOver) return;
 
-  // Only what the player can see is a target (S167-E): a gun does not aim at a sail the
-  // fog is still hiding.
+  // S315: the fight is a pure step of the model (`sea-combat.js`). It picks the target the fog
+  // lets the player see, fires the beam that bears, applies the damage and answers with the events;
+  // this screen only decides how to paint them. That split is what lets the same broadside run
+  // headless.
   const seen = state.world.encounters.filter((encounter) => encounterVisible(encounter));
-  const hit = targetForSide(state.world.ship, seen, side, playerMaxRangeM(), [occupiedFortTarget()].filter(Boolean));
-  if (!hit) {
+  const fort = occupiedFortTarget();
+  const result = fireCaptainBroadside({
+    ship: state.world.ship,
+    combatant: state.playerCombat,
+    encounters: seen,
+    extraTargets: fort ? [fort] : [],
+    side,
+    rangeM: playerMaxRangeM(),
+    rnd: combatRnd,
+    isTargetOnly: (target) => target.id === "fort",
+  });
+
+  if (!result.fired) {
     // The automatic fire looks every tick: it stays silent when nothing bears.
-    if (!auto) showBanner(t("sea.banner.noTarget", { side: t(`sea.sides.${side}`) }), "info", 1500);
-    return;
-  }
-  const { target, distance: targetDistance } = hit;
-
-  // The yard the enemy holds is not a sail: there is no combatant to create and no
-  // drifting position to read. Her damage goes through her own rule (S93).
-  const isFort = target.id === "fort";
-  const targetCombat = isFort ? state.fortCombat : ensureEnemyCombat(target);
-  if (!targetCombat) return;
-  const { volley } = fireBroadside(state.playerCombat, side, targetDistance, combatRnd);
-  if (volley.length === 0) {
-    if (!auto) showBanner(t("sea.banner.reloading", { side: t(`sea.sides.${side}`) }), "info", 1200);
+    if (auto) return;
+    if (result.reason === "no-target") {
+      showBanner(t("sea.banner.noTarget", { side: t(`sea.sides.${side}`) }), "info", 1500);
+    } else if (result.reason === "reloading") {
+      showBanner(t("sea.banner.reloading", { side: t(`sea.sides.${side}`) }), "info", 1200);
+    }
     return;
   }
 
-  for (const shot of volley) {
-    pushFx("tracer", state.world.ship.x, state.world.ship.y, target.x, target.y, 0.3);
-    if (shot.hit) {
-      if (isFort) hitOccupiedFort(shot.damage);
-      else applyDamage(targetCombat, shot.damage);
-      pushFx("hit", target.x, target.y, target.x, target.y, 0.5);
-    } else {
-      pushFx("splash", target.x + (fxRnd() - 0.5) * 70, target.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
+  // The yard the enemy holds is not a sail: her damage goes through her own rule (S93), and the
+  // step reported it as a hit without applying it.
+  const isFort = result.events.some((event) => event.targetId === "fort");
+  for (const event of result.events) {
+    if (event.kind === "tracer") {
+      pushFx("tracer", event.from.x, event.from.y, event.to.x, event.to.y, 0.3);
+    } else if (event.kind === "splash") {
+      pushFx("splash", event.at.x + (fxRnd() - 0.5) * event.spreadM, event.at.y + (fxRnd() - 0.5) * event.spreadM, 0, 0, 0.6);
+    } else if (event.kind === "hit") {
+      if (isFort) hitOccupiedFort(event.damage);
+      pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
     }
   }
 }

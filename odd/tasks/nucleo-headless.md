@@ -24,8 +24,9 @@ anuncia o lo guarda.
 
 - [x] T1 — S311: `separateHulls` gana el recorte al mundo y la pantalla deja de reimplementarlo, con
   `test/hull-separation.test.js` (RED primero). Ruta: inline.
-- [ ] T2 — S310, S313: extraer el tick de combate del mar a `src/model/sea-combat.js`, devolviendo
-  eventos en vez de llamar a `pushFx`/`showBanner`. Ruta: pendiente de medición.
+- [~] T2 — S310, S313: extraer el tick de combate del mar a `src/model/sea-combat.js`,
+  devolviendo eventos en vez de llamar a `pushFx`/`showBanner`. **Hecha la primera de catorce:
+  `firePlayerBroadside` (S315).** Las trece restantes siguen el mismo patrón.
 - [x] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
   serializar). Ruta: pendiente.
 - [ ] T4 — S312: el modo solo sigue verde: `npm test` y los smokes del mar. Ruta: inline.
@@ -130,3 +131,25 @@ L9 (un rojo que NO es mío, medido). `scripts/smoke-escort-racks.mjs` falla con 
 the escort's combat record». Medido con `git stash push -u` sobre `src/ui/sea.js` y
 `src/model/world.js`: en el código base el save tampoco lleva `combat` (`topCombat: null`), así que
 es preexistente y no se toca.
+
+L10 (T2, primera función: el patrón queda probado). `src/model/sea-combat.js` (nuevo, puro) expone
+`fireCaptainBroadside({ ship, combatant, encounters, side, rangeM, rnd, extraTargets, isTargetOnly })`,
+que devuelve `{ fired, reason, volley, target, events }`. Reusa lo que ya era puro: `targetForSide`
+(`autofire.js:42`), `fireBroadside` y `applyDamage` (`combat.js`). El daño entra por la misma puerta
+que el de un escolta o el de un fuerte: la regla no se duplica.
+
+`firePlayerBroadside` (`src/ui/sea.js`) bajó de ~45 líneas de lógica a un traductor de eventos:
+tracer, splash, hit. Los avisos (`no-target`, `reloading`) salen del `reason` que devuelve el modelo,
+así que la pantalla ya no decide cuándo callarse.
+
+Los eventos son datos, no dibujos: hay un test que lo fija (`!("ctx" in event)`).
+
+Evidencia: `test/sea-combat-broadside.test.js` (8 tests, RED observado — el módulo no existía).
+Comprobado que muerden: quitando el `applyDamage`, el test del casco que baja falla.
+
+Una corrección mía, de geometría: puse el blanco en `+x` con `heading: 0` esperando que fuera
+estribor. `sideForBearing` (`combat.js:132`) dice que estribor es `bearing = heading + π/2`, o sea
+`+y`. El test estaba mal, no el código.
+
+Verificación: `npm test` **1612 pass / 0 fail** (8 nuevos). Smokes verdes: `smoke-combat`,
+`smoke-autofire`, `smoke-gunnery`, `smoke-danger`. Preexistente sin tocar: `smoke-ammo-switch`.
