@@ -57,9 +57,28 @@ envoltorio sobre la función pura `separateHulls` (`collision.js:87`) con **cero
 presentación, y se llama en un solo lugar (`:5282`). Si el patrón de "modelo puro + pantalla que
 escribe" no cierra acá, no cierra en el resto.
 
-L5 (la decisión que queda abierta, para el jugador). Quién es autoritativo en el modo solo: el
-navegador corre el núcleo local, o levanta un servidor embebido. Y qué pasa con el guardado en red:
-servidor autoritativo de la partida, o modo red efímero con el guardado reservado al modo solo.
+L5 (decisiones del jugador, verbatim).
+
+a) "lo primero" — en el modo de un solo jugador el navegador corre el núcleo local. No hay servidor
+   embebido: el servidor es para partidas en red, y el modo solo es el mismo núcleo con otro
+   transporte. Consecuencia de diseño: ninguna regla puede vivir en el servidor, porque el modo solo
+   no lo tiene.
+b) "el servidor guarda la partida" — en red el estado autoritativo es del servidor y el cliente no es
+   fuente de verdad. El guardado en `localStorage` queda para el modo solo; en red el cliente cachea.
+
+L6 (estado de la revisión de T1, para que no se pierda). `gentle_review` sobre `b1cf078` creó la
+autoridad `review-f5a7ed3f66c9d1c3` (tier medium, presupuesto 188). Las dos lentes completaron (risk
+528 bytes, reliability 2135 bytes) y el proveedor pidió el refuter. El refuter **se colgó a los
+120 s sin emitir el primer token** (`pi-host-relay-timeout`, límite de first-output). El proveedor
+dice explícitamente "Do not relaunch this slot unchanged" y pide ajustar
+`GENTLE_PI_REVIEW_RELAY_FIRST_OUTPUT_TIMEOUT_MS`, que es del host. No se relanzó: el linaje queda en
+`reviewing`, sin aprobación. Es el mismo defecto recurrente ya anotado en la memoria del proyecto.
+
+L7 (reordenamiento del plan, medido). T2 y T3 están acopladas en un sentido que importa: no se puede
+escribir un tick headless que lea el combatiente de `state`, porque `state` es del navegador. Así que
+**T3 (el registro de combate entra al mundo) va antes que T2**, y T2 se hace por partes: una función
+de combate por vez, cada una devolviendo `{ world, events }` y con la pantalla como único consumidor
+de los eventos. `separateEveryHull` (T1) fue la prueba de que el patrón cierra.
 
 L6 (T1 hecho y verificado). `separateHullsInWorld(world, { resolveLength, ...options })` vive en
 `src/model/collision.js`, al lado del algoritmo que ya estaba (`separateHulls`). Recibe el registro del
