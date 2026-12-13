@@ -1,0 +1,27 @@
+odd/tasks/azar-del-combate.md
+  s_30ffd677f3697f::t_59296abbe352e9 1-73
+src/model/world.js
+  s_30ffd677f3697f::t_00361f44b37e9a 167-199
+src/ui/sea.js
+  s_30ffd677f3697f::t_72c1da7a2f1e31 161,166,3171-3200,3489,3502,3864,3873,3909,3913,4035,4078,4081,4118,4121,4252,4264,4301
+test/rng-combat.test.js
+  s_30ffd677f3697f::t_c8a04adbc55e83 1-126
+test/rng-save.test.js
+  s_30ffd677f3697f::t_c7871fdee28450 1-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4a68bed010f008687c31e3d0d7af6d792fb37c2a",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
