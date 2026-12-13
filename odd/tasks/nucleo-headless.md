@@ -26,7 +26,7 @@ anuncia o lo guarda.
   `test/hull-separation.test.js` (RED primero). Ruta: inline.
 - [ ] T2 — S310, S313: extraer el tick de combate del mar a `src/model/sea-combat.js`, devolviendo
   eventos en vez de llamar a `pushFx`/`showBanner`. Ruta: pendiente de medición.
-- [ ] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
+- [x] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
   serializar). Ruta: pendiente.
 - [ ] T4 — S312: el modo solo sigue verde: `npm test` y los smokes del mar. Ruta: inline.
 
@@ -98,3 +98,35 @@ pueden divergir en silencio.
 
 Verificación: `npm test` **1596 pass / 0 fail** (8 nuevos). Smokes verdes: `smoke-collision`,
 `smoke-fleet`, `smoke-formation`, `smoke-two-hulls`, `smoke-quay-moored`.
+
+L8 (T3 hecho). El registro de combate entró al mundo. En `src/model/world.js`: `serialiseCombat`,
+`isCombatRecord`, `normaliseCombatCombat` y `serialiseCombatant` (privada). `serializeWorld` escribe
+el bloque `combat` **dentro** del mundo, keyed por id de casco, y `deserializeWorld` lo lee. Un mar
+sin pelea no escribe bloque (un guardado no debe afirmar que pasó algo).
+
+Las cuatro puertas del registro son las de siempre: `captainId`/`captain`, `escorts`, `captains` y
+`squadronEscorts`. `isCombatRecord` exige `condition.hull` y `condition.crew` numéricos: un
+combatiente sin puntos de vida dejaría al tick un casco que nunca se hunde.
+
+Compatibilidad hacia atrás: un guardado viejo no tiene el bloque dentro del mundo, lo tiene al lado
+en el payload del mar. El boot lee **el mundo primero** y cae al bloque viejo, así que un viaje
+guardado ayer abre igual. Y `saveGame` sigue escribiendo el bloque viejo mientras la mudanza se
+asienta, porque un build anterior lee sólo ése.
+
+Evidencia: `test/world-combat-record.test.js` (8 tests). Cubren el bloque dentro del mundo, el mar
+sin pelea, la ida y vuelta, los relojes de recarga (S122: un escolta no vuelve con las recámaras
+llenas), el guardado sin bloque, la entrada rota descartada y el bloque entero roto leído como
+"sin pelea".
+
+Dos defectos propios en el camino, los dos medidos: (a) escribí `ship.id` en un scope donde la
+variable es `state.runtimeShip` → `pageerror: ship is not defined` en `smoke-state`; (b) mi inserción
+dejó **dos** bloques `combat:` en el mismo objeto del payload y el segundo ganaba, además de comerse
+el cierre del objeto → error de sintaxis. Los dos arreglados.
+
+Verificación: `npm test` **1604 pass / 0 fail** (8 nuevos). Smokes verdes: `smoke-state`,
+`smoke-combat`, `smoke-rearm`, `smoke-fort-combat`, `smoke-supply-per-hull`, `smoke-escort-hud`.
+
+L9 (un rojo que NO es mío, medido). `scripts/smoke-escort-racks.mjs` falla con «the sea save carries
+the escort's combat record». Medido con `git stash push -u` sobre `src/ui/sea.js` y
+`src/model/world.js`: en el código base el save tampoco lleva `combat` (`topCombat: null`), así que
+es preexistente y no se toca.

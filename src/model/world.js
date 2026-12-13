@@ -1702,7 +1702,93 @@ export function serializeWorld(world) {
     oarEffort: normaliseEffort(world.oarEffort),
     // The sea the player has lit (S167-F). What she has seen, she keeps.
     discovered: serializeDiscovered(world.discovered),
+    // S314: every hull's fight travels INSIDE the world, not beside it.
+    //
+    // It used to live in a `combat` block next to the world, keyed by hull id, and the sea stripped
+    // the combatant off every hull before serialising. That is a browser-shaped record: a headless
+    // tick has nothing to read it from, because `state` is the screen's. A record the simulation
+    // owns has to be inside the simulation's own record.
+    ...(serialiseCombat(world.combat) ? { combat: serialiseCombat(world.combat) } : {}),
   });
+}
+
+/**
+ * One hull's fight, as it travels (S314).
+ *
+ * Only what cannot be rebuilt from the hull is kept: how worn she is (`condition`), how many men she
+ * has (`crew`), and her racks (`pieces`). The guns themselves, their ranges, their damage and their
+ * reload clocks are the catalogue's and the model's, so a save does not carry a copy of the rules
+ * that could go stale against them.
+ *
+ * Pure and UI-free: this is the shape the simulation owns, not the screen's.
+ */
+function serialiseCombatant(combatant) {
+  if (!combatant || typeof combatant !== "object") return null;
+  return {
+    condition: { ...combatant.condition },
+    crew: { ...combatant.crew },
+    pieces: (combatant.pieces ?? []).map((piece) => ({
+      pieceId: piece.pieceId,
+      ...(piece.side ? { side: piece.side } : {}),
+      ammoId: piece.ammoId,
+      shotsLeft: piece.shotsLeft,
+      reloadTimer: piece.reloadTimer,
+    })),
+  };
+}
+
+/**
+ * The fight of every hull in the sea, keyed by hull id (S314).
+ *
+ * The four groups are the ones the sea has always carried: the captain, the helm's escorts, the
+ * other captains and their escorts, and the enemy sails. An entry with nothing worth keeping is
+ * dropped, so an untouched sea writes no `combat` block at all.
+ */
+export function serialiseCombat(combat) {
+  if (!combat || typeof combat !== "object") return null;
+  const out = {};
+  const put = (id, combatant) => {
+    if (typeof id !== "string" || !id) return;
+    const record = serialiseCombatant(combatant);
+    if (record) out[id] = record;
+  };
+  put(combat.captainId, combat.captain);
+  for (const [id, combatant] of Object.entries(combat.escorts ?? {})) put(id, combatant);
+  for (const [id, combatant] of Object.entries(combat.captains ?? {})) put(id, combatant);
+  for (const [id, combatant] of Object.entries(combat.squadronEscorts ?? {})) put(id, combatant);
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * Whether a saved entry can be used as a hull's fight (S314).
+ *
+ * A save is a file the player can lose a byte of (S235). An entry with no readable condition or crew
+ * is not a fight, and letting it through would hand the tick a combatant with no hit points.
+ */
+export function isCombatRecord(entry) {
+  if (!entry || typeof entry !== "object") return false;
+  const condition = entry.condition;
+  const crew = entry.crew;
+  if (!condition || typeof condition !== "object") return false;
+  if (!crew || typeof crew !== "object") return false;
+  return Number.isFinite(Number(condition.hull)) && Number.isFinite(Number(condition.crew));
+}
+
+/**
+ * The fight block a load reads back (S314).
+ *
+ * A save written before this rule has no block inside the world: it carried one beside it, in the
+ * sea's own payload. Both are accepted, so a voyage saved yesterday opens exactly as it did, and the
+ * block is normalised into the same shape either way.
+ */
+export function normaliseCombatCombat(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  for (const [id, entry] of Object.entries(raw)) {
+    if (!isCombatRecord(entry)) continue;
+    out[id] = entry;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /**
@@ -1770,6 +1856,11 @@ export function deserializeWorld(json) {
       // can lose a byte of, and one hole in this array used to survive into the live sea: the
       // first reader of `encounter.type` inside `frame()` threw, the animation loop died on that
       // frame and never re-armed, and the player got a sea that painted once and answered nothing.
+      // S314: the fight of every hull, read back into the world's own record. A save written
+      // before this rule has none here (it carried one beside the world, in the sea's payload), so
+      // an absent block is not an error: the sea rebuilds the combatants from the hulls, exactly as
+      // it always did.
+      ...(normaliseCombatCombat(data.combat) ? { combat: normaliseCombatCombat(data.combat) } : {}),
       encounters: Array.isArray(data.encounters)
         ? data.encounters
             .filter(

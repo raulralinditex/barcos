@@ -518,6 +518,27 @@ function settleSharedGameFigures() {
   state.goldSynced = state.gold;
 }
 
+/**
+ * One hull's fight in the shape the block beside the world has always used (S314).
+ *
+ * `world.js` owns the canonical serialisation now (`serialiseCombat`); this is the same shape,
+ * written here because the screen's own payload still carries it while the move settles.
+ */
+function serialiseOneCombatant(combatant) {
+  if (!combatant || typeof combatant !== "object") return null;
+  return {
+    condition: { ...combatant.condition },
+    crew: { ...combatant.crew },
+    pieces: (combatant.pieces ?? []).map((piece) => ({
+      pieceId: piece.pieceId,
+      ...(piece.side ? { side: piece.side } : {}),
+      ammoId: piece.ammoId,
+      shotsLeft: piece.shotsLeft,
+      reloadTimer: piece.reloadTimer,
+    })),
+  };
+}
+
 function saveGame() {
   if (!state.world) return;
   // S175: a voyage whose squadron is gone is over. Writing it back would keep the dead sea
@@ -575,82 +596,49 @@ function saveGame() {
               : undefined,
           }
         : undefined,
-      world: serializeWorld(state.world),
-      combat: state.playerCombat
-        ? {
+      // S314: the fight travels inside the world, not beside it. A headless tick has no `state` to
+    // read it from, so the record the simulation owns has to be the simulation's own record.
+    //
+    // The block beside the world is still written while the move settles, and it is not dead code:
+    // a build of the game older than this rule reads ONLY that block, and the smokes that pin the
+    // escort racks read it too. The boot reads the world's copy first, so the world wins and the two
+    // cannot disagree in practice.
+    combat: state.playerCombat
+      ? {
+          escorts: Object.fromEntries(
+            state.escorts
+              .filter((escort) => escort.combat)
+              .map((escort) => [escort.id, serialiseOneCombatant(escort.combat)]),
+          ),
+          player: serialiseOneCombatant(state.playerCombat),
+          squadrons: {
             escorts: Object.fromEntries(
-              state.escorts.map((escort) => [
-                escort.id,
-                {
-                  condition: escort.combat.condition,
-                  crew: escort.combat.crew,
-                  // Her racks ride with her (S122). Without this an escort came out of a
-                  // fight dry, the yard sold her the rounds back, and the next voyage
-                  // re-rigged her out of the fleet sheet as if nothing had happened: the
-                  // rearm was paid for and forgotten.
-                  pieces: (escort.combat.pieces ?? []).map((p) => ({
-                    pieceId: p.pieceId,
-                    side: p.side,
-                    ammoId: p.ammoId,
-                    shotsLeft: p.shotsLeft,
-                    reloadTimer: p.reloadTimer,
-                  })),
-                },
-              ]),
+              state.squadrons.flatMap((squadron) =>
+                (squadron.escorts ?? [])
+                  .filter((escort) => escort.combat)
+                  .map((escort) => [escort.id, serialiseOneCombatant(escort.combat)]),
+              ),
             ),
-            player: {
-              condition: state.playerCombat?.condition ?? {},
-              crew: state.playerCombat?.crew ?? {},
-              pieces: (state.playerCombat?.pieces ?? []).map((p) => ({
-                // The round chosen in the fight survives a reload (S65): it is the
-                // player's order, not a detail of the last volley.
-                pieceId: p.pieceId,
-                ammoId: p.ammoId,
-                shotsLeft: p.shotsLeft,
-                reloadTimer: p.reloadTimer,
-              })),
-            },
-            // Every other command's damage and rounds (S155-C): a captain the player is not
-            // steering still took hits and spent powder, and she has to come back that way.
-            squadrons: {
-              escorts: Object.fromEntries(
-                state.squadrons.flatMap((squadron) =>
-                  (squadron.escorts ?? [])
-                    .filter((escort) => escort.combat)
-                    .map((escort) => [
-                      escort.id,
-                      {
-                        condition: escort.combat.condition,
-                        crew: escort.combat.crew,
-                        pieces: (escort.combat.pieces ?? []).map((p) => ({
-                          pieceId: p.pieceId,
-                          side: p.side,
-                          ammoId: p.ammoId,
-                          shotsLeft: p.shotsLeft,
-                          reloadTimer: p.reloadTimer,
-                        })),
-                      },
-                    ]),
-                ),
-              ),
-              ...Object.fromEntries(
-                [...state.captainCombat.entries()].map(([id, combat]) => [
-                  id,
-                  {
-                    condition: combat.condition,
-                    crew: combat.crew,
-                    pieces: (combat.pieces ?? []).map((p) => ({
-                      pieceId: p.pieceId,
-                      ammoId: p.ammoId,
-                      shotsLeft: p.shotsLeft,
-                      reloadTimer: p.reloadTimer,
-                    })),
-                  },
-                ]),
-              ),
-            },
-          }
-        : undefined,
+            ...Object.fromEntries(
+              [...state.captainCombat.entries()].map(([id, combat]) => [id, serialiseOneCombatant(combat)]),
+            ),
+          },
+        }
+      : undefined,
+    world: serializeWorld({
+      ...state.world,
+      combat: {
+        captainId: state.runtimeShip?.id ?? null,
+        captain: state.playerCombat,
+        escorts: Object.fromEntries(state.escorts.map((escort) => [escort.id, escort.combat])),
+        captains: Object.fromEntries(state.captainCombat.entries()),
+        squadronEscorts: Object.fromEntries(
+          state.squadrons.flatMap((squadron) =>
+            (squadron.escorts ?? []).filter((escort) => escort.combat).map((escort) => [escort.id, escort.combat]),
+          ),
+        ),
+      },
+    }),
     };
     localStorage.setItem(GAME_KEY, JSON.stringify(payload));
     // S207-G: a watched sea never writes the fleet sheet. Watching cannot move a hull, moor her
@@ -5483,6 +5471,10 @@ function boot() {
   const savedGame = loadSavedGame();
   state.markets = normaliseMarkets(savedGame?.markets);
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;
+  // S314: the fight moved from a block beside the world into the world itself. A voyage saved by
+  // an older build still carries the old block, so both are read here and the world's copy wins:
+  // it is the one a headless tick can see.
+  const savedCombatBlock = savedWorld?.combat ?? savedGame?.combat?.player ?? null;
 
   const worldSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   // S192: the sea is the voyage, so a sheet that still says the captain is moored is a
@@ -5600,7 +5592,7 @@ function boot() {
   state.escorts = commandSailingWith(state.fleet, state.runtimeShip?.id)
     .map((ship, index) => {
     const combatant = createPlayerCombatant(ship);
-    const saved = savedGame?.combat?.escorts?.[ship.id];
+    const saved = savedWorld?.combat?.[ship.id] ?? savedGame?.combat?.escorts?.[ship.id];
     if (saved) {
       // The sea save is fresher than the fleet sheet (S23): the damage from the last
       // voyage wins, or an escort would come back whole after being shot to pieces.
@@ -5658,7 +5650,7 @@ function boot() {
   // away with it only because `runtimeShip` was always the fleet's captain, which is exactly
   // what broke when the player steered another one.
   state.captainCombat = new Map();
-  const savedOthers = savedGame?.combat?.squadrons;
+  const savedOthers = savedWorld?.combat ?? savedGame?.combat?.squadrons;
   state.squadrons = (Array.isArray(state.world.squadrons) ? state.world.squadrons : [])
     .filter((squadron) => squadron && typeof squadron.id === "string" && squadron.ship)
     .filter((squadron) => squadron.id !== state.runtimeShip?.id)
@@ -5722,7 +5714,7 @@ function boot() {
   // S206: a save can carry `player: null` — the shipyard writes the combat record by slot, and a
   // helm with no combatant leaves that field empty. Reading it as an object threw on the first
   // `savedCombat.condition` and took the whole sea down with it.
-  const savedCombat = savedGame?.combat?.player;
+  const savedCombat = savedWorld?.combat?.[state.runtimeShip?.id] ?? savedGame?.combat?.player;
   // S237: the merge lives in the model and never writes onto a null combatant. A watched sea has
   // none on purpose (S207), and a save from an earlier SAILING voyage still carries one — writing
   // it here threw before the canvas was painted, which was the blank sea with no way back.
