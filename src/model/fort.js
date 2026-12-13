@@ -466,6 +466,50 @@ export function fortHeldByEnemy(fort) {
   return (fortCaptured(fort) || fortDestroyed(fort)) && Boolean(fort.occupation);
 }
 
+/**
+ * How much fight is left at one yard, 0..100, for the chart's bar (S304).
+ *
+ * Two different fights share one bar, and they are measured differently on purpose:
+ *
+ * - A yard the enemy took: what has to be broken is the OCCUPATION, so the bar is
+ *   `fortOccupierCondition`, the number S123 shipped and the duel panel already reads.
+ * - A yard still standing, being worn down by the player's guns: there is no occupation, and the
+ *   wear lives in `condition.crew`, the percentage of her initial complement. That is the measure
+ *   the fort's own fight uses, so the bar and the battle cannot disagree.
+ *
+ * It is NOT `fortOccupierCondition` alone, which answers 100 for every yard still standing —
+ * including the enemy port the player is bombarding right now, whose bar would never move.
+ *
+ * Pure and UI-free. A yard with no fort (her own port that was never taken) has no garrison to
+ * draw and answers 0.
+ */
+export function fortGarrisonShare(fort) {
+  if (!fort) return 0;
+  const share = fortHeldByEnemy(fort) ? fortOccupierCondition(fort) : Number(fort.condition?.crew);
+  if (!Number.isFinite(share)) return 0;
+  return Math.max(0, Math.min(100, share));
+}
+
+/**
+ * Whether the chart draws a garrison bar over one yard at all (S305).
+ *
+ * S123 settled that a yard in good order is only the ring of her colour: "En pie: la marca es el
+ * color del puerto y no hay barra". A chart of 170 px carries up to twelve yards, so a bar is
+ * reserved for the yard that has a fight to show — the one the enemy took (S93), whose garrison
+ * is what has to be broken to take her back, or one already worn down by the player's guns.
+ *
+ * Pure and UI-free.
+ */
+export function fortShowsBar(fort) {
+  if (!fort) return false;
+  // A record with no garrison to read is not a yard the chart knows anything about: a broken
+  // save, a bare hull record. It draws her ring and no bar, rather than an empty one.
+  const known = fortHeldByEnemy(fort) || Number.isFinite(Number(fort.condition?.crew));
+  if (!known) return false;
+  if (fortHeldByEnemy(fort)) return true;
+  return fortGarrisonShare(fort) < 100;
+}
+
 /** How much fight the occupiers have left, 0..100. A yard in our hands reads 100. */
 export function fortOccupierCondition(fort) {
   if (!fortHeldByEnemy(fort)) return 100;

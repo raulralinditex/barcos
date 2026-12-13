@@ -32,9 +32,16 @@ Estuvo rojo desde antes de S260 por dos causas distintas:
 Arreglado en `1d2a6ae` (`odd/tasks/smoke-ajustes-rojo.md`, S263), con OK del usuario por ser un test
 que ya existía. Medido al cerrar S277: `node scripts/smoke-settings.mjs` imprime **SMOKE OK**.
 
-### El astillero no se ve en el minimapa con su estado
+### El astillero en el minimapa con su estado: cerrado (S303-S305)
 
-Único punto abierto de S74 (`escala-y-configuracion.md`, L33 punto a). El astillero pelea de verdad —`updateFortCombat`, `fortFire`, `damageFort`, guardado y restauración de su condición, el puerto cerrado bloqueando reparar y zarpar, y `smoke-fort-combat.mjs` midiendo el asedio—, pero en el minimapa sólo se ve el aro del puerto. Si se quiere que aparezca como objetivo con su barra de guarnición, es trabajo de `drawMinimap` en `src/ui/sea.js`.
+Único punto abierto de S74 (`escala-y-configuracion.md`, L33 punto a), cerrado por
+`astillero-en-el-minimapa.md`. La barra de guarnición se pintaba **sobre el astillero equivocado**:
+estaba condicionada a `yard.home` pero leía `state.fortCombat`, que es el astillero activo —el que
+está en pelea, o el que la capitana tiene debajo—, así que un puerto enemigo bajo asedio no mostraba
+nada y su barra podía aparecer sobre el puerto de casa. Ahora cada astillero lee su propio registro
+(`state.yards.forts[yardId]`), la barra mide lo que le queda de su dotación (los ocupantes si está
+tomado), y sólo se dibuja cuando hay pelea que contar. `smoke-minimap-fort.mjs` estaba rojo desde
+S254 y quedó al día.
 
 ### La ficha de estadísticas de la nave desapareció
 

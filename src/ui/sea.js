@@ -124,9 +124,11 @@ import {
   damageOccupiedFort,
   fortBoardable,
   fortFire,
+  fortGarrisonShare,
   fortHeldByEnemy,
   fortIsTarget,
   fortOccupierCondition,
+  fortShowsBar,
   occupierFire,
   occupyFort,
   portClosed,
@@ -2224,6 +2226,25 @@ function yardHeldByEnemy(yardId) {
   return portClosed(active);
 }
 
+/**
+ * The fort record of ONE yard, for the chart (S303).
+ *
+ * The chart used to ask `state.fortCombat` about every yard, and that is whichever yard is active
+ * — the one whose fort is in the fight, or the one the captain is moored at, or the nearest enemy
+ * yard in gun reach (`activeYardId`). So while the player bombarded an enemy port, the garrison
+ * bar of that port was painted over her own home harbour, and the port actually falling showed
+ * nothing at all.
+ *
+ * With a map, each yard answers with her own record. Without a map there is only the shipped
+ * mode's single fort, and that one belongs to the home port, which is the only yard it has.
+ */
+function yardFortRecord(yard) {
+  const own = state.yards?.forts?.[yard.id];
+  if (own) return own;
+  if (state.yards) return null;
+  return yard.home ? state.fortCombat : null;
+}
+
 function enterShipyard(yard) {
   if (!state.world || !yard) return false;
   // S226-A: a yard that is not the player's cannot be entered. The player's decision (verbatim):
@@ -3057,18 +3078,24 @@ function drawMinimap() {
   const markPx = 1 / scale;
   for (const yard of SHIPYARDS) {
     if (!yardKnown(yard) || !yardInPlay(state.world, yard.id)) continue;
-    const held = yard.home && state.fortCombat && fortHeldByEnemy(state.fortCombat);
+    // S303: the record of THIS yard, read once and used for both her ring and her bar. Never
+    // `state.fortCombat`, which is another harbour's — whichever yard is active.
+    const fort = yardFortRecord(yard);
     // S254: the ring says whose the yard is — red for the enemy, blue for a neutral port, green for
     // the player's. The player asked for exactly that (verbatim): "pongamos los enemigos en rojo,
-    // los neutrales azules y los mios verdes".
+    // los neutrales azules y los mios verdes". A yard the enemy took is theirs on the chart too
+    // (S123), which is also what the shipped mode has instead of a map.
     const owner = state.yards?.owners?.[yard.id] ?? (yard.home ? "player" : null);
+    const ring = fortHeldByEnemy(fort) ? "enemy" : owner;
     ctx.beginPath();
     ctx.arc(yard.x, yard.y, 120, 0, Math.PI * 2);
-    ctx.fillStyle = held ? yardOwnerColour("enemy") : yardOwnerColour(owner);
+    ctx.fillStyle = yardOwnerColour(ring);
     ctx.fill();
 
-    if (!held) continue;
-    // The garrison, as a bar over the yard: how much fight the occupiers have left.
+    // S305: a bar is drawn only when there is a fight to show, so a yard in good order is only the
+    // ring of her colour (S123: "En pie: la marca es el color del puerto y no hay barra").
+    if (!fortShowsBar(fort)) continue;
+    // The garrison, as a bar over the yard: how much of her complement is left to break.
     // Sized in screen pixels (46 × 6 on a 170 px chart) and lifted nine pixels over the
     // dot, because the world scale would turn a readable bar into a sliver.
     const w = 46 * markPx;
@@ -3076,7 +3103,7 @@ function drawMinimap() {
     const gap = 3 * markPx;
     const left = yard.x - w / 2;
     const top = yard.y - 9 * markPx - h;
-    const share = Math.max(0, Math.min(100, fortOccupierCondition(state.fortCombat))) / 100;
+    const share = fortGarrisonShare(fort) / 100;
     ctx.fillStyle = "rgba(12,20,30,0.85)";
     ctx.fillRect(left - gap, top - gap, w + gap * 2, h + gap * 2);
     ctx.fillStyle = "#d0503c";
