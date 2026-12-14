@@ -222,3 +222,25 @@ timeout ajustado en foreground.
 Evidencia: `test/sea-combat-broadside.test.js` (30 tests, 6 nuevos). Verificación: `npm test`
 **1634 pass / 0 fail**. Smokes verdes: `smoke-fort-combat`, `smoke-fort-owner` (38 s),
 `smoke-fort-defence`, `smoke-combat`.
+
+L15 (T2, séptima función: el orquestador grande). `stepHostileSails({ encounters, allies, ship,
+combatant, fort, yardTarget, dt, now, rnd, wind, engageRadiusM, isSafe, clampSafe })` (S321) en
+`sea-combat.js`: el turno de cada vela enemiga — apuntar, `aiStep`, disparar — devuelve
+`{ encounters, assaulted, firedAtYard, events }`. Es el bloque más grande que quedaba inline (~90
+líneas) y es puro: el AI ya era `aiStep` (`combat.js`), las puertas de daño `applyDamage`/`damageFort`,
+la zona segura `clampToSafeZone`. Lo que la pantalla añadía eran los tracers y el splash.
+
+`processCombat` sigue siendo el secuenciador y el dueño de los guardados (`pruneLostEscorts`,
+`resolveDefeatedEnemies`, `handOverCommand`), que es lo que queda para la T2.
+
+**Un defecto mío, cazado por `smoke-escort-hud`, y su causa exacta medida con instrumentación.** Mi
+primer corte construía el combatiente de **todos** los enemigos del mar en un bucle aparte. El
+original tenía la guarda `if (distance > COMBAT.engageRadiusM && !encounter.combat) continue` ANTES de
+construir. Sin ella, todo enemigo nacía `fighting`, el mar contaba como enganchado desde el primer
+frame, `wasEngaged` era `true` antes de que el jugador se acercara, y el tiempo nunca bajaba a ×1 al
+engancharse de verdad (S43). La instrumentación lo mostró literal: `{engaged:true, scale:1,
+was:false}` en el primer frame. Arreglado con `withinReach()` en el bucle de construcción.
+
+Evidencia: `test/sea-combat-broadside.test.js` (36 tests, 6 nuevos). Verificación: `npm test`
+**1640 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-danger`, `smoke-autofire`,
+`smoke-gunnery`, `smoke-fort-combat`, `smoke-fleet`, `smoke-escort-hud` (dos corridas seguidas).

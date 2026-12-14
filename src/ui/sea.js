@@ -25,6 +25,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  stepHostileSails,
   tickFortCombat,
 } from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
@@ -4135,96 +4136,59 @@ function processCombat(dt, now) {
   // actually land on it this frame? Only the firing counts, not the range: a squadron that has
   // not fired yet is a threat, not a siege. The siege fact is what keeps a single siege from being
   // announced again at every broadside, because the yard's guns reload for minutes.
-  let yardFiredAt = false;
-  let yardAssaulted = false;
-
-  for (const encounter of state.world.encounters) {
-    if (encounter.type !== "enemy") continue;
-    // An enemy aims at the nearest allied hull: an escort that has run ahead of the
-    // captain takes the fire, and pays for it (S36).
-    // The yard is a target of ours only if the player says so ("el enemigo dispara al
-    // astillero o no, si dispara, lo hace por area exactamente como si fuera un barco
-    // nuestro"): with the switch on she is one more hull in the same nearest-target
-    // selection, with the same aim and the same volleys, and her damage still goes through
-    // her own rule (`damageFort`). With it off no enemy ever aims at her.
-    // S234: `portClosed` alone answered false for a null fort, so the player's own harbour —
-    // which has no fort at all (S231) — counted as a target and building it read `fort.name` off
-    // nothing, killing the frame loop. A yard is a target when she exists and is still standing.
-    const yardIsTarget = enemyFiresAtYard() && fortIsTarget(state.fortCombat);
-    const line = yardIsTarget
-      ? [...alliedHulls(), { id: "fort", name: state.fortCombat.name, ...activeFortPosition(), combat: state.fortCombat }]
-      : alliedHulls();
-    const nearest = closestTarget(line, encounter);
+  // S321: the hostile sails' own turn — aim, step, fire — is the model's pure step. What stays
+  // here is the map's knowledge (is the yard offered as a target, where she stands) and the paint.
+  const yardIsTarget = enemyFiresAtYard() && fortIsTarget(state.fortCombat);
+  const yardTarget = yardIsTarget
+    ? { id: "fort", name: state.fortCombat.name, ...activeFortPosition(), combat: state.fortCombat }
+    : null;
+  // S321: a sail's combatant is built by the screen, not by the pure step: it needs the sea's seed,
+  // the zone she sails in and her level's toughness, which are the world's knowledge.
+  //
+  // Only the sails that are IN REACH are built. The original guard was
+  // `if (distance > COMBAT.engageRadiusM && !encounter.combat) continue`, and dropping it is what
+  // made every sail on the sea `fighting` from the first frame: the sea then counted as engaged
+  // immediately, `wasEngaged` was true before the player ever closed in, and the time warp never
+  // dropped to ×1 on the real engagement (S43).
+  const withinReach = (encounter) => {
+    const nearest = closestTarget(alliedHulls(), encounter);
     const distance = nearest
       ? Math.hypot(encounter.x - nearest.x, encounter.y - nearest.y)
       : Math.hypot(encounter.x - state.world.ship.x, encounter.y - state.world.ship.y);
-    if (distance > COMBAT.engageRadiusM && !encounter.combat) continue;
-    const combat = ensureEnemyCombat(encounter);
-    if (!combat || combat.status !== "fighting") continue;
+    return distance <= COMBAT.engageRadiusM;
+  };
+  for (const encounter of state.world.encounters) {
+    if (encounter.type !== "enemy") continue;
+    if (encounter.combat) continue;
+    if (!withinReach(encounter)) continue;
+    ensureEnemyCombat(encounter);
+  }
+  const stepped = stepHostileSails({
+    encounters: state.world.encounters,
+    allies: alliedHulls(),
+    ship: state.world.ship,
+    combatant: state.playerCombat,
+    fort: state.fortCombat,
+    yardTarget,
+    dt,
+    now,
+    rnd: combatRnd,
+    wind: windAt(state.world.seed, state.world.timeS),
+    engageRadiusM: COMBAT.engageRadiusM,
+    isSafe: (position) => insideSafeZone(position),
+    clampSafe: (position) => clampToSafeZone(position),
+  });
+  state.world = { ...state.world, encounters: stepped.encounters };
+  const yardAssaulted = stepped.assaulted;
+  const yardFiredAt = stepped.firedAtYard;
 
-    tickCombatant(combat, dt);
-    // The yard is not manoeuvred against: a squadron bombarding her fires from where it
-    // lies, because her walls are not a beam to be presented. That branch is the yard's
-    // own, not a special aim rule: it fires when the nearest target IS the yard.
-    const assaulting = yardIsTarget && nearest?.combat === state.fortCombat;
-    const aimedAt = nearest ?? {
-      id: state.runtimeShip.id,
-      name: state.runtimeShip.name,
-      ...state.world.ship,
-      combat: state.playerCombat,
-    };
-    // The enemy hull feels the same wind the captain feels (S57).
-    const result = aiStep(encounter, aimedAt, dt, combatRnd, { wind: windAt(state.world.seed, state.world.timeS) });
-
-    // A fortification is not manoeuvred against (S74): a squadron bombarding the yard
-    // fires from where it lies, because the yard cannot be out-turned and her walls are
-    // not a beam to be presented. Without this the AI would spend the fight trying to
-    // bring a broadside onto a target it is already sitting on, and never fire.
-    if (assaulting) {
-      // A hostile is in the fight and aiming at her: the siege stands, whether or not a gun bears
-      // this instant. Only a shot that LANDS is announced, which `yardFiredAt` records below.
-      yardAssaulted = true;
-      const at = Math.hypot(encounter.x, encounter.y);
-      for (const side of ["babor", "estribor"]) {
-        const { volley: fortVolley } = fireBroadside(combat, side, at, combatRnd);
-        for (const shot of fortVolley) {
-          if (!shot.hit) continue;
-          damageFort(state.fortCombat, shot.damage);
-          yardFiredAt = true;
-          pushFx("hit", 0, 0, 0, 0, 0.5);
-        }
-      }
-      continue;
-    }
-    encounter.x = result.enemy.x;
-    encounter.y = result.enemy.y;
-    encounter.heading = result.enemy.heading;
-    encounter.currentSpeedKn = result.enemy.currentSpeedKn;
-
-    // The water around the shipyard is closed to hostiles (S66): an enemy that ends its
-    // step inside is pushed back out, and it does not fire from in there. Without this a
-    // chasing sail could park on the quay and shoot a repairing captain.
-    let volley = result.volley;
-    if (insideSafeZone(encounter)) {
-      const pushed = clampToSafeZone(encounter);
-      encounter.x = pushed.x;
-      encounter.y = pushed.y;
-      volley = [];
-    }
-
-    for (const shot of volley) {
-      pushFx("tracer", encounter.x, encounter.y, aimedAt.x, aimedAt.y, 0.3);
-      if (shot.hit) {
-        // The yard takes her damage through her own rule, so her garrison breaks and her
-        // hull goes exactly as a ship's does (S74).
-        if (aimedAt.combat === state.fortCombat) {
-          damageFort(state.fortCombat, shot.damage);
-          yardFiredAt = true;
-        } else applyDamage(aimedAt.combat, shot.damage);
-        pushFx("hit", aimedAt.x, aimedAt.y, aimedAt.x, aimedAt.y, 0.5);
-      } else {
-        pushFx("splash", aimedAt.x + (fxRnd() - 0.5) * 70, aimedAt.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
-      }
+  for (const event of stepped.events) {
+    if (event.kind === "tracer") {
+      pushFx("tracer", event.from.x, event.from.y, event.to.x, event.to.y, 0.3);
+    } else if (event.kind === "splash") {
+      pushFx("splash", event.at.x + (fxRnd() - 0.5) * event.spreadM, event.at.y + (fxRnd() - 0.5) * event.spreadM, 0, 0, 0.6);
+    } else if (event.kind === "hit" || event.kind === "yard-hit") {
+      pushFx("hit", event.at?.x ?? 0, event.at?.y ?? 0, event.at?.x ?? 0, event.at?.y ?? 0, 0.5);
     }
   }
 

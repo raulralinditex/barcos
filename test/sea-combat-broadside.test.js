@@ -7,6 +7,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  stepHostileSails,
   tickFortCombat,
 } from "../src/model/sea-combat.js";
 import { createFortCombatant } from "../src/model/fort.js";
@@ -46,6 +47,10 @@ const enemyAt = (id, x, y) => ({
   type: "enemy",
   x,
   y,
+  // A sail needs her own heading and speed: `aiStep` reads both, and a hull without them steps to
+  // NaN and vanishes from the sea. This is the fixture trap the project already documents.
+  heading: 0,
+  speedKn: 5,
   hullId: "zabra",
   zoneId: "costera",
   combat: gunned({ hull: 100, crew: 100 }),
@@ -483,4 +488,102 @@ test("S320: the step is pure — the fort it was given is not mutated", () => {
   const before = JSON.stringify(fort);
   tickFortCombat({ fort, dt: 1, enemies: [enemyAt("s1", 100, 0)], rnd: seededRnd(7), damageScale: 1 });
   assert.equal(JSON.stringify(fort), before, "a pure step must not write on its input");
+});
+
+/* ------------------------------------- S321: the hostile sails' own turn, pure */
+
+test("S321: a hostile out of reach and not yet fighting is left alone", () => {
+  const sail = { ...enemyAt("s1", 9000, 0), combat: undefined };
+  const result = stepHostileSails({
+    encounters: [sail],
+    allies: [{ id: "cap", x: 0, y: 0, combat: gunned() }],
+    dt: 0.1,
+    rnd: seededRnd(1),
+    engageRadiusM: 500,
+  });
+  assert.equal(result.encounters.length, 1, "the sail is kept");
+  assert.deepEqual(result.events, [], "and nothing happens");
+});
+
+test("S321: a hostile in the fight moves and answers", () => {
+  const sail = enemyAt("s1", 200, 0);
+  const result = stepHostileSails({
+    encounters: [sail],
+    allies: [{ id: "cap", x: 0, y: 0, combat: gunned() }],
+    dt: 0.5,
+    rnd: seededRnd(7),
+    engageRadiusM: 2000,
+  });
+  assert.equal(result.encounters.length, 1);
+  const after = result.encounters[0];
+  assert.ok(Number.isFinite(after.x), "her position is still a position");
+  assert.ok(Number.isFinite(after.heading), "and she still has a heading to sail on");
+  // Whether she fires is her guns' business: at 200 m a zabra's battery may not reach, and that is
+  // not a failure of the step. What the step owes is that she was STEPPED and kept in the sea.
+  assert.equal(after.id, "s1", "the sail survives her own turn");
+});
+
+test("S321: the step never writes on the sea's own array", () => {
+  const sail = enemyAt("s1", 200, 0);
+  const before = JSON.stringify(sail);
+  const result = stepHostileSails({
+    encounters: [sail],
+    allies: [{ id: "cap", x: 0, y: 0, combat: gunned() }],
+    dt: 0.5,
+    rnd: seededRnd(7),
+    engageRadiusM: 2000,
+  });
+  assert.equal(JSON.stringify(sail), before, "a pure step returns new objects");
+  assert.notEqual(result.encounters[0], sail, "and they are new ones");
+});
+
+test("S321: a squadron bombarding the yard fires from where it lies", () => {
+  // S74: a yard cannot be out-turned, so a sail that has her as nearest target does not manoeuvre.
+  const fort = gunned();
+  const yard = { id: "fort", x: 0, y: 0, combat: fort };
+  const sail = enemyAt("s1", 100, 0);
+  const result = stepHostileSails({
+    encounters: [sail],
+    allies: [{ id: "cap", x: 5000, y: 5000, combat: gunned() }],
+    fort,
+    yardTarget: yard,
+    dt: 0.5,
+    rnd: seededRnd(7),
+    engageRadiusM: 2000,
+  });
+  assert.equal(result.assaulted, true, "the siege stands while a hostile aims at her");
+  assert.equal(result.encounters[0].x, sail.x, "she does not manoeuvre against a wall");
+});
+
+test("S321: an enemy inside the safe zone is pushed out and does not fire", () => {
+  const sail = enemyAt("s1", 200, 0);
+  const result = stepHostileSails({
+    encounters: [sail],
+    allies: [{ id: "cap", x: 0, y: 0, combat: gunned() }],
+    dt: 0.5,
+    rnd: seededRnd(7),
+    engageRadiusM: 2000,
+    isSafe: () => true,
+    clampSafe: (position) => ({ ...position, x: 999 }),
+  });
+  assert.equal(result.encounters[0].x, 999, "an enemy in the harbour is pushed out");
+  const tracers = result.events.filter((event) => event.kind === "tracer");
+  assert.deepEqual(tracers, [], "and she does not shoot from inside it (S66)");
+});
+
+test("S321: the same sea and the same seed step the same way", () => {
+  const run = () => {
+    const result = stepHostileSails({
+      encounters: [enemyAt("s1", 200, 0)],
+      allies: [{ id: "cap", x: 0, y: 0, combat: gunned() }],
+      dt: 0.5,
+      rnd: seededRnd(42),
+      engageRadiusM: 2000,
+    });
+    return result.encounters[0];
+  };
+  const first = run();
+  const second = run();
+  assert.equal(Math.round(first.x), Math.round(second.x));
+  assert.equal(Math.round(first.y), Math.round(second.y));
 });

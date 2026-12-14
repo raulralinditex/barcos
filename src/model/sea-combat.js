@@ -17,11 +17,10 @@
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire } from "./squadron.js";
 import { deckFire } from "./boarding.js";
-import { fortFire, fortHeldByEnemy, occupierFire, occupyFort, portClosed } from "./fort.js";
-import { applyDamage as _applyDamage, tickCombatant } from "./combat.js";
+import { damageFort, fortFire, fortHeldByEnemy, occupierFire, occupyFort, portClosed } from "./fort.js";
+import { aiStep, applyDamage, fireBroadside, tickCombatant } from "./combat.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
 import { ammoById, pieceById } from "../data/naval-data.js";
-import { applyDamage, fireBroadside } from "./combat.js";
 
 /**
  * One beam of the captain's battery, fired at whatever bears (S315).
@@ -382,4 +381,141 @@ export function tickFortCombat({
   }
 
   return { fort: next, lostYardId, events };
+}
+
+/**
+ * Every hostile sail's own turn: aim, step, fire (S321).
+ *
+ * This is the largest block `processCombat` carried inline, and it is pure: the AI is `aiStep`
+ * (`combat.js`), the damage doors are `applyDamage` and `damageFort`, and the safe zone is
+ * `clampToSafeZone`. What the sea added was the tracers, the splash and the banners.
+ *
+ * `yardTarget` is the yard as a hull in the target line, or null when the player has not offered her
+ * as a target. A squadron bombarding a yard does not manoeuvre against her (S74): her walls are not a
+ * beam to be presented, so she fires from where she lies. That is why the assault branch exists here
+ * and why it answers `assaulted` instead of moving the sail.
+ *
+ * It answers `{ encounters, assaulted, firedAtYard, events }`. The encounters are new objects: a pure
+ * step does not write on the sea's own array.
+ */
+export function stepHostileSails({
+  encounters = [],
+  allies = [],
+  ship = null,
+  combatant = null,
+  fort = null,
+  yardTarget = null,
+  dt = 0,
+  now = 0,
+  rnd,
+  wind = null,
+  engageRadiusM = 2000,
+  isSafe = () => false,
+  clampSafe = (position) => position,
+} = {}) {
+  const events = [];
+  let assaulted = false;
+  let firedAtYard = false;
+  const next = [];
+
+  for (const encounter of encounters) {
+    if (encounter?.type !== "enemy") {
+      next.push(encounter);
+      continue;
+    }
+
+    const line = yardTarget ? [...allies, yardTarget] : allies;
+    const nearest = closestTarget(line, encounter);
+    const distance = nearest
+      ? Math.hypot(encounter.x - nearest.x, encounter.y - nearest.y)
+      : ship
+        ? Math.hypot(encounter.x - ship.x, encounter.y - ship.y)
+        : Infinity;
+    if (distance > engageRadiusM && !encounter.combat) {
+      next.push(encounter);
+      continue;
+    }
+    if (!encounter.combat || encounter.combat.status !== "fighting") {
+      next.push(encounter);
+      continue;
+    }
+
+    const combat = tickCombatant(
+      { ...encounter.combat, pieces: (encounter.combat.pieces ?? []).map((piece) => ({ ...piece })) },
+      dt,
+    );
+    let sail = { ...encounter, combat };
+
+    // A squadron bombarding the yard fires from where it lies: her walls are not a beam.
+    const assaulting = Boolean(yardTarget) && nearest?.combat === fort;
+    if (assaulting) {
+      assaulted = true;
+      const at = Math.hypot(sail.x, sail.y);
+      for (const side of ["babor", "estribor"]) {
+        const { volley } = fireBroadside(sail.combat, side, at, rnd);
+        for (const shot of volley) {
+          if (!shot.hit) continue;
+          const applied = damageFort(fort, shot.damage);
+          firedAtYard = true;
+          events.push({ kind: "yard-hit", encounterId: sail.id, damage: shot.damage, casualties: applied.casualties });
+        }
+      }
+      next.push(sail);
+      continue;
+    }
+
+    const aimedAt = nearest ?? (ship ? { id: ship.id, ...ship, combat: combatant } : null);
+    if (!aimedAt) {
+      next.push(sail);
+      continue;
+    }
+    const result = aiStep(sail, aimedAt, dt, rnd, { wind });
+    sail = {
+      ...sail,
+      x: result.enemy.x,
+      y: result.enemy.y,
+      heading: result.enemy.heading,
+      currentSpeedKn: result.enemy.currentSpeedKn,
+    };
+
+    // S66: an enemy that ends her step inside the safe zone is pushed back out and does not fire.
+    let volley = result.volley;
+    if (isSafe(sail)) {
+      const pushed = clampSafe(sail);
+      sail = { ...sail, x: pushed.x, y: pushed.y };
+      volley = [];
+    }
+
+    for (const shot of volley) {
+      events.push({
+        kind: "tracer",
+        from: { x: sail.x, y: sail.y },
+        to: { x: aimedAt.x, y: aimedAt.y },
+      });
+      if (!shot.hit) {
+        events.push({ kind: "splash", at: { x: aimedAt.x, y: aimedAt.y }, spreadM: 70 });
+        continue;
+      }
+      if (fort && aimedAt.combat === fort) {
+        const applied = damageFort(fort, shot.damage);
+        firedAtYard = true;
+        events.push({ kind: "yard-hit", encounterId: sail.id, damage: shot.damage, casualties: applied.casualties });
+        continue;
+      }
+      if (aimedAt.combat) {
+        const applied = applyDamage(aimedAt.combat, shot.damage);
+        aimedAt.combat = applied.combatant ?? aimedAt.combat;
+      }
+      events.push({
+        kind: "hit",
+        at: { x: aimedAt.x, y: aimedAt.y },
+        targetId: aimedAt.id,
+        damage: shot.damage,
+      });
+    }
+
+    next.push(sail);
+  }
+
+  return { encounters: next, assaulted, firedAtYard, events };
 }
