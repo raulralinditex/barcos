@@ -171,3 +171,20 @@ Evidencia: `test/sea-combat-broadside.test.js` (14 tests). Verificación: `npm t
 Smokes verdes: `smoke-combat`, `smoke-escort-hud`, `smoke-autofire`, `smoke-escort-range`,
 `smoke-fleet-squadrons`. Preexistentes medidos con `git stash push -u`: `smoke-escort-dock`,
 `smoke-ammo-switch`, `smoke-yard-retake`.
+
+L12 (T2, funciones tercera y cuarta). `fireDeckVolleys({ lines, targets })` (S317) mueve el fuego de
+cubierta: reusa `deckFire` (`boarding.js`) y `applyDamage`, y devuelve un evento `deck-fire` por
+casco con sus bajas. `fireFortAtSquadrons({ fort, position, hulls, rnd, mayFire, isSafe, damageScale })`
+(S318) mueve las salvas del astillero contra las escuadras: `position` es la yarda propia (S216) y
+`isSafe` la zona segura (S66), las dos como entradas porque son conocimiento del mapa y del puerto.
+
+Un defecto propio: llamé `fortShotDamage(shot.pieceId, shot.ammoId, ...)` con ids, pero la función
+espera los registros del catálogo (`fort-shot-damage.js:6`). El `TypeError` lo cazó el test; ahora la
+llamada resuelve con `pieceById`/`ammoById` y tolera que el catálogo no los tenga.
+
+Comprobado que no borré ninguna función vecina esta vez: un chequeo de las quince funciones del
+bloque de combate antes de commitear (la lección de L11).
+
+Evidencia: `test/sea-combat-broadside.test.js` (20 tests, 6 nuevos). Verificación: `npm test`
+**1624 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-fort-combat`, `smoke-fort-defence`,
+`smoke-escort-hud`, `smoke-fort-garrison`, `smoke-danger`, `smoke-autofire`.

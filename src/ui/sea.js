@@ -19,7 +19,7 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHullsInWorld } from "../model/collision.js";
-import { fireCaptainBroadside, fireEscortBroadside } from "../model/sea-combat.js";
+import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons } from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -3309,24 +3309,12 @@ function deckFireVolley() {
     { hulls: allies(), quiet: false },
     ...state.squadrons.map((squadron) => ({ hulls: squadron.escorts ?? [], quiet: true })),
   ];
-  for (const line of lines) {
-    for (const hull of line.hulls) {
-      const target = closestTarget(targets, hull);
-      if (!target) continue;
-      const distance = Math.hypot(hull.x - target.x, hull.y - target.y);
-      const fire = deckFire(hull.combat ?? hull, distance);
-      if (fire.crew <= 0) continue;
-      // The deck fire is crew damage and nothing else, applied through the same rule every
-      // other wound goes through, so the casualties are counted the one way.
-      applyDamage(target.combat, fire);
-      pushFx("hit", target.x, target.y, target.x, target.y, 0.35);
-      if (!line.quiet) {
-        showBanner(
-          t("sea.banner.deckFire", { name: hull.name ?? state.runtimeShip.name }),
-          "info",
-          1200,
-        );
-      }
+  // S317: the boarding rule is the model's; this screen paints the events.
+  const { events } = fireDeckVolleys({ lines, targets });
+  for (const event of events) {
+    pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.35);
+    if (!event.quiet) {
+      showBanner(t("sea.banner.deckFire", { name: event.hullName ?? state.runtimeShip.name }), "info", 1200);
     }
   }
 }
@@ -4014,34 +4002,28 @@ function updateFortCombat(dt) {
 function defendAgainstTheSquadrons() {
   if (!state.world || !state.fortCombat) return;
   if (!Array.isArray(state.fortCombat.pieces)) return;
-  // S246: a yard the player owns does not fire at her own hulls. The player reported it
-  // (verbatim): "he podido entrar en el, he reforzado el astillero, pero cuando he salido me ha
-  // vuelto a disparar". Her guns are hers to repair and to arm, not to be shot by.
+  // S246: a yard the player owns does not fire at her own hulls.
   if (!yardDefendsItself(state.yards, state.activeYardId ?? null)) return;
-  const line = alliedHulls().filter((hull) => hull.combat && hull.combat.status === "fighting");
-  if (line.length === 0) return;
-  // The yard stands at HER yard (S216), not at the origin. Measuring from (0, 0) — which is what
-  // this did first — put every ship on the wrong side of her guns' reach and she never fired.
-  const at = activeFortPosition();
-  for (const side of ["babor", "estribor"]) {
-    for (const hull of line) {
-      const distance = Math.hypot(hull.x - at.x, hull.y - at.y);
-      // The safe zone is the harbour's own rule (S66): nobody shoots into it, the yard included.
-      if (insideSafeZone(hull)) continue;
-      const { volley } = fortFire(state.fortCombat, side, distance, combatRnd);
-      for (const shot of volley) {
-        if (!shot.hit) {
-          pushFx("splash", hull.x + (fxRnd() - 0.5) * 70, hull.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
-          continue;
-        }
-        const piece = pieceById(shot.pieceId);
-        const ammo = ammoById(shot.ammoId);
-        if (!piece || !ammo) continue;
-        applyDamage(hull.combat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
-        pushFx("tracer", at.x, at.y, hull.x, hull.y, 0.3);
-        pushFx("hit", hull.x, hull.y, hull.x, hull.y, 0.5);
-      }
+  const hulls = alliedHulls();
+  if (hulls.length === 0) return;
+
+  // S318: the yard's own guns, as a pure step. `position` is HER yard (S216), not the origin:
+  // measuring from (0,0) put every hull on the wrong side of her reach and she never fired.
+  const { events } = fireFortAtSquadrons({
+    fort: state.fortCombat,
+    position: activeFortPosition(),
+    hulls,
+    rnd: combatRnd,
+    isSafe: (hull) => insideSafeZone(hull),
+    damageScale: COMBAT.damageScale,
+  });
+  for (const event of events) {
+    if (event.kind === "splash") {
+      pushFx("splash", event.at.x + (fxRnd() - 0.5) * event.spreadM, event.at.y + (fxRnd() - 0.5) * event.spreadM, 0, 0, 0.6);
+      continue;
     }
+    pushFx("tracer", event.from.x, event.from.y, event.at.x, event.at.y, 0.3);
+    pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
   }
 }
 

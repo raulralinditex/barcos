@@ -16,6 +16,10 @@
 
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire } from "./squadron.js";
+import { deckFire } from "./boarding.js";
+import { fortFire } from "./fort.js";
+import { fortShotDamage } from "./fort-shot-damage.js";
+import { ammoById, pieceById } from "../data/naval-data.js";
 import { applyDamage, fireBroadside } from "./combat.js";
 
 /**
@@ -160,6 +164,94 @@ export function fireEscortBroadside({
         targetId: target.id,
         shots: fired,
       });
+    }
+  }
+  return { events };
+}
+
+/**
+ * The deck fire of every friendly hull within boarding reach (S317).
+ *
+ * Boarding is crew damage and nothing else: `deckFire` (`boarding.js`) already says what it costs,
+ * and `applyDamage` is the one door every wound goes through. This adds the loop over the commands
+ * and the events.
+ */
+export function fireDeckVolleys({ lines = [], targets = [] } = {}) {
+  const events = [];
+  for (const line of lines) {
+    for (const hull of line?.hulls ?? []) {
+      const target = closestTarget(targets, hull);
+      if (!target) continue;
+      const distance = Math.hypot(hull.x - target.x, hull.y - target.y);
+      const fire = deckFire(hull.combat ?? hull, distance);
+      if (fire.crew <= 0) continue;
+      const applied = applyDamage(target.combat, fire);
+      target.combat = applied.combatant ?? target.combat;
+      events.push({
+        kind: "deck-fire",
+        quiet: Boolean(line?.quiet),
+        hullId: hull.id,
+        hullName: hull.name,
+        targetId: target.id,
+        at: { x: target.x, y: target.y },
+        damage: fire,
+        casualties: applied.casualties,
+      });
+    }
+  }
+  return { events };
+}
+
+/**
+ * A yard's guns answering the squadrons that came for her (S246, S318).
+ *
+ * The yard fires at whoever is in her reach and outside the harbour's safe zone (S66), and her
+ * damage goes through her own rule (`fortShotDamage`), not a sail's. Both facts arrive as inputs
+ * because they are the map's and the harbour's, not the fight's: `mayFire` decides who is a legal
+ * target, `position` says where the yard stands (S216 — measuring from the origin put every hull
+ * on the wrong side of her reach and she never fired).
+ */
+export function fireFortAtSquadrons({
+  fort,
+  position,
+  hulls = [],
+  rnd,
+  mayFire = () => true,
+  isSafe = () => false,
+  damageScale,
+} = {}) {
+  if (!fort || !Array.isArray(fort.pieces)) return { events: [] };
+  const at = position ?? { x: 0, y: 0 };
+  const line = hulls.filter((hull) => hull?.combat && hull.combat.status === "fighting");
+  const events = [];
+
+  for (const side of ["babor", "estribor"]) {
+    for (const hull of line) {
+      const distance = Math.hypot(hull.x - at.x, hull.y - at.y);
+      // The safe zone is the harbour's own rule (S66): nobody shoots into it, the yard included.
+      if (isSafe(hull)) continue;
+      if (!mayFire(hull)) continue;
+      const { volley } = fortFire(fort, side, distance, rnd);
+      for (const shot of volley) {
+        if (!shot.hit) {
+          events.push({ kind: "splash", at: { x: hull.x, y: hull.y }, spreadM: 70 });
+          continue;
+        }
+        // The yard's damage is her own rule, and it needs the catalogue's records, not their ids.
+        const piece = pieceById(shot.pieceId);
+        const ammo = ammoById(shot.ammoId);
+        const damage = shot.damage ?? (piece && ammo ? fortShotDamage(piece, ammo, distance, damageScale) : null);
+        const applied = damage ? applyDamage(hull.combat, damage) : { combatant: hull.combat, casualties: 0 };
+        hull.combat = applied.combatant ?? hull.combat;
+        events.push({
+          kind: "fort-hit",
+          hullId: hull.id,
+          at: { x: hull.x, y: hull.y },
+          from: { x: at.x, y: at.y },
+          damage,
+          casualties: applied.casualties,
+        });
+      }
     }
   }
   return { events };

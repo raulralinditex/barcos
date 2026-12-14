@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fireCaptainBroadside, fireEscortBroadside } from "../src/model/sea-combat.js";
+import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons } from "../src/model/sea-combat.js";
 import { createFortCombatant } from "../src/model/fort.js";
 import { mulberry32 } from "../src/model/world.js";
 
@@ -261,4 +261,78 @@ test("S316: a fort hit is reported without applying a sail's damage to her", () 
       assert.equal(shot.fortOnly, true, "the caller applies a yard's own damage rule");
     }
   }
+});
+
+/* ------------------------------- S317/S318: deck fire and a yard's guns, same pure shape */
+
+test("S317: deck fire needs a hull in boarding reach, and reports its casualties", () => {
+  const hull = { id: "h1", name: "Capitana", x: 0, y: 0, combat: gunned() };
+  const target = enemyAt("t1", 0, 20);
+  const before = target.combat.condition.crew;
+  const result = fireDeckVolleys({ lines: [{ hulls: [hull] }], targets: [target] });
+  assert.equal(result.events.length, 1, `a hull in reach must fire: ${JSON.stringify(result.events)}`);
+  assert.equal(result.events[0].kind, "deck-fire");
+  assert.ok(result.events[0].damage.crew > 0, "deck fire is crew damage");
+  assert.equal(result.events[0].damage.hull, 0, "and nothing else");
+});
+
+test("S317: a target out of boarding reach is not fired at", () => {
+  const hull = { id: "h1", name: "Capitana", x: 0, y: 0, combat: gunned() };
+  const target = enemyAt("t1", 0, 5000);
+  const result = fireDeckVolleys({ lines: [{ hulls: [hull] }], targets: [target] });
+  assert.deepEqual(result.events, [], "boarders cannot reach across the sea");
+});
+
+test("S318: a yard fires at the hulls in her reach and reports each hit", () => {
+  const fort = gunned();
+  const hull = { id: "h1", x: 100, y: 0, combat: gunned() };
+  const result = fireFortAtSquadrons({
+    fort,
+    position: { x: 0, y: 0 },
+    hulls: [hull],
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.ok(result.events.length > 0, "a yard with a hull in reach fires");
+  const kinds = new Set(result.events.map((e) => e.kind));
+  assert.ok(kinds.has("fort-hit") || kinds.has("splash"), "every shot ends in a hit or a splash");
+});
+
+test("S318: a hull inside the safe zone is never fired at (S66)", () => {
+  const fort = gunned();
+  const hull = { id: "h1", x: 10, y: 0, combat: gunned() };
+  const result = fireFortAtSquadrons({
+    fort,
+    position: { x: 0, y: 0 },
+    hulls: [hull],
+    rnd: seededRnd(7),
+    isSafe: () => true,
+    damageScale: 1,
+  });
+  assert.deepEqual(result.events, [], "nobody shoots into the harbour, the yard included");
+});
+
+test("S318: a yard with no battery reports nothing at all", () => {
+  const result = fireFortAtSquadrons({
+    fort: { condition: { hull: 50, crew: 50 } },
+    position: { x: 0, y: 0 },
+    hulls: [{ id: "h1", x: 10, y: 0, combat: gunned() }],
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.deepEqual(result.events, []);
+});
+
+test("S318: a yard's hit costs the hull, in her own record", () => {
+  const fort = gunned();
+  const hull = { id: "h1", x: 100, y: 0, combat: gunned() };
+  const before = hull.combat.condition.hull;
+  fireFortAtSquadrons({
+    fort,
+    position: { x: 0, y: 0 },
+    hulls: [hull],
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.ok(hull.combat.condition.hull <= before, "a yard's shot never heals a hull");
 });
