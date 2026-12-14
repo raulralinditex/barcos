@@ -17,8 +17,8 @@
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire } from "./squadron.js";
 import { deckFire } from "./boarding.js";
-import { fortFire, occupierFire } from "./fort.js";
-import { tickCombatant } from "./combat.js";
+import { fortFire, fortHeldByEnemy, occupierFire, occupyFort, portClosed } from "./fort.js";
+import { applyDamage as _applyDamage, tickCombatant } from "./combat.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
 import { ammoById, pieceById } from "../data/naval-data.js";
 import { applyDamage, fireBroadside } from "./combat.js";
@@ -300,4 +300,86 @@ export function fireOccupiersAtCaptain({ fort, ship, combatant, dt = 0, rnd, isS
     }
   }
   return { events, fort: ticked };
+}
+
+/**
+ * One tick of the yard's own fight (S320).
+ *
+ * The sea used to run this inline: walk the occupiers in the moment she strikes, tell the map a yard
+ * that struck in an assault is the enemy's now (S230-B), tick her guns, defend herself against the
+ * squadrons, and fire at every enemy sail in her reach. Only the banners and the tracers belonged to
+ * the screen.
+ *
+ * It answers `{ fort, lostYardId, events }`. `lostYardId` is the yard that changed hands this tick,
+ * or null: the caller writes it into the map (`loseYard`) and announces it, because writing a map is
+ * the record's business and announcing is the screen's. The step never mutates its inputs.
+ *
+ * `enemyFiresAtYard` and `damageScale` come in as inputs for the same reason as everywhere else: they
+ * are settings and map knowledge, not the fight's.
+ */
+export function tickFortCombat({
+  fort,
+  dt = 0,
+  yards = null,
+  activeYardId = null,
+  ownerOf = () => null,
+  enemies = [],
+  rnd,
+  damageScale,
+  damageScaleOf = () => damageScale,
+} = {}) {
+  if (!fort || typeof fort !== "object") return { fort: null, lostYardId: null, events: [] };
+
+  // S93: the moment she strikes, the enemy walks in. The guard is `portClosed`, not
+  // `fortHeldByEnemy`: the latter already requires an occupation, so a save written before the rule
+  // would never be given one and could never be retaken. `occupyFort` is idempotent.
+  let next = portClosed(fort) ? occupyFort({ ...fort, condition: { ...fort.condition }, crew: { ...fort.crew } }) : fort;
+
+  // S230-B: a yard that struck in an assault is the enemy's now, and the map has to say so.
+  let lostYardId = null;
+  if (yards && activeYardId && portClosed(next) && ownerOf(yards, activeYardId) === "player") {
+    lostYardId = activeYardId;
+  }
+
+  const events = [];
+  if (portClosed(next)) return { fort: next, lostYardId, events };
+
+  // A pure step may not write on the fort it was handed, and `tickCombatant` mutates the pieces in
+  // place. The clone has to reach the pieces, not just the outer object.
+  next = tickCombatant(
+    { ...next, pieces: (next.pieces ?? []).map((piece) => ({ ...piece })) },
+    dt,
+  );
+
+  // S244: the yard defends herself against the squadrons that came for her, the player's included.
+  // That half lives in `fireFortAtSquadrons`, which the caller runs with the allied hulls.
+
+  // Her guns answer every enemy sail in her reach, both beams, each at whatever bears.
+  for (const encounter of enemies) {
+    if (encounter?.type !== "enemy") continue;
+    const distance = Math.hypot(encounter.x, encounter.y);
+    if (distance > 2000) continue; // the caller's engage radius is wider; her guns gate by reach
+    const combat = encounter.combat;
+    if (!combat || combat.status !== "fighting") continue;
+    for (const side of ["babor", "estribor"]) {
+      const { volley } = fortFire(next, side, distance, rnd);
+      for (const shot of volley) {
+        if (!shot.hit) continue;
+        const damage = shot.damage ?? null;
+        const scale = damageScaleOf(encounter);
+        events.push({
+          kind: "fort-hit-sail",
+          encounterId: encounter.id,
+          at: { x: encounter.x, y: encounter.y },
+          pieceId: shot.pieceId,
+          ammoId: shot.ammoId,
+          distance,
+          damageScale: scale,
+          damage,
+        });
+      }
+    }
+  }
+
+  return { fort: next, lostYardId, events };
 }

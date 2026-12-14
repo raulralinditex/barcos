@@ -204,3 +204,21 @@ Dos sustos, los dos falsos, y los dos valió medirlos antes de "arreglar" nada:
 Evidencia: `test/sea-combat-broadside.test.js` (24 tests, 4 nuevos). Verificación: `npm test`
 **1628 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-fort-combat`, `smoke-fort-defence`,
 `smoke-fort-owner` (37 s). Preexistente: `smoke-yard-retake`.
+
+L14 (T2, sexta función: el orquestador del fuerte). `tickFortCombat({ fort, dt, yards, activeYardId,
+ownerOf, enemies, rnd, damageScale })` (S320) devuelve `{ fort, lostYardId, events }`. Camina a los
+ocupantes al rendirse (S93), tickea los cañones y responde a las velas enemigas a su alcance.
+`lostYardId` es la yarda que cambió de manos este tick: escribir el mapa con `loseYard` es del
+registro, no del paso, así que la pantalla lo aplica y anuncia.
+
+El test de pureza encontró un defecto real: `tickCombatant` muta las piezas **en sitio**, así que
+clonar sólo el objeto exterior no alcanzaba. Ahora el clon llega a `pieces`.
+
+Segundo falso cuelgue reportado por mí, y el mismo error que el primero: `smoke-fort-owner` tarda
+**38 s** y está verde; mi timeout de 200 s se agotó porque el arnés venía consumido por los smokes
+anteriores. Lección definitiva: estos smokes de fuerte se corren **en background**, nunca con un
+timeout ajustado en foreground.
+
+Evidencia: `test/sea-combat-broadside.test.js` (30 tests, 6 nuevos). Verificación: `npm test`
+**1634 pass / 0 fail**. Smokes verdes: `smoke-fort-combat`, `smoke-fort-owner` (38 s),
+`smoke-fort-defence`, `smoke-combat`.

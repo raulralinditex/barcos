@@ -19,7 +19,14 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHullsInWorld } from "../model/collision.js";
-import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons, fireOccupiersAtCaptain } from "../model/sea-combat.js";
+import {
+  fireCaptainBroadside,
+  fireDeckVolleys,
+  fireEscortBroadside,
+  fireFortAtSquadrons,
+  fireOccupiersAtCaptain,
+  tickFortCombat,
+} from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -3927,63 +3934,45 @@ function dropDisengagedTargets() {
 function updateFortCombat(dt) {
   if (!state.fortCombat) return;
 
-  // The moment she strikes, the enemy walks in (S93). The occupiers have to exist before
-  // the player can shoot at them, and their strength is what she has to break to be ours
-  // again. This runs even while the port is closed, which is exactly when she is held.
-  //
-  // The guard is `portClosed`, not `fortHeldByEnemy`: the latter already requires an
-  // occupation to exist, so a save written before this rule (a yard taken with no
-  // occupiers recorded) would never be given one and could never be retaken.
-  // `occupyFort` is idempotent and ignores a yard that is still fighting.
-  if (portClosed(state.fortCombat)) occupyFort(state.fortCombat);
+  // S320: one tick of the yard's own fight, as a pure step. It walks the occupiers in when she
+  // strikes (S93), ticks her guns, and answers the enemy sails in her reach. It hands back the
+  // ticked fort and, when a yard changed hands this tick, WHICH yard (S230-B): writing the map is
+  // the record's business, so `loseYard` is applied here and not in the model.
+  const ticked = tickFortCombat({
+    fort: state.fortCombat,
+    dt,
+    yards: state.yards,
+    activeYardId: state.activeYardId,
+    ownerOf,
+    enemies: state.world.encounters,
+    rnd: combatRnd,
+    damageScale: COMBAT.damageScale,
+  });
+  state.fortCombat = ticked.fort;
 
-  // S230-B: a yard that struck in an assault is the enemy's now, and the map has to say so. The
-  // pressure rule was the only writer of `loseYard`, so a yard taken by an abyssal squadron kept
-  // reading as the player's: `yardIsOurs` answered yes, the shipyard opened, and the player could
-  // walk into a port whose garrison had just beaten her. This is the assault's own bookkeeping,
-  // and it is idempotent — a yard already theirs answers the same record.
-  if (state.yards && state.activeYardId && portClosed(state.fortCombat)) {
-    if (ownerOf(state.yards, state.activeYardId) === "player") {
-      setYards(loseYard(state.yards, state.activeYardId));
-      const name = yardNameOfId(state.activeYardId);
-      showBanner(t("sea.banner.yardLost", { yard: name }), "danger", 5000);
-    }
+  if (ticked.lostYardId) {
+    setYards(loseYard(state.yards, ticked.lostYardId));
+    showBanner(t("sea.banner.yardLost", { yard: yardNameOfId(ticked.lostYardId) }), "danger", 5000);
   }
 
+  // A yard the enemy holds is not a shelter: the occupiers answer whoever comes to take her back.
   if (portClosed(state.fortCombat)) return;
-  tickCombatant(state.fortCombat, dt);
 
-  // S244: the yard defends herself against the squadrons that came for her, the player's
-  // included. Until this rule she only ever fired at `state.world.encounters` — the enemy sails
-  // the sea put there — so a player bombarding her from two hundred metres took no return fire at
-  // all: her guns answered everybody except the one ship attacking her. The player reported it
-  // (verbatim): "el astillero deberia defenderse y producir daño a los barcos que le atacan".
-  //
-  // The safe zone still holds (S66): it exists so nobody shoots into the harbour, and a captain
-  // who has not weighed anchor is not a target. A yard is not the exception, which is the rule
-  // `occupiedFortFire` already states for the enemy's own occupation.
+  // S244: the yard defends herself against the squadrons that came for her, the player's included.
   defendAgainstTheSquadrons();
 
-  for (const encounter of state.world.encounters) {
-    if (encounter.type !== "enemy") continue;
-    const distance = Math.hypot(encounter.x, encounter.y);
-    if (distance > COMBAT.engageRadiusM) continue;
-    const combat = encounter.combat;
-    if (!combat || combat.status !== "fighting") continue;
-
-    // The yard fires both beams, each at whatever bears; the range gate is her own guns'.
-    for (const side of ["babor", "estribor"]) {
-      const { volley } = fortFire(state.fortCombat, side, distance, combatRnd);
-      for (const shot of volley) {
-        if (!shot.hit) continue;
-        const piece = pieceById(shot.pieceId);
-        const ammo = ammoById(shot.ammoId);
-        if (!piece || !ammo) continue;
-        applyDamage(combat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
-        pushFx("hit", encounter.x, encounter.y, encounter.x, encounter.y, 0.5);
-      }
-    }
-
+  for (const event of ticked.events) {
+    const piece = pieceById(event.pieceId);
+    const ammo = ammoById(event.ammoId);
+    if (!piece || !ammo) continue;
+    const target = state.world.encounters.find((encounter) => encounter.id === event.encounterId);
+    if (!target?.combat) continue;
+    const applied = applyDamage(
+      target.combat,
+      event.damage ?? fortShotDamage(piece, ammo, event.distance, event.damageScale),
+    );
+    target.combat = applied.combatant ?? target.combat;
+    pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
   }
 }
 

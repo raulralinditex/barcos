@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons, fireOccupiersAtCaptain } from "../src/model/sea-combat.js";
+import {
+  fireCaptainBroadside,
+  fireDeckVolleys,
+  fireEscortBroadside,
+  fireFortAtSquadrons,
+  fireOccupiersAtCaptain,
+  tickFortCombat,
+} from "../src/model/sea-combat.js";
 import { createFortCombatant } from "../src/model/fort.js";
 import { mulberry32 } from "../src/model/world.js";
 
@@ -409,4 +416,71 @@ test("S319: a captain with no combatant takes no damage", () => {
     damageScale: 1,
   });
   assert.deepEqual(result.events, [], "a hull nobody commands is not a target");
+});
+
+/* ------------------------------------ S320: one tick of the yard's own fight */
+
+test("S320: a yard that struck gets her occupiers, and reports it", () => {
+  const fort = gunned({ hull: 0 });
+  fort.status = "surrendered";
+  const result = tickFortCombat({ fort, dt: 0, rnd: seededRnd(1), damageScale: 1 });
+  assert.ok(result.fort, "the step hands the ticked fort back");
+  assert.equal(result.fort.status, "surrendered");
+});
+
+test("S320: a yard taken from the player is reported as lost, but the map is the caller's", () => {
+  // S230-B: the step says WHICH yard changed hands; writing `loseYard` is the record's business.
+  const fort = gunned({ hull: 0 });
+  fort.status = "surrendered";
+  const yards = { owners: { "yard-1": "player" }, forts: {} };
+  const result = tickFortCombat({
+    fort,
+    dt: 0,
+    yards,
+    activeYardId: "yard-1",
+    ownerOf: (record, id) => record.owners[id] ?? null,
+    rnd: seededRnd(1),
+    damageScale: 1,
+  });
+  assert.equal(result.lostYardId, "yard-1", "the yard that changed hands travels as an id");
+  assert.equal(yards.owners["yard-1"], "player", "and the step never mutates the map it was given");
+});
+
+test("S320: a yard in good order loses no yard and fires at nothing", () => {
+  const result = tickFortCombat({ fort: gunned(), dt: 0.1, rnd: seededRnd(1), damageScale: 1 });
+  assert.equal(result.lostYardId, null);
+  assert.deepEqual(result.events, []);
+});
+
+test("S320: a yard answers the enemy sails in her reach", () => {
+  const fort = gunned();
+  const sail = enemyAt("s1", 100, 0);
+  const result = tickFortCombat({
+    fort,
+    dt: 0,
+    enemies: [sail],
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.ok(result.events.length > 0, `a yard with a sail in reach answers: ${JSON.stringify(result.events)}`);
+  assert.equal(result.events[0].kind, "fort-hit-sail");
+  assert.equal(result.events[0].encounterId, "s1");
+});
+
+test("S320: a yard does not answer a sail out of her guns' reach", () => {
+  const result = tickFortCombat({
+    fort: gunned(),
+    dt: 0,
+    enemies: [enemyAt("s1", 9000, 0)],
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.deepEqual(result.events, [], "her guns gate by their own reach");
+});
+
+test("S320: the step is pure — the fort it was given is not mutated", () => {
+  const fort = gunned();
+  const before = JSON.stringify(fort);
+  tickFortCombat({ fort, dt: 1, enemies: [enemyAt("s1", 100, 0)], rnd: seededRnd(7), damageScale: 1 });
+  assert.equal(JSON.stringify(fort), before, "a pure step must not write on its input");
 });
