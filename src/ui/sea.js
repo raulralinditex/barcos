@@ -19,7 +19,7 @@ import {
   withPanelAt,
 } from "../model/sea-panels.js";
 import { separateHullsInWorld } from "../model/collision.js";
-import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons } from "../model/sea-combat.js";
+import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons, fireOccupiersAtCaptain } from "../model/sea-combat.js";
 import { berthsOf } from "../model/quay.js";
 import {
   COMBAT,
@@ -4039,30 +4039,31 @@ function defendAgainstTheSquadrons() {
 function occupiedFortFire(dt) {
   if (!state.world || !state.fortCombat || !fortHeldByEnemy(state.fortCombat)) return;
   // S230: a fort read from the map can be the bare record a save carries — condition and
-  // occupation, no battery — and the sea cannot tick guns that are not there. The yard she fires
-  // with is the one the screen works with, which is the combatant.
+  // occupation, no battery — and the sea cannot tick guns that are not there.
   if (!Array.isArray(state.fortCombat.pieces)) return;
   if (!state.playerCombat || state.playerCombat.status !== "fighting") return;
-  if (insideSafeZone(state.world.ship)) return;
-  // The occupiers' guns reload on the sea's own clock, exactly as the yard's do while she
-  // is ours. Ticking with 0 left them permanently loaded at the first volley and reloading
-  // never; their 120 s reload is meant to be felt.
-  tickCombatant(state.fortCombat, dt);
-  const distance = Math.hypot(state.world.ship.x, state.world.ship.y);
-  for (const side of ["babor", "estribor"]) {
-    const { volley } = occupierFire(state.fortCombat, side, distance, combatRnd);
-    for (const shot of volley) {
-      if (!shot.hit) {
-        pushFx("splash", state.world.ship.x + (fxRnd() - 0.5) * 70, state.world.ship.y + (fxRnd() - 0.5) * 70, 0, 0, 0.6);
-        continue;
-      }
-      const piece = pieceById(shot.pieceId);
-      const ammo = ammoById(shot.ammoId);
-      if (!piece || !ammo) continue;
-      applyDamage(state.playerCombat, fortShotDamage(piece, ammo, distance, COMBAT.damageScale));
-      pushFx("tracer", 0, 0, state.world.ship.x, state.world.ship.y, 0.3);
-      pushFx("hit", state.world.ship.x, state.world.ship.y, state.world.ship.x, state.world.ship.y, 0.5);
+
+  // S319: the occupiers' fire, as a pure step. The safe zone and the reload clock are the
+  // harbour's rules (S66) and the sea's own clock; the step takes both as inputs and hands the
+  // ticked fort back so the caller keeps the clock.
+  const { events, fort } = fireOccupiersAtCaptain({
+    fort: state.fortCombat,
+    ship: state.world.ship,
+    combatant: state.playerCombat,
+    dt,
+    rnd: combatRnd,
+    isSafe: (hull) => insideSafeZone(hull),
+    damageScale: COMBAT.damageScale,
+  });
+  state.fortCombat = fort;
+  for (const event of events) {
+    if (event.kind === "splash") {
+      pushFx("splash", event.at.x + (fxRnd() - 0.5) * event.spreadM, event.at.y + (fxRnd() - 0.5) * event.spreadM, 0, 0, 0.6);
+      continue;
     }
+    if (event.combatant) state.playerCombat = event.combatant;
+    pushFx("tracer", 0, 0, event.at.x, event.at.y, 0.3);
+    pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
   }
 }
 

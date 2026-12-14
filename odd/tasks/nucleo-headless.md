@@ -188,3 +188,19 @@ bloque de combate antes de commitear (la lección de L11).
 Evidencia: `test/sea-combat-broadside.test.js` (20 tests, 6 nuevos). Verificación: `npm test`
 **1624 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-fort-combat`, `smoke-fort-defence`,
 `smoke-escort-hud`, `smoke-fort-garrison`, `smoke-danger`, `smoke-autofire`.
+
+L13 (T2, quinta función). `fireOccupiersAtCaptain({ fort, ship, combatant, dt, rnd, isSafe, damageScale })`
+(S319): los ocupantes de una yarda tomada disparan a la capitana, con el reloj de recarga del mar
+(tickear con 0 las dejaba cargadas para siempre) y la zona segura como entrada (S66). Devuelve los
+eventos y **el fuerte ya tickeado**, para que quien llama conserve el reloj.
+
+Dos sustos, los dos falsos, y los dos valió medirlos antes de "arreglar" nada:
+1. `smoke-fort-owner` parecía colgado con mis cambios y pasaba en base. Medido con `/usr/bin/time`:
+   **37 s y verde**. Mi comando tenía un timeout mal calculado, no el smoke. No había regresión.
+2. Mi fixture de `heldFort()` no ponía `occupation.crew.artillero`, y `occupierReadyGuns`
+   (`fort.js:604`) lee exactamente ese campo para saber cuántos cañones pueden servir los ocupantes.
+   El test fallaba por el fixture, no por la regla.
+
+Evidencia: `test/sea-combat-broadside.test.js` (24 tests, 4 nuevos). Verificación: `npm test`
+**1628 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-fort-combat`, `smoke-fort-defence`,
+`smoke-fort-owner` (37 s). Preexistente: `smoke-yard-retake`.

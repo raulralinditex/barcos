@@ -17,7 +17,8 @@
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire } from "./squadron.js";
 import { deckFire } from "./boarding.js";
-import { fortFire } from "./fort.js";
+import { fortFire, occupierFire } from "./fort.js";
+import { tickCombatant } from "./combat.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
 import { ammoById, pieceById } from "../data/naval-data.js";
 import { applyDamage, fireBroadside } from "./combat.js";
@@ -255,4 +256,48 @@ export function fireFortAtSquadrons({
     }
   }
   return { events };
+}
+
+/**
+ * The occupiers of a yard the enemy holds, shooting at whoever comes to take her back (S93, S319).
+ *
+ * A held yard is not a shelter: while she is theirs she fires at the player's captain with the yard's
+ * own guns, and her reload is on the sea's own clock — ticking with 0 left them permanently loaded
+ * at the first volley and reloading never.
+ *
+ * The safe zone is honoured like every other hostile (S66): the player opens the sea inside the port,
+ * and a battery at point-blank on a captain who has not weighed anchor sinks her before she sails.
+ */
+export function fireOccupiersAtCaptain({ fort, ship, combatant, dt = 0, rnd, isSafe = () => false, damageScale } = {}) {
+  if (!fort || !Array.isArray(fort.pieces)) return { events: [], fort };
+  if (!combatant || combatant.status !== "fighting") return { events: [], fort };
+  if (!ship) return { events: [], fort };
+  if (isSafe(ship)) return { events: [], fort };
+
+  const ticked = tickCombatant(fort, dt);
+  const distance = Math.hypot(ship.x, ship.y);
+  const events = [];
+
+  for (const side of ["babor", "estribor"]) {
+    const { volley } = occupierFire(ticked, side, distance, rnd);
+    for (const shot of volley) {
+      if (!shot.hit) {
+        events.push({ kind: "splash", at: { x: ship.x, y: ship.y }, spreadM: 70 });
+        continue;
+      }
+      const piece = pieceById(shot.pieceId);
+      const ammo = ammoById(shot.ammoId);
+      const damage = shot.damage ?? (piece && ammo ? fortShotDamage(piece, ammo, distance, damageScale) : null);
+      if (!damage) continue;
+      const applied = applyDamage(combatant, damage);
+      events.push({
+        kind: "occupier-hit",
+        at: { x: ship.x, y: ship.y },
+        damage,
+        casualties: applied.casualties,
+        combatant: applied.combatant ?? combatant,
+      });
+    }
+  }
+  return { events, fort: ticked };
 }

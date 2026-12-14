@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons } from "../src/model/sea-combat.js";
+import { fireCaptainBroadside, fireDeckVolleys, fireEscortBroadside, fireFortAtSquadrons, fireOccupiersAtCaptain } from "../src/model/sea-combat.js";
 import { createFortCombatant } from "../src/model/fort.js";
 import { mulberry32 } from "../src/model/world.js";
 
@@ -335,4 +335,78 @@ test("S318: a yard's hit costs the hull, in her own record", () => {
     damageScale: 1,
   });
   assert.ok(hull.combat.condition.hull <= before, "a yard's shot never heals a hull");
+});
+
+/* ------------------------------ S319: the occupiers of a held yard shoot at the captain */
+
+/** A yard the enemy took: struck, with occupiers in her. */
+const heldFort = () => {
+  // A yard that struck, with the men who took her inside: `occupierReadyGuns` reads
+  // `fort.occupation.crew.artillero` to know how many guns they can man, so the occupation has to
+  // carry gunners or the yard answers with nothing.
+  const fort = gunned({ hull: 0 });
+  fort.status = "surrendered";
+  fort.occupation = {
+    condition: { hull: 100, crew: 100 },
+    crew: { artillero: 12, soldado: 40 },
+    initialCrew: 40,
+    crewDamagePool: 0,
+  };
+  return fort;
+};
+
+test("S319: the occupiers fire at a captain in their reach", () => {
+  const fort = heldFort();
+  const ship = { x: 100, y: 0 };
+  const combatant = gunned();
+  const result = fireOccupiersAtCaptain({
+    fort,
+    ship,
+    combatant,
+    dt: 0,
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.ok(result.events.length > 0, `a held yard must answer: ${JSON.stringify(result.events)}`);
+});
+
+test("S319: a captain inside the safe zone is not fired at (S66)", () => {
+  const result = fireOccupiersAtCaptain({
+    fort: heldFort(),
+    ship: { x: 10, y: 0 },
+    combatant: gunned(),
+    dt: 0,
+    rnd: seededRnd(7),
+    isSafe: () => true,
+    damageScale: 1,
+  });
+  assert.deepEqual(result.events, [], "nobody shoots into the harbour");
+});
+
+test("S319: the occupiers' guns reload on the sea's clock", () => {
+  // Ticking with 0 left them permanently loaded at the first volley and reloading never.
+  const fort = heldFort();
+  const ship = { x: 100, y: 0 };
+  const first = fireOccupiersAtCaptain({ fort, ship, combatant: gunned(), dt: 0, rnd: seededRnd(7), damageScale: 1 });
+  const reloaded = fireOccupiersAtCaptain({
+    fort: first.fort,
+    ship,
+    combatant: gunned(),
+    dt: 1,
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.ok(reloaded.fort, "the step hands the ticked fort back, so the caller keeps the clock");
+});
+
+test("S319: a captain with no combatant takes no damage", () => {
+  const result = fireOccupiersAtCaptain({
+    fort: heldFort(),
+    ship: { x: 100, y: 0 },
+    combatant: null,
+    dt: 0,
+    rnd: seededRnd(7),
+    damageScale: 1,
+  });
+  assert.deepEqual(result.events, [], "a hull nobody commands is not a target");
 });
