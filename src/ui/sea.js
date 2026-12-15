@@ -25,6 +25,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  resolveYardHit,
   stepHostileSails,
   tickFortCombat,
 } from "../model/sea-combat.js";
@@ -3341,42 +3342,42 @@ function occupiedFortTarget() {
 function hitOccupiedFort(damage) {
   if (!activeYardAttackable()) return;
   const yardId = state.activeYardId ?? null;
-  // S230-C: the hand-over is a TRANSITION, so it has to be read before the hit lands. The old
-  // gate was "still attackable?" after the damage, and that can never be false for a yard that
-  // was held: `damageOccupiedFort` leaves her `fighting` with a garrison, and a `fighting` fort
-  // is attackable (S226). So the player could not conquer her own yard back — she reported it
-  // (verbatim): "puedo entrar en el astillero, pero no conquistarlo".
+  // S230-C: the hand-over is a TRANSITION, so it has to be read before the hit lands. Asking "is
+  // she still attackable?" after the damage can never be false for a yard that was held.
   const wasHeld = fortHeldByEnemy(state.fortCombat);
-  // A yard the enemy took from the player: her occupiers take the hit (S93). A yard with her own
-  // garrison: the garrison does, and when it breaks she strikes (S226).
-  if (wasHeld) {
-    damageOccupiedFort(state.fortCombat, damage);
-  } else {
-    damageFort(state.fortCombat, damage);
+
+  // S322: what the hit decides is the model's (`resolveYardHit`); writing the map, announcing it and
+  // saving are the record's business and this screen's.
+  const resolved = resolveYardHit({
+    fort: state.fortCombat,
+    damage,
+    wasHeld,
+    attackable: (fort) => {
+      const previous = state.fortCombat;
+      state.fortCombat = fort;
+      const answer = activeYardAttackable();
+      state.fortCombat = previous;
+      return answer;
+    },
+    boardingParty: boardingParty(),
+  });
+  state.fortCombat = resolved.fort;
+  // The model works on a copy, so the map's own record has to be told: the fort the guns hit is the
+  // one `state.yards.forts[yardId]` keeps, and a garrison whose wear lived only in a copy would
+  // never be broken (S230-A). The original mutated in place and the map learned by accident.
+  if (state.yards && yardId) {
+    setYards(withFort(state.yards, yardId, resolved.fort));
   }
+  if (resolved.outcome === "none") return;
 
-  // The occupiers broke: the yard is ours again and the port reopens (S93).
-  const retaken = recoveredFrom(state.fortCombat, wasHeld);
-  // A yard with her own garrison is taken when the fight ends — she struck, or her walls went.
-  const stormed = !wasHeld && !activeYardAttackable();
-  if (!retaken && !stormed) return;
-
-  // S243: a garrison that struck does not hand the yard over by itself. The player asked for her
-  // men to fight for her (verbatim): "Además, que luchen en el abordaje", so the yard is boarded
-  // — and the boarding is an ACTION with its own key (`b`), not a side effect of the volley that
-  // happened to break her. That distinction is the whole rule: asked here, a captain with no
-  // infantry lost the chance for good, because a struck yard stops being a target and no later
-  // volley could reach her again. Asked as an action, she can sail home for troops and come back.
-  //
+  // S243: a garrison that struck does not hand the yard over by itself — she is boarded, and the
+  // boarding is an ACTION with its own key (`b`), not a side effect of the volley that broke her.
   // A yard whose WALLS went is not boarded: there is nobody to walk onto.
-  if (stormed && state.fortCombat?.status === "surrendered") {
-    const boarding = fortBoardable(boardingParty(), state.fortCombat);
-    if (!boarding.allowed) {
-      // She stays struck and theirs, and the player is told why and what to do about it.
-      const key = boarding.reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
-      showBanner(t(key, { yard: yardNameOfId(yardId), mine: boarding.mine, theirs: boarding.theirs, needed: boarding.needed }), "danger", 5000);
-      return;
-    }
+  if (resolved.outcome === "stormed" && resolved.boarding && !resolved.boarding.allowed) {
+    const { reason, mine, theirs, needed } = resolved.boarding;
+    const key = reason === "no-soldiers" ? "sea.banner.fortNoInfantry" : "sea.banner.fortOutnumbered";
+    showBanner(t(key, { yard: yardNameOfId(yardId), mine, theirs, needed }), "danger", 5000);
+    return;
   }
 
   takeTheYard(yardId);

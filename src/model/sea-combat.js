@@ -17,7 +17,17 @@
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire } from "./squadron.js";
 import { deckFire } from "./boarding.js";
-import { damageFort, fortFire, fortHeldByEnemy, occupierFire, occupyFort, portClosed } from "./fort.js";
+import {
+  damageFort,
+  damageOccupiedFort,
+  fortBoardable,
+  fortFire,
+  fortHeldByEnemy,
+  occupierFire,
+  occupyFort,
+  portClosed,
+  recoveredFrom,
+} from "./fort.js";
 import { aiStep, applyDamage, fireBroadside, tickCombatant } from "./combat.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
 import { ammoById, pieceById } from "../data/naval-data.js";
@@ -518,4 +528,62 @@ export function stepHostileSails({
   }
 
   return { encounters: next, assaulted, firedAtYard, events };
+}
+
+/**
+ * What a hit on a yard decides (S322).
+ *
+ * `hitOccupiedFort` in the sea mixed three things: applying the damage, deciding whether the yard
+ * changed hands, and — when it did — writing the map, announcing it and saving. The first two are
+ * the rule; the third is the record's business and the screen's.
+ *
+ * It answers `{ fort, outcome, boarding }`:
+ *
+ * - `outcome` is `"none"`, `"retaken"` (the occupiers broke and she is ours again, S93) or
+ *   `"stormed"` (her own garrison broke and she struck or her walls went, S226).
+ * - `boarding` is `{ allowed, reason, mine, theirs, needed }` when the yard struck and has to be
+ *   walked onto (S243), or null. A boarding that is not allowed is a REASON, not a failure: the
+ *   caller says why and the player can come back with troops.
+ *
+ * `wasHeld` is read by the caller BEFORE the hit, because the hand-over is a transition (S230-C):
+ * asking "is she still attackable?" after the damage can never be false for a yard that was held.
+ */
+export function resolveYardHit({ fort, damage, wasHeld, attackable, boardingParty = [] } = {}) {
+  if (!fort || typeof fort !== "object") return { fort: null, outcome: "none", boarding: null };
+
+  // A copy deep enough that the caller's record is never written by a pure step.
+  const hit = {
+    ...fort,
+    condition: { ...fort.condition },
+    crew: { ...fort.crew },
+    pieces: (fort.pieces ?? []).map((piece) => ({ ...piece })),
+    ...(fort.occupation
+      ? { occupation: { ...fort.occupation, condition: { ...fort.occupation.condition }, crew: { ...fort.occupation.crew } } }
+      : {}),
+  };
+
+  // A yard the enemy took from the player: her occupiers take the hit (S93). A yard with her own
+  // garrison: the garrison does, and when it breaks she strikes (S226).
+  // `damageOccupiedFort` answers `{ fort, ... }` and `damageFort` answers `{ combatant, ... }` —
+  // the two doors were written at different times. Read both rather than assuming one shape.
+  const damaged = wasHeld
+    ? damageOccupiedFort(hit, damage).fort ?? hit
+    : damageFort(hit, damage).combatant ?? hit;
+
+  // The occupiers broke: the yard is ours again (S93).
+  const retaken = recoveredFrom(damaged, wasHeld);
+  // A yard with her own garrison is taken when the fight ends.
+  const stormed = !wasHeld && typeof attackable === "function" ? !attackable(damaged) : false;
+  if (!retaken && !stormed) return { fort: damaged, outcome: "none", boarding: null };
+
+  // S243: a garrison that struck does not hand the yard over by itself — she is boarded, and the
+  // boarding is an action with its own key, not a side effect of the volley that broke her.
+  // A yard whose WALLS went is not boarded: there is nobody to walk onto.
+  let boarding = null;
+  if (stormed && damaged.status === "surrendered") {
+    boarding = fortBoardable(boardingParty, damaged);
+    if (!boarding.allowed) return { fort: damaged, outcome: "stormed", boarding };
+  }
+
+  return { fort: damaged, outcome: retaken ? "retaken" : "stormed", boarding };
 }

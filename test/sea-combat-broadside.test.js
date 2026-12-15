@@ -7,6 +7,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  resolveYardHit,
   stepHostileSails,
   tickFortCombat,
 } from "../src/model/sea-combat.js";
@@ -586,4 +587,76 @@ test("S321: the same sea and the same seed step the same way", () => {
   const second = run();
   assert.equal(Math.round(first.x), Math.round(second.x));
   assert.equal(Math.round(first.y), Math.round(second.y));
+});
+
+/* ----------------------------- S322: what a hit on a yard decides, without writing anything */
+
+test("S322: a hit that breaks nobody changes nothing", () => {
+  const fort = gunned();
+  const result = resolveYardHit({
+    fort,
+    damage: { hull: 1, rigging: 0, crew: 0 },
+    wasHeld: false,
+    attackable: () => true,
+    boardingParty: [gunned()],
+  });
+  assert.equal(result.outcome, "none");
+  assert.equal(result.boarding, null);
+});
+
+test("S322: breaking the occupiers hands the yard back", () => {
+  // The occupiers strike when their condition falls to the surrender threshold (`damageOccupiedFort`),
+  // not on one big hit: the test takes her there and then lands the volley that finishes it.
+  const fort = heldFort();
+  // The occupation record carries all three roles: `damageOccupiedFort` divides by `initialCrew` and
+  // a missing role makes the condition `NaN`, which never reaches a surrender.
+  fort.occupation.condition.crew = 3;
+  fort.occupation.crew = { marino: 0, artillero: 1, soldado: 1 };
+  fort.occupation.initialCrew = 2;
+  const result = resolveYardHit({
+    fort,
+    damage: { hull: 0, rigging: 0, crew: 999 },
+    wasHeld: true,
+    attackable: () => true,
+    boardingParty: [gunned()],
+  });
+  assert.equal(result.outcome, "retaken", "the occupiers broke and she is ours again (S93)");
+});
+
+test("S322: a struck yard is boarded, and the party decides", () => {
+  // S243: the yard is walked onto, and a party with no infantry is told why instead of losing her.
+  // She STRIKES (her men give up) rather than sinking: that is the case a boarding party is for.
+  // `refreshStatus` reads the crew condition against the surrender threshold.
+  const fort = gunned({ hull: 100, crew: 100 });
+  fort.condition = { ...fort.condition, crew: 10 };
+  const result = resolveYardHit({
+    fort,
+    damage: { hull: 0, rigging: 0, crew: 999 },
+    wasHeld: false,
+    attackable: () => false,
+    boardingParty: [],
+  });
+  assert.equal(result.outcome, "stormed");
+  assert.ok(result.boarding, "the boarding decision travels with the outcome");
+  assert.equal(result.boarding.allowed, false, "no infantry cannot walk onto her");
+  assert.equal(result.boarding.reason, "no-soldiers");
+});
+
+test("S322: the step never writes on the fort it was given", () => {
+  const fort = gunned();
+  const before = JSON.stringify(fort);
+  resolveYardHit({
+    fort,
+    damage: { hull: 5, rigging: 0, crew: 0 },
+    wasHeld: false,
+    attackable: () => true,
+    boardingParty: [],
+  });
+  assert.equal(JSON.stringify(fort), before, "a pure step does not damage the caller's record");
+});
+
+test("S322: a yard with no fort decides nothing", () => {
+  const result = resolveYardHit({ fort: null, damage: {}, wasHeld: false });
+  assert.equal(result.outcome, "none");
+  assert.equal(result.fort, null);
 });

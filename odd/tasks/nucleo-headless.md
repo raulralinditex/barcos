@@ -244,3 +244,23 @@ was:false}` en el primer frame. Arreglado con `withinReach()` en el bucle de con
 Evidencia: `test/sea-combat-broadside.test.js` (36 tests, 6 nuevos). Verificación: `npm test`
 **1640 pass / 0 fail**. Smokes verdes: `smoke-combat`, `smoke-danger`, `smoke-autofire`,
 `smoke-gunnery`, `smoke-fort-combat`, `smoke-fleet`, `smoke-escort-hud` (dos corridas seguidas).
+
+L16 (T2, octava función: la primera de guardado). `resolveYardHit({ fort, damage, wasHeld, attackable,
+boardingParty })` (S322) devuelve `{ fort, outcome, boarding }`: `"none"`, `"retaken"` (los ocupantes
+cedieron, S93) o `"stormed"` (se rindió o se fueron sus paredes, S226), más la decisión de abordaje
+(S243) como `{ allowed, reason, mine, theirs, needed }`. La transición —`setYards`, `announceConquest`,
+`saveGame`— se queda en `takeTheYard`, que es la pantalla.
+
+**Dos defectos propios, los dos cazados por tests y smokes:**
+1. Leí `damageFort(...).fort` cuando esa puerta devuelve `{ combatant }`; `damageOccupiedFort` sí
+   devuelve `{ fort }`. Las dos puertas se escribieron en momentos distintos y no comparten forma.
+   Ahora se leen las dos.
+2. **El daño al fuerte se aplicaba a una copia**, así que el mapa (`state.yards.forts[yardId]`) nunca
+   se enteraba y la guarnición no se desgastaba: `smoke-yard-retake` falló con «S230-A: the squadron
+   never wore the yard's garrison down». El original mutaba en sitio y el mapa lo aprendía por
+   accidente. Ahora `hitOccupiedFort` escribe el registro de vuelta con `withFort`.
+
+Evidencia: `test/sea-combat-broadside.test.js` (41 tests, 5 nuevos). Verificación: `npm test`
+**1645 pass / 0 fail**. Smokes verdes: `smoke-fort-combat`, `smoke-fort-owner`, `smoke-fort-defence`,
+`smoke-fort-boarding`, `smoke-combat`. `smoke-yard-retake` vuelve a su fallo preexistente y único
+(«the seeded sea was discarded»), medido igual en base.
