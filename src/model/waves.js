@@ -11,7 +11,24 @@
  * Pure: the same direction in, the same turn out.
  */
 
-const QUANTUM = Math.PI / 180;
+/**
+ * S328: the tile turns in steps of 5 degrees, not 1.
+ *
+ * A new step is a NEW pattern: `visualPattern` caches one canvas pattern per turn, and building one
+ * means a `DOMMatrix` and a new tile. At 1 degree the sea rebuilt its pattern every few frames as
+ * the wind crept round, which the player read as the water lashing about (verbatim: "la simulacion
+ * de las olas en el mar es muy agresiva"). At 5 degrees the crests move in steps the eye reads as
+ * calm water, and the pattern is rebuilt five times less often.
+ *
+ * Five, not four: 90 is a whole number of 5-degree steps (18), so a cardinal wind still draws its
+ * crests exactly perpendicular. With 4 the quarter turn landed on 92 degrees, and the sea was
+ * visibly crooked at the four winds the player sees most.
+ *
+ * The cost is accuracy elsewhere: a crest can be up to 2.5 degrees off perpendicular to the wind
+ * instead of half. That is not visible on a 128 px tile, and the rule the player asked for — crests
+ * perpendicular to the wind — still holds to the eye.
+ */
+const QUANTUM = (5 * Math.PI) / 180;
 
 /** The turn, in radians, that makes the tile's crests perpendicular to a wind of `direction`. */
 export function waveTileAngle(direction) {
