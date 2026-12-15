@@ -3185,14 +3185,21 @@ els.newShipBtn.addEventListener("click", () => {
 // Repairing the fort charges her quote against the purse and writes both back to the
 // sea save, her only record.
 els.fortRepairBtn.addEventListener("click", () => {
-  const record = readFortSave();
-  const fort = record?.fort && typeof record.fort === "object" ? { ...record.fort } : null;
-  if (!fort) return;
-  const result = fortRepair(fort, state.gold);
+  // S334: the fort this button repairs is the one the PANEL is showing, read and written through the
+  // same route as `renderFort` — `readViewedFort`/`writeViewedFort`.
+  //
+  // It used to read `record.fort`, the single fort of the shipped mode. In the conquest mode a
+  // yard's fort lives in the map (`world.yards.forts[yardId]`), so `record.fort` was null, the guard
+  // below returned, and the repair did NOTHING — silently: the bars stayed where they were, no gold
+  // was taken, and the player reported exactly that (verbatim): "las barras no funcionan ni se
+  // actualiza".
+  const fort = readViewedFort();
+  if (!fort || typeof fort !== "object") return;
+  const result = fortRepair({ ...fort }, state.gold);
   if (!result.applied) return;
   state.gold = result.gold;
   savePurse();
-  writeFortSave({ condition: { ...result.fort.condition } });
+  writeViewedFort({ condition: { ...result.fort.condition } });
   els.goldValue.textContent = gold(state.gold);
   lastNoticeKey = "shipyard.fort.repaired";
   lastAddedName = null;
@@ -3203,13 +3210,20 @@ els.fortRepairBtn.addEventListener("click", () => {
 // One purchase arms both sides (S100): the count rides with the fort save, and the sea
 // rebuilds her battery from it on the next boot.
 els.fortGunBtn.addEventListener("click", () => {
-  const record = readFortSave();
-  const fort = record?.fort && typeof record.fort === "object" ? { ...record.fort } : {};
-  const result = buyFortGun(fort, state.gold);
+  // S334: the same route as Reparar and `renderFort`. Reading `record.fort` found nothing in the
+  // conquest mode — where the yard's fort lives in the map — so buying a gun there did nothing.
+  const fort = readViewedFort() ?? {};
+  const result = buyFortGun({ ...fort }, state.gold);
   if (!result.applied) return;
   state.gold = result.gold;
   savePurse();
-  writeFortSave({ boughtGuns: result.fort.boughtGuns });
+  // S335: the whole battery patch travels, not only the count: `buyFortGun` also mans the new gun,
+  // and writing only `boughtGuns` left the men behind — the yard bought a cannon nobody served.
+  writeViewedFort({
+    boughtGuns: result.fort.boughtGuns,
+    ...(result.fort.crew ? { crew: { ...result.fort.crew } } : {}),
+    ...(Number.isFinite(Number(result.fort.initialCrew)) ? { initialCrew: result.fort.initialCrew } : {}),
+  });
   els.goldValue.textContent = gold(state.gold);
   lastNoticeKey = "shipyard.fort.gunBought";
   lastAddedName = null;

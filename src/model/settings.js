@@ -92,7 +92,10 @@ export const SETTINGS_FIELDS = [
   { group: "fort", key: "hull", label: "settings.fort.hull", scale: "percent100", min: 10, max: 300, step: 10, target: "fort", targetKey: "hull" },
   { group: "fort", key: "toughness", label: "settings.fort.toughness", scale: "factor", min: 1, max: 400, step: 5, target: "fort", targetKey: "toughness" },
   { group: "fort", key: "gunsPerSide", label: "settings.fort.guns", scale: "factor", min: 0, max: 20, step: 1, target: "fort", targetKey: "gunsPerSide" },
-  { group: "fort", key: "gunners", label: "settings.fort.gunners", scale: "factor", min: 0, max: 100, step: 1, target: "fort", targetKey: "gunners" },
+  // S335: the field is a RATE now, not a count: how many men serve one gun. The fixed "12 gunners"
+  // was the rule the player replaced (verbatim): "los artilleros vendran en funcion de los cañones
+  // que tenga el astillero, no de un valor fijo".
+  { group: "fort", key: "gunnersPerGun", label: "settings.fort.gunnersPerGun", scale: "factor", min: 0, max: 10, step: 1, target: "fort", targetKey: "gunnersPerGun" },
   { group: "fort", key: "soldiers", label: "settings.fort.soldiers", scale: "factor", min: 0, max: 1000, step: 10, target: "fort", targetKey: "soldiers" },
   // S242: how many men a yard may be brought up to. The player chose both caps to be tunable
   // (verbatim): "Techo configurable para los dos". They sit beside the garrison they cap, because

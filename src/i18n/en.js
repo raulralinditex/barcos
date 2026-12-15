@@ -435,6 +435,7 @@ export const en = {
   "settings.fort.hull": "Shipyard hull",
   "settings.fort.toughness": "Shipyard endurance",
   "settings.fort.guns": "Shipyard guns per broadside",
+  "settings.fort.gunnersPerGun": "Gunners per gun",
   "settings.fort.gunners": "Shipyard gunners",
   "settings.fort.soldiers": "Shipyard soldiers",
   "settings.fort.maxGunners": "Shipyard gunner cap",

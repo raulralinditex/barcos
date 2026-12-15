@@ -432,6 +432,7 @@ export const es = {
   "settings.fort.hull": "Casco del astillero",
   "settings.fort.toughness": "Aguante del astillero",
   "settings.fort.guns": "Cañones por banda del astillero",
+  "settings.fort.gunnersPerGun": "Artilleros por cañón",
   "settings.fort.gunners": "Artilleros del astillero",
   "settings.fort.soldiers": "Soldados del astillero",
   "settings.fort.maxGunners": "Tope de artilleros del astillero",

@@ -37,7 +37,19 @@ export const FORT = {
    * fewer than about two hundred men the garrison, not the hull, is what gives way, and a
    * single galleon of the abyss carries her in under a minute.
    */
-  gunners: 12,
+  /**
+   * S335: gunners come from the GUNS, not from a fixed number.
+   *
+   * The yard's crew used to be `gunners: 12` whatever her battery was, so buying a gun gave her a
+   * crew that could not serve it and a captured yard kept twelve men for three guns. The player
+   * asked for the rule (verbatim): "los artilleros vendran en funcion de los cañones que tenga el
+   * astillero, no de un valor fijo".
+   *
+   * `gunnersPerGun` is how many men it takes to serve one gun of the yard's battery. It is a rate,
+   * not a count, so the crew follows every change of ordnance — the base battery, the victories'
+   * bonus, and every gun the player buys.
+   */
+  gunnersPerGun: 2,
   soldiers: 200,
   /** Rounds each gun carries. A fort is resupplied, so this is generous. */
   shotsPerGun: 40,
@@ -113,6 +125,22 @@ export function fortGunCost() {
   return Number.isFinite(cost) && cost > 0 ? Math.floor(cost) : 0;
 }
 
+/**
+ * The men who serve the yard's battery (S335).
+ *
+ * One gun needs `gunnersPerGun` men, and the battery is whatever `fortGunsPerSide` says: the base
+ * guns, the victories' bonus and the ones the player bought, on both beams. A yard with six guns
+ * mans twelve men; buy two more and she needs sixteen, because a gun nobody serves is not a gun.
+ *
+ * Pure and UI-free: the same ordnance in, the same crew out.
+ */
+export function fortGunners({ victories = 0, boughtGuns = 0 } = {}) {
+  const perSide = fortGunsPerSide({ victories, boughtGuns });
+  const rate = Number(FORT.gunnersPerGun);
+  const perGun = Number.isFinite(rate) && rate > 0 ? rate : 2;
+  return Math.max(0, Math.round(perSide * 2 * perGun));
+}
+
 /** What the fort's repair costs right now (S100/S102): a quote, nothing is changed. */
 export function fortRepairQuote(fort) {
   const segments = ["hull", "crew"];
@@ -154,7 +182,16 @@ export function buyFortGun(fort, purse) {
   if (!fort || fortGunHeadroom(fort) <= 0 || gold < fortGunCost()) {
     return { fort, gold, applied: false };
   }
-  fort.boughtGuns = fortBoughtGuns(fort) + 1;
+  const before = fortBoughtGuns(fort);
+  fort.boughtGuns = before + 1;
+  // S335: a gun nobody serves is not a gun, so the men who serve it arrive with her. The gunners
+  // follow the battery (two per gun), and a purchase adds exactly the men the new gun needs on BOTH
+  // beams — the yard fires by broadside, so one bought gun is one gun per side.
+  const gained = fortGunners({ boughtGuns: fort.boughtGuns }) - fortGunners({ boughtGuns: before });
+  if (gained > 0) {
+    fort.crew = { ...(fort.crew ?? {}), artillero: Math.max(0, Math.floor(Number(fort.crew?.artillero) || 0)) + gained };
+    fort.initialCrew = Math.max(1, Math.floor(Number(fort.initialCrew) || 0) + gained);
+  }
   return { fort, gold: gold - fortGunCost(), applied: true, cost: fortGunCost() };
 }
 
@@ -181,8 +218,18 @@ export function fortGarrison(fort) {
  * A role the yard cannot hold is not a cap of zero to argue about: it is a role she has no
  * business hiring, so `buyFortCrew` refuses it by name rather than by arithmetic.
  */
-function garrisonCap(role) {
-  if (role === "artillero") return Math.max(0, Math.floor(Number(FORT_GARRISON.maxGunners) || 0));
+function garrisonCap(role, fort = null) {
+  if (role === "artillero") {
+    // S335: the room for gunners follows the battery. A fixed cap of 12 was already full with the
+    // six guns a yard starts with, so buying guns could never be matched by the men to serve them —
+    // the gun was bought and nobody could crew it.
+    const needed = fortGunners({
+      victories: Number(fort?.victories) || 0,
+      boughtGuns: fortBoughtGuns(fort ?? {}),
+    });
+    const floor = Math.max(0, Math.floor(Number(FORT_GARRISON.maxGunners) || 0));
+    return Math.max(floor, needed);
+  }
   if (role === "soldado") return Math.max(0, Math.floor(Number(FORT_GARRISON.maxSoldiers) || 0));
   return 0;
 }
@@ -190,7 +237,7 @@ function garrisonCap(role) {
 /** Room left under a role's cap (S242). Negative room reads as none. */
 export function fortCrewHeadroom(fort, role) {
   if (!FORT_GARRISON_ROLES.includes(role)) return 0;
-  return Math.max(0, garrisonCap(role) - fortGarrison(fort)[role]);
+  return Math.max(0, garrisonCap(role, fort) - fortGarrison(fort)[role]);
 }
 
 /**
@@ -256,7 +303,8 @@ export function createFortCombatant({ victories = 0, boughtGuns = 0, gunsPerSide
     }
   }
 
-  const gunners = Math.max(0, Math.floor(Number(FORT.gunners) || 0));
+  // S335: the gunners serve the battery that is actually mounted, not a number written in stone.
+  const gunners = fortGunners({ victories, boughtGuns });
   const soldiers = Math.max(0, Math.floor(Number(FORT.soldiers) || 0));
   const crew = { marino: 0, artillero: gunners, soldado: soldiers };
   const initialCrew = Math.max(1, gunners + soldiers);
@@ -409,12 +457,19 @@ function occupierState(fort) {
     fort.occupation = {
       // A full-strength occupation reads 100, whatever size the detachment is.
       condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
+      // S335: the occupiers serve the battery that is actually mounted, like any garrison. They used
+      // to read `FORT.gunners`, a fixed number that no longer exists: the field went undefined, the
+      // occupiers had no gunners and a taken yard fell silent (S93).
       crew: {
         marino: 0,
-        artillero: FORT.gunners,
+        artillero: Math.max(1, fortGunners({ boughtGuns: fortBoughtGuns(fort) })),
         soldado: Math.max(1, Math.round(FORT.soldiers * (OCCUPATION.garrisonPct / 100))),
       },
-      initialCrew: Math.max(1, FORT.gunners + Math.round(FORT.soldiers * (OCCUPATION.garrisonPct / 100))),
+      initialCrew: Math.max(
+        1,
+        Math.max(1, fortGunners({ boughtGuns: fortBoughtGuns(fort) })) +
+          Math.round(FORT.soldiers * (OCCUPATION.garrisonPct / 100)),
+      ),
       crewDamagePool: 0,
     };
   }

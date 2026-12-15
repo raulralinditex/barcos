@@ -122,10 +122,15 @@ test("garrison panel: a row's figures are the model's, at the price of hiring", 
 /* ---------------------------------------------------------------- preserve: her two old actions */
 
 test("garrison panel: the yard's old actions still write the fort they read", () => {
-  // The panel shares `renderFort` and the fort's record with Reparar and Comprar cañón. Their
-  // route is unchanged: read the save, buy through the model, write the fort's own fields back.
-  assert.match(app, /writeFortSave\(\{ condition: \{ \.\.\.result\.fort\.condition \} \}\)/);
-  assert.match(app, /writeFortSave\(\{ boughtGuns: result\.fort\.boughtGuns \}\)/);
+  // The panel shares `renderFort` and the fort's record with Reparar and Comprar cañón, and all
+  // three must read and write the SAME fort (S334).
+  //
+  // The old pattern was `writeFortSave({ condition: ... })`, which writes the single fort of the
+  // shipped mode. In the conquest mode a yard's fort lives in the map, so that write went nowhere
+  // and the repair did nothing at all — the bars never moved and no gold was taken. The route is
+  // `readViewedFort`/`writeViewedFort` now, which is the one `renderFort` already used.
+  assert.match(app, /const fort = readViewedFort\(\)/, "the repair reads the fort the panel shows");
+  assert.match(app, /writeViewedFort\(\{ condition: \{ \.\.\.result\.fort\.condition \} \}\)/);
   assert.match(
     app,
     /els\.fortGunBtn\.disabled = taken \|\| headroom <= 0 \|\| state\.gold < fortGunCost\(\)/,

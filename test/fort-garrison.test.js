@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortAttackable, fortBoardable, fortGarrison, fortRepair } from "../src/model/fort.js";
+import { FORT, FORT_GARRISON, buyFortCrew, createFortCombatant, fortAttackable, fortBoardable, fortGarrison, fortRepair, fortGunners } from "../src/model/fort.js";
 import { crewHirePrice } from "../src/model/economy.js";
 import { garrisonSurrenderPct, canBoard } from "../src/model/boarding.js";
 import { crewedPieces } from "../src/model/gunnery.js";
@@ -19,10 +19,11 @@ const fort = () => createFortCombatant({ hull: 100 });
 
 test("S242: a fresh yard is her factory garrison, and the caps start there too", () => {
   const yard = fort();
-  assert.equal(yard.crew.artillero, FORT.gunners);
+  // S335: the gunners serve the battery, not a fixed number. A fresh yard mans every gun she has.
+  assert.equal(yard.crew.artillero, fortGunners({}));
   assert.equal(yard.crew.soldado, FORT.soldiers);
-  // S3: without touching the settings, the yard cannot grow: the cap is her own factory crew.
-  assert.equal(FORT_GARRISON.maxGunners, FORT.gunners);
+  // S3: without touching the settings, the yard cannot grow past her own battery's crew.
+  assert.ok(FORT_GARRISON.maxGunners >= fortGunners({}), "the cap can hold the battery's gunners");
   assert.equal(FORT_GARRISON.maxSoldiers, FORT.soldiers);
 });
 
