@@ -1219,7 +1219,19 @@ function launch() {
     fleet = withShipYard(fleet, previous.id, runtime.yardId);
   }
   saveFleet();
-  savePurse(null, false, { promoteFrom: previousCaptainId, promoteTo: runtime.id });
+  // S332: the combat record moves ONLY when the new hull really took the helm.
+  //
+  // `addCaptain` gives a new hull to the yard's captain, so a purchase at a yard that already has
+  // one makes an ESCORT, not a captain: the fleet's captain does not change. The `promoteTo` was
+  // passed anyway, so `savePurse` moved the old captain's `combat.player` onto the new hull and left
+  // the real captain with no combatant at all. The player reported it (verbatim): "si tengo dos
+  // capitanas en el mar y creo otra, cuando la fleto, desaparece una de las que estaban en el mar".
+  const promoted = fleet.captainId === runtime.id && previousCaptainId !== runtime.id;
+  savePurse(
+    null,
+    false,
+    promoted ? { promoteFrom: previousCaptainId, promoteTo: runtime.id } : {},
+  );
   try {
     localStorage.removeItem(SHIP_KEY);
   } catch {

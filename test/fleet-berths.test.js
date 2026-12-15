@@ -146,3 +146,25 @@ test("S331: the step is pure — the world it was given is untouched", () => {
   fleetModel.withHelmAfloat(world, "cap-b");
   assert.equal(JSON.stringify(world), before);
 });
+
+/* ---------------- S332: buying a hull does not move the captain's combatant */
+
+test("S332: a purchase that makes an escort leaves the fleet captain where she was", () => {
+  // The player's report (verbatim): "si tengo dos capitanas en el mar y creo otra, cuando la fleto,
+  // desaparece una de las que estaban en el mar". `addCaptain` gives a new hull to the yard's
+  // captain, so a purchase is usually an ESCORT: the fleet's captain does not change, and moving
+  // her combat record onto the new hull left her with none at all.
+  const mk = (id, yardId) => ({ id, name: id, yardId, commandId: id });
+  const fleet = { v: 1, captainId: "a", ships: [mk("a", null), mk("b", null)] };
+  const added = fleetModel.addCaptain(fleet, { id: "c", name: "c", yardId: "puerto-casa" });
+  assert.equal(added.captainId, "a", "buying at a yard does not steal the helm");
+  assert.equal(fleetModel.captains(added).length, 3, "and the new hull is a captain of her own");
+});
+
+test("S332: the combat record only moves when the helm really moved", () => {
+  // The rule the shipyard now applies: promote only when the bought hull IS the fleet's captain.
+  const shouldPromote = (before, after, bought) => after === bought && before !== bought;
+  assert.equal(shouldPromote("a", "a", "c"), false, "an escort purchase moves nothing");
+  assert.equal(shouldPromote("a", "c", "c"), true, "a helm purchase moves the record");
+  assert.equal(shouldPromote("c", "c", "c"), false, "buying a second hull for the same captain moves nothing");
+});

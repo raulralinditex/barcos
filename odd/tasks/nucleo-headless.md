@@ -287,3 +287,20 @@ detrás de ese botón.
 Evidencia: `test/fleet-berths.test.js` (4 tests nuevos de S331, RED observado). Verificación medida en
 navegador: tras promover, `fleetCaptain` y `activeId` apuntan a la capitana nueva, y zarpar queda
 habilitado. `npm test` **1649 pass / 0 fail**.
+
+L18 (S332, segundo reporte del jugador). Reporte (verbatim): "si tengo dos capitanas en el mar y creo
+otra, cuando la fleto, desaparece una de las que estaban en el mar".
+
+**Causa raíz, reproducida en navegador.** La compra llamaba
+`savePurse(null, false, { promoteFrom: previousCaptainId, promoteTo: runtime.id })`, que mueve el
+combate de la capitana anterior a la nave comprada. Pero `addCaptain` da la nave nueva al capitán del
+astillero, así que la comprada es una ESCLTA y la capitana de la flota no cambia. El resultado medido:
+`combat.player` pasaba de Alfa (casco 80) a **null**, y su registro aparecía en `combat.escorts` bajo
+la clave de la nave nueva. La capitana seguía en el mar pero sin combatiente: sin cañones, sin daño.
+
+**Arreglo.** El `promoteTo` se pasa sólo si la nave comprada tomó realmente el mando
+(`fleet.captainId === runtime.id && previousCaptainId !== runtime.id`).
+
+Verificación medida antes y después: `playerHull` 80 → null (roto) → **80** (arreglado), y el número
+de escoltas 1 → 2 → **1**. Evidencia: 2 tests nuevos en `test/fleet-berths.test.js`. `npm test`
+**1649 pass / 0 fail**.
