@@ -1,0 +1,25 @@
+odd/tasks/capitana-y-panel-de-combate.md
+  s_30ffd677f3697f::t_e9f8a3bbc67b11 1-62
+src/ui/duel-panel-view.js
+  s_30ffd677f3697f::t_aea86521ad67ef 13,69-76,79,82
+src/ui/sea.js
+  s_30ffd677f3697f::t_3386922610da72 1362-1368,1497-1499,2932-2947,4784-4801,4805
+test/duel-panel-view.test.js
+  s_30ffd677f3697f::t_b9e89edfd175f4 49-52,54,64-67,106-108,113,158-160,176-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0438bb71841b10af7fe4e9ecfadb766f19302902",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
