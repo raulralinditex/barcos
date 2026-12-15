@@ -1,0 +1,25 @@
+assets/visual-v1/ocean-128.svg
+  s_30ffd677f3697f::t_7433031e84219c 5-8
+src/build-info.js
+  s_30ffd677f3697f::t_3923762123a023 9,11
+src/model/waves.js
+  s_30ffd677f3697f::t_0069f19e4258a3 14-31
+test/wave-direction.test.js
+  s_30ffd677f3697f::t_05e9d74110d382 20-27,35-39,45-46,53-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "aa04e6398211d7b50f602408bdf84d87707cec7c",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
