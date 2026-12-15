@@ -1,0 +1,25 @@
+odd/tasks/nucleo-headless.md
+  s_30ffd677f3697f::t_010dbb470c13fa 247-266
+src/model/sea-combat.js
+  s_30ffd677f3697f::t_ac0fd16656ad16 20-30,532-589
+src/ui/sea.js
+  s_30ffd677f3697f::t_939f289a15e91b 28,3345-3346,3348-3374,3376-3380
+test/sea-combat-broadside.test.js
+  s_30ffd677f3697f::t_4944a5b03f8d88 10,591-662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "fb69da9f1caf102eb66cd3ebe1aa4ce57d40065a",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
