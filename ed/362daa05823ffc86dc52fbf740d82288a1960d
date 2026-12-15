@@ -1,0 +1,27 @@
+odd/tasks/nucleo-headless.md
+  s_30ffd677f3697f::t_e2e371234a24b6 307-335
+src/build-info.js
+  s_30ffd677f3697f::t_08d141dfc7c4b4 9
+src/model/fleet.js
+  s_30ffd677f3697f::t_e0354d651b8617 242-271
+src/ui/sea.js
+  s_30ffd677f3697f::t_1974d2d15591e0 66,3902-3910
+test/fleet-berths.test.js
+  s_30ffd677f3697f::t_4d2e9cb7ca52f8 171-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ed362daa05823ffc86dc52fbf740d82288a1960d",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
