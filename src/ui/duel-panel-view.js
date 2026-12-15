@@ -10,8 +10,7 @@ import { conditionShare, dangerLabel, duelRoster, duelVisible } from "../model/d
  */
 export function createDuelPanel({
   state, els, t, fmtInt, COMBAT, portClosed, fortInFight, activeFortPosition,
-  encounterVisible, localisedHull, occupiedFortCombatant, dangerVisible, document,
-}) {
+  encounterVisible, localisedHull, occupiedFortCombatant, dangerVisible, document, onFight = () => {} }) {
   let duelSignature = null;
 
   return function updateDuelPanel() {
@@ -67,12 +66,20 @@ export function createDuelPanel({
       ship: state.world.ship,
     });
 
+    // S326: the panel is ALWAYS on the screen. Without a fight it is folded, not hidden: the player
+    // asked to keep it in sight (verbatim) "el panel de combate se va a ver siempre, pero si no hay
+    // combate esta minimizado, aunque se puede agrandar manualmente".
+    //
+    // S327: the player's own choice wins. `setDuelFolded` only touches the fold when the player has
+    // not taken it over, so a panel she unfolded by hand stays unfolded with no fight to show, and
+    // the fight unfolds it by itself when one starts.
+    els.duelPanel.classList.remove("is-hidden");
     if (!duelVisible(roster)) {
-      els.duelPanel.classList.add("is-hidden");
       duelSignature = null;
+      onFight(false);
       return;
     }
-    els.duelPanel.classList.remove("is-hidden");
+    onFight(true);
 
     const signature = roster
       .map((entry) => `${entry.id}:${Math.round(entry.hull)}:${Math.round(entry.rigging)}:${Math.round(entry.crew)}:${entry.danger}:${entry.side}`)

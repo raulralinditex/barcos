@@ -46,8 +46,12 @@ function fixture() {
     : key === "sea.danger.title" ? `Danger: ${vars.danger}` : translations[key] ?? key;
   let created = 0;
   const document = { createElement: (tag) => { created += 1; return new Element(tag); } };
+  // S326: the view reports the fight's state instead of hiding the panel; the fixture records it so
+  // the tests can ask "is it minimised?" the way the player would see it.
+  let folded = false;
+  const onFight = (engaged) => { folded = !engaged; };
   const dependencies = {
-    state, els, t, fmtInt: new Intl.NumberFormat("en-US"), COMBAT,
+    state, els, t, fmtInt: new Intl.NumberFormat("en-US"), COMBAT, onFight,
     portClosed: () => controls.closed,
     fortInFight: () => controls.fortFighting,
     activeFortPosition: () => ({ x: 0, y: 0 }),
@@ -57,7 +61,10 @@ function fixture() {
     dangerVisible: () => controls.showDanger,
     document,
   };
-  return { state, els, controls, COMBAT, dependencies, update: createDuelPanel(dependencies), created: () => created };
+  return {
+    state, els, controls, COMBAT, dependencies, folded: () => folded,
+    update: createDuelPanel(dependencies), created: () => created,
+  };
 }
 
 function assertRow(row, { side, id, name, danger, distance, bars }) {
@@ -96,11 +103,14 @@ test("no world or roster leaves the current DOM and signature untouched; no enem
   assert.equal(f.els.duelOurs.children[0], row);
   f.state.world.encounters = [];
   f.update();
-  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), true);
+  // S326: without a fight the panel is FOLDED, not hidden. The player asked to keep it in sight.
+  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), false, "the panel stays on the screen");
+  assert.equal(f.folded(), true, "and it is minimised, not gone");
   assert.equal(f.els.duelOurs.children[0], row);
   f.state.world.encounters = world.encounters = [{ id: "foe", type: "enemy", hullId: "frigate", x: 300, y: 400, combat: fight(50, 25, 75) }];
   f.update();
   assert.equal(f.els.duelPanel.classList.contains("is-hidden"), false);
+  assert.equal(f.folded(), false, "a fight unfolds the panel");
   assert.notEqual(f.els.duelOurs.children[0], row);
 });
 
@@ -145,7 +155,9 @@ test("live radius and encounter visibility govern the roster; fort sides retain 
   const f = fixture();
   f.COMBAT.engageRadiusM = 499;
   f.update();
-  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), true);
+  // S326: out of reach there is no fight, so the panel is minimised but still on the screen.
+  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), false, "the panel stays visible");
+  assert.equal(f.folded(), true, "and it is folded, not hidden");
   f.COMBAT.engageRadiusM = 500;
   f.state.fortCombat = fight(90, 60, 30);
   f.controls.fortFighting = true;
@@ -161,7 +173,9 @@ test("live radius and encounter visibility govern the roster; fort sides retain 
   assert.deepEqual(f.els.duelTheirs.children.map((row) => row.dataset.shipId), ["fort"]);
   f.controls.occupied = null;
   f.update();
-  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), true);
+  // S326: with nothing left to fight the panel minimises, it does not disappear.
+  assert.equal(f.els.duelPanel.classList.contains("is-hidden"), false, "the panel stays visible");
+  assert.equal(f.folded(), true, "and folds away");
 });
 
 test("danger visibility is read again for each row, not captured from the signature", () => {

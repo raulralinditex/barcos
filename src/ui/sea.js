@@ -1359,7 +1359,13 @@ function resizeCanvas() {
  * S273 is the rule that keeps this honest: the feature moves panels and hides their bodies. It
  * never touches what they say. Every readout keeps painting into the same element, folded or not.
  */
-const seaPanels = { layout: {}, drag: null };
+const seaPanels = {
+  layout: {},
+  drag: null,
+  // S327: whether the PLAYER has taken the duel panel's fold over by hand. Until she does, the
+  // fight decides it (unfolded in a fight, folded without one); after, her choice stands.
+  duelByPlayer: false,
+};
 
 /** The element of each panel of the sea, read once; the screen's own ids decide them. */
 function panelElements() {
@@ -1488,6 +1494,9 @@ function addPanelFoldButton(element) {
     const folded = !element.classList.contains("is-folded");
     seaPanels.layout = foldPanel(seaPanels.layout, id, folded);
     setPanelFolded(id, element, folded);
+    // S327: folding the duel by hand is the player taking over. From here on the fight does not
+    // decide it, and the choice survives the fight ending.
+    if (id === "duel") seaPanels.duelByPlayer = true;
     saveSeaPanels();
   });
   element.appendChild(button);
@@ -2919,6 +2928,22 @@ function drawPlayerShip(ctx) {
 
   // The captain flies her own colours, and the fleet follows them (S72).
   drawFlag(ctx, flag, { x: -len * 0.3, size: 26 });
+  ctx.restore();
+
+  // S324: the hull the player is steering wears a golden ring that breathes, so she can never lose
+  // sight of which hull is hers among escorts of the same type. Only the ACTIVE captain wears it
+  // (S325): the ring says "this one is your helm", not "this one is yours".
+  //
+  // The colour is the fleet's own gold, the same one the flag and the purse use, and the breathing
+  // is the one the other captains already have (S155-C) — slow enough to be read as alive and not
+  // as a warning, which is what the red of a danger mark means on this screen.
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 620);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(ship.x, ship.y, len * 0.62, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(224,168,21,${0.35 + 0.4 * pulse})`;
+  ctx.lineWidth = 5;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -4756,9 +4781,28 @@ function fortInFight() {
   );
 }
 
+/**
+ * Fold or unfold the duel panel as the fight demands, without overriding the player (S326, S327).
+ *
+ * A fight unfolds it: a player who is being shot at has to see who is shooting. No fight folds it
+ * back — but only while the player has not taken the fold over by hand, which is what makes the
+ * panel "always visible, minimised without a fight, and expandable by hand".
+ */
+function onDuelFight(engaged) {
+  if (seaPanels.duelByPlayer && !engaged) return;
+  const element = els.duelPanel;
+  if (!element) return;
+  const folded = !engaged;
+  if (element.classList.contains("is-folded") === folded) return;
+  seaPanels.layout = foldPanel(seaPanels.layout, "duel", folded);
+  setPanelFolded("duel", element, folded);
+  saveSeaPanels();
+}
+
 const duelPanel = createDuelPanel({
   state, els, t, fmtInt, COMBAT, portClosed, fortInFight, activeFortPosition,
   encounterVisible, localisedHull, occupiedFortCombatant, dangerVisible, document,
+  onFight: onDuelFight,
 });
 
 function updateDuelPanel() {
