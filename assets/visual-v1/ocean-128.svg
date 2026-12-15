@@ -1,10 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
   <title id="title">Open sea current tile · Carta de derrota</title>
-  <desc id="desc">128 by 128 transparent overlay, seamless horizontally and vertically. The game paints the solid sea color underneath.</desc>
-  <g fill="none" stroke-linecap="round">
-    <path d="M-128 24 C-112 24 -80 40 -64 40 C-48 40 -16 24 0 24 C16 24 48 40 64 40 C80 40 112 24 128 24 C144 24 176 40 192 40 C208 40 240 24 256 24" stroke="#8FB7B5" stroke-width="10" opacity=".10"/>
-    <path d="M-128 24 C-112 24 -80 40 -64 40 C-48 40 -16 24 0 24 C16 24 48 40 64 40 C80 40 112 24 128 24 C144 24 176 40 192 40 C208 40 240 24 256 24" stroke="#8FB7B5" stroke-width="2" opacity=".38"/>
-    <path d="M-128 64 C-112 64 -80 76 -64 76 C-48 76 -16 64 0 64 C16 64 48 76 64 76 C80 76 112 64 128 64 C144 64 176 76 192 76 C208 76 240 64 256 64" stroke="#F4EFE4" stroke-width="2" stroke-dasharray="6 14" opacity=".20"/>
-    <path d="M-128 104 C-112 104 -80 116 -64 116 C-48 116 -16 104 0 104 C16 104 48 116 64 116 C80 116 112 104 128 104 C144 104 176 116 192 116 C208 116 240 104 256 104" stroke="#8FB7B5" stroke-width="2" opacity=".38"/>
+  <desc id="desc">128 by 128 transparent overlay, seamless horizontally and vertically. The game paints the solid sea color underneath. S330: soft bands instead of drawn lines, so the water reads as depth and not as ink.</desc>
+  <defs>
+    <!-- S330: the tile used to be hard strokes, and the sea read as a drawing of waves instead of
+         water. The same geometry, blurred, becomes a soft swell: no line to follow, only light and
+         shade moving with the wind. The blur is the whole change — the crests are still horizontal
+         at zero turn, so the tile still answers to `waveTileAngle`. -->
+    <filter id="swell" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+  </defs>
+  <g fill="none" stroke-linecap="round" filter="url(#swell)">
+    <!-- Period 64 in y (bands at 32 and 96) and 128 in x, drawn well past every edge so the blur
+         has neighbours to mix with and the repeat stays seamless in both directions. -->
+    <path d="M-128 -32 C-112 -32 -80 -18 -64 -18 C-48 -18 -16 -32 0 -32 C16 -32 48 -18 64 -18 C80 -18 112 -32 128 -32 C144 -32 176 -18 192 -18 C208 -18 240 -32 256 -32" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
+    <path d="M-128 32 C-112 32 -80 46 -64 46 C-48 46 -16 32 0 32 C16 32 48 46 64 46 C80 46 112 32 128 32 C144 32 176 46 192 46 C208 46 240 32 256 32" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
+    <path d="M-128 96 C-112 96 -80 110 -64 110 C-48 110 -16 96 0 96 C16 96 48 110 64 110 C80 110 112 96 128 96 C144 96 176 110 192 110 C208 110 240 96 256 96" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
+    <path d="M-128 160 C-112 160 -80 174 -64 174 C-48 174 -16 160 0 160 C16 160 48 174 64 174 C80 174 112 160 128 160 C144 160 176 174 192 174 C208 174 240 160 256 160" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
+  </g>
+  <g fill="none" stroke-linecap="round" filter="url(#haze)">
+    <!-- The lighter crest that used to be a dashed line: now the highlight on top of the swell. -->
+    <path d="M-128 32 C-112 32 -80 46 -64 46 C-48 46 -16 32 0 32 C16 32 48 46 64 46 C80 46 112 32 128 32 C144 32 176 46 192 46 C208 46 240 32 256 32" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
+    <path d="M-128 96 C-112 96 -80 110 -64 110 C-48 110 -16 96 0 96 C16 96 48 110 64 110 C80 110 112 96 128 96 C144 96 176 110 192 110 C208 110 240 96 256 96" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
+    <path d="M-128 -32 C-112 -32 -80 -18 -64 -18 C-48 -18 -16 -32 0 -32 C16 -32 48 -18 64 -18 C80 -18 112 -32 128 -32 C144 -32 176 -18 192 -18 C208 -18 240 -32 256 -32" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
+    <path d="M-128 160 C-112 160 -80 174 -64 174 C-48 174 -16 160 0 160 C16 160 48 174 64 174 C80 174 112 160 128 160 C144 160 176 174 192 174 C208 174 240 160 256 160" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
   </g>
 </svg>
