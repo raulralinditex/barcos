@@ -1,0 +1,33 @@
+src/build-info.js
+  s_30ffd677f3697f::t_88a8990baf210b 9
+src/i18n/en.js
+  s_30ffd677f3697f::t_bb97f3136ee5a3 438
+src/i18n/es.js
+  s_30ffd677f3697f::t_692d331d5acefb 435
+src/model/fort.js
+  s_30ffd677f3697f::t_93ce32d43c7693 40-52,128-143,185-194,221-232,240,306-307,460-462,465,468-472
+src/model/settings.js
+  s_30ffd677f3697f::t_61bc63da58093b 95-98
+src/ui/app.js
+  s_30ffd677f3697f::t_b418bd73507db8 3188-3198,3202,3213-3216,3220-3226
+test/fort-garrison-panel.test.js
+  s_30ffd677f3697f::t_100a25feb39813 125-133
+test/fort-garrison.test.js
+  s_30ffd677f3697f::t_1d33cd702b9adf 4,22-23,25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0abf2bc51ceb555f46cbb17099b00261efcc2de9",
+  "prompts": {},
+  "sessions": {
+    "s_30ffd677f3697f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27140-38cd-744b-b081-b77aa87804a0",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
