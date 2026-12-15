@@ -168,3 +168,36 @@ test("S332: the combat record only moves when the helm really moved", () => {
   assert.equal(shouldPromote("a", "c", "c"), true, "a helm purchase moves the record");
   assert.equal(shouldPromote("c", "c", "c"), false, "buying a second hull for the same captain moves nothing");
 });
+
+/* ---------- S333: a captain afloat who is not at the helm fires too */
+
+test("S333: the firing lines include each squadron's own captain", () => {
+  // The player reported (verbatim): "cuando tengo dos capitanas en el mar, solamente una reacciona
+  // a los enemigos, la otra parece invisible a ellos". She was not invisible: the enemy shot her
+  // (measured, hull 100 -> 79). What was missing is that she never fired back — `escortsFire`
+  // walked the escorts of every squadron and never the captain of one.
+  const lines = fleetModel.firingLinesFor({
+    escorts: [{ id: "esc-1" }],
+    squadrons: [
+      { id: "cap-b", ship: { id: "cap-b" }, escorts: [{ id: "esc-2" }] },
+      { id: "cap-c", ship: { id: "cap-c" }, escorts: [] },
+    ],
+    captainCombatOf: (id) => (id === "cap-b" ? { status: "fighting" } : null),
+  });
+  assert.equal(lines.length, 3, "the helm's line and one per squadron");
+  assert.deepEqual(lines[0].hulls.map((h) => h.id), ["esc-1"], "the helm's escorts are hers alone");
+  assert.deepEqual(lines[1].hulls.map((h) => h.id), ["cap-b", "esc-2"], "her captain leads her line");
+  assert.deepEqual(lines[2].hulls.map((h) => h.id), [], "a captain with no combatant is not on the line");
+  assert.equal(lines[1].quiet, true, "a far command does not announce her fire");
+});
+
+test("S333: a squadron captain with a combatant joins her escorts", () => {
+  const lines = fleetModel.firingLinesFor({
+    escorts: [],
+    squadrons: [{ id: "cap-b", ship: { id: "cap-b", name: "Beta", x: 1, y: 2 }, escorts: [] }],
+    captainCombatOf: () => ({ status: "fighting", condition: { hull: 90 } }),
+  });
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].hulls[0].id, "cap-b");
+  assert.equal(lines[1].hulls[0].combat.status, "fighting");
+});

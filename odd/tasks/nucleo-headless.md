@@ -304,3 +304,32 @@ la clave de la nave nueva. La capitana seguía en el mar pero sin combatiente: s
 Verificación medida antes y después: `playerHull` 80 → null (roto) → **80** (arreglado), y el número
 de escoltas 1 → 2 → **1**. Evidencia: 2 tests nuevos en `test/fleet-berths.test.js`. `npm test`
 **1649 pass / 0 fail**.
+
+L19 (S333, tercer reporte del jugador). Reporte (verbatim): "cuando tengo dos capitanas en el mar,
+solamente una reacciona a los enemigos, la otra parece invisible a ellos".
+
+**Lo que la medición corrigió de la queja.** La capitana NO era invisible: medida en navegador, el
+enemigo le bajó el casco de 100 a 79. Lo que no hacía era **devolver el fuego**: el enemigo se quedaba
+en casco 100 para siempre. La percepción del jugador era correcta (una capitana "no reacciona") y el
+mecanismo era el opuesto al que suena.
+
+**Causa raíz, preexistente** (está igual en `4a68bed`, verificado con `git show`). `escortsFire`
+recorría las ESCOLTAS de cada escuadrón y **nunca la capitana de uno**:
+
+```js
+const lines = [
+  { escorts: state.escorts, quiet: false },
+  ...state.squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
+];
+```
+
+El comentario decía "a captain the player is not steering still fights for herself" y el código no la
+incluía. `alliedHulls()` sí la metía (por eso recibía daño), pero la línea de fuego no.
+
+**Arreglo.** `firingLinesFor({ escorts, squadrons, captainCombatOf })` en `src/model/fleet.js`: la
+línea del timón son sus escoltas, y cada otro mando **empieza por su capitana** y sigue con sus
+escoltas. Una capitana sin combatiente no entra en ninguna línea.
+
+Verificación medida antes y después: enemigo casco **100 → 100** (roto) → **100 → 91.16** (arreglado),
+con Beta recibiendo 100 → 55. Evidencia: 2 tests nuevos en `test/fleet-berths.test.js`. `npm test`
+**1653 pass / 0 fail**.

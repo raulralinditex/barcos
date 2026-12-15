@@ -63,6 +63,7 @@ import {
   captainShip,
   captainYardId,
   departYard,
+  firingLinesFor,
   deserializeFleet,
   fleetUpkeep,
   mergeSeaFleet,
@@ -3898,12 +3899,15 @@ function escortsFire() {
   const fortTarget = occupiedFortTarget();
   const sails = state.world.encounters.filter((e) => e.type === "enemy" && e.combat?.status === "fighting");
   const targets = fortTarget ? [...sails, fortTarget] : sails;
-  // The squadron under the helm, hull by hull, and then every other command (S155-C): a
-  // captain the player is not steering still fights for herself.
-  const lines = [
-    { escorts: state.escorts, quiet: false },
-    ...state.squadrons.map((squadron) => ({ escorts: squadron.escorts ?? [], quiet: true })),
-  ];
+  // S333: who fires, command by command. The helm's line is her escorts — her captain fires through
+  // her own broadside — and every other command leads with HER CAPTAIN and then her escorts. Without
+  // that captain a squadron the player was not steering took fire and never answered it, which the
+  // player read as the other captain being "invisible" to the enemy.
+  const lines = firingLinesFor({
+    escorts: state.escorts,
+    squadrons: state.squadrons,
+    captainCombatOf: (id) => state.captainCombat.get(id) ?? null,
+  }).map((line) => ({ escorts: line.hulls, quiet: line.quiet }));
 
   // S316: the firing is the model's (`fireEscortBroadside`); this screen paints what it reports.
   const { events } = fireEscortBroadside({

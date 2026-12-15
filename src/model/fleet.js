@@ -240,6 +240,36 @@ export function captainAtHelm(fleet, activeId = null) {
 }
 
 /**
+ * Who fires, command by command (S333).
+ *
+ * `escortsFire` walked the escorts of every squadron and never the CAPTAIN of one, so a captain the
+ * player was not steering took fire and never answered it. The player reported it (verbatim):
+ * "cuando tengo dos capitanas en el mar, solamente una reacciona a los enemigos, la otra parece
+ * invisible a ellos" — and measured, she was not invisible: the enemy shot her hull from 100 to 79.
+ * What she never did was shoot back.
+ *
+ * The helm's line is her escorts, because her captain fires through her own broadside. Every other
+ * command's line leads with her captain and then her escorts. A captain with no combatant is not on
+ * any line: a hull that cannot be hit cannot answer either.
+ *
+ * `quiet` says whether that command's fire is worth announcing: a banner per hull of every command
+ * on the water would bury the screen, so only the helm's line speaks.
+ */
+export function firingLinesFor({ escorts = [], squadrons = [], captainCombatOf = () => null } = {}) {
+  const lines = [{ hulls: (escorts ?? []).filter(Boolean), quiet: false }];
+  for (const squadron of Array.isArray(squadrons) ? squadrons : []) {
+    if (!squadron || typeof squadron !== "object") continue;
+    const hulls = [];
+    const captain = squadron.ship;
+    const combat = captainCombatOf(squadron.id);
+    if (captain && combat) hulls.push({ ...captain, id: captain.id ?? squadron.id, name: squadron.name, combat });
+    for (const escort of squadron.escorts ?? []) if (escort) hulls.push(escort);
+    lines.push({ hulls, quiet: true });
+  }
+  return lines;
+}
+
+/**
  * Put the helm in a named captain's hands in the sea's record (S331).
  *
  * Setting sail wrote the fleet and the purse, but never the sea's `activeId`. The boot reads that
