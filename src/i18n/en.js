@@ -11,6 +11,7 @@ export const en = {
   /* ---------------------------------------------------------------- app chrome */
   "app.title": "Shipyard — Boat game",
   "app.seaTitle": "At sea — Boat game",
+  "app.build.title": "Version {label} — branch {branch}, commit {commit}",
   "app.brand": "Shipyard",
   "app.brandSub": "One ship from a purse of gold",
   "app.gold": "Doubloons",

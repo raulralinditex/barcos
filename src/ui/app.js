@@ -5,6 +5,7 @@
  * the player sees the consequence of a battery on the hull instead of reading a number.
  */
 
+import { BUILD, buildLabel } from "../build-info.js";
 import {
   AMMO,
   COUNTRIES,
@@ -299,6 +300,7 @@ const els = {
   yardSelect: $("#yard-select"),
   brandYard: $("#brand-yard"),
   brandLevel: $("#brand-level"),
+  brandVersion: $("#brand-version"),
   brandWater: $("#brand-water"),
   yardRenameBtn: $("#yard-rename-btn"),
   yardNameInput: $("#yard-name-input"),
@@ -1568,6 +1570,7 @@ function renderYardTitle(yard) {
       : t("app.brandSub");
   }
   renderLevelChip();
+  renderVersionChip();
 }
 
 /**
@@ -1603,6 +1606,20 @@ function savedWorldOf(record) {
     }
   }
   return world && typeof world === "object" ? world : null;
+}
+
+/**
+ * Say which build this is in the header (S323).
+ *
+ * The package version alone cannot answer "which build am I playing?" — every commit of a branch
+ * carries the same number — so the chip shows the version and the running commit, and marks a dirty
+ * tree as `local`. That is the difference between a number and a number that can be looked up.
+ */
+function renderVersionChip() {
+  if (!els.brandVersion) return;
+  const label = buildLabel();
+  els.brandVersion.textContent = label;
+  els.brandVersion.title = t("app.build.title", { label, branch: BUILD.branch ?? "", commit: BUILD.commit ?? "" });
 }
 
 function renderLevelChip() {

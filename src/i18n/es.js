@@ -9,6 +9,7 @@ export const es = {
   /* ---------------------------------------------------------------- app chrome */
   "app.title": "Astillero — Juego de barcos",
   "app.seaTitle": "En el mar — Juego de barcos",
+  "app.build.title": "Versión {label} — rama {branch}, commit {commit}",
   "app.brand": "Astillero",
   "app.brandSub": "Un barco a partir de un presupuesto",
   "app.gold": "Doblones",

@@ -239,6 +239,25 @@ h3 {
   display: none;
 }
 
+/* S323: the build the player is on. Quieter than the level chip, because it is a fact about the
+   code and not about the voyage, but it has to be readable enough to be quoted in a report. */
+.brand-version {
+  padding: 2px 8px;
+  border: 1px solid rgba(120, 130, 140, 0.4);
+  border-radius: 999px;
+  background: rgba(120, 130, 140, 0.1);
+  color: var(--ink-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.brand-version:empty {
+  display: none;
+}
+
 .brand-sub {
   margin: 0;
   color: var(--ink-soft);
