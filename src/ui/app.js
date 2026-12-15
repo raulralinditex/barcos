@@ -61,6 +61,7 @@ import {
   seaPositionFor,
   demoteCaptain,
   withShipCommand,
+  withHelmAfloat,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
@@ -2138,6 +2139,32 @@ function captainIsUnderWay() {
   return captainYard() === null;
 }
 
+/**
+ * Write the sea's helm into its own record (S331).
+ *
+ * `departYard` writes the fleet and `savePurse` writes the purse, but the sea's boot reads
+ * `world.activeId` to decide who is steering (`captainAtHelm`). Nothing wrote that field, so a
+ * captain the player had just launched — or just promoted with the ★ button — appeared with the
+ * OTHER captain's helm selected. The player reported it (verbatim): "tengo una capitana en el mar,
+ * voy a un astillero, creo otra capitana le doy a zarpar, y la que aparece seleccionada es la otra
+ * capitana que estaba en el mar, no la que acabo de hacer zarpar".
+ *
+ * It writes nothing when there is no sea yet (a fleet that never sailed) or no name to write.
+ */
+function writeHelmAfloat(captainId) {
+  if (typeof captainId !== "string" || !captainId) return;
+  try {
+    const record = JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
+    const world = record?.world ? deserializeWorld(record.world) : null;
+    if (!world) return;
+    const helmed = withHelmAfloat(world, captainId);
+    if (helmed === world) return;
+    localStorage.setItem(GAME_KEY, JSON.stringify({ ...record, world: serializeWorld(helmed) }));
+  } catch {
+    // A sea that cannot be read is a sea the boot rebuilds; the voyage is not lost by it.
+  }
+}
+
 function sailOut() {
   // The captain who sails is the one the player picked on this yard (S183-C). When she is
   // moored here she sails from here, even while the fleet's own captain is under way.
@@ -2180,9 +2207,12 @@ function sailOut() {
   // The captain of the yard on screen is the one who sails (S183-C): the player picked her
   // hull, so the departure is her command's business. Without a pick of this yard the fleet's
   // own captain sails, which is the rule S182 wrote.
-  fleet = departYard(fleet, screenShipyard()?.id, sailingCaptainId());
+  const departed = departYard(fleet, screenShipyard()?.id, sailingCaptainId());
+  fleet = departed.fleet ?? departed;
   saveFleet();
   saveConfig();
+  // S331: the sea's own record has to learn who is steering, or the boot puts the old captain back.
+  writeHelmAfloat(departed.departure?.captainId);
   window.location.href = "./sea.html";
   return true;
 }
@@ -2977,6 +3007,8 @@ els.fleetList.addEventListener("click", (event) => {
     }
     saveFleet();
     savePurse(null, false, { promoteFrom: previousCaptainId, promoteTo: fleet.captainId });
+    // S331: promoting her with the ★ makes her the captain the sea must find at the helm.
+    writeHelmAfloat(fleet.captainId);
     renderFleet();
     return;
   }

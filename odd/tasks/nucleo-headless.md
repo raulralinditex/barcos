@@ -264,3 +264,26 @@ Evidencia: `test/sea-combat-broadside.test.js` (41 tests, 5 nuevos). Verificaci�
 **1645 pass / 0 fail**. Smokes verdes: `smoke-fort-combat`, `smoke-fort-owner`, `smoke-fort-defence`,
 `smoke-fort-boarding`, `smoke-combat`. `smoke-yard-retake` vuelve a su fallo preexistente y único
 («the seeded sea was discarded»), medido igual en base.
+
+L17 (S331, el bug que reportó el jugador). Reporte (verbatim): "tengo una capitana en el mar, voy a un
+astillero, creo otra capitana le doy a zarpar, y la que aparece seleccionada es la otra capitana que
+estaba en el mar, no la que acabo de hacer zarpar".
+
+**Causa raíz, medida.** `sailOut` (`app.js`) escribía la flota (`departYard` + `saveFleet`) y el
+bolso (`savePurse`), pero **nunca el `world.activeId` del mar**. El boot del mar decide el timón con
+`captainAtHelm(fleet, activeId)` (`fleet.js:234`), que prefiere el `activeId` guardado: con el viejo,
+la capitana que ya estaba a flote volvía al timón. La misma puerta faltaba en el botón `★` de
+promover (`setCaptain` + `savePurse`).
+
+**Arreglo.** `withHelmAfloat(world, captainId)` en `src/model/fleet.js` (puro, con tests) y
+`writeHelmAfloat(captainId)` en `app.js`, llamado desde zarpar y desde promover.
+
+**Un hallazgo que NO es un bug.** Al crear una capitana en un astillero que ya tiene una, `addCaptain`
+(`fleet.js:521`) le da el `commandId` de la existente: la nave nueva es **suya**, no una capitana
+aparte. Es la regla de `997c8e8` ("una capitana por astillero") y es deliberada. Para mandarla sola hay
+que pulsar `★`, que es exactamente lo que el jugador hace — y lo que estaba roto era el `activeId`
+detrás de ese botón.
+
+Evidencia: `test/fleet-berths.test.js` (4 tests nuevos de S331, RED observado). Verificación medida en
+navegador: tras promover, `fleetCaptain` y `activeId` apuntan a la capitana nueva, y zarpar queda
+habilitado. `npm test` **1649 pass / 0 fail**.

@@ -240,6 +240,26 @@ export function captainAtHelm(fleet, activeId = null) {
 }
 
 /**
+ * Put the helm in a named captain's hands in the sea's record (S331).
+ *
+ * Setting sail wrote the fleet and the purse, but never the sea's `activeId`. The boot reads that
+ * field to decide who is steering (`captainAtHelm`), so it fell back to the fleet's own captain —
+ * the one already on the water — and the captain the player had just built and launched appeared
+ * with the OTHER one's helm selected. The player reported it (verbatim): "tengo una capitana en el
+ * mar, voy a un astillero, creo otra capitana le doy a zarpar, y la que aparece seleccionada es la
+ * otra capitana que estaba en el mar, no la que acabo de hacer zarpar".
+ *
+ * Pure, and it answers the world it was given when there is no name to write or no world to write
+ * it on: a departure that names nobody is not a reason to invent a helm.
+ */
+export function withHelmAfloat(world, captainId = null) {
+  if (!world || typeof world !== "object") return world;
+  if (typeof captainId !== "string" || captainId.length === 0) return world;
+  if (world.activeId === captainId) return world;
+  return { ...world, activeId: captainId };
+}
+
+/**
  * Who stands in for the player when there is nobody to steer (S207).
  *
  * The sea is written over a `world.ship`: `updateWorld` steps her, the fog measures from her,

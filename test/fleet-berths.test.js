@@ -115,3 +115,34 @@ test("S291 preserve: the catalogue's yards are the ones the berths come from", (
   assert.ok(SHIPYARDS.some((yard) => yard.id === home));
   assert.ok(SHIPYARDS.some((yard) => yard.id === away));
 });
+
+/* --------------------- S331: a captain who sets sail takes the helm with her */
+
+test("S331: setting sail names the departing captain as the helm of the sea", () => {
+  // The player's report (verbatim): "tengo una capitana en el mar, voy a un astillero, creo otra
+  // capitana le doy a zarpar, y la que aparece seleccionada es la otra capitana que estaba en el
+  // mar, no la que acabo de hacer zarpar". The departure wrote the fleet, but never the sea's
+  // `activeId`, so the boot put the old captain back at the helm.
+  const world = { activeId: "cap-a", ship: { id: "cap-a" } };
+  const next = fleetModel.withHelmAfloat(world, "cap-b");
+  assert.equal(next.activeId, "cap-b", "the captain who just sailed is the one at the helm");
+});
+
+test("S331: a departure with no named captain leaves the helm alone", () => {
+  const world = { activeId: "cap-a" };
+  assert.equal(fleetModel.withHelmAfloat(world, null).activeId, "cap-a");
+  assert.equal(fleetModel.withHelmAfloat(world, "").activeId, "cap-a");
+  assert.equal(fleetModel.withHelmAfloat(world, 42).activeId, "cap-a");
+});
+
+test("S331: a world with no helm at all gains one", () => {
+  assert.equal(fleetModel.withHelmAfloat({}, "cap-b").activeId, "cap-b");
+  assert.equal(fleetModel.withHelmAfloat(null, "cap-b"), null, "no world, nothing to write");
+});
+
+test("S331: the step is pure — the world it was given is untouched", () => {
+  const world = { activeId: "cap-a", ship: { id: "cap-a" } };
+  const before = JSON.stringify(world);
+  fleetModel.withHelmAfloat(world, "cap-b");
+  assert.equal(JSON.stringify(world), before);
+});
