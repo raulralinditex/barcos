@@ -19,8 +19,8 @@
  * keeps the solo mode (S345) and every old save on the water.
  */
 
-import { hullById } from "../data/naval-data.js";
-import { createTerrain, depthAt } from "./terrain.js";
+import { SHIPYARDS, hullById } from "../data/naval-data.js";
+import { createTerrain, depthAt, isBeach, terrainIslands } from "./terrain.js";
 
 /**
  * The numbers of the rule. They live here so the physics and the screen read the same source: the
@@ -40,6 +40,9 @@ export const DRAFT = {
    */
   deepestM: 5.1,
 };
+
+/** The deepest hull in the catalogue, which is what a shipyard beach has to take (S341). */
+const DEEPEST_HULL_ID = "gran-mercante";
 
 /** The terrain a world carries, built from its seed the first time it is asked (S337). */
 const terrains = new WeakMap();
@@ -117,6 +120,45 @@ export function wouldRunAground(terrain, hull) {
 }
 
 /**
+ * The nearest water a hull of this draft may float in, starting from a point (S339).
+ *
+ * For the cases the gate cannot cover, because the hull was never SAILED there: a sail seeded at a
+ * shipyard, a save written before the map existed, a garrison placed on a yard that stands on the
+ * sand. The walk is radial and fixed-step, so the same point always yields the same water: no draws,
+ * nothing to disagree about between two clients with the same seed.
+ *
+ * Returns the point itself when no water is found, because a wrong teleport is worse than no
+ * teleport: a caller that cannot help should leave the hull where it is and let the sea show it.
+ */
+export function nearestWater(terrain, point, hull = null) {
+  const needed = shoreDepthAt(draftForHull(hull));
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  if (needed <= 0 || !Number.isFinite(x) || !Number.isFinite(y)) return point;
+  if (!runsAgroundAt(terrain, hull, point)) return point;
+
+  const STEP_M = 5;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const island of terrainIslands(terrain)) {
+    const originX = Number(island?.x);
+    const originY = Number(island?.y);
+    if (!Number.isFinite(originX) || !Number.isFinite(originY)) continue;
+    // Walk out along this island's own bearing, and only this one: a shoal is deepest straight out.
+    const bearing = Math.atan2(y - originY, x - originX);
+    const reach = Number(island.radiusM) * 2 + Number(island.shelfM ?? 0);
+    for (let step = STEP_M; step <= reach; step += STEP_M) {
+      const candidate = { x: originX + Math.cos(bearing) * step, y: originY + Math.sin(bearing) * step };
+      if (runsAgroundAt(terrain, hull, candidate)) continue;
+      const moved = Math.hypot(candidate.x - x, candidate.y - y);
+      if (moved < bestDistance) { best = candidate; bestDistance = moved; }
+      break;
+    }
+  }
+  return best ?? point;
+}
+
+/**
  * The gate itself: where a hull ends up, given where she was and where she was going (S339).
  *
  * A hull that cannot enter the water ahead keeps her position, her heading and her way through the
@@ -129,16 +171,92 @@ export function wouldRunAground(terrain, hull) {
  * point carries no draft, so the gate answered "afloat" for every destination and let a deep hull
  * sail onto the sand.
  *
- * The water she is ALREADY in is never refused, so a hull that starts aground — an old save, a hull
- * spawned in a shoal — can always move. That is the one case where the wall would otherwise become a
- * trap, and a trap is not a wall.
+ * The water she is ALREADY in is never refused outright, because a hull that starts aground — an old
+ * save, a hull spawned in a shoal, a sail seeded at a shipyard that stands on the sand — must be able
+ * to move, and a trap is not a wall. But the escape has a DIRECTION: a hull aground may move as long
+ * as she does not get any deeper inland. The first version of this allowed her anywhere, and the
+ * player reported what that meant (verbatim): "los barcos no pueden entrar en la tierra". Measured,
+ * a hull 20 m inland sailed 309 m further in, to the middle of the island.
  */
 export function gateByDepth(terrain, from, to) {
   if (!to) return to;
   if (!runsAgroundAt(terrain, from, to)) return to;
-  if (runsAgroundAt(terrain, from, from)) return to;
   const x = Number(from?.x);
   const y = Number(from?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return to;
+  // A hull already aground may still move, but only if she does not get deeper in: the way out is
+  // always open, and the way in is never. A hull that is afloat is refused the shallow water outright.
+  if (runsAgroundAt(terrain, from, from) && !goesDeeper(terrain, from, to)) return to;
   return { ...to, x, y };
+}
+
+/**
+ * Is `to` deeper inland than `from`? The one comparison the escape turns on.
+ *
+ * A shoal is a slope, so "shallower" is the wrong word for it: what a hull may not do is dig herself
+ * further in. Standing still, or sliding along the shore, or sailing back out all leave her at the same
+ * depth or better, and all three are allowed.
+ */
+function goesDeeper(terrain, from, to) {
+  const before = depthAt(terrain, from.x, from.y);
+  const after = depthAt(terrain, to.x, to.y);
+  // A margin of a centimetre, so a hull rocking on a slope is not frozen by rounding.
+  return after < before - 0.01;
+}
+
+/**
+ * The shipyards of a sea, with every one of them on a beach (S341).
+ *
+ * The player's words: "los astilleros siempre estaran en una playa con profundidad para que cualquier
+ * barco pueda entrar". The table in `naval-data.js` was written when the sea was a disc of water, so
+ * with a real coast some of her yards stand on an island: measured, one or two of twelve per seed.
+ *
+ * A yard that already offers water for the deepest hull does not move at all — the table still decides
+ * where the ports of a working sea are — and a yard on the sand is moved to the nearest water that
+ * takes a `gran-mercante`, which is the deepest draft in the catalogue. Deterministic: same seed, same
+ * coast, same quays (S337).
+ *
+ * `WORLD.radiusM` and the yard's own identity are kept: this is a position fix, not a new port.
+ */
+export function shipyardsFor(terrain, yards = null) {
+  const source = Array.isArray(yards) ? yards : shipyardsOf(terrain);
+  return source.map((yard) => {
+    if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
+    // A yard with water for the deepest hull stays exactly where the table put her.
+    if (isBeach(terrain, yard.x, yard.y) && !runsAgroundAt(terrain, { hullId: DEEPEST_HULL_ID }, yard)) return yard;
+    const water = nearestWater(terrain, { x: Number(yard.x), y: Number(yard.y) }, { hullId: DEEPEST_HULL_ID });
+    const x = Number(water?.x);
+    const y = Number(water?.y);
+    // No water found: the yard stays where she is. A wrong teleport is worse than a visible problem.
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === yard.x && y === yard.y)) return yard;
+    return { ...yard, x, y };
+  });
+}
+
+/**
+ * The shipyard table as this sea needs it (S341), cached with the terrain.
+ *
+ * `naval-data.js` ships one table, written when the sea was a disc. A sea with a coast needs her own:
+ * the yards that stand on the sand are moved to the water nearest them, and the rest are untouched.
+ * The cache is keyed by the terrain, so two worlds of the same seed share one answer.
+ */
+const yardsPerTerrain = new WeakMap();
+
+function shipyardsOf(terrain) {
+  if (!terrain || typeof terrain !== "object") return [];
+  const cached = yardsPerTerrain.get(terrain);
+  if (cached) return cached;
+  const placed = SHIPYARDS.map((yard) => {
+    if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
+    // A yard a hull can already reach stays exactly where the table put her.
+    if (!runsAgroundAt(terrain, { hullId: DEEPEST_HULL_ID }, yard)) return yard;
+    const water = nearestWater(terrain, { x: Number(yard.x), y: Number(yard.y) }, { hullId: DEEPEST_HULL_ID });
+    const x = Number(water?.x);
+    const y = Number(water?.y);
+    // No water found: she stays where she is. A wrong teleport is worse than a visible problem.
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === yard.x && y === yard.y)) return yard;
+    return { ...yard, x, y };
+  });
+  yardsPerTerrain.set(terrain, placed);
+  return placed;
 }

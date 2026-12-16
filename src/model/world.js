@@ -11,7 +11,7 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
-import { gateByDepth, terrainFor } from "./depth-rule.js";
+import { gateByDepth, nearestWater, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { ESCORT, createEscort, escortStation, formationById, stepEscort } from "./formation.js";
@@ -632,7 +632,7 @@ export const GARRISON_SPAWN = { minM: 400, maxM: 1100 };
  */
 export const GARRISON_PATROL_M = 1800;
 
-function spawnOne(rnd, ship, type, zone, id, near = null) {
+function spawnOne(rnd, ship, type, zone, id, near = null, terrain = null) {
   const angle = rnd() * Math.PI * 2;
   const distance = near
     ? near.minM + (near.maxM - near.minM) * rnd()
@@ -668,6 +668,12 @@ function spawnOne(rnd, ship, type, zone, id, near = null) {
   const pool = ENEMY_POOLS[zone.id] ?? ENEMY_POOLS.costera;
   const hullId = pool[Math.floor(rnd() * pool.length)];
   const hull = HULLS.find((h) => h.id === hullId);
+  // A sail is born in water, never on the sand (S339): a shipyard stands on a beach, and a garrison
+  // sent from her would otherwise appear on the island and stay there, because the gate never moves a
+  // hull that is not sailing. The player reported it as "los barcos no pueden entrar en la tierra".
+  const born = type === "enemy" && terrain ? nearestWater(terrain, { x, y }, { hullId }) : { x, y };
+  x = born.x;
+  y = born.y;
   return {
     id,
     type,
@@ -1112,7 +1118,7 @@ export function updateWorld(world, input = {}, dt = 0) {
       const id = nextId;
       const origin = producers[Math.floor(rnd() * producers.length)];
       encounters.push({
-        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN),
+        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN, terrainFor(world)),
         ...mode.stamp(world),
         garrison: true,
         // S259: the yard she belongs to, so she patrols her own water (see `patrolGarrison`).
@@ -1153,8 +1159,8 @@ export function updateWorld(world, input = {}, dt = 0) {
     const origin = garrison ? reachable[Math.floor(rnd() * reachable.length)] : null;
     encounters.push({
       ...(origin
-        ? spawnOne(rnd, origin, "enemy", zone, id, GARRISON_SPAWN)
-        : spawnOne(rnd, ship, "enemy", zone, id)),
+        ? spawnOne(rnd, origin, "enemy", zone, id, GARRISON_SPAWN, terrainFor(world))
+        : spawnOne(rnd, ship, "enemy", zone, id, null, terrainFor(world))),
       ...mode.stamp(world),
     // S258: a sail a shipyard sends is hers, and the sea keeps her on the map for distance.
     // S259: and she remembers WHICH yard sent her, so she can patrol that yard's water instead of
@@ -1179,7 +1185,7 @@ export function updateWorld(world, input = {}, dt = 0) {
     for (let i = 0; i < askedFor; i += 1) {
       while (finished.has(nextId)) nextId += 1;
       const id = nextId;
-      encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id), ...mode.stamp(world), corsair: true });
+      encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id, null, terrainFor(world)), ...mode.stamp(world), corsair: true });
       finished.add(id);
       nextId += 1;
     }
@@ -1257,7 +1263,7 @@ export function updateWorld(world, input = {}, dt = 0) {
       const id = nextId;
       const origin = yardsHere[Math.floor(rnd() * yardsHere.length)];
       encounters.push({
-        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN),
+        ...spawnOne(rnd, origin, "enemy", band, id, GARRISON_SPAWN, terrainFor(world)),
         ...mode.stamp(world),
         garrison: true,
         originYardId: origin.id,
@@ -1543,7 +1549,7 @@ export function seedLevel(world, level) {
     // Never reuse an id this sea already defeated (S139).
     while (finished.has(nextId)) nextId += 1;
     const id = nextId;
-    encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id), level: nextLevel });
+    encounters.push({ ...spawnOne(rnd, ship, "enemy", zone, id, null, terrainFor(base)), level: nextLevel });
     levelEnemies.push(id);
     finished.add(id);
     nextId += 1;

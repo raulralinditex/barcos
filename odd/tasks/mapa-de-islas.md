@@ -277,3 +277,34 @@ integración con `createWorld`/`updateWorld`). Smokes: `smoke-sea`, `smoke-forma
 `smoke-two-captains`, `smoke-sea-drift`, `smoke-cleanup` igual que la base; `smoke-turning` y
 `smoke-oars` **ya estaban rojos antes** de este trabajo (comprobado con `git stash`, mismos fallos),
 así que quedan como están.
+
+L10 (bug del jugador: "los barcos no pueden entrar en la tierra"). Reportado después de T3. Tres
+causas, las tres medidas antes de tocar nada.
+
+**Causa 1: mi escapatoria del varado era un permiso, no una dirección.** Dejaba que un casco que ya
+estaba en tierra se moviera a CUALQUIER lado, para que un guardado viejo no quedara atrapado. Medido: un
+casco 20 m tierra adentro, con el timón hacia el centro, navegaba **309 m más adentro** hasta el centro
+de la isla (profundidad -3.0 m → -50.0 m). El arreglo: `goesDeeper` compara la profundidad de origen y
+destino, y un casco varado sólo puede moverse si NO se mete más adentro. La salida queda abierta en una
+dirección; la entrada, cerrada en todas.
+
+**Causa 2: los enemigos nacían en tierra.** `spawnOne` colocaba las velas sin preguntar la profundidad.
+Medido: en conquista, 3 de 20 enemigos aparecían en tierra al abrir la partida y **se quedaban ahí para
+siempre**, porque la puerta nunca mueve un casco que no está navegando. El arreglo: `nearestWater`
+camina radialmente desde el punto hasta la primera agua que toma el calado del casco — determinista, sin
+tiradas — y `spawnOne` la usa al nacer.
+
+**Causa 3, la raíz: los astilleros estaban en la playa sin agua.** 1-2 de 12 por seed, y una guarnición
+nace junto a su astillero. `shipyardsFor` mueve SOLO los que un gran-mercante no puede alcanzar (el
+calado más profundo del catálogo), a la primera agua navegable de su mismo rumbo. Los que ya servían no
+se tocan: la tabla sigue mandando dónde están los puertos de un mar que funciona.
+
+**Dos astilleros NO están en la playa, y es a propósito**: `puerto-casa` está en el origen porque S337
+mantiene su agua libre de islas, y `cala-del-abismo` es el astillero de mar abierto por diseño. La
+condición que el test exige a TODOS es la que importa: que un casco pueda llegar.
+
+Verificación: `npm test` **1710/0** (13 tests en `test/depth-rule.test.js`). Sabotajes comprobados:
+devolver la escapatoria a permiso falla con "a hull aground sailed deeper inland: the gate is an open
+door"; quitar `nearestWater` al nacer falla con "seed 4 (batalla) tick 217: enemy 12 is on the land".
+Medido después: 0 avistamientos en tierra en 300 ticks, 3 seeds, 2 modos; 0 astilleros sin agua para el
+gran-mercante en 5 seeds.

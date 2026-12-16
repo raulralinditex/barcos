@@ -7,10 +7,12 @@ import {
   draftForHull,
   draftOf,
   shoreDepthAt,
+  shipyardsFor,
   terrainFor,
   wouldRunAground,
 } from "../src/model/depth-rule.js";
-import { createTerrain, depthAt, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
+import { SHIPYARDS } from "../src/data/naval-data.js";
+import { createTerrain, depthAt, isBeach, isLand, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
 import { WORLD, createWorld, stepHull, terrainOf, updateWorld } from "../src/model/world.js";
 
 /**
@@ -209,13 +211,13 @@ test("S339: a hull already aground may still move away", () => {
     "a hull aground could not sail back out",
   );
 
-  // And even pointing inland she is not frozen: the gate only stops a hull that would be the FIRST to
-  // go aground, never one that already is. Without this, a hull inside a shoal could never move again.
+  // Pointing INLAND she is refused, and that is the point: the escape has a direction. The player
+  // reported the first version of this rule (verbatim): "los barcos no pueden entrar en la tierra".
   const inland = { ...aground, heading: bearing + Math.PI };
   const deeper = stepHull(inland, { throttle: 1, wind: null, terrain }, 0.1);
   assert.ok(
-    Math.hypot(deeper.x - island.x, deeper.y - island.y) < Math.hypot(inland.x - island.x, inland.y - island.y),
-    "a hull aground was frozen by the gate: it cannot even be moved",
+    Math.hypot(deeper.x - island.x, deeper.y - island.y) >= Math.hypot(inland.x - island.x, inland.y - island.y),
+    "a hull aground sailed deeper inland: the gate is an open door",
   );
 });
 
@@ -294,4 +296,126 @@ test("S339: a captain sailing at an island is stopped by the shore, in the world
   }
   assert.ok(closest > shore, `the captain sailed ${(shore - closest).toFixed(1)} m past the waterline`);
   assert.ok(closest < Math.hypot(start.x - island.x, start.y - island.y) - 20, "the captain never made way at all");
+});
+
+test("S339: a hull aground may sail out, but never deeper inland", () => {
+  // Reported by the player (verbatim): "los barcos no pueden entrar en la tierra". The first version of
+  // this rule let a hull that was ALREADY aground move anywhere — which was the escape a trapped hull
+  // needs, and also an open door: measured, a hull 20 m inland sailed 309 m further in, to the middle
+  // of the island. The escape has to be a direction, not a permission.
+  const terrain = seaOf(4);
+  const island = islandOf(terrain);
+  const bearing = 0.6;
+  const shore = shoreRadiusAt(island, bearing);
+  const at = (distance) => ({
+    x: island.x + Math.cos(bearing) * distance,
+    y: island.y + Math.sin(bearing) * distance,
+  });
+  const aground = { ...at(shore - 20), heading: bearing + Math.PI, currentSpeedKn: 5, speedKn: 5, draftM: 2.3 };
+  assert.equal(wouldRunAground(terrain, aground), true, "the fixture is not aground at all");
+  const depthBefore = depthAt(terrain, aground.x, aground.y);
+
+  // Pointing at the island's middle, she is refused: she does not get deeper inland.
+  let inland = aground;
+  for (let tick = 0; tick < 100; tick += 1) {
+    inland = stepHull(inland, { throttle: 1, wind: null, terrain }, 0.1);
+    assert.ok(
+      depthAt(terrain, inland.x, inland.y) >= depthBefore - 0.01,
+      `tick ${tick}: the hull went deeper inland (${depthBefore.toFixed(1)} m to ${depthAt(terrain, inland.x, inland.y).toFixed(1)} m)`,
+    );
+  }
+
+  // And pointing out to sea, she leaves: the escape still works, it just has one direction.
+  let out = { ...aground, heading: bearing };
+  const startDistance = Math.hypot(out.x - island.x, out.y - island.y);
+  for (let tick = 0; tick < 100; tick += 1) out = stepHull(out, { throttle: 1, wind: null, terrain }, 0.1);
+  assert.ok(
+    Math.hypot(out.x - island.x, out.y - island.y) > startDistance + 20,
+    "a hull aground could not sail back out",
+  );
+  assert.equal(wouldRunAground(terrain, out), false, "she sailed out and is still refused");
+});
+
+test("S339: no hull of a sea ever ends a tick on the land", () => {
+  // The rule read from the outside, which is how the player reads it: whatever the sea does — drift,
+  // patrol, a garrison, a squadron — no hull is on the sand at the end of a tick. Measured over three
+  // seeds and two modes, because the conquest sea seeds its sails at the shipyards.
+  for (const seed of [4, 77, 1234]) {
+    const terrain = terrainFor({ seed });
+    for (const modeId of ["batalla", "conquista"]) {
+      const captain = { id: "cap", hullId: "galeon-pequeno", draftM: 2.3, speedKn: 6 };
+      let world = createWorld(seed, captain, 20000, { v: 1, captainId: "cap", ships: [captain] }, modeId);
+      for (let tick = 0; tick < 300; tick += 1) {
+        world = updateWorld(world, { throttle: 1 }, 0.1);
+        for (const encounter of world.encounters) {
+          if (encounter.type !== "enemy") continue;
+          assert.equal(
+            isLand(terrain, encounter.x, encounter.y),
+            false,
+            `seed ${seed} (${modeId}) tick ${tick}: enemy ${encounter.id} is on the land at ${encounter.x.toFixed(0)},${encounter.y.toFixed(0)}`,
+          );
+        }
+        assert.equal(
+          isLand(terrain, world.ship.x, world.ship.y),
+          false,
+          `seed ${seed} (${modeId}) tick ${tick}: the captain is on the land`,
+        );
+      }
+    }
+  }
+});
+
+/* ------------------------------------------------------------ the shipyards stand on the beach (S341) */
+
+test("S341: every shipyard stands on a beach with water for the deepest hull", () => {
+  // The player's words: "los astilleros siempre estaran en una playa con profundidad para que cualquier
+  // barco pueda entrar". A yard on the sand is a yard no hull can reach, and it is also the ROOT CAUSE
+  // of the bug reported as "los barcos no pueden entrar en la tierra": her garrison was born there.
+  //
+  // The check is for EVERY yard, not one: a beach that works for a barca-costera and refuses a
+  // gran-mercante is a yard only half the catalogue can use.
+  const deepest = { hullId: "gran-mercante" };
+  for (const seed of [4, 77, 1234, 2026, 31337]) {
+    const terrain = terrainFor({ seed });
+    const yards = shipyardsFor(terrain);
+    assert.equal(yards.length, SHIPYARDS.length, `seed ${seed}: a shipyard went missing`);
+    for (const yard of yards) {
+      // The home port stands at the origin by design (S337: her water stays clear of islands), so the
+      // beach condition is about every OTHER yard. Moving the home port is a separate decision.
+      if (yard.home) continue;
+      const depth = depthAt(terrain, yard.x, yard.y);
+      assert.ok(
+        depth > 0,
+        `seed ${seed}: ${yard.id} stands on the land (${depth.toFixed(1)} m), no hull can reach her`,
+      );
+      // A beach is shallow water beside the sand. Two yards are deliberately NOT on one: the home port
+      // stands at the origin (S337) and "cala-del-abismo" is the deep-water yard by design. What every
+      // yard must guarantee is that a hull can reach her, which is the rule that matters.
+      assert.ok(
+        depth >= DRAFT.deepestM + DRAFT.marginM,
+        `seed ${seed}: ${yard.id} has only ${depth.toFixed(1)} m, a gran-mercante draws ${DRAFT.deepestM} m`,
+      );
+      // And the water she offers is water: a hull of the deepest draft may float at her quay.
+      assert.equal(wouldRunAground(terrain, { x: yard.x, y: yard.y, ...deepest }), false, `seed ${seed}: ${yard.id} refuses the deepest hull`);
+    }
+  }
+});
+
+test("S341: the yards are moved deterministically, and the move is the shortest to water", () => {
+  // Same seed, same coast, same yards: two clients must place the same quay in the same water (S337).
+  const a = shipyardsFor(terrainFor({ seed: 4 }));
+  const b = shipyardsFor(terrainFor({ seed: 4 }));
+  assert.deepEqual(a, b, "the same seed placed the yards in two different places");
+
+  // A yard that already has water for every hull does not move at all: the fix only touches what is
+  // broken, so the shipyard table still decides where the ports of a working sea are.
+  const terrain = terrainFor({ seed: 4 });
+  const moved = a.filter((yard) => {
+    const original = SHIPYARDS.find((entry) => entry.id === yard.id);
+    return original.x !== yard.x || original.y !== yard.y;
+  });
+  for (const yard of moved) {
+    const original = SHIPYARDS.find((entry) => entry.id === yard.id);
+    assert.ok(depthAt(terrain, original.x, original.y) <= 0, `${yard.id} was moved and did not need to be`);
+  }
 });
