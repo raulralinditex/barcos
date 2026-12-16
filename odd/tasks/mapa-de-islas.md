@@ -62,7 +62,7 @@ con su test en rojo.)_
   consultas (`depthAt`, `isLand`, `isBeach`).
 - [x] T2 — S343, S344: el mar dibuja la tierra. La capa entra después del transform del mundo
   (`src/ui/sea.js:1630-1634`) y antes de las anclas de astillero (`:1674`).
-- [x] T3 — S339, S340: la regla de calado junto al recorte del mundo (`src/model/world.js:619-624`),
+- [ ] T3 — S339, S340: la regla de calado junto al recorte del mundo (`src/model/world.js:619-624`),
   con su test. Es la única que puede romper el modo solo, así que va con los smokes del mar.
   _(Revisión de T1 y T2 por S346, sin renumerar: la orilla irregular, la arena como borde y el
   relieve sobre la orilla del rumbo. Va como T7.)_
