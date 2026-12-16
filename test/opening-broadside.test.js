@@ -211,7 +211,7 @@ test("S70: a gun that cannot take the round pays nothing, because it did not cha
         {
           hullId: "galeon-pequeno",
           batteries: [
-            { pieceId: "medio-canon-32", qty: 1, side: "babor", shotsPerPiece: 20, ammoId: "bala-hierro" },
+            { pieceId: "falconete", qty: 1, side: "babor", shotsPerPiece: 20, ammoId: "bala-hierro" },
           ],
           crew: { marino: 34, artillero: 10, soldado: 26 },
           days: 45,
@@ -226,8 +226,9 @@ test("S70: a gun that cannot take the round pays nothing, because it did not cha
     ),
   );
   const before = combatant.pieces[0].ammoId;
-  const result = setBroadsideAmmo(combatant, "cadena");
-  assert.equal(result.switched, 0, "the big gun cannot take chain shot");
+  // A falconet takes iron, chain and hailshot but not stone: the round she cannot take is stone.
+  const result = setBroadsideAmmo(combatant, "bala-piedra");
+  assert.equal(result.switched, 0, "a falconet cannot take stone");
   assert.equal(combatant.pieces[0].ammoId, before);
   assert.equal(combatant.pieces[0].ammoPenalty ?? 0, 0, "and pays no penalty for a change it did not make");
 });

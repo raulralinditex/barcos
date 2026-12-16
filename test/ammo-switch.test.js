@@ -49,7 +49,8 @@ const mixed = () =>
     runtime([
       { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
       { pieceId: "minion", qty: 2, side: "estribor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-      // A big gun: iron or hailshot, never chain shot.
+      // A big gun. Since D1 she takes chain shot too, so the "cannot take the round" case is the
+      // swivel below, which still carries only iron and hailshot.
       { pieceId: "medio-canon-32", qty: 1, side: "babor", shotsPerPiece: 20, ammoId: "bala-hierro" },
       // A swivel, which is not bolted to a beam and answers for either.
       { pieceId: "verso", qty: 2, side: "swivel", shotsPerPiece: 40, ammoId: "metralla" },
@@ -88,10 +89,10 @@ test("S65: only the guns that carry the round are switched", () => {
   const combatant = mixed();
   setBroadsideAmmo(combatant, "cadena");
 
-  // The minions take chain shot. The 32-pounder cannot, and neither can the swivel: a
-  // verso fires hailshot and iron only, so both keep what they had.
+  // The minions and the 32-pounder take chain shot. The swivel cannot: a verso fires hailshot and
+  // iron only, so she keeps what she had.
   assert.deepEqual(ammoOf(combatant, "minion"), ["cadena", "cadena", "cadena", "cadena"]);
-  assert.deepEqual(ammoOf(combatant, "medio-canon-32"), ["bala-hierro"], "the big gun keeps her iron");
+  assert.deepEqual(ammoOf(combatant, "medio-canon-32"), ["cadena"], "the big gun takes chain shot too (D1)");
   assert.deepEqual(ammoOf(combatant, "verso"), ["metralla", "metralla"], "a verso cannot fire chain shot");
 });
 
@@ -101,7 +102,7 @@ test("S65: a gun that cannot take the round keeps exactly what it had", () => {
   setBroadsideAmmo(combatant, "metralla");
   assert.deepEqual(ammoOf(combatant, "medio-canon-32"), ["metralla"]);
   setBroadsideAmmo(combatant, "cadena");
-  assert.deepEqual(ammoOf(combatant, "medio-canon-32"), ["metralla"], "not iron, not chain: what she had");
+  assert.deepEqual(ammoOf(combatant, "medio-canon-32"), ["cadena"], "chain shot is what she can carry, so it is what she gets");
 });
 
 test("S65: switching is by beam, so one side can hold chain shot while the other holds iron", () => {
@@ -226,7 +227,7 @@ test("S65: a switched gun keeps firing the round it can carry, not the chosen on
   const big = volley.filter((shot) => shot.pieceId === "medio-canon-32");
   assert.ok(big.length > 0, "the 32-pounder should be in the volley");
   for (const shot of big) {
-    assert.equal(shot.ammoId, "bala-hierro", "she can only fire iron");
+    assert.equal(shot.ammoId, "cadena", "she fires the chain shot she was given (D1)");
     assert.ok(pieceById("medio-canon-32").ammo.includes(shot.ammoId));
   }
 });
@@ -264,27 +265,29 @@ test("S127: the captain's order loads every hull of the squadron that can fire i
   const minionEscort = createPlayerCombatant(runtime([
     { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
   ]));
-  // A hull with only a 32-pounder cannot fire chain: she must keep her iron.
+  // A hull that cannot take the round must keep what she had. D1 made the 32-pounder able to fire
+  // chain shot, so the case is proved with a round NO beam gun can carry: stone, which only the
+  // pedrero takes, and a falconet is not a pedrero.
   const heavyEscort = createPlayerCombatant(runtime([
-    { pieceId: "medio-canon-32", qty: 1, side: "babor", shotsPerPiece: 20, ammoId: "bala-hierro" },
+    { pieceId: "falconete", qty: 1, side: "babor", shotsPerPiece: 20, ammoId: "bala-hierro" },
   ]));
   const escorts = [
     { id: "a", combat: minionEscort },
     { id: "b", combat: heavyEscort },
   ];
 
-  const result = setFleetAmmo(captain, escorts, "cadena");
-  assert.equal(result.ammoId, "cadena");
+  const result = setFleetAmmo(captain, escorts, "bala-piedra");
+  assert.equal(result.ammoId, "bala-piedra");
   assert.equal(result.hulls, 3, "the captain and two escorts took the order");
 
   const rounds = (combatant) => combatant.pieces.map((p) => p.ammoId);
-  assert.deepEqual(rounds(captain), ["cadena", "cadena", "bala-hierro"], "the big gun keeps her iron");
-  assert.deepEqual(rounds(minionEscort), ["cadena", "cadena"], "the light escort follows the captain");
-  assert.deepEqual(rounds(heavyEscort), ["bala-hierro"], "a gun that cannot fire it keeps its round");
+  assert.deepEqual(rounds(captain), ["bala-hierro", "bala-hierro", "bala-piedra"], "only the 32-pounder takes stone (D1)");
+  assert.deepEqual(rounds(minionEscort), ["bala-hierro", "bala-hierro"], "a minion cannot take stone and keeps her iron");
+  assert.deepEqual(rounds(heavyEscort), ["bala-hierro"], "a falconet cannot take stone and keeps her iron");
 
   // The totals add up over the fleet, which is what the banner says out loud.
-  assert.equal(result.switched, 4);
-  assert.equal(result.kept, 2);
+  assert.equal(result.switched, 1);
+  assert.equal(result.kept, 5);
 });
 
 test("S127: a hull that struck or sank does not take the order", () => {

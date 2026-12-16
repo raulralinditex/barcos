@@ -82,6 +82,8 @@ test("S11: every piece note in the data has a translation", () => {
 test("S11: every ammunition, zone and crew role is translated", () => {
   const keys = [
     ...AMMO.map((a) => `ammo.${a.id}.name`),
+    // D3/D4: the combat banner says what each round is FOR, resolved by id at runtime.
+    ...AMMO.map((a) => `ammo.${a.id}.guide`),
     ...ZONES.flatMap((z) => [`zone.${z.id}.name`, `zone.${z.id}.description`]),
     ...CREW_ROLES.flatMap((c) => [`crew.${c.id}.name`, `crew.${c.id}.description`]),
   ];
@@ -115,6 +117,8 @@ test("S11: no catalogue key is orphaned (every key is used by the app or the dat
     ...PIECES.map((p) => `piece.${p.id}.name`),
     ...PIECES.filter((p) => p.note !== undefined).map((p) => `piece.${p.id}.note`),
     ...AMMO.map((a) => `ammo.${a.id}.name`),
+    // D3/D4: the combat banner says what each round is FOR, resolved by id at runtime.
+    ...AMMO.map((a) => `ammo.${a.id}.guide`),
     ...ZONES.flatMap((z) => [`zone.${z.id}.name`, `zone.${z.id}.description`]),
     ...CREW_ROLES.flatMap((c) => [`crew.${c.id}.name`, `crew.${c.id}.description`]),
     ...HULLS.map((h) => `shipName.${h.id}`),

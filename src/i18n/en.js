@@ -716,6 +716,10 @@ export const en = {
   "ammo.bala-piedra.name": "Stone shot",
   "ammo.cadena.name": "Chain shot",
   "ammo.metralla.name": "Grapeshot (hailshot)",
+  "ammo.bala-hierro.guide": "Hull: sinks her. A sunk ship cannot be captured.",
+  "ammo.bala-piedra.guide": "Hull: splinters hard, penetrates little. Cheap.",
+  "ammo.cadena.guide": "Rigging: takes her wind, does not sink her.",
+  "ammo.metralla.guide": "Crew: makes her strike. A struck ship CAN be captured.",
 
   /* ---------------------------------------------------------------- naval data: zones */
   "zone.costera.name": "Coastal waters",

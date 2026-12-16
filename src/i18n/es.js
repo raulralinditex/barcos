@@ -713,6 +713,10 @@ export const es = {
   "ammo.bala-piedra.name": "Bala de piedra",
   "ammo.cadena.name": "Munición de cadena",
   "ammo.metralla.name": "Metralla (hailshot)",
+  "ammo.bala-hierro.guide": "Casco: la hunde. Un barco hundido no se captura.",
+  "ammo.bala-piedra.guide": "Casco: astilla mucho, penetra poco. Barata.",
+  "ammo.cadena.guide": "Aparejo: le quita el viento, no la hunde.",
+  "ammo.metralla.guide": "Tripulación: la hace rendir. Un barco rendido SI se captura.",
 
   /* ---------------------------------------------------------------- naval data: zones */
   "zone.costera.name": "Aguas costeras",

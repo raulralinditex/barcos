@@ -1,0 +1,563 @@
+{
+  "label": "antes",
+  "enemy": {
+    "hull": "galeon-guerra",
+    "crew": 180,
+    "soldiers": 30,
+    "hullToughness": 2.71,
+    "surrenderPct": 34
+  },
+  "loadable": [
+    {
+      "piece": "canon-60",
+      "ammo": [
+        "bala-hierro",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "canon-40",
+      "ammo": [
+        "bala-hierro",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": [
+        "bala-hierro",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "culebrina-18",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "media-culebrina-9",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "sacre",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "minion",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "falcon",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "falconete",
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "pedrero",
+      "ammo": [
+        "bala-piedra",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "verso",
+      "ammo": [
+        "metralla",
+        "bala-hierro"
+      ]
+    }
+  ],
+  "matrix": [
+    {
+      "piece": "canon-60",
+      "ammo": "bala-hierro",
+      "reachM": 400,
+      "hullPerShot": 78.26,
+      "crewPerShot": 2.72,
+      "shotsToSink": 1.3,
+      "shotsToStrike": 43.7
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "metralla",
+      "reachM": 180,
+      "hullPerShot": 2.11,
+      "crewPerShot": 15.23,
+      "shotsToSink": 47.5,
+      "shotsToStrike": 7.8
+    },
+    {
+      "piece": "canon-40",
+      "ammo": "bala-hierro",
+      "reachM": 380,
+      "hullPerShot": 52.08,
+      "crewPerShot": 1.81,
+      "shotsToSink": 1.9,
+      "shotsToStrike": 65.6
+    },
+    {
+      "piece": "canon-40",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "canon-40",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "canon-40",
+      "ammo": "metralla",
+      "reachM": 171,
+      "hullPerShot": 1.4,
+      "crewPerShot": 10.14,
+      "shotsToSink": 71.3,
+      "shotsToStrike": 11.7
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "bala-hierro",
+      "reachM": 360,
+      "hullPerShot": 41.72,
+      "crewPerShot": 1.45,
+      "shotsToSink": 2.4,
+      "shotsToStrike": 81.9
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "metralla",
+      "reachM": 162,
+      "hullPerShot": 1.12,
+      "crewPerShot": 8.12,
+      "shotsToSink": 89,
+      "shotsToStrike": 14.6
+    },
+    {
+      "piece": "culebrina-18",
+      "ammo": "bala-hierro",
+      "reachM": 460,
+      "hullPerShot": 23.59,
+      "crewPerShot": 0.82,
+      "shotsToSink": 4.2,
+      "shotsToStrike": 144.9
+    },
+    {
+      "piece": "culebrina-18",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "culebrina-18",
+      "ammo": "cadena",
+      "reachM": 322,
+      "hullPerShot": 1.45,
+      "crewPerShot": 0.59,
+      "shotsToSink": 68.9,
+      "shotsToStrike": 201.2
+    },
+    {
+      "piece": "culebrina-18",
+      "ammo": "metralla",
+      "reachM": 207,
+      "hullPerShot": 0.64,
+      "crewPerShot": 4.59,
+      "shotsToSink": 157.4,
+      "shotsToStrike": 25.9
+    },
+    {
+      "piece": "media-culebrina-9",
+      "ammo": "bala-hierro",
+      "reachM": 430,
+      "hullPerShot": 11.8,
+      "crewPerShot": 0.41,
+      "shotsToSink": 8.5,
+      "shotsToStrike": 289.8
+    },
+    {
+      "piece": "media-culebrina-9",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "media-culebrina-9",
+      "ammo": "cadena",
+      "reachM": 301,
+      "hullPerShot": 0.73,
+      "crewPerShot": 0.3,
+      "shotsToSink": 137.7,
+      "shotsToStrike": 402.4
+    },
+    {
+      "piece": "media-culebrina-9",
+      "ammo": "metralla",
+      "reachM": 194,
+      "hullPerShot": 0.32,
+      "crewPerShot": 2.3,
+      "shotsToSink": 314.8,
+      "shotsToStrike": 51.7
+    },
+    {
+      "piece": "sacre",
+      "ammo": "bala-hierro",
+      "reachM": 380,
+      "hullPerShot": 7.77,
+      "crewPerShot": 0.27,
+      "shotsToSink": 12.9,
+      "shotsToStrike": 440
+    },
+    {
+      "piece": "sacre",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "sacre",
+      "ammo": "cadena",
+      "reachM": 266,
+      "hullPerShot": 0.48,
+      "crewPerShot": 0.19,
+      "shotsToSink": 209.2,
+      "shotsToStrike": 611.1
+    },
+    {
+      "piece": "sacre",
+      "ammo": "metralla",
+      "reachM": 171,
+      "hullPerShot": 0.21,
+      "crewPerShot": 1.51,
+      "shotsToSink": 478.1,
+      "shotsToStrike": 78.6
+    },
+    {
+      "piece": "minion",
+      "ammo": "bala-hierro",
+      "reachM": 350,
+      "hullPerShot": 5.18,
+      "crewPerShot": 0.18,
+      "shotsToSink": 19.3,
+      "shotsToStrike": 660
+    },
+    {
+      "piece": "minion",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "minion",
+      "ammo": "cadena",
+      "reachM": 245,
+      "hullPerShot": 0.32,
+      "crewPerShot": 0.13,
+      "shotsToSink": 313.8,
+      "shotsToStrike": 916.7
+    },
+    {
+      "piece": "minion",
+      "ammo": "metralla",
+      "reachM": 158,
+      "hullPerShot": 0.14,
+      "crewPerShot": 1.01,
+      "shotsToSink": 717.2,
+      "shotsToStrike": 117.9
+    },
+    {
+      "piece": "falcon",
+      "ammo": "bala-hierro",
+      "reachM": 320,
+      "hullPerShot": 3.6,
+      "crewPerShot": 0.13,
+      "shotsToSink": 27.8,
+      "shotsToStrike": 950.4
+    },
+    {
+      "piece": "falcon",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "falcon",
+      "ammo": "cadena",
+      "reachM": 224,
+      "hullPerShot": 0.22,
+      "crewPerShot": 0.09,
+      "shotsToSink": 451.8,
+      "shotsToStrike": 1320
+    },
+    {
+      "piece": "falcon",
+      "ammo": "metralla",
+      "reachM": 144,
+      "hullPerShot": 0.1,
+      "crewPerShot": 0.7,
+      "shotsToSink": 1032.7,
+      "shotsToStrike": 169.7
+    },
+    {
+      "piece": "falconete",
+      "ammo": "bala-hierro",
+      "reachM": 280,
+      "hullPerShot": 1.78,
+      "crewPerShot": 0.06,
+      "shotsToSink": 56.1,
+      "shotsToStrike": 1916.1
+    },
+    {
+      "piece": "falconete",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "falconete",
+      "ammo": "cadena",
+      "reachM": 196,
+      "hullPerShot": 0.11,
+      "crewPerShot": 0.04,
+      "shotsToSink": 910.9,
+      "shotsToStrike": 2661.3
+    },
+    {
+      "piece": "falconete",
+      "ammo": "metralla",
+      "reachM": 126,
+      "hullPerShot": 0.05,
+      "crewPerShot": 0.35,
+      "shotsToSink": 2082.1,
+      "shotsToStrike": 342.2
+    },
+    {
+      "piece": "pedrero",
+      "ammo": "bala-hierro",
+      "loadable": false
+    },
+    {
+      "piece": "pedrero",
+      "ammo": "bala-piedra",
+      "reachM": 234,
+      "hullPerShot": 8.37,
+      "crewPerShot": 2.89,
+      "shotsToSink": 11.9,
+      "shotsToStrike": 41.1
+    },
+    {
+      "piece": "pedrero",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "pedrero",
+      "ammo": "metralla",
+      "reachM": 117,
+      "hullPerShot": 0.43,
+      "crewPerShot": 3.08,
+      "shotsToSink": 234.7,
+      "shotsToStrike": 38.6
+    },
+    {
+      "piece": "verso",
+      "ammo": "bala-hierro",
+      "reachM": 180,
+      "hullPerShot": 1.44,
+      "crewPerShot": 0.05,
+      "shotsToSink": 69.5,
+      "shotsToStrike": 2376
+    },
+    {
+      "piece": "verso",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "verso",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "verso",
+      "ammo": "metralla",
+      "reachM": 81,
+      "hullPerShot": 0.04,
+      "crewPerShot": 0.28,
+      "shotsToSink": 2581.8,
+      "shotsToStrike": 424.3
+    }
+  ],
+  "common": [
+    {
+      "piece": "medio-canon-32",
+      "ammo": "bala-hierro",
+      "reachM": 360,
+      "hullPerShot": 41.72,
+      "crewPerShot": 1.45,
+      "shotsToSink": 2.4,
+      "shotsToStrike": 81.9
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "medio-canon-32",
+      "ammo": "metralla",
+      "reachM": 162,
+      "hullPerShot": 1.12,
+      "crewPerShot": 8.12,
+      "shotsToSink": 89,
+      "shotsToStrike": 14.6
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "bala-hierro",
+      "reachM": 400,
+      "hullPerShot": 78.26,
+      "crewPerShot": 2.72,
+      "shotsToSink": 1.3,
+      "shotsToStrike": 43.7
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "bala-piedra",
+      "loadable": false
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "cadena",
+      "loadable": false
+    },
+    {
+      "piece": "canon-60",
+      "ammo": "metralla",
+      "reachM": 180,
+      "hullPerShot": 2.11,
+      "crewPerShot": 15.23,
+      "shotsToSink": 47.5,
+      "shotsToStrike": 7.8
+    }
+  ],
+  "reach": [
+    {
+      "ammo": "bala-hierro",
+      "pieces": 10
+    },
+    {
+      "ammo": "bala-piedra",
+      "pieces": 1
+    },
+    {
+      "ammo": "cadena",
+      "pieces": 6
+    },
+    {
+      "ammo": "metralla",
+      "pieces": 11
+    }
+  ],
+  "cadence": [
+    {
+      "piece": "canon-60",
+      "reloadS": 240,
+      "shotsPerHour": 15
+    },
+    {
+      "piece": "canon-40",
+      "reloadS": 210,
+      "shotsPerHour": 17.1
+    },
+    {
+      "piece": "medio-canon-32",
+      "reloadS": 180,
+      "shotsPerHour": 20
+    },
+    {
+      "piece": "culebrina-18",
+      "reloadS": 150,
+      "shotsPerHour": 24
+    },
+    {
+      "piece": "media-culebrina-9",
+      "reloadS": 120,
+      "shotsPerHour": 30
+    },
+    {
+      "piece": "sacre",
+      "reloadS": 100,
+      "shotsPerHour": 36
+    },
+    {
+      "piece": "minion",
+      "reloadS": 90,
+      "shotsPerHour": 40
+    },
+    {
+      "piece": "falcon",
+      "reloadS": 80,
+      "shotsPerHour": 45
+    },
+    {
+      "piece": "falconete",
+      "reloadS": 70,
+      "shotsPerHour": 51.4
+    },
+    {
+      "piece": "pedrero",
+      "reloadS": 140,
+      "shotsPerHour": 25.7
+    },
+    {
+      "piece": "verso",
+      "reloadS": 30,
+      "shotsPerHour": 120
+    }
+  ],
+  "hulls": 15
+}

@@ -69,8 +69,10 @@ test("S68: chain shot and hailshot do not carry as far as iron", () => {
 test("S68: a round the piece cannot fire falls back to its full range", () => {
   // Fail open here, not closed: this only draws and gates range, and a gun asked about a
   // round it does not carry must not silently become useless.
-  const piece = pieceById("medio-canon-32");
-  assert.equal(effectiveRangeM(piece, "cadena"), piece.rangeM);
+  // D1 made the 32-pounder able to fire chain shot, so the case is proved with a round no beam gun
+  // carries: stone. The rule under test (fail open, never silently useless) is unchanged.
+  const piece = pieceById("falconete");
+  assert.equal(effectiveRangeM(piece, "bala-piedra"), piece.rangeM);
   assert.equal(effectiveRangeM(piece, "no-existe"), piece.rangeM);
   assert.equal(effectiveRangeM(piece, null), piece.rangeM);
 });

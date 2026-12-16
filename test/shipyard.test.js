@@ -166,9 +166,9 @@ test("S2: ammunition outside a piece's allowed list falls back to its first roun
 
   const clean2 = normaliseConfig({
     hullId: "patache",
-    batteries: [{ pieceId: "canon-60", qty: 1, side: "babor", shotsPerPiece: 5, ammoId: "cadena" }],
+    batteries: [{ pieceId: "falconete", qty: 1, side: "babor", shotsPerPiece: 5, ammoId: "bala-piedra" }],
   });
-  assert.equal(clean2.batteries[0].ammoId, pieceById("canon-60").ammo[0]);
+  assert.equal(clean2.batteries[0].ammoId, pieceById("falconete").ammo[0]);
 });
 
 test("S2: negative and fractional quantities are clamped, not trusted", () => {

@@ -120,6 +120,7 @@ import {
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
 import { createTerrain } from "../model/terrain.js";
+import { ammoGuidance } from "../model/ammo-guidance.js";
 import { drawTerrain } from "./sea-terrain.js";
 import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
@@ -1228,12 +1229,18 @@ function chooseAmmunition(key) {
   const result = setFleetAmmo(state.playerCombat, state.escorts, ammoId);
   if (result.switched === 0 && result.kept === 0) return;
   const name = localisedAmmo(ammoId, t).name;
+  // D3/D4: the banner says what the round is FOR, not just that it was loaded. The player reported
+  // that ammunition made no difference to capturing a ship, and nothing in the game ever said that
+  // grape is the round that makes her strike and iron the one that sinks her.
+  const guidance = ammoGuidance(ammoId);
+  const advice = guidance ? t(`ammo.${ammoId}.guide`) : "";
   showBanner(
     result.kept > 0
       ? t("sea.banner.ammoMixed", { ammo: name, switched: result.switched, kept: result.kept })
       : t("sea.banner.ammo", { ammo: name, switched: result.switched }),
-    "info",
-    2200,
+    guidance?.captures ? "good" : "info",
+    2600,
+    advice,
   );
 }
 
@@ -1324,8 +1331,16 @@ function readInput() {
 
 /* ---------------------------------------------------------------- banner */
 
-function showBanner(text, kind = "info", ms = 2200) {
+function showBanner(text, kind = "info", ms = 2200, detail = "") {
+  // The detail is the second line: what the round is for (D3). A caller that passes none keeps the
+  // banner exactly as it was.
   els.banner.textContent = text;
+  if (detail) {
+    const line = document.createElement("small");
+    line.className = "sea-banner-detail";
+    line.textContent = detail;
+    els.banner.append(line);
+  }
   els.banner.className = `sea-banner is-visible banner-${kind}`;
   state.ui.bannerUntil = performance.now() + ms;
 }
