@@ -1,0 +1,141 @@
+# El bajío: una zona de poco calado pegada a la isla, donde los chicos se meten y los grandes no
+
+Rama `map`. Hoy el agua alrededor de una isla es una **rampa**, no una zona: medido con
+`node /tmp/shelf.mjs` (seed 4, `isla-1`), el agua de 1,6 m dura **28 metros** desde la orilla y la de
+5,1 m está a 58. Es una línea. Una zona es una franja de cientos de metros donde el agua se queda baja
+y después cae.
+
+El jugador la quiere para dos cosas, y las eligió: **refugio** (los cascos chicos se meten y los
+grandes no pueden seguirlos) y **actividad** (pescar o cargar en el bajío, que hoy no existe).
+
+## Specs
+
+### La forma del bajío (B)
+
+B1. **El bajío es una franja, no una rampa.** Alrededor de cada isla hay un tramo de agua baja de un
+ancho real, en metros, que el mapa declara y el test mide. Medido hoy: 28 m hasta el agua de 1,6 m. La
+franja tiene que ser un lugar al que se entra, no una línea que se cruza.
+
+B2. **La franja tiene huecos, y son los cabos.** Decisión del jugador (L2a): la costa hace cabos y
+bahías, y el agua profunda llega hasta la arena en los cabos. Sin huecos, un gran mercante no podría
+llegar al astillero de la playa de su propia isla (S341), o haría falta un canal dragado, que es un
+concepto nuevo.
+
+B3. **La forma sale del seed, no de una tabla.** El ancho del bajío en cada rumbo es una función de la
+orilla de ese rumbo (S346): donde la costa se mete, el bajío se extiende; donde sale, se cierra. Mismo
+seed, mismo bajío, en todo cliente (S337).
+
+B4. **Los astilleros van donde el agua profunda llega a la playa.** Un astillero se coloca sobre un
+cabo, no sobre una bahía. Es la misma condición de S341 (todo casco del catálogo puede llegar a su
+muelle) con una regla más: la aproximación, no sólo el punto del amarre.
+
+B5. **Nada de esto gasta el cursor del mundo.** El bajío se deriva del seed con `spreadRng` (S338). Un
+mapa que gastara una tirada movería la secuencia de los cañones.
+
+B6. **El bajío se ve.** Con un agua baja que es una pared (S339), el jugador chocaría contra nada. El
+dibujo pinta el bajío con su propio color y su borde, y el borde del agua navegable se lee sin
+consultar un panel (S343).
+
+### El refugio (R)
+
+R1. **Un casco chico se mete y un grande no lo sigue.** Es la regla que ya existe (S339) aplicada a un
+bajío ancho: si el agua baja es una franja de cientos de metros, el refugio aparece solo, sin regla
+nueva. El test mide el hecho: un casco de 1,6 m entra más profundo en la isla que uno de 5,1 m.
+
+R2. **El refugio no es una trampa.** Un casco grande que entra en el bajío por error puede siempre
+salir: la puerta nunca rechaza el agua en la que el casco ya está (S339, `goesDeeper`). Y el dibujo lo
+avisa antes de entrar (B6).
+
+R3. **El refugio es real, no decorativo.** Un enemigo que persigue no entra en agua que no le cabe: su
+propia puerta lo frena (S339). El test lo verifica con un perseguidor de calado profundo y una presa
+chica.
+
+### La actividad (A)
+
+A1. **Se pesca en el bajío, y sólo en el bajío.** Una zona de agua baja pegada a la costa es un
+caladero. Pescar exige estar en ella y el casco tiene que caber: es la primera actividad del juego que
+la profundidad decide.
+
+A2. **Pescar cuesta tiempo, y el tiempo es del juego.** La pesca ocupa la capitana y produce una carga
+que va a la bodega, con su masa y su precio: no es oro que aparece. El modelo de masa ya existe
+(`computeBudget`) y la pesca lo respeta, porque una bodega llena hunde el barco.
+
+A3. **La pesca no rompe el modo solo.** Corre en el modelo puro, en el navegador sin servidor (S345),
+y no gasta tiradas del cursor del mundo (S338): lo que rinde lo decide la posición y el tiempo, no el
+azar del combate.
+
+A4. **El jugador ve dónde se pesca.** El caladero se dibuja (B6) y el HUD dice si está pescando, qué
+lleva y cuánto falta. Sin señal, la actividad no existe.
+
+## Tasks
+
+_(modelo primero, después dibujo, después la actividad. Cada una entra con su test en rojo.)_
+
+- [ ] T1 — B1, B2, B3, B5: el ancho del bajío como función de la orilla, con sus huecos en los cabos.
+  Test: la franja de agua baja mide un mínimo real en las bahías y se cierra en los cabos; mismo seed,
+  mismo bajío; el cursor del mundo no se mueve.
+- [ ] T2 — B4: los astilleros sobre un cabo, con el test que verifica para TODOS que el gran mercante
+  llega a su muelle cruzando el bajío (no sólo que el punto del amarre sea profundo).
+- [ ] T3 — B6, R2: el bajío dibujado, con su borde y su color, y el test de que el agua navegable se
+  lee sin panel.
+- [ ] T4 — R1, R3: el refugio medido: un casco chico entra más que uno grande, y un perseguidor grande
+  no lo sigue. Test de integración con `updateWorld`.
+- [ ] T5 — A1, A3: la pesca como paso puro del modelo: exige estar en el bajío y caber, rinde según
+  tiempo y posición, no gasta el cursor.
+- [ ] T6 — A2, A4: la carga pescada va a la bodega con su masa y su precio, y el HUD lo dice. Smoke del
+  mar con la capitana pescando.
+- [ ] T7 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
+  después (`odd/measurements/shoal-{antes,despues}.json`).
+
+## Log
+
+L1 (pedido, verbatim): "cuando creemos el mar, vamos a hacer zonas de poco calado para barcos pequeños
+pegados a las islas".
+
+L2 (las dos decisiones del jugador, verbatim de las opciones elegidas).
+
+a) **"Canales naturales: la franja tiene huecos"** — la franja somera rodea la isla pero no es un anillo
+   cerrado: donde la costa hace un cabo, el agua profunda llega hasta la arena; donde hace una bahía, el
+   bajío se mete cientos de metros. Los astilleros van siempre en un tramo profundo, así que el gran
+   mercante entra sin canal artificial. Cero conceptos nuevos, y la forma sale del mismo seed que la
+   orilla.
+
+b) **"Refugio: los chicos escapan de los grandes"** y **"Actividad: pescar o cargar en el bajío"** — las
+   dos, no una. El bajío es refugio táctico y también un lugar donde se hace algo.
+
+L3 (la línea base, medida). `node /tmp/shelf.mjs` sobre los seeds 4 y 1234, midiendo a qué distancia de
+la orilla se alcanza cada profundidad:
+
+| seed 4, isla-1 (radio 1179 m, bajío 330 m) | desde la orilla |
+|---|---|
+| agua de 1,6 m (barca costera) | 28 m |
+| agua de 2,3 m (patache) | 36 m |
+| agua de 3,4 m | 46 m |
+| agua de 5,1 m (gran mercante) | 58 m |
+| agua de 20 m | 128 m |
+| agua abierta (60 m) | 306 m |
+
+**Medición completa, guardada en `odd/measurements/shoal-antes.json`** (con
+`node scripts/measure-shoal.mjs`, 4 seeds, todas las islas, 24 rumbos cada una). El ancho del agua de
+1,6 m —lo que un casco chico puede usar de verdad— por isla:
+
+| seed | isla | ancho mínimo | ancho máximo |
+|---|---|---|---|
+| 4 | isla-1 | 28 m | 686 m |
+| 4 | isla-2 | 26 m | 172 m |
+| 4 | isla-3 | 28 m | 810 m |
+| 4 | isla-4 | 24 m | 24 m |
+| 77 | isla-1 | 24 m | 24 m |
+| 77 | isla-2 | 18 m | 524 m |
+| 77 | isla-4 | 28 m | 978 m |
+| 1234 | isla-1 | 20 m | 20 m |
+| 1234 | isla-4 | 26 m | 824 m |
+
+**Esto corrige mi propio supuesto.** No es una rampa uniforme de 28 m: es **desparejo por rumbo**. En
+algunas islas hay bahías donde el agua de 1,6 m se mete 800-978 m, y eso YA es una zona de refugio. En
+otras (isla-4 de seed 4, isla-1 de seed 1234) el ancho es 20-24 m en TODOS los rumbos: ahí no hay zona,
+hay una línea.
+
+O sea: la feature no es "inventar el bajío", es **hacer que todas las islas lo tengan** y que su ancho
+sea una decisión del mapa y no una casualidad de la forma. La medición de después va en el mismo formato
+para comparar isla por isla.
