@@ -142,3 +142,42 @@ para comparar isla por isla.
 L4 (alcance, verbatim del jugador): "si, la pesca para despues". Esta feature se cierra con forma (B) y
 refugio (R). Las specs de la actividad (A1-A4) quedan escritas, con su razón, y se implementan como
 feature aparte cuando el refugio ya se haya jugado y se sepa si sirve.
+
+L5 (T1 hecha: el bajío es una franja con bahías y cabos). Commit en rama `map`. `src/model/terrain.js`
+gana `shoalWidthAt(island, angle)` y `depthAcrossShelf`, y `depthAt` los usa. El ancho del bajío en cada
+rumbo es una onda cuyo desfase sale de la fase de la primera armónica de la orilla, así que **las
+bahías son someras y los cabos son profundos**, que es la decisión del jugador (L2a) y además hace
+coincidir el hueco con el cabo de verdad.
+
+**Tres defectos que encontré midiendo, y ninguno se veía en el código:**
+
+1. **Mi primer test medía la playa, no el refugio.** Medía el ancho hasta el agua de 1,6 m, que es el
+   agua donde no cabe NADIE. El refugio es el agua donde cabe el chico y no el grande: entre 1,9 m y
+   5,4 m. Reescrito con `refugeWidth`.
+2. **El test pedía 120 m en TODOS los rumbos**, lo que es incompatible con B2 (los huecos). Corregido:
+   cada isla tiene al menos una bahía con refugio amplio, y el resto de los rumbos puede cerrarse.
+3. **Con el bajío ocupando casi todo el shelf, el agua saltaba de 3,2 m a 60 m en un solo sample.** Un
+   escalón vertical: se leía como un agujero y escondía la pared en vez de mostrarla (S343). El tramo de
+   caída ahora se reserva un cuarto del shelf como mínimo.
+
+**Y un test viejo que asumía la geografía anterior**: `S339: a hull aground may sail out` usaba el
+`bearing 0.6` a mano, que con el bajío nuevo es una bahía de 300 m de agua somera — un casco varado ahí
+no podía salir. El test tenía razón y el fixture estaba mal: ahora elige el rumbo midiendo dónde hay
+agua profunda cerca de la arena (`bearingWithWaterNear`), que es justo lo que un hueco es.
+
+**La comparación (odd/measurements/shoal-{antes,despues}.json, 4 seeds, 22 islas):**
+
+| | antes | después |
+|---|---|---|
+| islas con refugio real | 22 de 22, pero muchas de 20-30 m | 22 de 22 |
+| **la PEOR isla** | **18 m** | **99 m** |
+| mejoraron | — | 21 de 22 |
+| empeoraron | — | 1 de 22 |
+
+**La que empeoró es `seed 4 isla-3`: de 800 m a 276 m.** No es un defecto de la regla: esa isla tenía
+una bahía enorme por casualidad de su forma, y ahora el ancho lo decide el mapa. 276 m sigue siendo un
+refugio de sobra. Lo anoto porque el jugador pidió comparar, y una pérdida de 524 m merece decirse.
+
+Verificación: `npm test` **1730/0** (6 tests nuevos en `test/shoal.test.js`). Dos sabotajes con su rojo:
+cerrar el anillo falla con "the shallow band is a closed ring, a deep hull is locked out"; poner
+`shoalWidthM` a cero falla con "the widest refuge is 28 m, a hull cannot use that as a place".

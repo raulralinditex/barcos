@@ -57,6 +57,26 @@ function shelfMOf(island) {
   return Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : 260;
 }
 
+/**
+ * A bearing where water deep enough for this draft sits close to the sand (S347).
+ *
+ * The shoal is a band now, so most bearings are a bay: shallow for hundreds of metres. A test that needs
+ * a hull to sail OUT needs one of the mouths, where the deep water reaches the beach. Measured, never
+ * guessed, because the shape comes from the seed.
+ */
+function bearingWithWaterNear(terrain, island, draftM, withinM = 80) {
+  for (let index = 0; index < 72; index += 1) {
+    const bearing = (index / 72) * Math.PI * 2;
+    const shore = shoreRadiusAt(island, bearing);
+    for (let d = 0; d <= withinM; d += 4) {
+      const x = island.x + Math.cos(bearing) * (shore + d);
+      const y = island.y + Math.sin(bearing) * (shore + d);
+      if (depthAt(terrain, x, y) > draftM + 0.3) return bearing;
+    }
+  }
+  assert.fail("this island has no mouth at all: the shoal is a closed ring");
+}
+
 /* ------------------------------------------------------------ the draft itself (S340) */
 
 test("S340: the draft is read from what already exists, not computed again", () => {
@@ -305,7 +325,10 @@ test("S339: a hull aground may sail out, but never deeper inland", () => {
   // of the island. The escape has to be a direction, not a permission.
   const terrain = seaOf(4);
   const island = islandOf(terrain);
-  const bearing = 0.6;
+  // S347: the shoal is a band now, so a bearing chosen by hand can be a BAY where the water stays
+  // shallow for hundreds of metres. This test needs a bearing with deep water just outside the sand,
+  // or the hull could never sail out. The bearing is measured, not guessed.
+  const bearing = bearingWithWaterNear(terrain, island, 2.3);
   const shore = shoreRadiusAt(island, bearing);
   const at = (distance) => ({
     x: island.x + Math.cos(bearing) * distance,

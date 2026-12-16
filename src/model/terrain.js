@@ -62,10 +62,88 @@ export const TERRAIN = {
   shapeAmount: 0.42,
   /** How many points describe an outline. Used by the drawing and by the shore walk alike. */
   shapePoints: 160,
+  /**
+   * The shoal: the band of shallow water a small hull can use, in metres (B1-B3).
+   *
+   * Measured before this existed: the width of the 1.6 m water ran from 18 m to 978 m depending on the
+   * island and the bearing. Some islands already had a bay to hide in; others had 20 m in every
+   * direction, which is a line and not a place. The band is now a decision of the map.
+   *
+   * `shoalWidthM` is the width the band aims for where the coast runs inward. `shoalMouthM` is how much
+   * it closes at a headland: at a mouth the deep water reaches the sand and a gran-mercante can walk to
+   * her shipyard's beach (B2). `shoalHarmonics` is how many times the band opens and closes around one
+   * island, kept close to `shapeHarmonics` so the mouths fall on the capes: a bay is shallow, a cape is
+   * deep.
+   */
+  shoalWidthM: 480,
+  shoalMouthM: 0,
+  shoalHarmonics: 5,
+  /**
+   * How deep the water gets across the shoal, in metres. The deepest hull in the catalogue draws 5.1 m,
+   * so this has to stay under it: that gap is the refuge.
+   */
+  shoalDepthM: 3.2,
 };
 
 /** The depth the open sea has, clamped to something a rule can compare. */
 const openDepth = () => (Number.isFinite(TERRAIN.openSeaDepthM) ? TERRAIN.openSeaDepthM : 60);
+
+/**
+ * How wide the shoal is at a bearing, in metres (B1-B3).
+ *
+ * The band is a fraction of the island's own shelf, opened and closed by a wave whose phase comes from
+ * the island's shape. That is what makes a BAY shallow and a CAPE deep, which is the player's decision
+ * (L2a): the shallow water is a place to hide, and the headlands are the passages a deep hull uses to
+ * reach the beach.
+ *
+ * Returns 0 at a mouth, where the deep water comes all the way to the sand.
+ */
+export function shoalWidthAt(island, angle) {
+  const shelfM = Number.isFinite(Number(island?.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
+  const widest = Math.max(0, Number(TERRAIN.shoalWidthM) || 0);
+  if (widest === 0 || shelfM <= 0) return 0;
+  // The band can never be wider than the shelf it lives in, or the deep water would never arrive.
+  // The band may take almost the whole shelf: what is left is the drop to the open sea, and it has to
+  // stay long enough that the wall is visible before it is a wall (S343).
+  const ceiling = Math.min(widest, shelfM * 0.95);
+  const theta = Number.isFinite(Number(angle)) ? Number(angle) : 0;
+  // The wave that opens and closes the band. Its phase is the island's own, so two islands of the same
+  // size do not grow their bays in the same places.
+  const phase = Number(island?.shape?.harmonics?.[0]?.phase);
+  const shifted = Number.isFinite(phase) ? phase : 0;
+  const harmonics = Math.max(1, Math.round(TERRAIN.shoalHarmonics));
+  // A cosine in [0, 1]: 1 in a bay, 0 at a mouth.
+  const openness = 0.5 + 0.5 * Math.cos(theta * harmonics + shifted);
+  // `shoalMouthM` is the floor, so a mouth is a narrow passage and never a hairline.
+  const closed = Math.max(0, Math.min(1, Number(TERRAIN.shoalMouthM) || 0));
+  return ceiling * (closed + (1 - closed) * openness);
+}
+
+/**
+ * The depth the water has at a distance from the shore, given the shoal's width there (B1).
+ *
+ * Inside the band the water stays shallow and barely deepens: that is what makes it a place a small
+ * hull can sit in and a big one cannot enter. Past the band it falls away to the open sea across the
+ * rest of the shelf. One function, so the rule and the drawing cannot disagree.
+ */
+function depthAcrossShelf(distanceFromShore, shoalM, shelfM) {
+  const openM = openDepth();
+  const from = Math.max(0, Number(TERRAIN.shoreDepthM) || 0);
+  if (shoalM <= 0) {
+    // No band at all: the old ramp, which is a mouth.
+    return from + smoothstep(distanceFromShore / shelfM) * (openM - from);
+  }
+  const top = Math.max(from, Number(TERRAIN.shoalDepthM) || from);
+  if (distanceFromShore <= shoalM) {
+    // Inside the shoal: shallow, and deepening slowly, so it reads as a flat place and not a slope.
+    return from + (distanceFromShore / shoalM) * (top - from);
+  }
+  // Past the band the water falls away. The drop always gets room to be a slope: with the band filling
+  // the whole shelf the fallback was a vertical step from 3 m to 60 m in one sample, which reads as a
+  // hole in the world and hides the wall instead of showing it (S343).
+  const fallM = Math.max(shelfM * 0.25, shelfM - shoalM);
+  return top + smoothstep((distanceFromShore - shoalM) / fallM) * (openM - top);
+}
 
 /**
  * The chart the islands have to fit inside, in metres.
@@ -258,10 +336,16 @@ export function depthAt(terrain, x, y) {
     const bearing = Math.atan2(py - Number(island.y), px - Number(island.x));
     const shore = shoreRadiusAt(island, bearing);
 
+    // S347: the shoal is a band with a width of its own, and it is the water a small hull can use.
+    // The depth is not one ramp from the sand to the open sea: inside the band it stays shallow, and
+    // past it the water falls away. Asking the width here is what makes the refuge real instead of a
+    // decoration of the drawing.
+    const shoalM = shoalWidthAt(island, bearing);
+
     // Inside the island the land rises; across the shelf the water falls away to the open sea.
     const depth = distance <= shore
       ? -(1 - distance / shore) * TERRAIN.inlandRiseM
-      : TERRAIN.shoreDepthM + smoothstep((distance - shore) / shelfM) * (openDepth() - TERRAIN.shoreDepthM);
+      : depthAcrossShelf(distance - shore, shoalM, shelfM);
     if (depth < deepest) deepest = depth;
   }
   return deepest;
