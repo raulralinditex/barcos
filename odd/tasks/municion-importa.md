@@ -67,19 +67,19 @@ D6. **El modo solo no se pierde.** Todo esto corre en el modelo puro, en el nave
 
 ## Tasks
 
-- [ ] T1 — F1: la cadencia del tratado en `src/data/naval-data.js`, con test que la verifica para
+- [x] T1 — F1: la cadencia del tratado en `src/data/naval-data.js`, con test que la verifica para
   TODAS las piezas (ninguna supera 15/hora) y que la recarga del juego sigue comprimiendo el tiempo
   igual.
-- [ ] T2 — F2, F3, F4: los alcances corregidos (pedrero 400 m, culebrina 366 m) con su procedencia en
+- [x] T2 — F2, F3, F4: los alcances corregidos (pedrero 400 m, culebrina 366 m) con su procedencia en
   el dato, y el test que fija que el alcance eficaz es el punto blanco.
-- [ ] T3 — F5: el test que prueba que corregir cadencia y alcance no cambia quién se rinde.
-- [ ] T4 — D1, D5: la tabla de compatibilidad pieza↔munición, con el test que exige que ninguna
+- [x] T3 — F5: el test que prueba que corregir cadencia y alcance no cambia quién se rinde.
+- [x] T4 — D1, D5: la tabla de compatibilidad pieza↔munición, con el test que exige que ninguna
   munición quede sin pieza y que los cañones del jugador tengan al menos dos municiones útiles.
-- [ ] T5 — D2: el alcance de la metralla en combate, con el test que mide cuántas andanadas tarda en
+- [x] T5 — D2: el alcance de la metralla en combate, con el test que mide cuántas andanadas tarda en
   rendir contra cuántas tarda en hundir, y exige que rendir sea alcanzable.
-- [ ] T6 — D3, D4, D6: la señal al jugador (qué hace cada munición y cuál captura) en el panel de
+- [x] T6 — D3, D4, D6: la señal al jugador (qué hace cada munición y cuál captura) en el panel de
   combate, con su test de modelo y el smoke del panel.
-- [ ] T7 — la comparación: `node scripts/measure-ammo.mjs despues` contra
+- [x] T7 — la comparación: `node scripts/measure-ammo.mjs despues` contra
   `odd/measurements/ammo-antes.json`, y la tabla de antes/después en esta ficha.
 
 ## Log
