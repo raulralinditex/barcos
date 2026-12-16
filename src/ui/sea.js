@@ -25,6 +25,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  resolveDefeatedEnemies as resolveDefeatedEnemiesModel,
   resolveYardHit,
   stepHostileSails,
   tickFortCombat,
@@ -4427,89 +4428,81 @@ function leaveWreck(entry) {
  */
 function resolveDefeatedEnemies() {
   const zone = currentZone();
-  // The ids this pass finishes, applied AFTER the map (S139): `state.world` is reassigned here,
-  // and writing `state.world.encounters` from inside the map would land on the object the
-  // reassignment replaced, losing the record and bringing the enemy back.
-  const finished = [];
-  const beatenEnemies = [];
-  const resolved = state.world.encounters.map((encounter) => {
-    if (encounter.type !== "enemy" || !encounter.combat) return encounter;
-    const status = encounter.combat.status;
-    if (status !== "sunk" && status !== "surrendered") return encounter;
+  // S335: the rule is the model's pure step. It decides what a beaten enemy leaves behind — a
+  // prize, a wreck, the cargo, the victory — and this function only writes the decision down and
+  // says it out loud. The ORDER of the saves below is the original's and must stay: the cargo is
+  // persisted first, the whole sea next, the fleet sheet last.
+  const { world, events } = resolveDefeatedEnemiesModel(state.world, {
+    zone,
+    boardingParty: state.playerCombat,
+    nextId: state.world.nextId,
+  });
+  state.world = world;
 
-    // Beating a hostile is a victory, and victories grow the yard's battery (S74).
-    state.victories += 1;
-    // The same victory is what clears a level now (S150).
-    beatenEnemies.push(encounter);
-
-    // Her hold is the real prize (S115): a hull that strikes hands over all of it, a hull
-    // that goes down leaves only the share that can still be fished out of the water.
-    collectCargoFrom(encounter, status);
-
-    // Taking her is a boarding, and a boarding needs soldiers (S160-B). The player asked for
-    // it in those words: "Sí: la captura pasa a exigir soldados". A hull with no soldiers
-    // aboard loots the prize and sails on, exactly as she did before the rule existed.
-    const boarding = status === "surrendered" ? canBoard(state.playerCombat, encounter.combat) : null;
-    // S334: her name comes from the sea's own counter, not from the clock. Two prizes of the same
-    // enemy — the smoke has measured more than one in a single window — used to be told apart by a
-    // millisecond; they now take consecutive numbers out of the world, which is also what makes the
-    // capture replayable.
-    const prizeId = Number.isFinite(state.world.nextId) ? `prize-${encounter.id}-${state.world.nextId}` : undefined;
-    const prize = status === "surrendered" && boarding?.allowed
-      ? captureableShip(encounter, prizeId ? { id: prizeId } : {})
-      : null;
-    if (status === "surrendered" && !prize) {
+  for (const event of events) {
+    if (event.kind === "victory") {
+      // Beating a hostile is a victory, and victories grow the yard's battery (S74). This is a
+      // different counter from the level's (S150): the model counted that one in the world.
+      state.victories += 1;
+    } else if (event.kind === "cargo-taken") {
+      takeTheCargo(event);
+    } else if (event.kind === "boarding-refused") {
       // Say why the prize was not taken, or the player loses a ship and never learns why.
-      const reason = boarding?.reason === "no-soldiers" ? "noSoldiers" : boarding?.reason === "outnumbered" ? "outnumbered" : null;
-      if (reason) {
-        showBanner(
-          t(`sea.banner.noBoard.${reason}`, {
-            mine: boarding.mine,
-            theirs: boarding.theirs,
-            needed: boarding.needed,
-          }),
-          "danger",
-          4200,
-        );
-      }
-    }
-    if (prize) {
-      state.fleet = withPrize(state.fleet, { ...prize, yardId: null });
-      // S334: the id she took is spent, so the next capture never collides with her.
-      if (Number.isFinite(state.world.nextId)) state.world = { ...state.world, nextId: state.world.nextId + 1 };
-      // The fight is over for good (S139): remember her id, or the zone's top-up puts the
-      // same surrendered hull back and she is captured again on the next frame.
-      finished.push(encounter.id);
-      // She joins the squadron on the spot (S139): the live escort list is built when the
-      // sea loads, so without this she was saved to the fleet and never drawn until the
-      // player sailed back to a yard and the sea reloaded.
-      joinSquadron(prize, encounter);
+      const reason = event.reason === "no-soldiers" ? "noSoldiers" : "outnumbered";
+      showBanner(
+        t(`sea.banner.noBoard.${reason}`, { mine: event.mine, theirs: event.theirs, needed: event.needed }),
+        "danger",
+        4200,
+      );
+    } else if (event.kind === "captured") {
+      const prize = { ...event.prize, yardId: null };
+      state.fleet = withPrize(state.fleet, prize);
+      // She joins the squadron on the spot (S139): the live escort list is built when the sea
+      // loads, so without this she was saved to the fleet and never drawn until the player sailed
+      // back to a yard and the sea reloaded. The encounter travels in the event because it is the
+      // capture position (S280): without it she would join on her formation station instead of
+      // where she was taken.
+      joinSquadron(prize, event.encounter);
       saveFleetState();
       showBanner(t("sea.banner.captured", { name: prize.name }), "gold", 4000);
-      return null;
+    } else if (event.kind === "enemy-sunk") {
+      showBanner(t("sea.banner.sunk"), "gold", 3500);
+    } else if (event.kind === "enemy-surrendered") {
+      showBanner(t("sea.banner.surrendered"), "gold", 3500);
     }
+  }
+}
 
-    // A sunk hull is finished too (S139): her wreck is a different encounter id.
-    finished.push(encounter.id);
-    showBanner(
-      status === "sunk" ? t("sea.banner.sunk") : t("sea.banner.surrendered"),
-      "gold",
-      3500,
-    );
-    return {
-      id: encounter.id,
-      type: "wreck",
-      x: encounter.x,
-      y: encounter.y,
-      heading: encounter.heading ?? 0,
-      gold: wreckPrize(encounter, zone),
-      zoneId: zone.id,
-    };
-  }).filter(Boolean);
-  state.world = { ...state.world, encounters: resolved };
-  for (const id of finished) state.world = markDefeated(state.world, id);
-  // The level counts victories, not an empty sea (S150). A hull that struck is one too.
-  for (const beaten of beatenEnemies) state.world = recordVictory(state.world, beaten);
+/**
+ * Write a prize's hold into the captain's ship (S115), where the market will read it.
+ *
+ * The model decided what came aboard and what stayed in the water; this is the write, and the
+ * reason it is here and not there: the hold lives in the fleet sheet (S118, S151), which is the
+ * screen's to save.
+ */
+function takeTheCargo(event) {
+  const awarded = awardHold(state.runtimeShip, event.spoils);
+  state.runtimeShip = awarded.ship;
+  seaHoldsChanged.add(state.runtimeShip.id);
+  state.fleet = {
+    ...state.fleet,
+    ships: state.fleet.ships.map((ship) =>
+      ship.id === state.runtimeShip.id
+        ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg }
+        : ship,
+    ),
+  };
+  saveFleetState();
+  showBanner(
+    t(event.status === "sunk" ? "sea.banner.cargoSalvaged" : "sea.banner.cargoTaken", {
+      kg: fmtInt.format(event.spoils.cargoKg - awarded.leftKg),
+    }),
+    "gold",
+    3500,
+  );
+  if (awarded.leftKg > 0) {
+    showBanner(t("sea.banner.cargoLeft", { kg: fmtInt.format(awarded.leftKg) }), "info", 3500);
+  }
 }
 
 /**

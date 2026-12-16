@@ -20,15 +20,29 @@ S313. **La presentación se separa de la simulación por eventos.** Lo que el mo
 hundido, un impacto, una yarda tomada) viaja como un evento; cada cliente decide si lo pinta, lo
 anuncia o lo guarda.
 
+S334. **El nombre de una presa lo da quien llama, nunca el reloj.** `capturedShip` recibe su `id` por
+argumento y el mar lo saca del contador del mundo (`world.nextId`), que gasta un número por presa. Dos
+presas del mismo enemigo no comparten nombre, la misma captura repetida da el mismo casco, y el
+pasamanos (`captureableShip`) no descarta el id que se le da.
+
+S335. **Lo que deja un enemigo vencido es una decisión pura.** `resolveDefeatedEnemies(world,
+{ zone, boardingParty, nextId })` devuelve `{ world, events }`: qué pecio, qué presa, qué carga, qué
+victoria. No escribe la flota, no guarda y no habla. Lo que NO decide, a propósito: si la presa entra
+en la escuadra viva, si la bodega se escribe en la hoja de flota, y cuándo se guarda.
+
+
 ## Tasks
 
 - [x] T1 — S311: `separateHulls` gana el recorte al mundo y la pantalla deja de reimplementarlo, con
   `test/hull-separation.test.js` (RED primero). Ruta: inline.
-- [~] T2 — S310, S313: extraer el tick de combate del mar a `src/model/sea-combat.js`,
-  devolviendo eventos en vez de llamar a `pushFx`/`showBanner`. **Hecha la primera de catorce:
-  `firePlayerBroadside` (S315).** Las trece restantes siguen el mismo patrón.
+- [x] T2 — S310, S313: extraer el tick de combate del mar a `src/model/sea-combat.js`,
+  devolviendo eventos en vez de llamar a `pushFx`/`showBanner`. **Las catorce están hechas.**
+  `fireCaptainBroadside`, `fireEscortBroadside`, `fireDeckVolleys`, `fireFortAtSquadrons`,
+  `fireOccupiersAtCaptain`, `tickFortCombat`, `stepHostileSails`, `resolveYardHit`,
+  `resolveDefeatedEnemies` (S335). El azar del combate ya vivía en el mundo (S306-S309).
 - [x] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
   serializar). Ruta: pendiente.
+- [x] T5 — S334: el id de presa sale del reloj. `sale.js` y el mar, con `test/sale.test.js`.
 - [ ] T4 — S312: el modo solo sigue verde: `npm test` y los smokes del mar. Ruta: inline.
 
 ## Log
@@ -333,3 +347,41 @@ escoltas. Una capitana sin combatiente no entra en ninguna línea.
 Verificación medida antes y después: enemigo casco **100 → 100** (roto) → **100 → 91.16** (arreglado),
 con Beta recibiendo 100 → 55. Evidencia: 2 tests nuevos en `test/fleet-berths.test.js`. `npm test`
 **1653 pass / 0 fail**.
+
+L20 (S334: el reloj fuera del id de presa). Pedido del jugador (verbatim): "las dos cosas", tras la
+revisión del multijugador y mi propuesta de sacar el id de presa del reloj en el mismo viaje.
+
+**El defecto, medido.** `capturedShip` (`sale.js:103`) llamaba `Date.now()` DENTRO del modelo. La
+misma captura repetida daba un casco distinto, dos guardados de una pelea nunca coincidían, y un
+servidor espejo de la pantalla no podía acordar el nombre de la presa.
+
+**El arreglo.** El `id` llega por argumento; el mar lo saca de `world.nextId`, que gasta un número
+por presa. **Un defecto propio en el camino, cazado por `smoke-prize-joins`**: `captureableShip` sólo
+aceptaba `surrenderCrewPct` y llamaba `capturedShip(encounter)` sin nada, así que el id que el mar
+acababa de elegir se descartaba en silencio y la flota mostraba `prize-7` dos veces. Ahora lo pasa.
+
+**Un test mío que era verde falso**: dos llamadas en el mismo milisegundo dan el mismo `Date.now()`.
+Reescrito moviendo el reloj a mano, que es la única forma de que falle por la razón correcta.
+
+Verificación: `npm test` **1656 pass / 0 fail** (3 nuevos). `smoke-prize-joins` verde. Commit
+`04f89bc`.
+
+L21 (S335: lo que deja un enemigo vencido). `resolveDefeatedEnemies(world, { zone, boardingParty,
+nextId })` en `sea-combat.js` devuelve `{ world, events }`. La pantalla quedó con un traductor de
+eventos y una función nueva, `takeTheCargo`, que hace la escritura de la bodega.
+
+**El orden de los guardados se preservó a propósito**: carga primero, mar entero después, hoja de
+flota al final. Moverlo cambiaría CUÁNDO se persiste un viaje, que es un cambio de comportamiento que
+nadie pidió. `state.victories` (batería del fuerte, S74) y `world.levelVictories` (nivel, S150) siguen
+siendo dos contadores distintos que suben con el mismo hundimiento: es intencional, no un duplicado.
+
+**Un defecto propio, encontrado leyendo la firma antes de commitear.** Le pasaba `{ id }` a
+`joinSquadron`, que usa el encuentro para la POSICIÓN de captura (S280): la presa habría aparecido en
+su estación de formación en vez de donde fue tomada. El evento `captured` lleva el encuentro entero.
+
+**Un test mío que estaba mal, no el código**: asumí que el pecio toma un id nuevo. El original le da
+el del encuentro, y está bien: todo lector de `defeated` filtra por `type === "enemy"`, así que el
+pecio con el mismo número no se borra solo.
+
+Verificación: `npm test` **1666 pass / 0 fail** (10 nuevos en `test/sea-combat-defeated.test.js`).
+Smokes verdes: `smoke-prize-joins`, `smoke-own-wreck`, `smoke-sea-collect`, `smoke-combat`.

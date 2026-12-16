@@ -28,8 +28,12 @@ import {
   portClosed,
   recoveredFrom,
 } from "./fort.js";
-import { aiStep, applyDamage, fireBroadside, tickCombatant } from "./combat.js";
+import { aiStep, applyDamage, fireBroadside, tickCombatant, wreckPrize } from "./combat.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
+import { canBoard } from "./boarding.js";
+import { defeatedHold, enemyHoldFor } from "./commerce.js";
+import { captureableShip, capturedShip } from "./sale.js";
+import { markDefeated, recordVictory } from "./world.js";
 import { ammoById, pieceById } from "../data/naval-data.js";
 
 /**
@@ -586,4 +590,124 @@ export function resolveYardHit({ fort, damage, wasHeld, attackable, boardingPart
   }
 
   return { fort: damaged, outcome: retaken ? "retaken" : "stormed", boarding };
+}
+
+/* --------------------------------------------------- what a beaten enemy leaves (S335) */
+
+/**
+ * The last thing the combat tick did that still needed a browser: resolving the enemies that are
+ * finished.
+ *
+ * `resolveDefeatedEnemies` in `src/ui/sea.js` did the rule and the persistence in one `.map()`: it
+ * counted the victory, fished the hold out of the water, decided whether the prize could be boarded,
+ * built the wreck — and then wrote the fleet sheet, saved it twice, and announced three banners. The
+ * first half is simulation and a server needs it; the second half is a screen and a save.
+ *
+ * So the step answers `{ world, events }` like the eight before it:
+ *
+ * - `world` has the encounters this pass resolved, the ids it finished (S139) and the victories it
+ *   counted (S150). It is a NEW record: the one passed in is never written.
+ * - `events` is what a screen would say. Kinds: `victory`, `enemy-sunk`, `enemy-surrendered`,
+ *   `captured`, `boarding-refused`, `cargo-taken`, `cargo-left`.
+ *
+ * What stays with the caller, on purpose: whether the prize joins the live squadron, whether the
+ * hold is written to the fleet sheet, and WHEN the save happens. Those are the screen's, and moving
+ * them would change when a voyage is persisted.
+ *
+ * `nextId` is the sea's counter, spent by every prize so two captures of one enemy never share a
+ * name (S334). `zone` is the water's loot factor (S61); `boardingParty` is the captain's combatant.
+ */
+export function resolveDefeatedEnemies(world, { zone = null, boardingParty = null, nextId = null } = {}) {
+  const base = world && typeof world === "object" ? world : {};
+  const encounters = Array.isArray(base.encounters) ? base.encounters : [];
+
+  let counter = Number.isFinite(Number(nextId)) ? Number(nextId) : Number(base.nextId);
+  if (!Number.isFinite(counter)) counter = 1;
+
+  const events = [];
+  const finished = [];
+  const beaten = [];
+  const resolved = [];
+
+  for (const encounter of encounters) {
+    if (!encounter || encounter.type !== "enemy" || !encounter.combat) {
+      resolved.push(encounter);
+      continue;
+    }
+    const status = encounter.combat.status;
+    if (status !== "sunk" && status !== "surrendered") {
+      resolved.push(encounter);
+      continue;
+    }
+
+    // Beating a hostile is a victory (S74, S150).
+    beaten.push(encounter);
+    events.push({ kind: "victory", encounterId: encounter.id, status });
+
+    // Her hold is the real prize (S115): a hull that strikes hands over all of it, a hull that goes
+    // down leaves only the share that can still be fished out of the water. Only the DECISION is
+    // made here; writing the captain's hold to the fleet sheet is the screen's.
+    const carried = enemyHoldFor(encounter);
+    const spoils = defeatedHold(carried, status);
+    if (spoils && spoils.cargoKg > 0) {
+      events.push({ kind: "cargo-taken", encounterId: encounter.id, spoils, status });
+    }
+
+    // Taking her is a boarding, and a boarding needs soldiers (S160-B).
+    const boarding = status === "surrendered" ? canBoard(boardingParty, encounter.combat) : null;
+    const prize = status === "surrendered" && boarding?.allowed
+      ? capturedShip(encounter, { id: `prize-${encounter.id}-${counter}` })
+      : null;
+
+    if (status === "surrendered" && !prize) {
+      const reason = boarding?.reason === "no-soldiers"
+        ? "no-soldiers"
+        : boarding?.reason === "outnumbered"
+          ? "outnumbered"
+          : null;
+      if (reason) {
+        events.push({
+          kind: "boarding-refused",
+          encounterId: encounter.id,
+          reason,
+          mine: boarding.mine,
+          theirs: boarding.theirs,
+          needed: boarding.needed,
+        });
+      }
+    }
+
+    if (prize) {
+      counter += 1;
+      finished.push(encounter.id);
+      events.push({ kind: "captured", encounterId: encounter.id, prize, encounter });
+      // She is gone from the sea: the caller puts her in the fleet and in the squadron.
+      continue;
+    }
+
+    // A sunk hull is finished too (S139): her wreck is a different encounter id.
+    finished.push(encounter.id);
+    events.push({
+      kind: status === "sunk" ? "enemy-sunk" : "enemy-surrendered",
+      encounterId: encounter.id,
+    });
+    resolved.push({
+      id: encounter.id,
+      type: "wreck",
+      x: encounter.x,
+      y: encounter.y,
+      heading: encounter.heading ?? 0,
+      gold: wreckPrize(encounter, zone),
+      zoneId: zone?.id ?? encounter.zoneId,
+    });
+  }
+
+  // The finished ids are applied AFTER the new list exists (S139): writing them into the record as
+  // the loop went would land on the object the reassignment replaced, and the enemy came back.
+  let next = { ...base, encounters: resolved };
+  for (const id of finished) next = markDefeated(next, id);
+  for (const encounter of beaten) next = recordVictory(next, encounter);
+  next = { ...next, nextId: counter };
+
+  return { world: next, events };
 }
