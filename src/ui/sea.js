@@ -25,6 +25,7 @@ import {
   fireEscortBroadside,
   fireFortAtSquadrons,
   fireOccupiersAtCaptain,
+  handOverCommand as handOverCommandModel,
   resolveDefeatedEnemies as resolveDefeatedEnemiesModel,
   resolveYardHit,
   stepHostileSails,
@@ -4274,57 +4275,66 @@ function joinSquadron(prize, encounter) {
   saveGame();
 }
 
-/** Promote the first fighting escort without moving her or rebuilding her combatant. */
+/**
+ * Promote the first fighting escort without moving her or rebuilding her combatant.
+ *
+ * S336: who takes the wheel is the model's pure step (`handOverCommand` in `sea-combat.js`). This
+ * function writes that decision into the sea and the fleet sheet, says it out loud, and saves. The
+ * ORDER of the saves is the original's and must stay: a handover to another squadron saved BEFORE
+ * the switch, and the escort promotion saved after the squadron is pruned.
+ */
 function handOverCommand() {
-  // S205-B: the next hull in line is searched on the whole water, not only in the squadron
-  // under the helm. `allies()` is the helmsman's line, so a fleet whose active squadron was
-  // wiped while another captain still floated found no one to take over: no helm and no
-  // game-over screen either, because the sea was not over.
-  //
-  // Her own escorts come first, which is the rule S117 wrote. With none left, another captain
-  // afloat takes the helm: that is a squadron switch, not a promotion, so the lost captain's
-  // hull is buried and the chosen command becomes the one the player steers.
-  const next = nextCommandShip(allies());
-  if (!next) {
-    // S205-B only applies to a captain who is actually LOST. A helm with no combatant yet — the
-    // boot builds it a few lines later, and a switch can leave it null for a frame — is not a
-    // dead captain, and burying her here took a living hull off the fleet sheet at every boot.
-    const lostStatus = state.playerCombat?.status;
-    if (lostStatus !== "sunk" && lostStatus !== "surrendered") return false;
-    const afloat = state.squadrons.find((squadron) => {
-      const combat = state.captainCombat.get(squadron.id);
-      return Boolean(combat) && combat.status === "fighting";
-    });
-    if (!afloat) return false;
-    // Bury the lost captain on the sheet, then hand the helm to the squadron that is still
-    // fighting. `chooseSquadron` moves the records; it refuses an id that is not afloat.
-    const lostCaptainId = state.runtimeShip?.id ?? null;
-    state.fleet = loseHull(state.fleet, lostCaptainId, state.playerCombat?.status);
+  const answer = handOverCommandModel({
+    line: allies(),
+    fleet: state.fleet,
+    captainId: state.runtimeShip?.id ?? null,
+    // S205-B: the next hull in line is searched on the whole water, not only in the squadron under
+    // the helm. `allies()` is the helmsman's line, so a fleet whose active squadron was wiped while
+    // another captain still floated found no one to take over: no helm and no game-over screen
+    // either, because the sea was not over.
+    afloat: state.squadrons
+      .filter((squadron) => {
+        const combat = state.captainCombat.get(squadron.id);
+        return Boolean(combat) && combat.status === "fighting";
+      })
+      .map((squadron) => ({ id: squadron.id })),
+  });
+
+  if (!answer.handed) return false;
+
+  if (answer.reason === "switched-squadron") {
+    // The lost captain is buried on the sheet, then the helm goes to the squadron still fighting.
+    // `chooseSquadron` moves the records; it refuses an id that is not afloat.
+    const lostCaptainId = answer.buried.id;
+    state.fleet = loseHull(state.fleet, lostCaptainId, answer.buried.status);
     delete state.supplyByHull[lostCaptainId];
     state.playerCombat = null;
     saveGame();
-    return chooseSquadron(afloat.id);
+    return chooseSquadron(answer.helm.id);
   }
+
   const previousName = state.runtimeShip.name;
-  // The captain that was lost follows the same rule as an escort (S117): she is gone, or
-  // she waits in a yard as a wreck. Either way the next hull in line takes over.
+  // The captain that was lost follows the same rule as an escort (S117): she is gone, or she waits
+  // in a yard as a wreck. Either way the next hull in line takes over.
+  const next = allies().find((hull) => hull.id === answer.helm.id);
   const previousCaptainId = state.runtimeShip?.id;
-  state.fleet = setCaptain(loseHull(state.fleet, state.runtimeShip.id, state.playerCombat?.status), next.id);
+  state.fleet = setCaptain(loseHull(state.fleet, previousCaptainId, answer.buried.status), answer.helm.id);
   state.runtimeShip = captainShip(state.fleet);
-  state.playerCombat = next.combat;
-  state.escorts = state.escorts.filter((escort) => escort.id !== next.id);
-  // The new captain already carries her own reserve in the map (S132): it follows her from
-  // the escort's row to the captain's by itself, because the map is keyed by hull id and
-  // not by role. Only the lost captain's row goes.
+  state.playerCombat = next?.combat ?? null;
+  state.escorts = state.escorts.filter((escort) => escort.id !== answer.helm.id);
+  // The new captain already carries her own reserve in the map (S132): it follows her from the
+  // escort's row to the captain's by itself, because the map is keyed by hull id and not by role.
+  // Only the lost captain's row goes.
   delete state.supplyByHull[previousCaptainId];
   state.world = {
     ...state.world,
     ship: {
-      x: next.x, y: next.y, heading: next.heading, currentSpeedKn: next.currentSpeedKn,
-      speedKn: next.speedKn, turnFactor: shipTurnFactor(state.runtimeShip.hullId, state.runtimeShip.loadFraction),
-      // The new captain brings her own hull, her own load and her own crew (S159): carrying
-      // the lost one's over would have her rowing with another woman's men.
-      id: state.runtimeShip.id,
+      x: answer.helm.x, y: answer.helm.y, heading: answer.helm.heading,
+      currentSpeedKn: answer.helm.currentSpeedKn, speedKn: answer.helm.speedKn,
+      turnFactor: shipTurnFactor(state.runtimeShip.hullId, state.runtimeShip.loadFraction),
+      // The new captain brings her own hull, her own load and her own crew (S159): carrying the
+      // lost one's over would have her rowing with another woman's men.
+      id: answer.helm.id,
       ...hullSpec(state.runtimeShip),
     },
     escorts: state.escorts.map(({ combat, ...rest }) => rest),

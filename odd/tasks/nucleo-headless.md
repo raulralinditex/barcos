@@ -30,6 +30,10 @@ S335. **Lo que deja un enemigo vencido es una decisión pura.** `resolveDefeated
 victoria. No escribe la flota, no guarda y no habla. Lo que NO decide, a propósito: si la presa entra
 en la escuadra viva, si la bodega se escribe en la hoja de flota, y cuándo se guarda.
 
+S336. **Quién toma el timón cuando la capitana se pierde es una decisión pura.**
+`handOverCommand({ line, captainId, afloat })` devuelve `{ handed, reason, helm, buried, events }`. El
+spec del casco y el factor de giro son conocimiento de catálogo (S159) y los lee la pantalla: un
+modelo al que hay que pasarle una tabla de búsqueda no es puro.
 
 ## Tasks
 
@@ -39,7 +43,8 @@ en la escuadra viva, si la bodega se escribe en la hoja de flota, y cuándo se g
   devolviendo eventos en vez de llamar a `pushFx`/`showBanner`. **Las catorce están hechas.**
   `fireCaptainBroadside`, `fireEscortBroadside`, `fireDeckVolleys`, `fireFortAtSquadrons`,
   `fireOccupiersAtCaptain`, `tickFortCombat`, `stepHostileSails`, `resolveYardHit`,
-  `resolveDefeatedEnemies` (S335). El azar del combate ya vivía en el mundo (S306-S309).
+  `resolveDefeatedEnemies` (S335) y `handOverCommand` (S336). El azar del combate ya vivía en el
+  mundo (S306-S309).
 - [x] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
   serializar). Ruta: pendiente.
 - [x] T5 — S334: el id de presa sale del reloj. `sale.js` y el mar, con `test/sale.test.js`.
@@ -385,3 +390,24 @@ pecio con el mismo número no se borra solo.
 
 Verificación: `npm test` **1666 pass / 0 fail** (10 nuevos en `test/sea-combat-defeated.test.js`).
 Smokes verdes: `smoke-prize-joins`, `smoke-own-wreck`, `smoke-sea-collect`, `smoke-combat`.
+
+L22 (S336: quién toma el timón). `handOverCommand({ line, captainId, afloat })` devuelve `{ handed,
+reason, helm, buried, events }`. La pantalla conserva el orden original: a otra escuadra se guarda
+ANTES del cambio, y la promoción de escolta se guarda después de podar la escuadra.
+
+**Una decisión de diseño que la medición corrigió.** Mi primera versión recibía `hullSpec` y
+`turnFactor` como callbacks, siguiendo el patrón de `mayAttackFort` en `stepHostileSails`. Estaba mal
+por dos razones: `hullSpec` espera la ENTRADA de flota, no un `hullId` (le habría pasado un string y
+perdido `crew` y `loadFraction`), y un modelo al que hay que pasarle una tabla de búsqueda no es puro.
+El paso devuelve quién toma el timón; la pantalla lee qué es. Los tests lo fijan.
+
+**Dos defectos propios más**: `null` no dispara el default por destructuración (`handOverCommand(null)`
+tiraba), y devolvía `captain-not-lost` para un caso que merecía su propio motivo (`no-captain`).
+
+Verificación: `npm test` **1674 pass / 0 fail** (8 nuevos en `test/sea-combat-handover.test.js`).
+Smokes verdes: `smoke-command-handover` (con su ruta PRESERVE), `smoke-handover`,
+`smoke-fleet-squadrons`, `smoke-fleet`.
+
+L23 (T2 cerrada). Con S335 y S336 las catorce funciones del tick de combate son puras. La medición de
+la base: `git stash push -u` sobre este trabajo da **1656/0**, así que los 18 tests nuevos son todos
+de este trabajo. Falta T4: confirmar que el modo solo sigue entero con los smokes del mar.

@@ -15,7 +15,7 @@
  */
 
 import { targetForSide } from "./autofire.js";
-import { closestTarget, escortFire } from "./squadron.js";
+import { closestTarget, escortFire, nextCommandShip } from "./squadron.js";
 import { deckFire } from "./boarding.js";
 import {
   damageFort,
@@ -710,4 +710,79 @@ export function resolveDefeatedEnemies(world, { zone = null, boardingParty = nul
   next = { ...next, nextId: counter };
 
   return { world: next, events };
+}
+
+/* ------------------------------------------------ who takes the wheel (S336) */
+
+/**
+ * Who steers when the captain is lost.
+ *
+ * `handOverCommand` in `src/ui/sea.js` was the last function of the combat tick that could not run
+ * without a browser: it searched the whole water for the next hull in line, buried the lost captain
+ * on the fleet sheet, rebuilt the sea's own `ship` record with the new hull's spec, pruned the
+ * squadron — and saved three times in the middle of it. The decision is simulation; the saves, the
+ * banner and the fleet sheet are the screen's.
+ *
+ * Answers `{ handed, reason, helm, buried, events }`:
+ *
+ * - `handed` is whether the wheel changed hands.
+ * - `reason` says why nothing happened when nothing did: `captain-afloat`, `no-survivor`,
+ *   `captain-not-lost`.
+ * - `helm` is the hull that took over, as the sea has to write her: id, position, heading and speed.
+ *   Her hull's spec and turn factor are NOT here: they are catalogue knowledge (S159), and a model
+ *   that has to be handed a lookup table is not pure. The screen reads them.
+ * - `buried` is `{ id, status }` of the captain who is gone.
+ *
+ * Her own escorts come first (S117). With none left, another captain afloat takes the helm: that is
+ * a squadron switch, and the caller performs it — this step only says that someone is left.
+ */
+export function handOverCommand(input = {}) {
+  // A destructured default does not fire for `null`, and a caller with no state at all must not
+  // throw: this is the door every other step in this module also guards.
+  const { line = [], captainId = null, afloat = [] } = input ?? {};
+  const allies = Array.isArray(line) ? line : [];
+  const next = nextCommandShip(allies);
+  const status = allies[0]?.combat?.status;
+
+  // Nothing to steer at all: a caller with no helm is not a captain who was lost.
+  if (allies.length === 0) {
+    return { handed: false, reason: "no-captain", helm: null, buried: null, events: [] };
+  }
+
+  if (!next) {
+    // S205-B only applies to a captain who is actually LOST. A helm with no combatant yet — the boot
+    // builds it a few lines later, and a switch can leave it null for a frame — is not a dead
+    // captain, and burying her here took a living hull off the fleet sheet at every boot.
+    if (status !== "sunk" && status !== "surrendered") {
+      return { handed: false, reason: "captain-not-lost", helm: null, buried: null, events: [] };
+    }
+    const survivor = (Array.isArray(afloat) ? afloat : []).find((squadron) => squadron?.id);
+    if (!survivor) {
+      return { handed: false, reason: "no-survivor", helm: null, buried: null, events: [] };
+    }
+    const lostId = allies[0]?.id ?? captainId;
+    return {
+      handed: true,
+      reason: "switched-squadron",
+      helm: { id: survivor.id },
+      buried: { id: lostId, status },
+      events: [{ kind: "command-switched", lostId, lostStatus: status, toId: survivor.id }],
+    };
+  }
+
+  const previousId = allies[0]?.id ?? captainId;
+  return {
+    handed: true,
+    reason: "escort-took-over",
+    helm: {
+      id: next.id,
+      x: next.x,
+      y: next.y,
+      heading: next.heading,
+      currentSpeedKn: next.currentSpeedKn,
+      speedKn: next.speedKn,
+    },
+    buried: { id: previousId, status },
+    events: [{ kind: "command-handover", lostId: previousId, lostStatus: status, toId: next.id }],
+  };
 }
