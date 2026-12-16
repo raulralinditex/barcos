@@ -1,0 +1,19 @@
+odd/tasks/nucleo-headless.md
+  s_f666e6687521ea::t_e476fc70cdf216 51,414-433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7d045a28ab96cb8e416a420aa066ecb9de24a2c9",
+  "prompts": {},
+  "sessions": {
+    "s_f666e6687521ea": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27e58-358c-76fb-8862-566518bedb32",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
