@@ -1,0 +1,45 @@
+odd/measurements/ammo-antes.json
+  s_ca02cac210b38e::t_3d3017957e5671 1-563
+odd/measurements/ammo-despues.json
+  s_ca02cac210b38e::t_79a05968efe11e 1-595
+odd/tasks/municion-importa.md
+  s_ca02cac210b38e::t_23f1da7fcd7eeb 1-180
+src/data/naval-data.js
+  s_ca02cac210b38e::t_e28a57756e90ec 609-610,614-615,623-624,628,636-637,641,649-650,654,664,677,690,703,716,728-729,734,744,798
+src/i18n/en.js
+  s_ca02cac210b38e::t_8f858712ba0601 719-722
+src/i18n/es.js
+  s_ca02cac210b38e::t_887114348c2101 716-719
+src/model/ammo-guidance.js
+  s_ca02cac210b38e::t_a85e3ee4cb42f8 1-87
+src/ui/sea.js
+  s_ca02cac210b38e::t_0ddfa1b924f6bb 123,1232-1236,1241-1243,1334-1336,1338-1343
+test/ammo-design.test.js
+  s_ca02cac210b38e::t_96ffad198ebe5b 1-126
+test/ammo-switch.test.js
+  s_ca02cac210b38e::t_cd5f867eb940ab 52-53,92-93,95,105,230,268-270,272,279-280,284-286,289-290
+test/i18n-catalogue.test.js
+  s_ca02cac210b38e::t_c53d68da136e20 85-86,120-121
+test/opening-broadside.test.js
+  s_ca02cac210b38e::t_2d35277305a751 214,229-231
+test/range-circle.test.js
+  s_ca02cac210b38e::t_03388dbc2b6c32 72-75
+test/shipyard.test.js
+  s_ca02cac210b38e::t_b7bf6c04a16631 169,171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "98c6eca22edb17846f2ed79783c084c0b66b768c",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
