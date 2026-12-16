@@ -1,0 +1,21 @@
+odd/measurements/shoal-antes.json
+  s_ca02cac210b38e::t_dc76b6760d9de0 1-6510
+odd/tasks/bajio-junto-a-las-islas.md
+  s_ca02cac210b38e::t_f8ed86eaaf9d6b 1-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "189717eda50bab693cb12aa35a92c320e172ec67",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
