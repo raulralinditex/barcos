@@ -71,14 +71,14 @@ lleva y cuánto falta. Sin señal, la actividad no existe.
 
 _(modelo primero, después dibujo, después la actividad. Cada una entra con su test en rojo.)_
 
-- [ ] T1 — B1, B2, B3, B5: el ancho del bajío como función de la orilla, con sus huecos en los cabos.
+- [x] T1 — B1, B2, B3, B5: el ancho del bajío como función de la orilla, con sus huecos en los cabos.
   Test: la franja de agua baja mide un mínimo real en las bahías y se cierra en los cabos; mismo seed,
   mismo bajío; el cursor del mundo no se mueve.
-- [ ] T2 — B4: los astilleros sobre un cabo, con el test que verifica para TODOS que el gran mercante
+- [x] T2 — B4: los astilleros sobre un cabo, con el test que verifica para TODOS que el gran mercante
   llega a su muelle cruzando el bajío (no sólo que el punto del amarre sea profundo).
-- [ ] T3 — B6, R2: el bajío dibujado, con su borde y su color, y el test de que el agua navegable se
+- [x] T3 — B6, R2: el bajío dibujado, con su borde y su color, y el test de que el agua navegable se
   lee sin panel.
-- [ ] T4 — R1, R3: el refugio medido: un casco chico entra más que uno grande, y un perseguidor grande
+- [x] T4 — R1, R3: el refugio medido: un casco chico entra más que uno grande, y un perseguidor grande
   no lo sigue. Test de integración con `updateWorld`.
 - [ ] T5 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
   después (`odd/measurements/shoal-{antes,despues}.json`).
@@ -234,3 +234,26 @@ ancha en la bahía y casi nula en el cabo, con la montaña y los árboles en tie
 
 Verificación: `npm test` **1732/0**. Sabotaje: volver a los anillos uniformes falla con "the shallow
 water starts 692 m out at the bay and 854 m at the mouth: the drawing is not following the water".
+
+L8 (T4 hecha: el refugio existe y está medido). Commit en rama `map`.
+
+**Los dos tests pasaron a la primera, y eso me hizo desconfiar.** Un test que nunca falló puede no estar
+midiendo nada, así que los saboté uno por uno:
+
+- **la puerta no rechaza nada**: R1 y R3 fallan. El refugio medido es la regla de calado, no una
+  coincidencia de la geografía.
+- **el bajío a 30 m de profundidad** (todos caben): R1 y R3 fallan. Es la profundidad del bajío la que
+  separa los dos cascos.
+
+O sea: los tests muerden, y lo que miden es exactamente la feature.
+
+**Qué mide cada uno.** R1: un casco de 1,6 m y uno de 5,1 m arrancan en el mismo punto, fuera del
+bajío, y navegan con `stepHull` hacia la isla. El chico llega al menos 60 m más adentro. R3: un
+perseguidor de 4,8 m arranca fuera y navega 600 ticks con `updateWorld` entero corriendo; nunca entra en
+el bajío ni pisa tierra, y se queda fuera del agua del refugio.
+
+**Nada de código nuevo.** El refugio no necesitó una regla: es S339 aplicado a un bajío ancho. Lo que
+faltaba era que el bajío fuera ancho, y eso lo hizo T1.
+
+Verificación: `npm test` **1734/0**. Smokes `smoke-sea`, `smoke-collision` y `smoke-sea-squadrons` sin
+errores. Medición de después actualizada en `odd/measurements/shoal-despues.json`.

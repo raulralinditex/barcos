@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { createTerrain, depthAt, isLand, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
 import { hasApproach, runsAgroundAt, shipyardsFor, terrainFor } from "../src/model/depth-rule.js";
+import { createWorld, stepHull, updateWorld } from "../src/model/world.js";
 import { shoalWidthAt } from "../src/model/terrain.js";
 import { COAST_PAINT, drawTerrain } from "../src/ui/sea-terrain.js";
 
@@ -331,3 +332,74 @@ function drawnShoalBand(terrain, island) {
     return Number.isFinite(nearest) ? nearest : 0;
   };
 }
+
+/* ------------------------------------------------------------ the refuge works (R1, R3) */
+
+test("R1: a small hull goes further into the shoal than a big one", () => {
+  // The player's decision: "Refugio: los chicos escapan de los grandes". This is the fact the whole
+  // feature is for, measured with the game's own physics and depth gate.
+  const terrain = terrainFor({ seed: 4 });
+  const island = terrainIslands(terrain).find((one) => shoalWidthAt(one, bearingWithShoal(terrain, one, "widest")) > 200)
+    ?? terrainIslands(terrain)[0];
+  const bay = bearingWithShoal(terrain, island, "widest");
+  const shore = shoreRadiusAt(island, bay);
+  // Start outside the shoal, pointing at the island's middle.
+  const startM = shore + shoalWidthAt(island, bay) + 120;
+  const at = (m) => ({ x: island.x + Math.cos(bay) * m, y: island.y + Math.sin(bay) * m });
+
+  const sail = (draftM) => {
+    let hull = { ...at(startM), heading: bay + Math.PI, currentSpeedKn: 5, speedKn: 5, draftM };
+    for (let tick = 0; tick < 900; tick += 1) {
+      hull = stepHull(hull, { throttle: 1, wind: null, terrain }, 0.1);
+    }
+    return Math.hypot(hull.x - island.x, hull.y - island.y);
+  };
+  const small = sail(1.6);
+  const deep = sail(5.1);
+  assert.ok(
+    small < deep - 60,
+    `the small hull stopped at ${small.toFixed(0)} m from the middle and the deep one at ${deep.toFixed(0)}: there is no refuge`,
+  );
+});
+
+test("R3: a deep pursuer cannot follow a small hull into the shoal", () => {
+  // The other half of the promise: the refuge is not just a place the small hull can sit, it is a
+  // place the big one cannot reach. Measured with `updateWorld`, so the whole sea is running.
+  const terrain = terrainFor({ seed: 4 });
+  const island = terrainIslands(terrain).find((one) => shoalWidthAt(one, bearingWithShoal(terrain, one, "widest")) > 200)
+    ?? terrainIslands(terrain)[0];
+  const bay = bearingWithShoal(terrain, island, "widest");
+  const shore = shoreRadiusAt(island, bay);
+  const shoalM = shoalWidthAt(island, bay);
+  const at = (m) => ({ x: island.x + Math.cos(bay) * m, y: island.y + Math.sin(bay) * m });
+
+  // The small hull sits INSIDE the shoal, where only she fits. The pursuer starts outside it.
+  const inside = at(shore + shoalM * 0.55);
+  const outside = at(shore + shoalM + 150);
+  assert.equal(runsAgroundAt(terrain, { hullId: "barca-costera", draftM: 1.6 }, inside), false, "the small hull does not fit in her own refuge");
+  assert.equal(runsAgroundAt(terrain, { hullId: "gran-galeon", draftM: 4.8 }, inside), true, "the deep hull fits in the refuge, so there is none");
+
+  // Now run the sea: the pursuer steers at the refuge and must not get in.
+  const captain = { id: "cap", hullId: "gran-galeon", draftM: 4.8, speedKn: 6, x: outside.x, y: outside.y, heading: bay + Math.PI };
+  let world = createWorld(4, captain, 1000, { v: 1, captainId: "cap", ships: [captain] });
+  world = { ...world, ship: { ...world.ship, x: outside.x, y: outside.y, heading: bay + Math.PI } };
+  for (let tick = 0; tick < 600; tick += 1) {
+    world = updateWorld(world, { throttle: 1 }, 0.1);
+    assert.equal(
+      isLand(terrain, world.ship.x, world.ship.y),
+      false,
+      `tick ${tick}: the deep hull is on the land`,
+    );
+    assert.equal(
+      runsAgroundAt(terrain, world.ship, world.ship),
+      false,
+      `tick ${tick}: the deep hull got into the shoal at ${Math.hypot(world.ship.x - island.x, world.ship.y - island.y).toFixed(0)} m`,
+    );
+  }
+  // And it is genuinely stopped outside: she did not reach the small hull's water.
+  const stoppedM = Math.hypot(world.ship.x - island.x, world.ship.y - island.y);
+  assert.ok(
+    stoppedM > shore + shoalM * 0.55,
+    `the pursuer reached ${stoppedM.toFixed(0)} m, inside the refuge at ${(shore + shoalM * 0.55).toFixed(0)} m`,
+  );
+});
