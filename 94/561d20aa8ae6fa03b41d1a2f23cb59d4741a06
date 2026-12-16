@@ -1,0 +1,29 @@
+odd/tasks/mapa-de-islas.md
+  s_f666e6687521ea::t_b8d80d4fd3e5fa 56,156-179
+src/model/terrain.js
+  s_f666e6687521ea::t_627138cc60f304 99-108,117
+src/ui/sea-state.js
+  s_f666e6687521ea::t_6988e0e8bbdfff 75-84
+src/ui/sea-terrain.js
+  s_f666e6687521ea::t_36fe0cfa5e830d 1-193
+src/ui/sea.js
+  s_f666e6687521ea::t_52e490547254ad 122-123,1587-1602,1671-1675,3116-3120
+test/sea-terrain.test.js
+  s_f666e6687521ea::t_9eefaad93319b8 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "94561d20aa8ae6fa03b41d1a2f23cb59d4741a06",
+  "prompts": {},
+  "sessions": {
+    "s_f666e6687521ea": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27e58-358c-76fb-8862-566518bedb32",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
