@@ -1,0 +1,35 @@
+odd/tasks/mapa-de-islas.md
+  s_ca02cac210b38e::t_1006fcd6e28c73 230-279
+src/model/depth-rule.js
+  s_ca02cac210b38e::t_4c59c42ef633ac 1-144
+src/model/formation.js
+  s_ca02cac210b38e::t_2876b33205d42c 13,325-329
+src/model/sea-combat.js
+  s_ca02cac210b38e::t_7307f009b1ae66 32,430,489-491,494-495
+src/model/spread.js
+  s_ca02cac210b38e::t_93a2174ec564f4 1-57
+src/model/terrain.js
+  s_ca02cac210b38e::t_e5a619982eb459 23,70-83,112-116,139,157
+src/model/world.js
+  s_ca02cac210b38e::t_c9a22aeca7d705 13-14,162-165,167-168,170,591-597,763-765,771,826-849,861-864,878-885,893,895,904,982-986,1425,1433-1434,1441,1443
+src/ui/sea.js
+  s_ca02cac210b38e::t_a340752e2c8077 4240-4241
+test/depth-rule.test.js
+  s_ca02cac210b38e::t_bc6674ae9f9cdc 1-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "97519851d43651af092904667f4ea47224ac2f09",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
