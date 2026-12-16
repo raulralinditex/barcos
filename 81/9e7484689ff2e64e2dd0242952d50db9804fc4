@@ -1,0 +1,35 @@
+odd/tasks/mapa-de-islas.md
+  s_ca02cac210b38e::t_b1057d3e4346d9 48-54,65,67-68,73-75,192-229
+scripts/probe-islands.mjs
+  s_43661751ce8141::t_00ee68604aad5c 1-78
+src/model/terrain.js
+  s_ca02cac210b38e::t_399e66398e681f 52-64,128-130,151-210,234-240,243-245
+src/ui/sea-terrain.js
+  s_ca02cac210b38e::t_084d41a1356218 19,39-46,69-113,121-122,126-131,139,147,174-186,190-193,216-218,244-245,247-248
+test/terrain.test.js
+  s_43661751ce8141::t_dae7befbf1713d 4,144-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "819e7484689ff2e64e2dd0242952d50db9804fc4",
+  "prompts": {},
+  "sessions": {
+    "s_43661751ce8141": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27f5f-dc6e-7365-bcf1-e7a0fd7dca43",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
