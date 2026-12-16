@@ -1,0 +1,25 @@
+odd/measurements/shoal-despues.json
+  s_ca02cac210b38e::t_a8e03b03838ebf 1-6510
+odd/tasks/bajio-junto-a-las-islas.md
+  s_ca02cac210b38e::t_f3940aaed312d3 145-183
+src/model/terrain.js
+  s_ca02cac210b38e::t_e664a0f9bc5a9d 65-85,91-147,339-344,348
+test/shoal.test.js
+  s_ca02cac210b38e::t_d17eade3b09cba 1-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c12b9a1e8a2f91f596eab66252f293a8e13bcc66",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
