@@ -48,7 +48,7 @@ modelo al que hay que pasarle una tabla de búsqueda no es puro.
 - [x] T3 — S310: el registro de combate entra al mundo (hoy vive al lado y el mar lo quita antes de
   serializar). Ruta: pendiente.
 - [x] T5 — S334: el id de presa sale del reloj. `sale.js` y el mar, con `test/sale.test.js`.
-- [ ] T4 — S312: el modo solo sigue verde: `npm test` y los smokes del mar. Ruta: inline.
+- [x] T4 — S312: el modo solo sigue verde: `npm test` y los smokes del mar. Ruta: inline.
 
 ## Log
 
@@ -411,3 +411,23 @@ Smokes verdes: `smoke-command-handover` (con su ruta PRESERVE), `smoke-handover`
 L23 (T2 cerrada). Con S335 y S336 las catorce funciones del tick de combate son puras. La medición de
 la base: `git stash push -u` sobre este trabajo da **1656/0**, así que los 18 tests nuevos son todos
 de este trabajo. Falta T4: confirmar que el modo solo sigue entero con los smokes del mar.
+
+L24 (T2 y T4 cerradas: el núcleo headless está hecho). Con S335 y S336 las diez funciones puras de
+`sea-combat.js` cubren el tick de combate entero, y el azar ya vivía en el mundo (S306-S309). Medido:
+`grep -c "^export function" src/model/sea-combat.js` da **10**, y el módulo no contiene `Math.random`,
+`Date.now`, `document` ni `localStorage` — sólo la mención en su comentario de cabecera.
+
+T4 medida con los smokes del mar, los diez verdes: `smoke-state`, `smoke-collision`, `smoke-formation`,
+`smoke-two-hulls`, `smoke-quay-moored`, `smoke-danger`, `smoke-autofire`, `smoke-gunnery`,
+`smoke-fort-combat`, `smoke-escort-hud`. Más los de este trabajo: `smoke-prize-joins`, `smoke-own-wreck`,
+`smoke-sea-collect`, `smoke-combat`, `smoke-command-handover` (con su PRESERVE), `smoke-handover`,
+`smoke-fleet-squadrons`, `smoke-fleet`, `smoke-dock`, `smoke-state`, `smoke-rearm`.
+
+**Rojos preexistentes, medidos con `git stash push -u`, NO tocados**: `smoke-sale` (en base fallan 4
+comprobaciones, con este trabajo 3: la presa ahora sí llega a la flota) y `smoke-buy-hull` (timeout de
+Playwright, la tarjeta no está visible). Los dos son de fixture, no del juego, y la regla del proyecto
+exige OK explícito por artefacto antes de tocarlos.
+
+**Lo que queda del multijugador**: cero código de red (ver `barcos/multijugador-estado` en memoria).
+El servidor no tiene ficha ODD todavía. Prerrequisitos cerrados: azar en el mundo (S306-S309) y núcleo
+headless (S310-S313).
