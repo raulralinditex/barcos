@@ -1,0 +1,19 @@
+odd/tasks/municion-importa.md
+  s_ca02cac210b38e::t_e52a244d2dfc28 70,73,75-76,78,80,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9d75db8e01e044374b69860d5d759bc4ee2380b6",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
