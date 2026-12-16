@@ -72,6 +72,16 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
 
     /** The sea as the model sees it, or null before the first voyage. */
     world: null,
+
+    /**
+     * The sea's geography (S337), derived from the world's seed and cached here.
+     *
+     * It is not saved: the map is a pure function of the seed (S338), so a voyage that carries her
+     * seed carries her coast. `terrainFor()` rebuilds it whenever the world she belongs to changes,
+     * which is what keeps a reload and a brand-new sea from sharing one island layout.
+     */
+    terrain: null,
+    terrainSeed: null,
     gold: 0,
     goldEarned: 0,
     markets: {},

@@ -53,7 +53,7 @@ con su test en rojo.)_
 - [x] T1 — S337, S338: el mapa de profundidad como función pura del seed, en un módulo nuevo
   `src/model/terrain.js`, con `test/terrain.test.js`. Sin dibujo y sin reglas: sólo la geografía y sus
   consultas (`depthAt`, `isLand`, `isBeach`).
-- [ ] T2 — S343, S344: el mar dibuja la tierra. La capa entra después del transform del mundo
+- [x] T2 — S343, S344: el mar dibuja la tierra. La capa entra después del transform del mundo
   (`src/ui/sea.js:1630-1634`) y antes de las anclas de astillero (`:1674`).
 - [ ] T3 — S339, S340: la regla de calado junto al recorte del mundo (`src/model/world.js:619-624`),
   con su test. Es la única que puede romper el modo solo, así que va con los smokes del mar.
@@ -153,3 +153,27 @@ el 86% del radio del mapa, no uniformemente por el disco. Una siembra uniforme p
 puerto base y en esquinas donde nadie navega; el agua interesante es la que el jugador cruza.
 
 Verificación: `npm test` **1683 pass / 0 fail** (9 nuevos). Commit `8f2ee0d`.
+
+L7 (T2 hecha: la tierra se dibuja, y un defecto grave cazado por la captura). `src/ui/sea-terrain.js`
+nuevo (dibujo puro, sin canvas propio) con `test/sea-terrain.test.js` (6 tests, RED observado). La capa
+entra después del transform del mundo y antes de las anclas de astillero, y también en el minimapa,
+debajo de la niebla.
+
+**El defecto, medido y no adivinado.** La primera captura del navegador mostró islas del tamaño de la
+pantalla y la capitana aparentemente en tierra. Medido: `isla-3` tenía centro a 1191 m con radio 956,
+o sea su **borde interior a 236 m del puerto base**, y la isla 6 a 280 m. Mi disco libre de 900 m se
+aplicaba al CENTRO de la isla, no a su alcance: un disco que no protege el agua que dice proteger.
+
+**El arreglo**: el despeje es `clearRadiusM + radiusM + shelfM`, o sea cubre el alcance entero, bajío
+incluido. Test nuevo que lo fija para cinco seeds y **falla con el número exacto** cuando se sabotea
+("isla-3 reaches to -20 m from the quay").
+
+**Un test mío que era flojo y lo descubrí saboteando**: "el bajío se dibuja" sólo contaba colores
+distintos, y con tierra, espuma y una montaña ya había tres. Reescrito para contar las BANDAS del
+bajío y comprobar que el agua se aclara hacia la arena. Con el sabotaje ahora dice "the shoal needs its
+bands, found 0".
+
+**Sano en tres seeds**: 13-20% de tierra, borde de isla más cercano nunca por debajo de 961 m del
+puerto. Cero errores de página en el navegador.
+
+Verificación: `npm test` **1690 pass / 0 fail** (6 nuevos + 1 del arreglo).

@@ -94,12 +94,18 @@ export function createTerrain(world = {}) {
     // Position: an angle and a radius, both out of the seed, so the layout is stable per seed.
     const angle = spreadRng(source, salt) * Math.PI * 2;
     const reach = spreadRng(source, salt + 1);
-    // Kept off the very edge of the chart and off the home port's clear water.
-    const minRadius = clearRadiusM;
-    const maxRadius = Math.max(minRadius, WORLD.radiusM * 0.86);
-    const distance = minRadius + reach * (maxRadius - minRadius);
     const radiusM = TERRAIN.islandRadiusM[0] +
       spreadRng(source, salt + 2) * (TERRAIN.islandRadiusM[1] - TERRAIN.islandRadiusM[0]);
+    const shelfM = TERRAIN.shelfM * (0.8 + spreadRng(source, salt + 3) * 0.5);
+
+    // S337: the home port and her approach stay clear. Measured defect: the clear disc used to be
+    // applied to the island's CENTRE, so an island of 956 m radius sitting 1191 m out put her own
+    // shore 236 m from the quay — the captain started inside an island, and the chart read as land
+    // everywhere. The clear water has to be clear of the island's whole reach, shoal included.
+    const clearance = clearRadiusM + radiusM + shelfM;
+    // Kept off the very edge of the chart, where a coast would hang over the rim.
+    const maxRadius = Math.max(clearance, WORLD.radiusM - radiusM - shelfM);
+    const distance = clearance + reach * (maxRadius - clearance);
 
     const island = {
       id: `isla-${index + 1}`,
@@ -108,7 +114,7 @@ export function createTerrain(world = {}) {
       radiusM,
       // A per-island wobble so two islands of the same radius do not read as two copies. It only
       // changes how fast the shelf falls away, never whether there is a shelf.
-      shelfM: TERRAIN.shelfM * (0.8 + spreadRng(source, salt + 3) * 0.5),
+      shelfM,
     };
 
     // An island that would spill over the edge of the chart is pulled in. The chart has to stay

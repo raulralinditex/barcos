@@ -1,0 +1,193 @@
+/**
+ * S343, S344: the land of the sea, drawn from the model's geography.
+ *
+ * The rule is that shallow water is a wall (S339). An invisible wall reads as a bug, so the shoal has
+ * to be visible: a hull approaching a beach must be able to see the water pale before it becomes
+ * something she cannot cross (S343). And an island has to look like an island — beach, woods,
+ * mountains (S344) — which is the one part of this feature that decides nothing, and therefore must
+ * not touch any rule.
+ *
+ * This module only draws. It takes a context, the terrain and the camera, and it paints; it owns no
+ * canvas, no state and no document, so it can be tested without a browser. The geography itself is
+ * `src/model/terrain.js`.
+ *
+ * The sea is drawn by painting depth, not shapes: each island is filled as a set of rings, from the
+ * sand outward through the shoal, so the colours come from the same `depthAt` the rule uses. Two
+ * clients with one seed paint the same coast because they ask the same function.
+ */
+
+import { TERRAIN, depthAt } from "../model/terrain.js";
+
+/** The palette of the coast. Land first, then the water getting deeper, in metres. */
+export const COAST_PAINT = {
+  land: "#5d6b45",
+  sand: "#c9b98a",
+  foam: "rgba(240,244,238,0.55)",
+  shoal: "rgba(96,168,168,0.55)",
+  shelf: "rgba(58,124,150,0.42)",
+  mountain: "#7a7563",
+  mountainLit: "#9c9682",
+  wood: "#3f5436",
+};
+
+/**
+ * How many bands the shoal is drawn in. More bands is a smoother gradient and more work per frame;
+ * five is enough that the eye reads a slope instead of a step, which is all S343 asks.
+ */
+const SHOAL_BANDS = 5;
+
+/**
+ * Draw the whole coast of a sea.
+ *
+ * `camera` is `{ pxPerM }` and the context is expected to already be in world metres (the sea's
+ * drawing code scales it before calling). An island is painted sand first, then the shoal rings
+ * outward, then its relief on top, so nothing ever paints over the beach.
+ */
+export function drawTerrain(ctx, terrain, camera = {}) {
+  if (!ctx || typeof ctx.beginPath !== "function") return;
+  const islands = Array.isArray(terrain?.islands) ? terrain.islands : [];
+  if (islands.length === 0) return;
+
+  const pxPerM = Number(camera?.pxPerM);
+  // Below this the coast is a couple of pixels: not worth the rings, and the relief would be noise.
+  const detailed = !Number.isFinite(pxPerM) || pxPerM > 0.08;
+
+  for (const island of islands) {
+    if (!island || !Number.isFinite(Number(island.radiusM))) continue;
+    drawIsland(ctx, terrain, island, { detailed });
+  }
+}
+
+/** One island: the sand, the shoal falling away, then the woods and the peaks. */
+function drawIsland(ctx, terrain, island, { detailed }) {
+  const radiusM = Number(island.radiusM);
+  const shelfM = Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
+
+  // The sand: everything the waterline covers, plus a margin so the beach is a beach and not a
+  // hairline. `isLand` is `depthAt <= 0`, so this is exactly the shoreline the rule uses.
+  ctx.beginPath();
+  ctx.arc(island.x, island.y, radiusM + shelfM * 0.06, 0, Math.PI * 2);
+  ctx.fillStyle = COAST_PAINT.sand;
+  ctx.fill();
+
+  // The shoal, outward: each ring is a depth band, so the colour the player sees IS the depth the
+  // hull will find. Drawn from the sand out, so a later band never covers an earlier one.
+  for (let band = SHOAL_BANDS; band >= 1; band -= 1) {
+    const t = band / SHOAL_BANDS;
+    const outer = radiusM + shelfM * t;
+    // The shallowest band is the most opaque: the wall is nearest the sand, and that is what the
+    // player has to read first.
+    ctx.beginPath();
+    ctx.arc(island.x, island.y, outer, 0, Math.PI * 2);
+    ctx.fillStyle = t > 0.5 ? COAST_PAINT.shelf : COAST_PAINT.shoal;
+    ctx.globalAlpha = 0.18 + (1 - t) * 0.34;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // The foam line: the waterline itself, where the sand and the water meet.
+  ctx.beginPath();
+  ctx.arc(island.x, island.y, radiusM + shelfM * 0.06, 0, Math.PI * 2);
+  ctx.strokeStyle = COAST_PAINT.foam;
+  ctx.lineWidth = Math.max(1.5, shelfM * 0.03);
+  ctx.stroke();
+
+  if (detailed) drawRelief(ctx, terrain, island, radiusM);
+}
+
+/**
+ * The relief of an island (S344): woods and mountains, derived from the seed like everything else.
+ *
+ * The trees stand in the outer ring, where the land is low; the peaks rise in the middle. Both are
+ * placed by a deterministic scatter over the island's disc, so the same seed gives the same woods
+ * and two clients draw the same mountain in the same place.
+ */
+function drawRelief(ctx, terrain, island, radiusM) {
+  const seed = Number(terrain?.seed);
+  const base = Number.isFinite(seed) ? seed >>> 0 : 0;
+  const islandIndex = Math.max(0, Math.round(Math.abs(Number(island.x) + Number(island.y))));
+  // A cheap deterministic scatter: the same island always grows the same trees.
+  const scatter = (salt) => {
+    let t = (base + Math.imul(islandIndex + 1, 0x9e3779b9) + Math.imul(salt, 0x85ebca6b)) | 0;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Peaks: three at most, always inside the sand so they read as the island's own mountains.
+  const peaks = 2 + Math.floor(scatter(1) * 2);
+  for (let index = 0; index < peaks; index += 1) {
+    const angle = scatter(10 + index) * Math.PI * 2;
+    const reach = scatter(20 + index) * radiusM * 0.45;
+    const height = radiusM * (0.22 + scatter(30 + index) * 0.18);
+    const width = height * (1.1 + scatter(40 + index) * 0.5);
+    const x = island.x + Math.cos(angle) * reach;
+    const y = island.y + Math.sin(angle) * reach;
+
+    ctx.beginPath();
+    ctx.moveTo(x - width / 2, y + height * 0.35);
+    ctx.lineTo(x, y - height * 0.65);
+    ctx.lineTo(x + width / 2, y + height * 0.35);
+    ctx.closePath();
+    ctx.fillStyle = COAST_PAINT.mountain;
+    ctx.fill();
+    // A lit face, so a mountain is not a flat triangle.
+    ctx.beginPath();
+    ctx.moveTo(x, y - height * 0.65);
+    ctx.lineTo(x + width / 2, y + height * 0.35);
+    ctx.lineTo(x + width * 0.06, y + height * 0.35);
+    ctx.closePath();
+    ctx.fillStyle = COAST_PAINT.mountainLit;
+    ctx.fill();
+  }
+
+  // Woods: a scatter of small crowns in the outer ring, where the land is low and flat.
+  const trees = 8 + Math.floor(scatter(2) * 8);
+  for (let index = 0; index < trees; index += 1) {
+    const angle = scatter(50 + index) * Math.PI * 2;
+    const reach = radiusM * (0.45 + scatter(60 + index) * 0.5);
+    const x = island.x + Math.cos(angle) * reach;
+    const y = island.y + Math.sin(angle) * reach;
+    const size = Math.max(1.2, radiusM * (0.018 + scatter(70 + index) * 0.014));
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fillStyle = COAST_PAINT.wood;
+    ctx.fill();
+  }
+}
+
+/**
+ * The coastline as polylines, for a chart that draws with lines instead of rings (the minimap).
+ *
+ * Each island answers one closed ring at its waterline. A caller that wants the shoal as well can
+ * ask for a second ring; the minimap only needs the land, because at that scale the shoal is a
+ * pixel.
+ */
+export function terrainCoastLines(terrain, { pxPerM = 0.4, segments = 48 } = {}) {
+  const islands = Array.isArray(terrain?.islands) ? terrain.islands : [];
+  const count = Math.max(12, Math.min(96, Math.round(segments)));
+  const lines = [];
+  for (const island of islands) {
+    const radiusM = Number(island?.radiusM);
+    if (!Number.isFinite(radiusM) || radiusM <= 0) continue;
+    const points = [];
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2;
+      points.push({
+        x: Number(island.x) + Math.cos(angle) * radiusM,
+        y: Number(island.y) + Math.sin(angle) * radiusM,
+      });
+    }
+    lines.push({ id: island.id, points });
+  }
+  return lines;
+}
+
+/**
+ * Whether a point is land, for a caller that already has the terrain and wants the cheap answer.
+ *
+ * Kept here rather than in the model because it is a question the DRAWING asks: the model's answer
+ * is `isLand` in `terrain.js`, and this only spares the sea screen from importing two modules for
+ * one comparison.
+ */
+export const terrainIsLandAt = (terrain, x, y) => depthAt(terrain, x, y) <= 0;

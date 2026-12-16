@@ -119,6 +119,8 @@ import {
   lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+import { createTerrain } from "../model/terrain.js";
+import { drawTerrain } from "./sea-terrain.js";
 import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
@@ -1582,6 +1584,22 @@ function wireSeaPanels() {
 
 
 
+/**
+ * The sea's geography (S337), derived from the world's seed and cached in the state.
+ *
+ * The map is not saved: it is a pure function of the seed (S338), so a voyage carries her coast in
+ * her seed. Rebuilt only when the seed changes, which is what keeps a reload, a new sea and a level
+ * change from sharing one island layout.
+ */
+function terrainFor() {
+  if (!state.world) return null;
+  const seed = state.world.seed;
+  if (state.terrain && state.terrainSeed === seed) return state.terrain;
+  state.terrain = createTerrain({ seed });
+  state.terrainSeed = seed;
+  return state.terrain;
+}
+
 function drawSea(ctx) {
   const zone = zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
   const paint = ZONE_PAINT[zone.id] ?? ZONE_PAINT.costera;
@@ -1649,6 +1667,11 @@ function drawSea(ctx) {
   ctx.strokeStyle = "rgba(190,80,60,0.4)";
   ctx.lineWidth = 22;
   ctx.stroke();
+
+  // S343, S344: the land, drawn from the model's geography and BEFORE the yards, so a shipyard sits
+  // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
+  // before it becomes a wall a hull cannot cross.
+  drawTerrain(ctx, terrainFor(), { pxPerM: PX_PER_M });
 
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
@@ -3089,6 +3112,11 @@ function drawMinimap() {
     ctx.lineWidth = 60;
     ctx.stroke();
   }
+
+  // S343: the islands, on the chart too. The minimap is a geometric projection of the whole sea, so
+  // the coast lands here by itself; it goes under the fog so a chart of what the player has seen
+  // never shows her land she has not sailed past.
+  drawTerrain(ctx, terrainFor(), { pxPerM: scale });
 
   // The chart is a map of what the player knows (S167-B): the fog covers it too, cell by
   // cell, from the same record the sea uses. It goes under the yards and the sails, which

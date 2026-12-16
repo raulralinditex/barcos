@@ -62,6 +62,23 @@ test("S337: the home port is water, and there is water to sail from it", () => {
   assert.equal(isLand(terrain, 210, 70), false, "the captain must not start aground");
 });
 
+test("S337: no island reaches into the water the captain sails out of", () => {
+  // Measured defect: the clear disc was applied to the island's CENTRE, so an island of 956 m
+  // radius sitting 1191 m out put her own shore 236 m from the quay. The captain started inside
+  // land, and the chart read as one big island. The clearance has to cover the island's whole
+  // reach, shoal included, or the first thing the player sees is a beach where her hull is.
+  for (const seed of [1234, 9876, 1, 42, 777]) {
+    const terrain = terrainOf(seed);
+    for (const island of terrainIslands(terrain)) {
+      const edge = Math.hypot(island.x, island.y) - island.radiusM - island.shelfM;
+      assert.ok(
+        edge >= 900,
+        `seed ${seed}: ${island.id} reaches to ${edge.toFixed(0)} m from the quay, inside the clear water`,
+      );
+    }
+  }
+});
+
 test("S337: there is land somewhere, or this is not a map", () => {
   const terrain = terrainOf(1234);
   let land = 0;
