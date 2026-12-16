@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTerrain, depthAt, isLand, isBeach, terrainIslands } from "../src/model/terrain.js";
+import { createTerrain, depthAt, isLand, isBeach, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
 import { WORLD } from "../src/model/world.js";
 
 /**
@@ -139,5 +139,97 @@ test("S337: a broken or empty terrain is answered, not thrown at", () => {
     assert.ok(terrain, "a terrain is always answered");
     assert.ok(Number.isFinite(depthAt(terrain, 0, 0)), "the depth is still a number");
     assert.equal(typeof isLand(terrain, 0, 0), "boolean");
+  }
+});
+
+/* ------------------------------------------- the coast is not a circle (S346) */
+
+test("S346: an island's shore is irregular, not a circle", () => {
+  // The player's words: "las islas tienen que tener formas aleatorias no geometricas". A circle is
+  // the one shape that reads as a placeholder, so the shore has to vary as the bearing turns. The
+  // measure: walk the waterline at many bearings and see how much the radius moves.
+  const terrain = terrainOf(1234);
+  for (const island of terrainIslands(terrain)) {
+    const radii = [];
+    for (let index = 0; index < 64; index += 1) {
+      const angle = (index / 64) * Math.PI * 2;
+      // Walk outward from the centre until the water is deep enough to be water again.
+      let shore = 0;
+      for (let step = 1; step <= 400; step += 1) {
+        const r = (step / 400) * island.radiusM * 1.6;
+        const depth = depthAt(terrain, island.x + Math.cos(angle) * r, island.y + Math.sin(angle) * r);
+        if (depth > 0) { shore = r; break; }
+      }
+      radii.push(shore);
+    }
+    const min = Math.min(...radii.filter((r) => r > 0));
+    const max = Math.max(...radii);
+    assert.ok(min > 0, `${island.id}: a bearing never found the shore`);
+    // A circle gives min === max. An island has to move by a real fraction of its size.
+    assert.ok(
+      max - min > island.radiusM * 0.18,
+      `${island.id} is a circle: the shore moves only ${(max - min).toFixed(0)} m over ${island.radiusM.toFixed(0)} m of radius`,
+    );
+  }
+});
+
+test("S346: the shape is the seed's, so the same seed gives the same coast", () => {
+  const a = terrainOf(1234);
+  const b = terrainOf(1234);
+  const c = terrainOf(9876);
+  const samples = [];
+  for (const [x, y] of [[800, 800], [-1500, 900], [2200, -1600]]) {
+    samples.push([depthAt(a, x, y), depthAt(b, x, y), depthAt(c, x, y)]);
+  }
+  for (const [first, second] of samples) {
+    assert.equal(first, second, "the same seed drew two different coasts");
+  }
+  assert.ok(
+    samples.some(([first, , third]) => first !== third),
+    "two seeds drew the same coast: the shape is not coming from the seed",
+  );
+});
+
+test("S346: an island still answers with a size, and its shore is inside its reach", () => {
+  const terrain = terrainOf(1234);
+  for (const island of terrainIslands(terrain)) {
+    // `radiusM` stays the island's nominal size: the shore wobbles around it, never runs away.
+    assert.ok(island.radiusM > 0, `${island.id} lost her size`);
+    assert.equal(isLand(terrain, island.x, island.y), true, `${island.id}: her middle is not land`);
+    // Well outside her reach it must be open sea, whatever the wobble did.
+    const out = island.radiusM * 2 + island.shelfM * 2;
+    const angle = 0.7;
+    assert.equal(
+      isLand(terrain, island.x + Math.cos(angle) * out, island.y + Math.sin(angle) * out),
+      false,
+      `${island.id} reaches further than her own radius plus shelf`,
+    );
+  }
+});
+
+test("S346: the coast has bays and headlands, not one oval lobe", () => {
+  // Measured on a capture: the outline moved ±25% of the radius, which passed the irregularity test,
+  // and still read as an oval. The reason is arithmetic: with the lowest harmonic at two lobes, an
+  // oval IS the dominant shape. A coast is counted, not eyeballed: walk the shore and count how many
+  // times it turns from running out to running in. An oval has two headlands; a coast has more.
+  for (const seed of [4, 77, 1234, 2026, 31337]) {
+    const terrain = terrainOf(seed);
+    for (const island of terrainIslands(terrain)) {
+      const radii = [];
+      for (let index = 0; index < 180; index += 1) {
+        radii.push(shoreRadiusAt(island, (index / 180) * Math.PI * 2));
+      }
+      let headlands = 0;
+      for (let index = 0; index < radii.length; index += 1) {
+        const before = radii[(index - 1 + radii.length) % radii.length];
+        const here = radii[index];
+        const after = radii[(index + 1) % radii.length];
+        if (here > before && here >= after) headlands += 1;
+      }
+      assert.ok(
+        headlands >= 3,
+        `${island.id} of seed ${seed} has ${headlands} headland(s): that is an oval, not a coast`,
+      );
+    }
   }
 });

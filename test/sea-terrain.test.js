@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTerrain } from "../src/model/terrain.js";
+import { createTerrain, isLand } from "../src/model/terrain.js";
 import { COAST_PAINT, drawTerrain, terrainCoastLines } from "../src/ui/sea-terrain.js";
 
 /**
@@ -106,5 +106,90 @@ test("S343: the coastline the drawing uses comes from the model's depth", () => 
     for (const point of line.points) {
       assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y), "a coast point is a place");
     }
+  }
+});
+
+test("S346: the outline the drawing paints is the island's shape, not a circle", () => {
+  const terrain = createTerrain({ seed: 1234 });
+  const coast = terrainCoastLines(terrain);
+  assert.ok(coast.length > 0, "no coast to check");
+  for (const line of coast) {
+    const radii = line.points.map((point) => {
+      const island = terrain.islands.find((entry) => entry.id === line.id);
+      return Math.hypot(point.x - island.x, point.y - island.y);
+    });
+    const min = Math.min(...radii);
+    const max = Math.max(...radii);
+    // A circle gives min === max. The chart has to draw the same irregular coast the rule uses.
+    assert.ok(max - min > 0.1 * min, `${line.id} is drawn as a circle: ${min.toFixed(1)} to ${max.toFixed(1)}`);
+  }
+});
+
+test("S346: the woods and the peaks stand on land, not in the water", () => {
+  // Measured on a capture: the relief was scattered over the island's NOMINAL radius, so with an
+  // irregular shore a tree could stand in the sea. `arc` is a tree crown and `lineTo` a mountain
+  // vertex — this module draws nothing else with them — so every one of them has to be land.
+  for (const seed of [1234, 4, 77, 2026, 31337]) {
+    const terrain = createTerrain({ seed });
+    const { ctx, trace } = canvasDouble();
+    drawTerrain(ctx, terrain, camera);
+
+    const crowns = trace.filter(([name]) => name === "arc").map(([, x, y]) => ({ x, y }));
+    const peaks = trace.filter(([name]) => name === "lineTo").map(([, x, y]) => ({ x, y }));
+    assert.ok(crowns.length > 0, `seed ${seed}: no woods at all`);
+    assert.ok(peaks.length > 0, `seed ${seed}: no mountains at all`);
+
+    for (const point of [...crowns, ...peaks]) {
+      assert.equal(
+        isLand(terrain, point.x, point.y),
+        true,
+        `seed ${seed}: a tree or a peak stands in the water at ${point.x.toFixed(0)},${point.y.toFixed(0)}`,
+      );
+    }
+  }
+});
+
+test("S344: an island is land with a beach around it, not one flat beach", () => {
+  // Measured on a capture: the sand was painted over the whole island, so the land read as one pale
+  // blob and the woods floated on it. The sand has to be a RIM: the interior is land.
+  const terrain = createTerrain({ seed: 1234 });
+  const { ctx, trace } = canvasDouble();
+  drawTerrain(ctx, terrain, camera);
+
+  // Every path the drawing filled, with the colour it used: the points arrive before the style.
+  const fills = [];
+  let points = [];
+  let colour = null;
+  for (const [name, ...args] of trace) {
+    if (name === "beginPath") points = [];
+    if (name === "moveTo" || name === "lineTo") points.push({ x: args[0], y: args[1] });
+    if (name === "quadraticCurveTo") points.push({ x: args[2], y: args[3] });
+    if (name === "set fillStyle") colour = args[0];
+    if (name === "fill") {
+      fills.push({ colour, points });
+      points = [];
+    }
+  }
+
+  const meanRadius = (points) => {
+    if (points.length === 0) return 0;
+    // Around the island's own middle: the centre is the mean of the ring, which is exact enough.
+    const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+    const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+    return points.reduce((sum, p) => sum + Math.hypot(p.x - cx, p.y - cy), 0) / points.length;
+  };
+
+  // One island paints its sand first and its land after the shoal, so the two lists line up.
+  const sand = fills.filter((fill) => fill.colour === COAST_PAINT.sand).map((fill) => meanRadius(fill.points));
+  const land = fills.filter((fill) => fill.colour === COAST_PAINT.land).map((fill) => meanRadius(fill.points));
+  assert.ok(sand.length > 0, "no sand at all");
+  assert.equal(land.length, sand.length, `the island has no land inside the beach: ${land.length} land fills for ${sand.length} beaches`);
+
+  for (let index = 0; index < sand.length; index += 1) {
+    const ratio = land[index] / sand[index];
+    assert.ok(
+      ratio > 0.6 && ratio < 0.99,
+      `island ${index}: the sand is ${(100 - ratio * 100).toFixed(0)}% of the island, it must be a rim`,
+    );
   }
 });

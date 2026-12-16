@@ -16,7 +16,7 @@
  * clients with one seed paint the same coast because they ask the same function.
  */
 
-import { TERRAIN, depthAt } from "../model/terrain.js";
+import { TERRAIN, depthAt, shoreRadiusAt } from "../model/terrain.js";
 
 /** The palette of the coast. Land first, then the water getting deeper, in metres. */
 export const COAST_PAINT = {
@@ -35,6 +35,14 @@ export const COAST_PAINT = {
  * five is enough that the eye reads a slope instead of a step, which is all S343 asks.
  */
 const SHOAL_BANDS = 5;
+
+/**
+ * How much of an island is beach, as a fraction of her shore (S344).
+ *
+ * The sand is a RIM, not the whole island: measured on a capture, painting the sand over everything
+ * inside the waterline made the land one pale blob with the woods floating on it.
+ */
+const BEACH_FRACTION = 0.12;
 
 /**
  * Draw the whole coast of a sea.
@@ -58,6 +66,51 @@ export function drawTerrain(ctx, terrain, camera = {}) {
   }
 }
 
+/**
+ * The outline of one island as a closed polygon (S346).
+ *
+ * Built from `shoreRadiusAt`, the same function the depth rule asks, so the coast the player sees is
+ * exactly the coast a hull is refused by. `scale` lets a caller draw a ring outside the shore — the
+ * shoal bands — without asking the model for a second shape.
+ */
+function islandOutline(island, { scale = 1, points = TERRAIN.shapePoints } = {}) {
+  const count = Math.max(12, Math.min(256, Math.round(points)));
+  const outline = [];
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index / count) * Math.PI * 2;
+    const shore = shoreRadiusAt(island, angle) * scale;
+    outline.push({
+      x: Number(island.x) + Math.cos(angle) * shore,
+      y: Number(island.y) + Math.sin(angle) * shore,
+    });
+  }
+  return outline;
+}
+
+/**
+ * Trace a closed outline, smoothed (S346).
+ *
+ * A coast drawn as straight segments between sampled points reads as a polygon: measured at the
+ * project's scale, 64 points around an island left 35 px between corners, which is a shape with
+ * visible edges. The outline is joined with quadratic curves through the midpoints of each segment,
+ * which is smooth at every sample without needing a second, denser sampling.
+ */
+function tracePolygon(ctx, outline) {
+  if (!Array.isArray(outline) || outline.length < 3) return false;
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  ctx.beginPath();
+  const start = midpoint(outline[outline.length - 1], outline[0]);
+  ctx.moveTo(start.x, start.y);
+  for (let index = 0; index < outline.length; index += 1) {
+    const current = outline[index];
+    const next = outline[(index + 1) % outline.length];
+    const end = midpoint(current, next);
+    ctx.quadraticCurveTo(current.x, current.y, end.x, end.y);
+  }
+  ctx.closePath();
+  return true;
+}
+
 /** One island: the sand, the shoal falling away, then the woods and the peaks. */
 function drawIsland(ctx, terrain, island, { detailed }) {
   const radiusM = Number(island.radiusM);
@@ -65,9 +118,15 @@ function drawIsland(ctx, terrain, island, { detailed }) {
 
   // The sand: everything the waterline covers, plus a margin so the beach is a beach and not a
   // hairline. `isLand` is `depthAt <= 0`, so this is exactly the shoreline the rule uses.
-  ctx.beginPath();
-  ctx.arc(island.x, island.y, radiusM + shelfM * 0.06, 0, Math.PI * 2);
+  const sandScale = 1 + (shelfM * 0.06) / radiusM;
+  tracePolygon(ctx, islandOutline(island, { scale: sandScale }));
   ctx.fillStyle = COAST_PAINT.sand;
+  ctx.fill();
+
+  // The land inside the beach (S344): the sand is a rim and the interior is land, so the woods and
+  // the peaks stand on ground instead of on a beach that covers the whole island.
+  tracePolygon(ctx, islandOutline(island, { scale: sandScale - BEACH_FRACTION }));
+  ctx.fillStyle = COAST_PAINT.land;
   ctx.fill();
 
   // The shoal, outward: each ring is a depth band, so the colour the player sees IS the depth the
@@ -77,8 +136,7 @@ function drawIsland(ctx, terrain, island, { detailed }) {
     const outer = radiusM + shelfM * t;
     // The shallowest band is the most opaque: the wall is nearest the sand, and that is what the
     // player has to read first.
-    ctx.beginPath();
-    ctx.arc(island.x, island.y, outer, 0, Math.PI * 2);
+    tracePolygon(ctx, islandOutline(island, { scale: outer / radiusM }));
     ctx.fillStyle = t > 0.5 ? COAST_PAINT.shelf : COAST_PAINT.shoal;
     ctx.globalAlpha = 0.18 + (1 - t) * 0.34;
     ctx.fill();
@@ -86,8 +144,7 @@ function drawIsland(ctx, terrain, island, { detailed }) {
   ctx.globalAlpha = 1;
 
   // The foam line: the waterline itself, where the sand and the water meet.
-  ctx.beginPath();
-  ctx.arc(island.x, island.y, radiusM + shelfM * 0.06, 0, Math.PI * 2);
+  tracePolygon(ctx, islandOutline(island, { scale: sandScale }));
   ctx.strokeStyle = COAST_PAINT.foam;
   ctx.lineWidth = Math.max(1.5, shelfM * 0.03);
   ctx.stroke();
@@ -114,15 +171,26 @@ function drawRelief(ctx, terrain, island, radiusM) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  // Peaks: three at most, always inside the sand so they read as the island's own mountains.
+  // Where the land is, at a bearing (S346). The shore is irregular, so placing relief at a fraction
+  // of the NOMINAL radius puts trees in the sea wherever the coast runs inward: measured on a
+  // capture, and now impossible by construction because every point is asked of the shore.
+  const onLand = (angle, fraction) => {
+    const shore = shoreRadiusAt(island, angle);
+    return {
+      shore,
+      x: island.x + Math.cos(angle) * shore * fraction,
+      y: island.y + Math.sin(angle) * shore * fraction,
+    };
+  };
+
+  // Peaks: three at most, always inside the shore so they read as the island's own mountains.
   const peaks = 2 + Math.floor(scatter(1) * 2);
   for (let index = 0; index < peaks; index += 1) {
     const angle = scatter(10 + index) * Math.PI * 2;
-    const reach = scatter(20 + index) * radiusM * 0.45;
-    const height = radiusM * (0.22 + scatter(30 + index) * 0.18);
-    const width = height * (1.1 + scatter(40 + index) * 0.5);
-    const x = island.x + Math.cos(angle) * reach;
-    const y = island.y + Math.sin(angle) * reach;
+    const foot = onLand(angle, 0.1 + scatter(20 + index) * 0.18);
+    const height = foot.shore * (0.2 + scatter(30 + index) * 0.16);
+    const width = height * (1 + scatter(40 + index) * 0.35);
+    const { x, y } = foot;
 
     ctx.beginPath();
     ctx.moveTo(x - width / 2, y + height * 0.35);
@@ -145,9 +213,9 @@ function drawRelief(ctx, terrain, island, radiusM) {
   const trees = 8 + Math.floor(scatter(2) * 8);
   for (let index = 0; index < trees; index += 1) {
     const angle = scatter(50 + index) * Math.PI * 2;
-    const reach = radiusM * (0.45 + scatter(60 + index) * 0.5);
-    const x = island.x + Math.cos(angle) * reach;
-    const y = island.y + Math.sin(angle) * reach;
+    // The outer ring, where the land is low: a fraction of THIS bearing's shore, never of the
+    // nominal radius.
+    const { x, y } = onLand(angle, 0.5 + scatter(60 + index) * 0.38);
     const size = Math.max(1.2, radiusM * (0.018 + scatter(70 + index) * 0.014));
     ctx.beginPath();
     ctx.arc(x, y, size, 0, Math.PI * 2);
@@ -173,9 +241,11 @@ export function terrainCoastLines(terrain, { pxPerM = 0.4, segments = 48 } = {})
     const points = [];
     for (let index = 0; index < count; index += 1) {
       const angle = (index / count) * Math.PI * 2;
+      // S346: the chart's coast is the island's own outline too, not a circle.
+      const shore = shoreRadiusAt(island, angle);
       points.push({
-        x: Number(island.x) + Math.cos(angle) * radiusM,
-        y: Number(island.y) + Math.sin(angle) * radiusM,
+        x: Number(island.x) + Math.cos(angle) * shore,
+        y: Number(island.y) + Math.sin(angle) * shore,
       });
     }
     lines.push({ id: island.id, points });

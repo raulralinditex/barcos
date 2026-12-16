@@ -49,6 +49,19 @@ export const TERRAIN = {
   shoreDepthM: 0.4,
   /** How far inland the land keeps rising, in metres, before it is a flat top. */
   inlandRiseM: 180,
+  /**
+   * How irregular an island's shore is (S346). The player's words: "las islas tienen que tener formas
+   * aleatorias no geometricas". The shore is a circle pushed in and out by a few harmonics, so the
+   * island has bays and headlands instead of a rim.
+   *
+   * `shapeHarmonics` is how many lobes the outline has; `shapeAmount` is how far the shore moves as
+   * a fraction of the island's radius. The first is what makes a coast look like a coast; the second
+   * is what makes it read as an island and not as a scribble.
+   */
+  shapeHarmonics: 6,
+  shapeAmount: 0.42,
+  /** How many points describe an outline. Used by the drawing and by the shore walk alike. */
+  shapePoints: 160,
 };
 
 /** The depth the open sea has, clamped to something a rule can compare. */
@@ -112,6 +125,9 @@ export function createTerrain(world = {}) {
       x: Math.cos(angle) * distance,
       y: Math.sin(angle) * distance,
       radiusM,
+      // S346: the outline, from the seed. A circle is the one shape that reads as a placeholder, so
+      // every island carries her own harmonics and the coast has bays and headlands.
+      shape: islandShape(source, salt + 4),
       // A per-island wobble so two islands of the same radius do not read as two copies. It only
       // changes how fast the shelf falls away, never whether there is a shelf.
       shelfM,
@@ -130,6 +146,66 @@ export function createTerrain(world = {}) {
   }
 
   return { seed: source.seed, islands };
+}
+
+/**
+ * The outline of one island (S346): the harmonics that push her shore in and out.
+ *
+ * The player's words: "las islas tienen que tener formas aleatorias no geometricas". A circle is the
+ * one shape that reads as a placeholder, so each island gets a handful of sine lobes whose phase and
+ * size come from the seed. The same seed grows the same coast on every client, which is what lets
+ * the rule and the drawing agree.
+ *
+ * Returned as plain numbers, not as a function, so an island survives being copied, logged or
+ * serialised without carrying a closure.
+ */
+function islandShape(world, salt) {
+  const harmonics = [];
+  const count = Math.max(1, Math.round(TERRAIN.shapeHarmonics));
+  for (let index = 0; index < count; index += 1) {
+    // Each lobe: how many times it repeats around the island, where it starts, how big it is.
+    //
+    // The lowest frequency is THREE, never two: measured on a capture, a two-lobe outline is an oval,
+    // and an oval is as geometric as a circle. A coast needs at least three headlands before it
+    // stops reading as a stretched circle.
+    harmonics.push({
+      frequency: index + 3,
+      phase: spreadRng(world, salt + index * 3) * Math.PI * 2,
+      // Bigger lobes are the bays; the small ones only roughen the rim. The decay is gentle on
+      // purpose: a fast decay leaves the lowest lobe alone, which is how an oval happens.
+      amplitude: (TERRAIN.shapeAmount / (1 + index * 0.45)) * (0.6 + spreadRng(world, salt + index * 3 + 1) * 0.8),
+    });
+  }
+  return { harmonics };
+}
+
+/**
+ * How far out an island's shore runs at a bearing, in metres (S346).
+ *
+ * One function, used by the depth rule AND by the drawing, so a hull that cannot enter a bay is a
+ * bay the player sees. `radiusM` stays the island's nominal size: the shore wobbles around it.
+ */
+export function shoreRadiusAt(island, angle) {
+  const radiusM = Number(island?.radiusM);
+  if (!Number.isFinite(radiusM) || radiusM <= 0) return 0;
+  const harmonics = Array.isArray(island?.shape?.harmonics) ? island.shape.harmonics : [];
+  if (harmonics.length === 0) return radiusM;
+  const theta = Number.isFinite(Number(angle)) ? Number(angle) : 0;
+  let wobble = 0;
+  let total = 0;
+  for (const lobe of harmonics) {
+    const frequency = Number(lobe?.frequency);
+    const amplitude = Number(lobe?.amplitude);
+    const phase = Number(lobe?.phase);
+    if (!Number.isFinite(frequency) || !Number.isFinite(amplitude)) continue;
+    wobble += Math.sin(theta * frequency + (Number.isFinite(phase) ? phase : 0)) * amplitude;
+    total += Math.abs(amplitude);
+  }
+  // Normalised so the sum of the lobes can never make the shore negative or double the island.
+  const scale = total > 0 ? wobble / Math.max(1, total) : 0;
+  const shore = radiusM * (1 + scale * Math.max(0, TERRAIN.shapeAmount));
+  // A shore always has a size: a bay that closed on itself would be a hole in the world.
+  return Math.max(radiusM * 0.35, shore);
 }
 
 /**
@@ -155,12 +231,18 @@ export function depthAt(terrain, x, y) {
     const distance = Math.hypot(px - Number(island.x), py - Number(island.y));
     // Outside this island's reach the sea keeps whatever the next island says, so the shallowest
     // water wins: two overlapping shelves do not cancel each other.
-    if (distance > radiusM + shelfM) continue;
+    if (distance > radiusM * 1.6 + shelfM) continue;
+
+    // S346: the shore is the island's own outline at this bearing, not a circle. Asking the shape
+    // here is what makes the rule and the drawing agree: the bay a hull cannot enter is the bay the
+    // player sees.
+    const bearing = Math.atan2(py - Number(island.y), px - Number(island.x));
+    const shore = shoreRadiusAt(island, bearing);
 
     // Inside the island the land rises; across the shelf the water falls away to the open sea.
-    const depth = distance <= radiusM
-      ? -(1 - distance / radiusM) * TERRAIN.inlandRiseM
-      : TERRAIN.shoreDepthM + smoothstep((distance - radiusM) / shelfM) * (openDepth() - TERRAIN.shoreDepthM);
+    const depth = distance <= shore
+      ? -(1 - distance / shore) * TERRAIN.inlandRiseM
+      : TERRAIN.shoreDepthM + smoothstep((distance - shore) / shelfM) * (openDepth() - TERRAIN.shoreDepthM);
     if (depth < deepest) deepest = depth;
   }
   return deepest;

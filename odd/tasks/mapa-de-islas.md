@@ -45,6 +45,13 @@ S345. **El modo solo no se pierde.** El mapa corre igual en el navegador sin ser
 es el mismo código con otro transporte (S312). La geografía es un dato del mundo serializado o una
 función pura de su `seed`; nunca del canvas.
 
+S346. **Las islas no son geométricas.** La orilla de una isla tiene formas aleatorias: bahías y
+cabos, no un círculo ni un óvalo. La forma sale del `seed` (por `spreadRng`, como S338), viaja en la
+isla como números y la responde UNA sola función, `shoreRadiusAt(island, angle)`, que usan la regla de
+profundidad, el dibujo del mar y la carta. Consecuencia obligatoria: todo lo que se coloque dentro de
+una isla (montañas, bosques) se coloca preguntando la orilla de ESE rumbo, nunca el radio nominal, o
+el relieve cae al agua. Y la arena es un borde, no la isla entera: el interior es tierra.
+
 ## Tasks
 
 _(se ordenan por capa: primero el modelo, después el dibujo, después la navegación. Cada una entra
@@ -55,12 +62,17 @@ con su test en rojo.)_
   consultas (`depthAt`, `isLand`, `isBeach`).
 - [x] T2 — S343, S344: el mar dibuja la tierra. La capa entra después del transform del mundo
   (`src/ui/sea.js:1630-1634`) y antes de las anclas de astillero (`:1674`).
-- [ ] T3 — S339, S340: la regla de calado junto al recorte del mundo (`src/model/world.js:619-624`),
+- [x] T3 — S339, S340: la regla de calado junto al recorte del mundo (`src/model/world.js:619-624`),
   con su test. Es la única que puede romper el modo solo, así que va con los smokes del mar.
+  _(Revisión de T1 y T2 por S346, sin renumerar: la orilla irregular, la arena como borde y el
+  relieve sobre la orilla del rumbo. Va como T7.)_
 - [ ] T4 — S341: los astilleros sobre la playa, en los dos modos (solo y conquista), con el test que
   verifica la condición para TODOS.
 - [ ] T5 — S342: la reubicación al abrir un guardado viejo.
 - [ ] T6 — S345: verificación: `npm test` y los smokes del mar, el minimapa y el mapa de conquista.
+- [x] T7 — S346: la orilla irregular (bahías y cabos) en `src/model/terrain.js` y en
+  `src/ui/sea-terrain.js`, con la arena como borde y el relieve colocado sobre la orilla del rumbo.
+  Revisa T1 y T2, no las reemplaza.
 
 ## Log
 
@@ -177,3 +189,41 @@ bands, found 0".
 puerto. Cero errores de página en el navegador.
 
 Verificación: `npm test` **1690 pass / 0 fail** (6 nuevos + 1 del arreglo).
+
+L8 (S346, pedido del jugador: islas con forma aleatoria). Pedido, verbatim: "las islas tienen que tener
+formas aleatorias no geometricas". Commit de este trabajo en rama `map`.
+
+**Qué se hizo, en tres piezas y una sola fuente de verdad.** `src/model/terrain.js` gana `islandShape`
+(las armónicas de cada isla, del `seed` con `spreadRng`, sin gastar el cursor del mundo: S338 sigue
+valiendo) y `shoreRadiusAt(island, angle)`, que es la ÚNICA función que dice dónde está la orilla de un
+rumbo. `depthAt` la pregunta en vez de usar el radio nominal, así que la regla y el dibujo no pueden
+discrepar. `src/ui/sea-terrain.js` dibuja el contorno con esa misma función (`islandOutline` +
+`tracePolygon`, curvas cuadráticas por los puntos medios para que 160 puntos no se lean como un
+polígono), lo usa también en la carta (`terrainCoastLines`) y coloca el relieve preguntando la orilla
+de SU rumbo.
+
+**Dos defectos medidos, no adivinados.** (1) El relieve se sembraba sobre el radio nominal: con una
+orilla irregular, un árbol o una montaña caían al agua. El test que lo fija recorre TODAS las coronas y
+vértices de montaña de cinco seeds y exige `isLand` para cada uno; el sabotaje que vuelve al radio
+nominal falla con "seed 1234: a tree or a peak stands in the water at -705,3640". (2) La arena cubría
+la isla entera, así que la tierra era una mancha pálida con los bosques flotando encima. Ahora la arena
+es un borde (`BEACH_FRACTION = 0.12`) y el interior se pinta como tierra; sin ese relleno el test dice
+"the island has no land inside the beach: 0 land fills for 6 beaches".
+
+**Un test propio que se quedó corto y se reescribió.** El primer test de forma sólo medía cuánto se
+movía el radio, y un ÓVALO lo pasaba: con la armónica más baja en dos lóbulos, el óvalo ES la forma
+dominante. El test que manda ahora camina la orilla de 180 rumbos y cuenta cabos (máximos locales):
+un óvalo tiene dos, una costa tiene tres o más. El sabotaje que devuelve la orilla al círculo falla con
+"isla-1 of seed 4 has 0 headland(s): that is an oval, not a coast".
+
+**La captura, mirada con el ojo.** `scripts/probe-islands.mjs` (no es test: siembra un mundo, lleva la
+cámara a la orilla y saca pantalla) con `seed 4`, `isla-4`, radio 820 m, orilla de 587 a 979 m. En la
+imagen la costa tiene una bahía ancha y un cabo, la arena es un borde claro, el interior es verde, y
+la montaña y los árboles están en tierra. Cero errores de página.
+
+**Lo que la captura dejó ver y NO se toca acá**: la playa se ve bien pero el agua no se ve MÁS oscura
+al alejarse de la orilla dentro de una misma banda de bajío — eso es la densidad de bandas de T2, no la
+forma de la isla.
+
+Verificación: `npm test` **1697 pass / 0 fail** (7 nuevos: 4 en `test/terrain.test.js`, 3 en
+`test/sea-terrain.test.js`), más tres sabotajes comprobados uno por uno y restaurados.
