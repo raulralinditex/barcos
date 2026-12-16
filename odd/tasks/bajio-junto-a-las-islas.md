@@ -80,7 +80,7 @@ _(modelo primero, después dibujo, después la actividad. Cada una entra con su 
   lee sin panel.
 - [x] T4 — R1, R3: el refugio medido: un casco chico entra más que uno grande, y un perseguidor grande
   no lo sigue. Test de integración con `updateWorld`.
-- [ ] T5 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
+- [x] T5 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
   después (`odd/measurements/shoal-{antes,despues}.json`).
 
 - [ ] T6 — A1-A4: **la pesca queda para después** (decisión del jugador, L4). Las specs quedan escritas
@@ -257,3 +257,26 @@ faltaba era que el bajío fuera ancho, y eso lo hizo T1.
 
 Verificación: `npm test` **1734/0**. Smokes `smoke-sea`, `smoke-collision` y `smoke-sea-squadrons` sin
 errores. Medición de después actualizada en `odd/measurements/shoal-despues.json`.
+
+L9 (T5: la feature cerrada, con la comparación). Forma y refugio están hechos; la pesca queda como
+feature aparte (L4).
+
+**La comparación final** (`odd/measurements/shoal-{antes,despues}.json`, 22 islas en 4 seeds):
+
+| | antes | después |
+|---|---|---|
+| **la peor isla** | **18 m** de refugio | **99 m** |
+| islas que mejoraron | — | **21 de 22** |
+| islas que empeoraron | — | 1 (`seed 4 isla-3`, 800 → 276 m, una bahía que era casualidad) |
+
+**Lo que el jugador pidió, y dónde está:**
+
+- *"zonas de poco calado"*: el bajío es una franja con ancho propio por rumbo (T1), no una rampa.
+- *"para barcos pequeños"*: el refugio está medido con la física del juego (T4): un casco de 1,6 m entra
+  y uno de 5,1 m no, y un perseguidor de 4,8 m no lo sigue ni con el mundo entero corriendo.
+- *"pegados a las islas"*: el ancho sale de la orilla de cada rumbo, así que la franja abraza la costa.
+- *"los astilleros siempre en una playa con profundidad"* (S341, ya pedido antes): ahora verificado de
+  verdad, con salida al mar, y las ratoneras cerradas (T2).
+
+**Lo que queda escrito y sin hacer**: la pesca (A1-A4), por decisión del jugador en L4. Tiene sus specs
+completas en esta ficha y va como feature propia cuando el refugio ya se haya jugado.
