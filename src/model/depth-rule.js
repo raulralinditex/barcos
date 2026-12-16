@@ -20,7 +20,7 @@
  */
 
 import { SHIPYARDS, hullById } from "../data/naval-data.js";
-import { createTerrain, depthAt, isBeach, terrainIslands } from "./terrain.js";
+import { TERRAIN, createTerrain, depthAt, isBeach, terrainIslands } from "./terrain.js";
 
 /**
  * The numbers of the rule. They live here so the physics and the screen read the same source: the
@@ -130,12 +130,14 @@ export function wouldRunAground(terrain, hull) {
  * Returns the point itself when no water is found, because a wrong teleport is worse than no
  * teleport: a caller that cannot help should leave the hull where it is and let the sea show it.
  */
-export function nearestWater(terrain, point, hull = null) {
+export function nearestWater(terrain, point, hull = null, { requireApproach = false } = {}) {
   const needed = shoreDepthAt(draftForHull(hull));
   const x = Number(point?.x);
   const y = Number(point?.y);
   if (needed <= 0 || !Number.isFinite(x) || !Number.isFinite(y)) return point;
-  if (!runsAgroundAt(terrain, hull, point)) return point;
+  // A float is enough for a hull looking for water. A YARD needs a way out as well (B4): a pocket of
+  // deep water inside a closed bay is a trap the point test calls fine.
+  if (!runsAgroundAt(terrain, hull, point) && (!requireApproach || hasApproach(terrain, point, hull))) return point;
 
   const STEP_M = 5;
   let best = null;
@@ -150,6 +152,7 @@ export function nearestWater(terrain, point, hull = null) {
     for (let step = STEP_M; step <= reach; step += STEP_M) {
       const candidate = { x: originX + Math.cos(bearing) * step, y: originY + Math.sin(bearing) * step };
       if (runsAgroundAt(terrain, hull, candidate)) continue;
+      if (requireApproach && !hasApproach(terrain, candidate, hull)) continue;
       const moved = Math.hypot(candidate.x - x, candidate.y - y);
       if (moved < bestDistance) { best = candidate; bestDistance = moved; }
       break;
@@ -222,9 +225,9 @@ export function shipyardsFor(terrain, yards = null) {
   const source = Array.isArray(yards) ? yards : shipyardsOf(terrain);
   return source.map((yard) => {
     if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
-    // A yard with water for the deepest hull stays exactly where the table put her.
-    if (isBeach(terrain, yard.x, yard.y) && !runsAgroundAt(terrain, { hullId: DEEPEST_HULL_ID }, yard)) return yard;
-    const water = nearestWater(terrain, { x: Number(yard.x), y: Number(yard.y) }, { hullId: DEEPEST_HULL_ID });
+    // A yard with water for the deepest hull AND a way out stays where the table put her (B4).
+    if (isBeach(terrain, yard.x, yard.y) && hasApproach(terrain, yard, { hullId: DEEPEST_HULL_ID })) return yard;
+    const water = yardWater(terrain, yard);
     const x = Number(water?.x);
     const y = Number(water?.y);
     // No water found: the yard stays where she is. A wrong teleport is worse than a visible problem.
@@ -248,9 +251,9 @@ function shipyardsOf(terrain) {
   if (cached) return cached;
   const placed = SHIPYARDS.map((yard) => {
     if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
-    // A yard a hull can already reach stays exactly where the table put her.
-    if (!runsAgroundAt(terrain, { hullId: DEEPEST_HULL_ID }, yard)) return yard;
-    const water = nearestWater(terrain, { x: Number(yard.x), y: Number(yard.y) }, { hullId: DEEPEST_HULL_ID });
+    // A yard a hull can already REACH — water and a way out — stays where the table put her (B4).
+    if (hasApproach(terrain, yard, { hullId: DEEPEST_HULL_ID })) return yard;
+    const water = yardWater(terrain, yard);
     const x = Number(water?.x);
     const y = Number(water?.y);
     // No water found: she stays where she is. A wrong teleport is worse than a visible problem.
@@ -259,4 +262,61 @@ function shipyardsOf(terrain) {
   });
   yardsPerTerrain.set(terrain, placed);
   return placed;
+}
+
+/**
+ * Is a yard reachable from the open sea, not just floating? (B4)
+ *
+ * A point can be in deep water and still be a trap: measured on `ensenada-del-oeste` (seed 1234), the
+ * yard had 6.1 m under her keel and 7.1 m a hundred metres out, and 3.1 m at a hundred and fifty. A
+ * pocket of deep water inside a closed bay, which the point test calls fine and no hull can enter.
+ *
+ * The check walks out from the yard on several bearings at once, and asks whether ONE of them reaches
+ * the open sea without ever crossing water too shallow for the hull. It is a straight-line check on
+ * purpose: a hull that has to thread a channel nobody can see is not reachable in practice either.
+ */
+export function hasApproach(terrain, yard, hull, { reachM = 900, stepM = 20, bearings = 16 } = {}) {
+  if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return false;
+  if (runsAgroundAt(terrain, hull, yard)) return false;
+  const openM = Number(TERRAIN.openSeaDepthM) || 60;
+  const needed = shoreDepthAt(draftForHull(hull));
+  for (let index = 0; index < bearings; index += 1) {
+    const angle = (index / bearings) * Math.PI * 2;
+    let clear = true;
+    let reachedOpen = false;
+    for (let d = stepM; d <= reachM; d += stepM) {
+      const x = Number(yard.x) + Math.cos(angle) * d;
+      const y = Number(yard.y) + Math.sin(angle) * d;
+      if (runsAgroundAt(terrain, hull, { x, y })) { clear = false; break; }
+      // Deep water with room: the open sea, where a hull can manoeuvre.
+      if (depthAt(terrain, x, y) >= Math.min(openM * 0.75, needed + 10)) { reachedOpen = true; break; }
+    }
+    if (clear && reachedOpen) return true;
+  }
+  return false;
+}
+
+/**
+ * A place for a yard: water for the deepest hull AND a way out to the open sea (B4).
+ *
+ * `nearestWater` walks one bearing outward from the nearest island, which is right for a hull that
+ * wants the closest water and wrong for a yard: a pocket of deep water inside a closed bay is close,
+ * deep, and useless. This sweeps the neighbourhood of the yard and takes the nearest point that a
+ * gran-mercante can both float in and sail away from.
+ */
+export function yardWater(terrain, yard, hull = { hullId: DEEPEST_HULL_ID }, { rings = 40, stepM = 40 } = {}) {
+  if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
+  if (hasApproach(terrain, yard, hull)) return yard;
+  for (let ring = 1; ring <= rings; ring += 1) {
+    const radius = ring * stepM;
+    for (let index = 0; index < 24; index += 1) {
+      const angle = (index / 24) * Math.PI * 2;
+      const candidate = { x: Number(yard.x) + Math.cos(angle) * radius, y: Number(yard.y) + Math.sin(angle) * radius };
+      if (runsAgroundAt(terrain, hull, candidate)) continue;
+      if (!hasApproach(terrain, candidate, hull)) continue;
+      return { ...yard, x: candidate.x, y: candidate.y };
+    }
+  }
+  // No water with a way out in reach: she stays. A wrong teleport is worse than a visible problem.
+  return yard;
 }

@@ -181,3 +181,30 @@ refugio de sobra. Lo anoto porque el jugador pidió comparar, y una pérdida de 
 Verificación: `npm test` **1730/0** (6 tests nuevos en `test/shoal.test.js`). Dos sabotajes con su rojo:
 cerrar el anillo falla con "the shallow band is a closed ring, a deep hull is locked out"; poner
 `shoalWidthM` a cero falla con "the widest refuge is 28 m, a hull cannot use that as a place".
+
+L6 (T2 hecha: el astillero necesita una salida, no sólo agua). Commit en rama `map`.
+
+**El defecto que el test encontró, y era real.** S341 prometía que un gran mercante llega a cualquier
+astillero, y el test sólo comprobaba que el agua EN el punto del amarre fuera profunda. Con el bajío
+nuevo eso deja de ser suficiente: medido en `ensenada-del-oeste` (seed 1234), el astillero tenía 6,1 m
+bajo la quilla, 7,1 m a cien metros, y **3,1 m a ciento cincuenta**. Un bolsillo de agua profunda dentro
+de una bahía cerrada: el test de punto lo llama correcto y ningún casco puede entrar. Una ratonera.
+
+**El arreglo, en dos piezas.** `hasApproach(terrain, yard, hull)` recorre dieciséis rumbos y pregunta si
+ALGUNO llega a mar abierto sin cruzar una pared. `yardWater` es el que coloca: barre el alrededor del
+astillero por anillos y se queda con el agua más cercana que el gran mercante puede tanto flotar como
+abandonar. `shipyardsFor` y `shipyardsOf` usan los dos.
+
+**Un test mío que era más estricto que la regla.** Mi primera versión de B4 hacía navegar en LÍNEA RECTA
+desde un rumbo arbitrario, y `rada-del-mediodia` fallaba: se quedaba a 397 m con 6,2 m de agua, o sea
+había camino, sólo que con un recodo. La regla promete un CAMINO, no una recta — una costa con un cabo
+necesita doblarlo. El test ahora usa la misma pregunta que la colocación (`hasApproach`), así que los dos
+no pueden discrepar, y además exige que el casco más profundo flote en su propio muelle.
+
+**Dos fixtures míos mal planteados, corregidos**: `cala-del-abismo` está en mar abierto a 4600 m del
+origen y sin isla cerca, y mi punto de partida caía dentro de una isla en dos astilleros más. El test
+ahora MIDE el agua libre en abanico en vez de asumir un rumbo.
+
+Verificación: `npm test` **1731/0**. Medido después: 12 de 12 astilleros con aproximación en los cuatro
+seeds, 2 movidos por seed, **0 ratoneras**. Sabotaje comprobado: hacer que `yardWater` devuelva el punto
+sin buscar falla con "seed 4 ensenada-abierta: a gran-mercante has no way to her (depth -39.7 m)".

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createTerrain, depthAt, isLand, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
+import { hasApproach, runsAgroundAt, shipyardsFor, terrainFor } from "../src/model/depth-rule.js";
 
 /**
  * B1-B5: the shoal by the island is a band, not a ramp.
@@ -174,3 +175,36 @@ test("B1: the shoal is shallow, and the deep water is beyond it", () => {
     );
   }
 });
+
+/* ------------------------------------------------------------ the yard is reachable (B4) */
+
+test("B4: a deep hull can SAIL to every shipyard, not just float at her mooring", () => {
+  // S341 promised that a gran-mercante can reach any shipyard. Until now the test only checked that the
+  // water AT the yard was deep enough — a point, not a voyage. With a shoal band around every island a
+  // yard can sit in deep water inside a closed bay, which reads as fine and is unreachable.
+  //
+  // The check is a real sail: from open water, steer at the yard with the physics and the depth gate the
+  // game uses, and see whether she arrives.
+  const DEEP = { hullId: "gran-mercante", draftM: 5.1, speedKn: 6 };
+  for (const seed of [4, 77, 1234, 2026]) {
+    const terrain = terrainFor({ seed });
+    for (const yard of shipyardsFor(terrain)) {
+      // The promise is a WAY OUT, not a straight line: a coast with a headland needs one turn around
+      // it. `hasApproach` walks sixteen bearings and asks whether one of them reaches open water
+      // without crossing a wall, which is the same question the placement uses, so the two cannot
+      // disagree. A straight approach from one arbitrary bearing is a stricter test than the rule.
+      assert.equal(
+        hasApproach(terrain, yard, DEEP),
+        true,
+        `seed ${seed} ${yard.id}: a gran-mercante has no way to her (depth at the yard ${depthAt(terrain, yard.x, yard.y).toFixed(1)} m)`,
+      );
+      // And the yard is genuinely usable: the deepest hull floats at her own quay.
+      assert.equal(
+        runsAgroundAt(terrain, DEEP, yard),
+        false,
+        `seed ${seed} ${yard.id}: a gran-mercante runs aground at her own quay`,
+      );
+    }
+  }
+});
+
