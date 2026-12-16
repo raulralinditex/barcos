@@ -1,0 +1,21 @@
+odd/tasks/mapa-de-islas.md
+  s_f666e6687521ea::t_1a034010196af5 53,131-155
+src/model/terrain.js
+  s_f666e6687521ea::t_25f93db0b66ede 1-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "181904567dfc9140be34fdef6c16ac00f8d87aa2",
+  "prompts": {},
+  "sessions": {
+    "s_f666e6687521ea": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27e58-358c-76fb-8862-566518bedb32",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
