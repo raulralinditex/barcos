@@ -50,7 +50,7 @@ función pura de su `seed`; nunca del canvas.
 _(se ordenan por capa: primero el modelo, después el dibujo, después la navegación. Cada una entra
 con su test en rojo.)_
 
-- [ ] T1 — S337, S338: el mapa de profundidad como función pura del seed, en un módulo nuevo
+- [x] T1 — S337, S338: el mapa de profundidad como función pura del seed, en un módulo nuevo
   `src/model/terrain.js`, con `test/terrain.test.js`. Sin dibujo y sin reglas: sólo la geografía y sus
   consultas (`depthAt`, `isLand`, `isBeach`).
 - [ ] T2 — S343, S344: el mar dibuja la tierra. La capa entra después del transform del mundo
@@ -128,3 +128,28 @@ L5 (el orden, y por qué). Modelo primero (T1), porque un dibujo sin geografía 
 regla sin geografía es un supuesto. Dibujo segundo (T2), porque la decisión del jugador de "no puede
 entrar" (L2b) obliga a que la pared se VEA (S343): sin el dibujo, T3 se siente como un bug. Navegación
 tercera, con los smokes del mar. Astilleros cuartos, porque necesitan saber qué es una playa.
+
+L6 (T1 hecha: la geografía es del modelo). `src/model/terrain.js` nuevo, con `test/terrain.test.js`
+(9 tests, RED observado: el módulo no existía). Expone `createTerrain(world)`, `depthAt`, `isLand`,
+`isBeach`, `terrainIslands` y la tabla `TERRAIN`.
+
+**La forma del mar**: entre 4 y 7 islas sembradas del seed, cada una un círculo con su radio
+(420-1250 m) y su banda de bajío. La profundidad es un número con signo en metros — positivo es agua,
+cero la orilla, negativo tierra — así que un casco pregunta una sola cosa y la compara con su calado.
+El bajío se recorre con un smoothstep para que la profundidad sea continua: sin escalones, ni el
+barco choca contra un salto invisible ni el dibujo hace bandas.
+
+**El puerto base y el agua de salida quedan libres**: un disco de 900 m alrededor del origen que
+ninguna isla puede invadir, y las islas se recogen hacia dentro si se salieran del mapa (S337: el
+mundo es finito y una costa colgando del borde sería un agujero).
+
+**Que los tests muerden, comprobado con dos sabotajes**: (1) haciendo que la geografía toque
+`world.rngState`, el test de S338 falla; (2) poniendo `shelfM` a casi cero, el test de S341 falla con
+"no beach anywhere is deep enough for a gran-mercante". Un tercer sabotaje —una orilla de 1 cm en vez
+de 40— NO rompe nada, y es correcto: la playa se corre de sitio pero sigue habiendo playa profunda.
+
+**Una decisión mía, para que el jugador la corrija**: las islas se colocan en un anillo entre 900 m y
+el 86% del radio del mapa, no uniformemente por el disco. Una siembra uniforme pone islas encima del
+puerto base y en esquinas donde nadie navega; el agua interesante es la que el jugador cruza.
+
+Verificación: `npm test` **1683 pass / 0 fail** (9 nuevos). Commit `8f2ee0d`.
