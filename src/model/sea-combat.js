@@ -29,6 +29,7 @@ import {
   recoveredFrom,
 } from "./fort.js";
 import { aiStep, applyDamage, fireBroadside, tickCombatant, wreckPrize } from "./combat.js";
+import { gateByDepth } from "./depth-rule.js";
 import { fortShotDamage } from "./fort-shot-damage.js";
 import { canBoard } from "./boarding.js";
 import { defeatedHold, enemyHoldFor } from "./commerce.js";
@@ -426,6 +427,7 @@ export function stepHostileSails({
   engageRadiusM = 2000,
   isSafe = () => false,
   clampSafe = (position) => position,
+  terrain = null,
 } = {}) {
   const events = [];
   let assaulted = false;
@@ -484,10 +486,13 @@ export function stepHostileSails({
       continue;
     }
     const result = aiStep(sail, aimedAt, dt, rnd, { wind });
+    // The shallow water is a wall for a hostile sail too (S339): her manoeuvre is refused the shoal
+    // by the same gate the captain passes, and her draft comes from her catalogue hull.
+    const gated = gateByDepth(terrain, sail, { x: result.enemy.x, y: result.enemy.y });
     sail = {
       ...sail,
-      x: result.enemy.x,
-      y: result.enemy.y,
+      x: gated.x,
+      y: gated.y,
       heading: result.enemy.heading,
       currentSpeedKn: result.enemy.currentSpeedKn,
     };

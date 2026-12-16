@@ -10,6 +10,8 @@
  */
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
+import { advanceRng, mulberry32, spreadRng } from "./spread.js";
+import { gateByDepth, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { ESCORT, createEscort, escortStation, formationById, stepEscort } from "./formation.js";
@@ -156,46 +158,16 @@ export const ENEMY_POOLS = {
   abismo: ["nao-armada", "galeon-guerra", "gran-mercante", "galeaza", "gran-galeon", "gran-buque-real"],
 };
 
-/** Deterministic RNG: same state in, same value and next state out. */
-export function mulberry32(state) {
-  let t = (state + 0x6d2b79f5) | 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, state: t };
-}
-
 /**
- * One draw from the world's cursor, with the cursor it leaves behind (S306).
+ * The dice live in `spread.js` and are re-exported here, so every caller that has always asked
+ * `world.js` keeps working. They moved because the terrain needs `spreadRng` and `world.js` needs the
+ * terrain: importing each other is a cycle, and a module with no dependencies of its own breaks it
+ * without moving a single number. The values are identical — same seed, same draw, same sea.
  *
- * This is `mulberry32` with the two-step dance (`const r = mulberry32(state); state = r.state`)
- * turned into one call, because that dance is what every caller in the repo was writing by hand.
- * The combat's dice and the sea's spawns are the same sequence out of one cursor: if they ever
- * disagreed, the sea would spend the draws the fight was counting on.
+ * The import above is what binds the names here: a re-export alone hands them to callers without
+ * defining them in this module, and `world.js` uses all three of them itself.
  */
-export function advanceRng(state) {
-  return mulberry32(state);
-}
-
-/**
- * A fraction that depends on the world's seed and on `salt`, WITHOUT spending a draw (S308).
- *
- * For decoration only: the splash of a missed shot, a spark, the place a wreck drifts to on screen.
- * Those must not come out of the world's cursor, because a draw spent on a splash would change
- * which shots hit — the fight would depend on how many shots missed before it, which is exactly the
- * kind of coupling that makes a combat unreproducible.
- *
- * Deterministic from the seed and the salt alone, so the same shot splashes in the same place on
- * every client that has the same sea.
- */
-export function spreadRng(world, salt = 0) {
-  const seed = Number(world?.seed);
-  const base = Number.isFinite(seed) ? seed >>> 0 : 0;
-  const saltValue = Number.isFinite(Number(salt)) ? Math.floor(Number(salt)) >>> 0 : 0;
-  // Mix the two so that consecutive salts do not give consecutive fractions: a shot whose splash
-  // marches in a neat row across the water reads as a bug, not as spray.
-  const mixed = Math.imul(base ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(saltValue + 0x165667b1, 0xc2b2ae35);
-  return mulberry32(mixed >>> 0).value;
-}
+export { advanceRng, mulberry32, spreadRng } from "./spread.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -616,7 +588,13 @@ export function stepHull(ship, input = {}, dt = 0) {
     y *= scale;
   }
 
-  return { ...ship, x, y, heading, currentSpeedKn };
+  // The shallow water is a wall (S339). This is the one gate every hull passes — the captain's, the
+  // escorts', the enemies' — because it sits in the physics they all share (S57), not in a caller.
+  // A hull whose draft does not fit the water ahead keeps her position and her way through it; the
+  // border clamp above is a projection and still applies, so the two rules live side by side.
+  const reached = gateByDepth(input.terrain ?? null, ship, { x, y });
+
+  return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn };
 }
 
 /**
@@ -782,13 +760,15 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
     const station = anchor
       ? { x: anchor.x, y: anchor.y, heading: 0, currentSpeedKn: 0 }
       : squadronStation(world.ship, index);
-    const at = { ...world.ship, ...station, ...hullSpec(squadron.captain) };
+    // Her own draft, from her own hull (S340): spreading the captain-of-the-helm\u0027s record here would
+    // give a second command the first captain\u0027s draft, and the shallow water would refuse the wrong hull.
+    const at = withDraft({ ...world.ship, ...station, ...hullSpec(squadron.captain) });
     return {
       id: squadron.captain.id,
       ship: at,
       escorts: squadron.ships
         .filter((entry) => entry.id !== squadron.captain.id)
-        .map((entry, station) => createEscort({ ...entry, ...hullSpec(entry) }, at, station)),
+        .map((entry, station) => withDraft(createEscort({ ...entry, ...hullSpec(entry) }, at, station))),
       order: { throttle: 0, turn: 0 },
     };
   });
@@ -844,6 +824,30 @@ function squadronStation(captain, index) {
 }
 
 /**
+ * The geography of a world, built from her seed once and remembered (S337).
+ *
+ * The terrain is a pure function of the seed, so this is a cache and not a state: two clients with the
+ * same seed build the same sea, and a save that only carries the seed still opens on the same coast.
+ */
+export function terrainOf(world) {
+  return terrainFor(world);
+}
+
+/**
+ * Give a hull the draft she needs to be refused by the shallow water (S339/S340).
+ *
+ * A hull with no draft is never refused, which is why this is a fallback and not a rule: a fleet entry
+ * that never declared one keeps sailing exactly as she did before the map existed. The fleet's own
+ * number always wins over the catalogue's, because it is the draft of THAT hull with THAT cargo.
+ */
+function withDraft(spec) {
+  if (!spec || typeof spec !== "object") return spec;
+  if (Number.isFinite(Number(spec.draftM)) && Number(spec.draftM) > 0) return spec;
+  const reference = Number(hullById(spec.hullId)?.draftRefM);
+  return Number.isFinite(reference) && reference > 0 ? { ...spec, draftM: reference } : spec;
+}
+
+/**
  * Advance the whole sea one tick: move the ship and the enemy sails, collect
  * treasures under the pickup radius, and keep encounter density matched to the
  * zone the ship is sailing in.
@@ -854,6 +858,10 @@ export function updateWorld(world, input = {}, dt = 0) {
   const timeS = (world.timeS ?? 0) + dt;
   // The wind the ship feels right now; the caller may override it (tests, replay).
   const wind = input.wind ?? windAt(world.seed, timeS);
+  // The geography of this sea (S337), asked once per tick and handed to every hull: the gate lives in
+  // the shared physics (S339), so a rule added here reaches the captain, the escorts and the enemies
+  // alike. Without it the sea is the disc of water it always was (S345).
+  const terrain = terrainOf(world);
   // The effort left in every crew at the oars (S159-D), and the record that carries it into
   // the physics (S159-A). A hull that declares no banks gets an empty record and sails
   // exactly as she did before the rule existed (S159-I).
@@ -867,8 +875,14 @@ export function updateWorld(world, input = {}, dt = 0) {
     ? { ...input, throttle: clamp01(Number(input.throttle) || 0) * formation.captainSpeedShare }
     : input;
   const ship = stepShip(
-    world.ship,
-    { ...helm, wind, oars: oars.forHull(world.ship), rigging: input.rigging ?? world.playerCombat },
+    withDraft(world.ship),
+    {
+      ...helm,
+      wind,
+      oars: oars.forHull(world.ship),
+      rigging: input.rigging ?? world.playerCombat,
+      terrain,
+    },
     dt,
   );
 
@@ -876,9 +890,9 @@ export function updateWorld(world, input = {}, dt = 0) {
   // its own speed, so a slow escort really does fall behind (S36).
   const escorts = (world.escorts ?? []).map((escort, index) =>
     stepEscort(
-      escort,
+      withDraft(escort),
       escortStation(ship, index, formation.id),
-      { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars.forHull(escort) },
+      { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars.forHull(escort), terrain },
       dt,
     ),
   );
@@ -887,7 +901,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // this a second captain would be a drawing on the water instead of a command.
   const squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
     .filter(isSquadron)
-    .map((squadron) => stepSquadron(squadron, wind, dt, oars));
+    .map((squadron) => stepSquadron(squadron, wind, dt, oars, terrain));
   let rngState = world.rngState;
   let nextId = world.nextId;
   const rnd = () => {
@@ -965,6 +979,11 @@ export function updateWorld(world, input = {}, dt = 0) {
       y = pushed.y;
       heading = normalizeAngle(heading + Math.PI);
     }
+    // The shallow water is a wall for a sail too (S339): a drifting enemy is refused the shoal by
+    // the same gate the captain is, and her draft comes from her catalogue hull.
+    const gated = gateByDepth(terrain, withDraft(encounter), { x, y });
+    x = gated.x;
+    y = gated.y;
     return { ...encounter, x, y, drift: { ...drift, heading } };
   });
 
@@ -1403,7 +1422,7 @@ function revealFleet(known, hulls) {
  * keep their station behind her with their own hulls, exactly as the active squadron's do,
  * so a second command looks and moves like the first one.
  */
-function stepSquadron(squadron, wind, dt, oars = null) {
+function stepSquadron(squadron, wind, dt, oars = null, terrain = null) {
   const order = normaliseOrder(squadron.order);
   // S264: a squadron nobody is steering still has her own trip. A destination outlives the helm
   // (S264-B): she sails it until she arrives, whatever the grace says. A bare speed is a GRACE
@@ -1411,17 +1430,17 @@ function stepSquadron(squadron, wind, dt, oars = null) {
   const grace = handoverGraceOf(order);
   const { throttle, turn } = sailFor(squadron.ship, order, { graceLeftS: grace });
   const ship = stepShip(
-    squadron.ship,
-    { throttle, turn, wind, oars: oars?.forHull(squadron.ship) ?? null },
+    withDraft(squadron.ship),
+    { throttle, turn, wind, oars: oars?.forHull(squadron.ship) ?? null, terrain },
     dt,
   );
   const escorts = (Array.isArray(squadron.escorts) ? squadron.escorts : [])
     .filter(isShip)
     .map((escort, index) =>
       stepEscort(
-        escort,
+        withDraft(escort),
         escortStation(ship, index),
-        { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars?.forHull(escort) ?? null },
+        { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars?.forHull(escort) ?? null, terrain },
         dt,
       ),
     );

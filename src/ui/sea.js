@@ -4237,6 +4237,8 @@ function processCombat(dt, now) {
     engageRadiusM: COMBAT.engageRadiusM,
     isSafe: (position) => insideSafeZone(position),
     clampSafe: (position) => clampToSafeZone(position),
+    // The same coast the rules obey (S339): a hostile sail is refused the shoal, not just the player.
+    terrain: terrainFor(),
   });
   state.world = { ...state.world, encounters: stepped.encounters };
   const yardAssaulted = stepped.assaulted;

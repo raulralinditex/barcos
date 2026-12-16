@@ -227,3 +227,53 @@ forma de la isla.
 
 Verificación: `npm test` **1697 pass / 0 fail** (7 nuevos: 4 en `test/terrain.test.js`, 3 en
 `test/sea-terrain.test.js`), más tres sabotajes comprobados uno por uno y restaurados.
+
+L9 (T3 hecha: el agua baja es una pared, y el calado que ya existía). Specs S339-S340. El explorador
+mapeó los puntos de integración antes de escribir una línea, y encontró dos cosas que cambiaron el
+plan.
+
+**Hallazgo 1: el mundo no llevaba el calado.** `createWorld` construye la capitana con una lista
+explícita de campos y `hullSpec` sólo deja pasar `hullId`, `loadFraction` y `crew`. El `draftM` se
+calculaba en el astillero y **se perdía al hacerse a la mar**, y los enemigos no tenían ninguno. La
+regla habría sido código muerto. Ahora `withDraft` lo pone: el número de la flota manda, y cuando no
+hay, el `draftRefM` del catálogo responde. Un casco sin calado **nunca** se rechaza, que es lo que
+mantiene a todo casco viejo navegando igual.
+
+**Hallazgo 2: no existía el precedente de "no te mueves".** Toda negativa del juego era una proyección
+(recorte del mundo, empuje del muelle, lazo de la guarnición), nunca una negativa. Así que la puerta
+tiene una forma nueva, y por eso lleva su propio test: la capitana que empuja contra la orilla conserva
+posición, rumbo y **andas** (`currentSpeedKn`). Conservar la velocidad es deliberado: un casco clavado
+en un bajío sigue haciendo camino contra él, y ponerla a cero haría que la orilla se sintiera como un
+freno.
+
+**Un ciclo de imports que había que romper primero.** `terrain.js` importaba `spreadRng` y `WORLD` de
+`world.js`, y `world.js` tiene que importar el terreno para rechazar un casco. Un ciclo. Los dos dados
+se mudaron a `src/model/spread.js` (sin dependencias propias) y `world.js` los re-exporta, así que los
+~30 callers no cambian. El chart (`WORLD.radiusM`) se copia como `CHART_RADIUS_M` y `createTerrain`
+acepta el radio del mundo cuando se lo dan, porque el jugador puede cambiarlo en ajustes (S33).
+
+**La puerta, en tres capas.** `gateByDepth(terrain, from, to)` en `src/model/depth-rule.js` es la
+regla; vive en `stepHull` y `stepEscort`, que es la física compartida (S57), así que alcanza capitana,
+escoltas y enemigos. El mundo la cablea en sus tres sitios (`updateWorld`, `stepSquadron`, la deriva
+enemiga) y la pantalla en el combate (`stepHostileSails`).
+
+**El defecto que encontré, y era mío.** La primera versión preguntaba el calado al DESTINO
+(`wouldRunAground(terrain, to)`), y un punto no tiene calado: la puerta contestaba "a flote" para todo
+destino y dejaba a un gran-buque-real entrar en la arena. El test lo cazó en el tick 0 ("the hull ran
+aground at -435,4465"). El calado es del CASCO, la profundidad es del PUNTO: `runsAgroundAt(terrain,
+hull, point)` es la función honesta.
+
+**Tres sabotajes, cada uno con su rojo**: la puerta que siempre deja pasar ("tick 12: the hull ran
+aground"); sin margen y sin rechazar tierra ("a 1.6 m hull was refused as much water as a 5.1 m one");
+sin la escapatoria del casco ya varado ("a hull aground could not sail back out").
+
+**La escapatoria del varado es una decisión de diseño, no un parche**: el agua en la que el casco YA
+está nunca se rechaza, así que un guardado viejo o un casco sembrado en un bajío puede siempre
+moverse. Una trampa no es una pared.
+
+Verificación: `npm test` **1706/0** (9 tests nuevos en `test/depth-rule.test.js`, 2 de ellos de
+integración con `createWorld`/`updateWorld`). Smokes: `smoke-sea`, `smoke-formation`,
+`smoke-minimap-camera`, `smoke-collision`, `smoke-sea-squadrons`, `smoke-mode-save`,
+`smoke-two-captains`, `smoke-sea-drift`, `smoke-cleanup` igual que la base; `smoke-turning` y
+`smoke-oars` **ya estaban rojos antes** de este trabajo (comprobado con `git stash`, mismos fallos),
+así que quedan como están.

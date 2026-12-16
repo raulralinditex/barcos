@@ -20,7 +20,7 @@
  * waterline, negative is land — so a hull asks one question and compares it to its own draft.
  */
 
-import { spreadRng, WORLD } from "./world.js";
+import { spreadRng } from "./spread.js";
 
 /**
  * How the sea is shaped. The numbers are tuning, and they live here so the drawing and the rule read
@@ -67,6 +67,20 @@ export const TERRAIN = {
 /** The depth the open sea has, clamped to something a rule can compare. */
 const openDepth = () => (Number.isFinite(TERRAIN.openSeaDepthM) ? TERRAIN.openSeaDepthM : 60);
 
+/**
+ * The chart the islands have to fit inside, in metres.
+ *
+ * This is `WORLD.radiusM`, copied rather than imported, and it has to stay equal: the world refuses a
+ * hull past its own radius (`stepHull`), so a coast hanging past the chart would be land the player
+ * can see and cannot reach. The copy exists because `world.js` imports this module — the terrain has
+ * to know whether a hull may enter the water — and importing back would be a cycle.
+ *
+ * The player can change the chart's size in the settings screen (S33), and that is why the world
+ * hands its own radius to `createTerrain` when it builds the geography: the sea the rules obey is the
+ * sea the screen draws.
+ */
+export const CHART_RADIUS_M = 5200;
+
 /** A whole number of islands within the configured range. */
 function islandCount(world) {
   const [low, high] = TERRAIN.islands;
@@ -95,6 +109,11 @@ export function terrainIslands(terrain) {
 export function createTerrain(world = {}) {
   const seed = Number(world?.seed);
   const source = { seed: Number.isFinite(seed) ? seed >>> 0 : 0 };
+  // The chart the islands fit inside: the caller's own radius when it has one, the shipped one
+  // otherwise. A world that changed the chart in its settings gets a coast that fits her chart.
+  const chartRadiusM = Number.isFinite(Number(world?.radiusM)) && Number(world.radiusM) > 0
+    ? Number(world.radiusM)
+    : CHART_RADIUS_M;
   const count = islandCount(source);
   const islands = [];
 
@@ -117,7 +136,7 @@ export function createTerrain(world = {}) {
     // everywhere. The clear water has to be clear of the island's whole reach, shoal included.
     const clearance = clearRadiusM + radiusM + shelfM;
     // Kept off the very edge of the chart, where a coast would hang over the rim.
-    const maxRadius = Math.max(clearance, WORLD.radiusM - radiusM - shelfM);
+    const maxRadius = Math.max(clearance, chartRadiusM - radiusM - shelfM);
     const distance = clearance + reach * (maxRadius - clearance);
 
     const island = {
@@ -135,7 +154,7 @@ export function createTerrain(world = {}) {
 
     // An island that would spill over the edge of the chart is pulled in. The chart has to stay
     // closed (S337): a coast hanging over the rim would be a hole in the world.
-    const limit = WORLD.radiusM - island.radiusM - island.shelfM;
+    const limit = chartRadiusM - island.radiusM - island.shelfM;
     const reachable = Math.hypot(island.x, island.y);
     if (reachable > limit && reachable > 0) {
       const pull = limit / reachable;

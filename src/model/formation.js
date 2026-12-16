@@ -10,6 +10,7 @@
  */
 
 import { KN_TO_MS, WORLD } from "./world.js";
+import { gateByDepth } from "./depth-rule.js";
 import { windEffect } from "./wind.js";
 import { oarTurnFactor, speedUnderOars } from "./oars.js";
 
@@ -321,7 +322,11 @@ export function stepEscort(escort, station, input = {}, dt = 0) {
     y *= scale;
   }
 
-  return { ...escort, x, y, heading, currentSpeedKn };
+  // The shallow water is a wall for an escort too (S339), by the same gate the captain passes: her
+  // station may lie inside a shoal, and she waits at its edge instead of sailing onto the sand.
+  const reached = gateByDepth(input.terrain ?? null, escort, { x, y });
+
+  return { ...escort, x: reached.x, y: reached.y, heading, currentSpeedKn };
 }
 
 /**
