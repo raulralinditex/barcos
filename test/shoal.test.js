@@ -3,6 +3,8 @@ import test from "node:test";
 
 import { createTerrain, depthAt, isLand, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
 import { hasApproach, runsAgroundAt, shipyardsFor, terrainFor } from "../src/model/depth-rule.js";
+import { shoalWidthAt } from "../src/model/terrain.js";
+import { COAST_PAINT, drawTerrain } from "../src/ui/sea-terrain.js";
 
 /**
  * B1-B5: the shoal by the island is a band, not a ramp.
@@ -208,3 +210,124 @@ test("B4: a deep hull can SAIL to every shipyard, not just float at her mooring"
   }
 });
 
+
+/* ------------------------------------------------------------ the shoal is drawn (B6) */
+
+test("B6: the drawing follows the shoal's real width, not a uniform ring", () => {
+  // Before this work the coast was painted with rings at `radiusM + shelfM * t`, which assumes the
+  // shelf is the same width all round. With a shoal band that opens at the bays and closes at the
+  // capes, those rings paint shallow water where there is none and hide the passage at a headland.
+  // The measure: the painted shallow band must be WIDER at a bay than at a mouth, on the same island.
+  for (const seed of [4, 1234]) {
+    const terrain = terrainFor({ seed });
+    for (const island of terrainIslands(terrain)) {
+      const bay = bearingWithShoal(terrain, island, "widest");
+      const mouth = bearingWithShoal(terrain, island, "narrowest");
+      if (bay === null || mouth === null) continue;
+      const drawn = drawnShoalBand(terrain, island);
+      const atBay = drawn(bay);
+      const atMouth = drawn(mouth);
+      // The BAND is what the player reads: from the inner edge of the shallow water to the outer one.
+      // A uniform ring paints the same band everywhere, which is the defect.
+      assert.ok(
+        atBay > atMouth + 40,
+        `seed ${seed} ${island.id}: the shallow water starts ${atBay.toFixed(0)} m out at the bay and ${atMouth.toFixed(0)} m at the mouth: the drawing is not following the water`,
+      );
+    }
+  }
+});
+
+/** The double canvas the drawing tests use: it records every call instead of painting. */
+function canvasDouble() {
+  const trace = [];
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args) => {
+        trace.push([name, ...args]);
+        return undefined;
+      };
+    },
+    set(_target, name, value) {
+      trace.push([`set ${name}`, value]);
+      return true;
+    },
+  });
+  return { ctx, trace };
+}
+
+/** The camera the drawing tests use: the whole chart at one scale. */
+const camera = { viewX: 0, viewY: 0, widthPx: 800, heightPx: 600, pxPerM: 0.4 };
+
+/** The bearing of the island with the widest (or narrowest) real shoal. */
+function bearingWithShoal(terrain, island, which) {
+  let best = null;
+  let bestWidth = which === "widest" ? -Infinity : Infinity;
+  for (let index = 0; index < 48; index += 1) {
+    const bearing = (index / 48) * Math.PI * 2;
+    const width = shoalWidthAt(island, bearing);
+    if (!Number.isFinite(width)) continue;
+    if (which === "widest" ? width > bestWidth : width < bestWidth) {
+      best = bearing;
+      bestWidth = width;
+    }
+  }
+  return best;
+}
+
+/**
+ * How far the DRAWING paints shallow water at a bearing, in metres from the shore.
+ *
+ * Reads the painting itself: every filled ring the module draws, and the outermost one that is still
+ * shoal-coloured. A module that painted a uniform circle would answer the same number on every bearing.
+ */
+function drawnShoalBand(terrain, island) {
+  const { ctx, trace } = canvasDouble();
+  drawTerrain(ctx, terrain, camera);
+  // Collect the rings that were filled with a shoal colour, as distances from the island's middle.
+  const rings = [];
+  let points = [];
+  let colour = null;
+  let alpha = 1;
+  for (const [name, ...args] of trace) {
+    if (name === "beginPath") points = [];
+    if (name === "moveTo" || name === "lineTo") points.push({ x: args[0], y: args[1] });
+    if (name === "quadraticCurveTo") points.push({ x: args[2], y: args[3] });
+    if (name === "set fillStyle") colour = args[0];
+    if (name === "set globalAlpha") alpha = args[0];
+    if (name === "fill" && points.length > 2) {
+      rings.push({ colour, alpha, points });
+      points = [];
+    }
+  }
+  const shoalColours = [COAST_PAINT.shoal, COAST_PAINT.shelf];
+  // The trace holds EVERY island. Keep only the rings that belong to this one, or the measurement is a
+  // sum of the whole sea: measured, it answered 6393 m on an island of 1179 m radius.
+  const mine = (ring) => ring.points.every((point) => Math.hypot(point.x - island.x, point.y - island.y) <= island.radiusM + island.shelfM * 2.5);
+  const shoalRings = rings.filter((ring) => shoalColours.includes(ring.colour) && mine(ring));
+  return (bearing) => {
+    // The band is the span the shallow rings cover on this bearing, not their far edge: the far edge
+    // sits at the shelf on every bearing by design, and that is what made the first version of this
+    // measurement answer the same number everywhere.
+    // Walk out along the bearing and find the furthest shoal ring edge that is on it.
+    const dx = Math.cos(bearing);
+    const dy = Math.sin(bearing);
+    let nearest = Infinity;
+    let furthest = 0;
+    for (const ring of shoalRings) {
+      for (const point of ring.points) {
+        const px = point.x - island.x;
+        const py = point.y - island.y;
+        const along = px * dx + py * dy;
+        const across = Math.abs(-px * dy + py * dx);
+        // A point is "on this bearing" when it is close to the ray and in front of the middle.
+        if (along > 0 && across < 60) {
+          furthest = Math.max(furthest, along);
+          nearest = Math.min(nearest, along);
+        }
+      }
+    }
+    // What the player reads is where the shallow water STARTS, not how far the paint reaches: the far
+    // edge sits at the shelf on every bearing by design.
+    return Number.isFinite(nearest) ? nearest : 0;
+  };
+}

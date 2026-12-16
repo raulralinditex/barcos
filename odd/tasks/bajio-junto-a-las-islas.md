@@ -208,3 +208,29 @@ ahora MIDE el agua libre en abanico en vez de asumir un rumbo.
 Verificación: `npm test` **1731/0**. Medido después: 12 de 12 astilleros con aproximación en los cuatro
 seeds, 2 movidos por seed, **0 ratoneras**. Sabotaje comprobado: hacer que `yardWater` devuelva el punto
 sin buscar falla con "seed 4 ensenada-abierta: a gran-mercante has no way to her (depth -39.7 m)".
+
+L7 (T3 hecha: el bajío se dibuja con su ancho real). Commit en rama `map`.
+
+**El defecto del dibujo.** Los anillos del bajío se pintaban a `radiusM + shelfM * t`: un shelf uniforme.
+Medido con el test nuevo, pintaba **1564 m de bajío en una bahía y 1580 m en un cabo**, cuando el agua
+debajo medía 300 m y 40 m. O sea: pintaba agua baja donde no la había y **tapaba el paso en el cabo**,
+que es justo el hueco que un gran mercante necesita (B2).
+
+**El arreglo.** `shoalOutline(island, t)` pone cada anillo en `orilla + ancho_real*(1-t) + shelf*t`: la
+banda interior arranca donde el bajío de ESE rumbo termina, y la exterior en el borde del shelf. Una
+bahía pinta banda ancha, un cabo casi ninguna.
+
+**Cuatro versiones de mi propio test, y las cuatro mal, hasta dar con la medida correcta:**
+
+1. Sumaba los puntos de TODAS las islas: contestaba 6393 m en una isla de 1179 m de radio.
+2. Medía el borde EXTERNO del bajío, que está en el shelf en todos los rumbos por diseño: mismo número
+   siempre.
+3. Medía el SPAN de todos los anillos, que también cubre el shelf entero: mismo número siempre.
+4. La que sirve: dónde EMPIEZA el agua baja (el borde interior). Ahí sí se ve la diferencia: 26 m en el
+   cabo contra 333 m en la bahía.
+
+**Y la captura, mirada.** `scripts/probe-islands.mjs` con seed 4: la franja clara ahora sigue la costa,
+ancha en la bahía y casi nula en el cabo, con la montaña y los árboles en tierra. Cero errores de página.
+
+Verificación: `npm test` **1732/0**. Sabotaje: volver a los anillos uniformes falla con "the shallow
+water starts 692 m out at the bay and 854 m at the mouth: the drawing is not following the water".

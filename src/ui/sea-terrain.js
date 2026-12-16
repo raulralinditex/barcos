@@ -16,7 +16,7 @@
  * clients with one seed paint the same coast because they ask the same function.
  */
 
-import { TERRAIN, depthAt, shoreRadiusAt } from "../model/terrain.js";
+import { TERRAIN, depthAt, shoalWidthAt, shoreRadiusAt } from "../model/terrain.js";
 
 /** The palette of the coast. Land first, then the water getting deeper, in metres. */
 export const COAST_PAINT = {
@@ -131,12 +131,16 @@ function drawIsland(ctx, terrain, island, { detailed }) {
 
   // The shoal, outward: each ring is a depth band, so the colour the player sees IS the depth the
   // hull will find. Drawn from the sand out, so a later band never covers an earlier one.
+  //
+  // B6: the rings follow the shoal s REAL width at each bearing, not a uniform shelf. A ring at
+  // `radiusM + shelfM * t` painted shallow water where there was none and hid the passage at a
+  // headland: measured, it drew 1564 m of shoal at a bay and 1580 m at a cape, when the water under
+  // them was 300 m and 40 m.
   for (let band = SHOAL_BANDS; band >= 1; band -= 1) {
     const t = band / SHOAL_BANDS;
-    const outer = radiusM + shelfM * t;
+    tracePolygon(ctx, shoalOutline(island, t));
     // The shallowest band is the most opaque: the wall is nearest the sand, and that is what the
     // player has to read first.
-    tracePolygon(ctx, islandOutline(island, { scale: outer / radiusM }));
     ctx.fillStyle = t > 0.5 ? COAST_PAINT.shelf : COAST_PAINT.shoal;
     ctx.globalAlpha = 0.18 + (1 - t) * 0.34;
     ctx.fill();
@@ -261,3 +265,31 @@ export function terrainCoastLines(terrain, { pxPerM = 0.4, segments = 48 } = {})
  * one comparison.
  */
 export const terrainIsLandAt = (terrain, x, y) => depthAt(terrain, x, y) <= 0;
+
+/**
+ * One band of the shoal, following its real width (B6).
+ *
+ * `t` runs from 1 (the outer edge of the shoal, where the water falls away) to 0 (the sand). The ring
+ * for a bearing sits at the shore plus that fraction of the shoal's OWN width there, so a bay paints a
+ * wide band and a cape paints almost none. That is what makes the passage at a headland visible: the
+ * player reads where the shallow water stops.
+ */
+function shoalOutline(island, t) {
+  const count = Math.max(12, Math.min(256, Math.round(TERRAIN.shapePoints)));
+  const outline = [];
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index / count) * Math.PI * 2;
+    const shore = shoreRadiusAt(island, angle);
+    const width = shoalWidthAt(island, angle);
+    // The outermost band (t=1) ends at the shelf edge, where the water is open. The innermost (t=0) ends
+    // at the shoal s own edge, which is the line the player reads: a bay pushes it far out, a cape
+    // keeps it against the sand.
+    const shelfM = Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
+    const reach = shore + width * (1 - t) + shelfM * t;
+    outline.push({
+      x: Number(island.x) + Math.cos(angle) * reach,
+      y: Number(island.y) + Math.sin(angle) * reach,
+    });
+  }
+  return outline;
+}
