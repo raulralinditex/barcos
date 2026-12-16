@@ -80,12 +80,11 @@ _(modelo primero, después dibujo, después la actividad. Cada una entra con su 
   lee sin panel.
 - [ ] T4 — R1, R3: el refugio medido: un casco chico entra más que uno grande, y un perseguidor grande
   no lo sigue. Test de integración con `updateWorld`.
-- [ ] T5 — A1, A3: la pesca como paso puro del modelo: exige estar en el bajío y caber, rinde según
-  tiempo y posición, no gasta el cursor.
-- [ ] T6 — A2, A4: la carga pescada va a la bodega con su masa y su precio, y el HUD lo dice. Smoke del
-  mar con la capitana pescando.
-- [ ] T7 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
+- [ ] T5 — verificación: `npm test`, los smokes del mar y la comparación del ancho del bajío antes y
   después (`odd/measurements/shoal-{antes,despues}.json`).
+
+- [ ] T6 — A1-A4: **la pesca queda para después** (decisión del jugador, L4). Las specs quedan escritas
+  y sin implementar; la actividad va como feature propia cuando el refugio ya se haya jugado.
 
 ## Log
 
@@ -139,3 +138,7 @@ hay una línea.
 O sea: la feature no es "inventar el bajío", es **hacer que todas las islas lo tengan** y que su ancho
 sea una decisión del mapa y no una casualidad de la forma. La medición de después va en el mismo formato
 para comparar isla por isla.
+
+L4 (alcance, verbatim del jugador): "si, la pesca para despues". Esta feature se cierra con forma (B) y
+refugio (R). Las specs de la actividad (A1-A4) quedan escritas, con su razón, y se implementan como
+feature aparte cuando el refugio ya se haya jugado y se sepa si sirve.
