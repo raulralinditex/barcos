@@ -4450,7 +4450,14 @@ function resolveDefeatedEnemies() {
     // it in those words: "Sí: la captura pasa a exigir soldados". A hull with no soldiers
     // aboard loots the prize and sails on, exactly as she did before the rule existed.
     const boarding = status === "surrendered" ? canBoard(state.playerCombat, encounter.combat) : null;
-    const prize = status === "surrendered" && boarding?.allowed ? captureableShip(encounter) : null;
+    // S334: her name comes from the sea's own counter, not from the clock. Two prizes of the same
+    // enemy — the smoke has measured more than one in a single window — used to be told apart by a
+    // millisecond; they now take consecutive numbers out of the world, which is also what makes the
+    // capture replayable.
+    const prizeId = Number.isFinite(state.world.nextId) ? `prize-${encounter.id}-${state.world.nextId}` : undefined;
+    const prize = status === "surrendered" && boarding?.allowed
+      ? captureableShip(encounter, prizeId ? { id: prizeId } : {})
+      : null;
     if (status === "surrendered" && !prize) {
       // Say why the prize was not taken, or the player loses a ship and never learns why.
       const reason = boarding?.reason === "no-soldiers" ? "noSoldiers" : boarding?.reason === "outnumbered" ? "outnumbered" : null;
@@ -4468,6 +4475,8 @@ function resolveDefeatedEnemies() {
     }
     if (prize) {
       state.fleet = withPrize(state.fleet, { ...prize, yardId: null });
+      // S334: the id she took is spent, so the next capture never collides with her.
+      if (Number.isFinite(state.world.nextId)) state.world = { ...state.world, nextId: state.world.nextId + 1 };
       // The fight is over for good (S139): remember her id, or the zone's top-up puts the
       // same surrendered hull back and she is captured again on the next frame.
       finished.push(encounter.id);

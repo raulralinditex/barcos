@@ -189,6 +189,48 @@ test("S63: a capture with no hull or no combat is refused instead of crashing", 
   assert.equal(capturedShip(null), null);
 });
 
+/* ------------------------------------------------- the prize's id is not the clock's (S334) */
+
+/**
+ * S334: the id of a prize comes from the caller, never from the clock.
+ *
+ * A headless core has to produce the same capture twice: a server and the screen that mirrors it
+ * cannot disagree about what a hull is called. `Date.now()` inside `capturedShip` made the same
+ * enemy take a different name on every call, so the same fight replayed produced two prizes, and a
+ * save written twice was never byte-identical. The id is now the caller's business, exactly as
+ * `rngState` already is.
+ */
+test("S334: the same capture has the same id, however long the clock has run", () => {
+  // A false green is easy here: two calls inside the same millisecond agree by accident. The clock
+  // is moved by hand, which is the only way this test can fail for the right reason.
+  const realNow = Date.now;
+  try {
+    Date.now = () => 1_700_000_000_000;
+    const first = captureableShip(surrendered());
+    Date.now = () => 1_700_000_009_000;
+    const second = captureableShip(surrendered());
+    assert.equal(first.id, second.id, "two captures of the same enemy must agree on her name");
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("S334: the caller decides what a prize is called", () => {
+  const prize = capturedShip(surrendered(), { id: "prize-7-1" });
+  assert.equal(prize.id, "prize-7-1");
+  // The encounter's own id is still in the default, because a prize is named after the hull she
+  // was: what left is the clock, not the enemy.
+  assert.match(captureableShip(surrendered()).id, /^prize-7$/);
+});
+
+test("S334: captureableShip hands the caller's id through instead of dropping it", () => {
+  // Measured defect: `captureableShip` took only `surrenderCrewPct` and called `capturedShip`
+  // with nothing, so the id the sea had just chosen vanished and two prizes of one enemy
+  // collided on `prize-7`. The pass-through is the whole point of S334, so it gets its own test.
+  const prize = captureableShip(surrendered(), { id: "prize-7-40" });
+  assert.equal(prize.id, "prize-7-40");
+});
+
 /* ---------------------------------------------------------------- selling the prize (S64) */
 
 test("S64: a captured hull can be sold like any other", () => {

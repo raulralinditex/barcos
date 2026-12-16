@@ -74,6 +74,11 @@ export function canSellShip(fleet, shipId) {
  *
  * The value she is worth is the catalogue price of her hull, since nothing was paid for
  * her. `captured: true` marks her as a prize, so the screens can say where she came from.
+ *
+ * S334: the id comes from the caller. It used to be `prize-${encounter.id}-${Date.now()}`, and the
+ * clock has no place in a rule: the same capture replayed produced a different hull, two saves of
+ * one fight never matched, and a server mirroring the screen could not agree on her name. The
+ * default keeps the encounter's id, which is the part that actually identifies her.
  */
 export function capturedShip(encounter, { name = null, id = null } = {}) {
   const hull = hullById(encounter?.hullId);
@@ -100,7 +105,7 @@ export function capturedShip(encounter, { name = null, id = null } = {}) {
 
   const crew = { ...(combat.crew ?? {}) };
   return {
-    id: id ?? `prize-${encounter.id}-${Date.now()}`,
+    id: id ?? `prize-${encounter.id}`,
     name: name ?? hull.name,
     hullId: hull.id,
     hullName: hull.name,
@@ -125,15 +130,19 @@ export function capturedShip(encounter, { name = null, id = null } = {}) {
  * hull was sunk: a sunk ship is a wreck, not a capture. `surrenderCrewPct` is the same
  * threshold the combat model uses, so the two can never disagree about what surrender
  * means.
+ *
+ * S334: `name` and `id` are passed through to `capturedShip`, because the caller is who knows what
+ * a prize is called. Dropping them here made the screen's chosen id vanish in silence and every
+ * prize fell back to the encounter's number, so two captures of one enemy collided.
  */
-export function captureableShip(encounter, { surrenderCrewPct = COMBAT.surrenderCrewPct } = {}) {
+export function captureableShip(encounter, { surrenderCrewPct = COMBAT.surrenderCrewPct, name = null, id = null } = {}) {
   if (!encounter || encounter.type !== "enemy") return null;
   const combat = encounter.combat;
   if (!combat) return null;
   if (combat.status === "sunk") return null;
   const struck = combat.status === "surrendered" || combat.condition?.crew <= surrenderCrewPct;
   if (!struck) return null;
-  return capturedShip(encounter);
+  return capturedShip(encounter, { name, id });
 }
 
 /**
