@@ -424,21 +424,37 @@ test("S341: every shipyard stands on a beach with water for the deepest hull", (
   }
 });
 
-test("S341: the yards are moved deterministically, and the move is the shortest to water", () => {
-  // Same seed, same coast, same yards: two clients must place the same quay in the same water (S337).
+test("S341: the yards are placed deterministically, and every one of them lands on a beach", () => {
+  // Same seed, same coast, same yards: two clients must place the same quay on the same sand (S337).
   const a = shipyardsFor(terrainFor({ seed: 4 }));
   const b = shipyardsFor(terrainFor({ seed: 4 }));
   assert.deepEqual(a, b, "the same seed placed the yards in two different places");
 
-  // A yard that already has water for every hull does not move at all: the fix only touches what is
-  // broken, so the shipyard table still decides where the ports of a working sea are.
+  // The mechanism changed when the player reported the yards were still in open water: they are no
+  // longer "moved only if broken", they are PLACED on a beach. What this test still guards is the part
+  // that must not change — the placement is a function of the seed, and it always lands on a coast.
   const terrain = terrainFor({ seed: 4 });
-  const moved = a.filter((yard) => {
-    const original = SHIPYARDS.find((entry) => entry.id === yard.id);
-    return original.x !== yard.x || original.y !== yard.y;
-  });
-  for (const yard of moved) {
-    const original = SHIPYARDS.find((entry) => entry.id === yard.id);
-    assert.ok(depthAt(terrain, original.x, original.y) <= 0, `${yard.id} was moved and did not need to be`);
+  const islands = terrain.islands;
+  for (const yard of a) {
+    if (yard.home) continue;
+    assert.ok(yard.beachIslandId, `${yard.id} was placed without saying which island she is on`);
+    const island = islands.find((one) => one.id === yard.beachIslandId);
+    assert.ok(island, `${yard.id} names an island this sea does not have`);
+    const distance = Math.hypot(yard.x - island.x, yard.y - island.y);
+    const shore = shoreRadiusAt(island, Math.atan2(yard.y - island.y, yard.x - island.x));
+    assert.ok(
+      distance - shore <= 150,
+      `${yard.id} is ${(distance - shore).toFixed(0)} m off ${island.id}: she is not on a beach`,
+    );
+    // And she is on the water, not on the sand.
+    assert.equal(isLand(terrain, yard.x, yard.y), false, `${yard.id} stands on dry land`);
   }
+
+  // A different seed places them somewhere else: the beaches come from the geography, not from a table.
+  const other = shipyardsFor(terrainFor({ seed: 77 }));
+  assert.notDeepEqual(
+    a.map((yard) => `${yard.id}:${yard.x.toFixed(0)},${yard.y.toFixed(0)}`),
+    other.map((yard) => `${yard.id}:${yard.x.toFixed(0)},${yard.y.toFixed(0)}`),
+    "two seeds placed the yards in the same places: they are not following the coast",
+  );
 });

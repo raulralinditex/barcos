@@ -20,7 +20,7 @@
  */
 
 import { SHIPYARDS, hullById } from "../data/naval-data.js";
-import { TERRAIN, createTerrain, depthAt, isBeach, terrainIslands } from "./terrain.js";
+import { TERRAIN, createTerrain, depthAt, isBeach, shoreRadiusAt, terrainIslands } from "./terrain.js";
 
 /**
  * The numbers of the rule. They live here so the physics and the screen read the same source: the
@@ -249,17 +249,9 @@ function shipyardsOf(terrain) {
   if (!terrain || typeof terrain !== "object") return [];
   const cached = yardsPerTerrain.get(terrain);
   if (cached) return cached;
-  const placed = SHIPYARDS.map((yard) => {
-    if (!yard || !Number.isFinite(Number(yard.x)) || !Number.isFinite(Number(yard.y))) return yard;
-    // A yard a hull can already REACH — water and a way out — stays where the table put her (B4).
-    if (hasApproach(terrain, yard, { hullId: DEEPEST_HULL_ID })) return yard;
-    const water = yardWater(terrain, yard);
-    const x = Number(water?.x);
-    const y = Number(water?.y);
-    // No water found: she stays where she is. A wrong teleport is worse than a visible problem.
-    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === yard.x && y === yard.y)) return yard;
-    return { ...yard, x, y };
-  });
+  // S341: the yards go ON the beaches of the islands. The table was written when the sea was an empty
+  // disc, so ten of twelve sat in open water a kilometre from any coast.
+  const placed = placeYardsOnBeaches(terrain, SHIPYARDS);
   yardsPerTerrain.set(terrain, placed);
   return placed;
 }
@@ -319,4 +311,102 @@ export function yardWater(terrain, yard, hull = { hullId: DEEPEST_HULL_ID }, { r
   }
   // No water with a way out in reach: she stays. A wrong teleport is worse than a visible problem.
   return yard;
+}
+
+/**
+ * Where a shipyard's beach is (S341): a place on an island's shore with water and a way out.
+ *
+ * The player's original request was "los astilleros estaran siempre en la playa de una isla". The table
+ * in `naval-data.js` was written when the sea was an empty disc, so ten of her twelve yards sat in open
+ * water a kilometre from any coast. This finds the beach for each one instead of trusting the table.
+ *
+ * A beach is a point just OUTSIDE the shore — on the water, not on the sand — where the deepest hull
+ * floats, a gran-mercante can leave, and the water is shallow enough to be a coast. The search walks the
+ * island's shore and takes the first bearing that satisfies all three, so it is deterministic: same
+ * seed, same beach.
+ */
+export function beachFor(terrain, island, { hull = { hullId: DEEPEST_HULL_ID }, offsetsM = [40, 60, 80, 100, 120, 140], skip = 0 } = {}) {
+  let taken = 0;
+  if (!island) return null;
+  const BEARINGS = 96;
+  for (let index = 0; index < BEARINGS; index += 1) {
+    // Start at a per-island phase so two islands do not offer their beach at the same bearing.
+    const angle = ((index + islandBeachPhase(island)) / BEARINGS) * Math.PI * 2;
+    const shore = shoreRadiusAt(island, angle);
+    for (const offset of offsetsM) {
+      const point = { x: Number(island.x) + Math.cos(angle) * (shore + offset), y: Number(island.y) + Math.sin(angle) * (shore + offset) };
+      // On the water, deep enough for the deepest hull, and with a way out to the open sea.
+      if (runsAgroundAt(terrain, hull, point)) continue;
+      if (!hasApproach(terrain, point, hull)) continue;
+      // Shallow enough to be a coast and not the open sea (a beach, not a mooring in the middle of
+      // nowhere). The threshold is generous: the shelf is what the band of shallow water covers.
+      const depth = depthAt(terrain, point.x, point.y);
+      if (depth > Math.max(12, Number(TERRAIN.shoalDepthM) * 3)) continue;
+      // Several yards can live on one coast: `skip` takes the nth beach instead of always the first.
+      if (taken < skip) { taken += 1; break; }
+      return point;
+    }
+  }
+  return null;
+}
+
+/** A stable per-island phase, from the island's own shape, so beaches do not line up across islands. */
+function islandBeachPhase(island) {
+  const phase = Number(island?.shape?.harmonics?.[0]?.phase);
+  if (!Number.isFinite(phase)) return 0;
+  // Fold the phase into an integer bearing index. Deterministic and seed-derived (S337/S338).
+  return Math.abs(Math.round((phase / (Math.PI * 2)) * 96)) % 96;
+}
+
+/**
+ * The shipyards of a sea, each one on a beach of a different island (S341).
+ *
+ * The home port is left where she is: she guards the water a voyage starts in (S337), and moving her
+ * would move the whole opening of the game. Every other yard is placed on the shore of an island,
+ * spread across the sea so the map has her ports where the player sails.
+ *
+ * A yard that cannot find a beach keeps her table position: a wrong teleport is worse than a visible
+ * problem, and the test says so out loud.
+ */
+export function placeYardsOnBeaches(terrain, yards) {
+  if (!Array.isArray(yards) || yards.length === 0) return yards;
+  const islands = terrainIslands(terrain);
+  if (islands.length === 0) return yards;
+  const hull = { hullId: DEEPEST_HULL_ID };
+
+  // SEVERAL beaches per island, so a sea with more yards than islands can still place them all on a
+  // coast without two sharing the same spot. Measured: with one beach per island, six yards landed on
+  // the same four points and two of them sat on exactly the same sand.
+  const beaches = [];
+  for (const island of islands) {
+    for (let skip = 0; skip < 6; skip += 1) {
+      const point = beachFor(terrain, island, { hull, skip });
+      if (!point) break;
+      beaches.push({ island, point });
+    }
+  }
+  if (beaches.length === 0) return yards;
+
+  // Group by island and hand them out in turns: the FIRST yard goes to island 1, the second to island
+  // 2, and so on, coming back for the second beach of each. Taking the flat list in order put eleven
+  // yards on two islands and left the others empty.
+  const byIsland = new Map();
+  for (const beach of beaches) {
+    if (!byIsland.has(beach.island.id)) byIsland.set(beach.island.id, []);
+    byIsland.get(beach.island.id).push(beach);
+  }
+  const queues = [...byIsland.values()];
+  let next = 0;
+  return yards.map((yard) => {
+    if (!yard || yard.home) return yard;
+    // Walk the islands in turn and take the next beach from each, so the sea is covered evenly.
+    let beach = null;
+    for (let attempt = 0; attempt < queues.length && !beach; attempt += 1) {
+      const queue = queues[(next + attempt) % queues.length];
+      beach = queue.shift() ?? null;
+    }
+    if (!beach) return yard;
+    next += 1;
+    return { ...yard, x: beach.point.x, y: beach.point.y, beachIslandId: beach.island.id };
+  });
 }

@@ -280,3 +280,36 @@ feature aparte (L4).
 
 **Lo que queda escrito y sin hacer**: la pesca (A1-A4), por decisión del jugador en L4. Tiene sus specs
 completas en esta ficha y va como feature propia cuando el refugio ya se haya jugado.
+
+L10 (bug del jugador: "todavia los astilleros aparecen en cualquier lugar en vez de en las playas de las
+islas"). Reportado después de cerrar T5. **Tenía razón y era grave.**
+
+**Medido antes de tocar nada** (`node /tmp/yards.mjs`, seed 4): **10 de 12 astilleros estaban en mar
+abierto a 60 m de profundidad**, a más de un kilómetro de cualquier isla. Sólo dos estaban cerca de una
+costa. El pedido original del jugador (L1 de `mapa-de-islas.md`) era "los astilleros estaran siempre en
+la playa de una isla" y **nunca se había hecho**: la tabla `SHIPYARDS` de `naval-data.js` es de cuando el
+mar era un disco vacío, y mi T2 sólo los movía si el agua del punto no le cabía a un gran mercante — o
+sea, nunca, porque en mar abierto a 60 m le cabe a todo.
+
+**El arreglo.** `beachFor(terrain, island, {skip})` busca en la orilla de una isla un punto con tres
+condiciones: que el gran mercante flote, que tenga salida al mar, y que el agua sea somera (menos de
+~10 m), o sea una playa y no el mar abierto. `placeYardsOnBeaches` reparte los astilleros entre las
+islas en turnos, con varias playas por isla, para que el mar quede cubierto y dos puertos no compartan
+arena. El puerto base se queda donde está: guarda el agua en la que arranca la partida (S337).
+
+**Dos defectos de mi propio reparto, encontrados midiendo:** con una sola playa por isla, seis
+astilleros cayeron en los mismos cuatro puntos y dos compartieron arena exacta; y repartiendo la lista
+plana en orden, once astilleros fueron a dos islas y las otras quedaron vacías.
+
+**Y un test mío que adivinaba mal.** El test buscaba "la isla más cercana", y el punto de una isla puede
+estar más cerca del centro de otra. Ahora el astillero declara en qué isla está (`beachIslandId`) y el
+test usa eso: es más honesto que adivinar.
+
+**Un test viejo reescrito.** `S341: the yards are moved deterministically, and the move is the shortest
+to water` probaba el mecanismo viejo ("sólo se mueve lo roto"). El mecanismo cambió a propósito: ahora
+TODOS se colocan en una playa. Reescrito para probar lo que sigue valiendo: determinismo por seed, cada
+astillero en su playa declarada, sobre el agua y no sobre la arena, y que dos seeds den costas distintas.
+
+Verificación: `npm test` **1736/0** (2 tests nuevos de colocación, 1 reescrito). Medido después: **12 de
+12 astilleros en playa**, 5-9 m de agua, repartidos entre las cuatro islas, en los cuatro seeds.
+Sabotaje: devolver la tabla tal cual hace fallar los tres tests de S341.

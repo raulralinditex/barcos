@@ -403,3 +403,61 @@ test("R3: a deep pursuer cannot follow a small hull into the shoal", () => {
     `the pursuer reached ${stoppedM.toFixed(0)} m, inside the refuge at ${(shore + shoalM * 0.55).toFixed(0)} m`,
   );
 });
+
+/* ------------------------------------------------------------ the yard is ON a beach (S341) */
+
+test("S341: every shipyard stands on the beach of an island, not in open water", () => {
+  // The player's original request (verbatim, `odd/tasks/mapa-de-islas.md` L1): "los astilleros estaran
+  // siempre en la playa de una isla". Measured before this: TEN of twelve yards sat in open water at
+  // 60 m depth, more than a kilometre from any island, because the table was written when the sea was
+  // an empty disc. This is the test that was never written.
+  for (const seed of [4, 77, 1234, 2026]) {
+    const terrain = terrainFor({ seed });
+    const islands = terrainIslands(terrain);
+    for (const yard of shipyardsFor(terrain)) {
+      // The home port keeps her own rule (she guards the start), so she is checked separately below.
+      if (yard.home) continue;
+      // She declares the island whose beach she stands on. Guessing "the nearest one" is wrong: two
+      // islands can be close, and the point of one can sit nearer the middle of the other.
+      const nearest = islands.find((island) => island.id === yard.beachIslandId) ?? null;
+      assert.ok(nearest, `seed ${seed} ${yard.id}: she does not say which island she belongs to`);
+      const nearestM = Math.hypot(yard.x - nearest.x, yard.y - nearest.y);
+      const bearing = Math.atan2(yard.y - nearest.y, yard.x - nearest.x);
+      const shore = shoreRadiusAt(nearest, bearing);
+      const outM = nearestM - shore;
+      assert.ok(
+        outM <= 150,
+        `seed ${seed} ${yard.id}: she is ${outM.toFixed(0)} m out from ${nearest.id}'s shore, that is open water and not a beach`,
+      );
+      assert.ok(
+        outM >= -5,
+        `seed ${seed} ${yard.id}: she is ${(-outM).toFixed(0)} m INLAND on ${nearest.id}`,
+      );
+      // And she is on the beach: shallow water beside the sand, not the deep sea.
+      const depth = depthAt(terrain, yard.x, yard.y);
+      assert.ok(
+        depth < 20,
+        `seed ${seed} ${yard.id}: the water under her is ${depth.toFixed(0)} m deep, that is not a beach`,
+      );
+    }
+  }
+});
+
+test("S341: the yards are spread over the sea, not piled on one island", () => {
+  // A beach for every yard is not enough if they all end up on the same coast: the map needs her ports
+  // where the player sails. The measure: the yards of a sea touch at least half of her islands.
+  for (const seed of [4, 77, 1234, 2026]) {
+    const terrain = terrainFor({ seed });
+    const islands = terrainIslands(terrain);
+    const touched = new Set();
+    for (const yard of shipyardsFor(terrain)) {
+      if (yard.home) continue;
+      if (yard.beachIslandId) touched.add(yard.beachIslandId);
+    }
+    const wanted = Math.max(2, Math.ceil(islands.length / 2));
+    assert.ok(
+      touched.size >= wanted,
+      `seed ${seed}: the yards only touch ${touched.size} of ${islands.length} islands`,
+    );
+  }
+});
