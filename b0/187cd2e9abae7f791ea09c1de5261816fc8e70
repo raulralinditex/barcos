@@ -1,0 +1,25 @@
+odd/tasks/bajio-junto-a-las-islas.md
+  s_ca02cac210b38e::t_67f7e1c784909a 283-315
+src/model/depth-rule.js
+  s_ca02cac210b38e::t_a0609ca295c7f0 23,252-254,315-412
+test/depth-rule.test.js
+  s_ca02cac210b38e::t_932894cbffa17b 427-428,433-435,437-450,452-459
+test/shoal.test.js
+  s_ca02cac210b38e::t_6a3fd930ef92c5 406-463
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b0187cd2e9abae7f791ea09c1de5261816fc8e70",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
