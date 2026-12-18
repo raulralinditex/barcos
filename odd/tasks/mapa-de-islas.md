@@ -66,10 +66,10 @@ con su test en rojo.)_
   con su test. Es la única que puede romper el modo solo, así que va con los smokes del mar.
   _(Revisión de T1 y T2 por S346, sin renumerar: la orilla irregular, la arena como borde y el
   relieve sobre la orilla del rumbo. Va como T7.)_
-- [ ] T4 — S341: los astilleros sobre la playa, en los dos modos (solo y conquista), con el test que
+- [x] T4 — S341: los astilleros sobre la playa, en los dos modos (solo y conquista), con el test que
   verifica la condición para TODOS.
-- [ ] T5 — S342: la reubicación al abrir un guardado viejo.
-- [ ] T6 — S345: verificación: `npm test` y los smokes del mar, el minimapa y el mapa de conquista.
+- [x] T5 — S342: la reubicación al abrir un guardado viejo.
+- [x] T6 — S345: verificación: `npm test` y los smokes del mar, el minimapa y el mapa de conquista.
 - [x] T7 — S346: la orilla irregular (bahías y cabos) en `src/model/terrain.js` y en
   `src/ui/sea-terrain.js`, con la arena como borde y el relieve colocado sobre la orilla del rumbo.
   Revisa T1 y T2, no las reemplaza.
@@ -308,3 +308,32 @@ devolver la escapatoria a permiso falla con "a hull aground sailed deeper inland
 door"; quitar `nearestWater` al nacer falla con "seed 4 (batalla) tick 217: enemy 12 is on the land".
 Medido después: 0 avistamientos en tierra en 300 ticks, 3 seeds, 2 modos; 0 astilleros sin agua para el
 gran-mercante en 5 seeds.
+
+L11 (S342 hecha: un guardado viejo que abre sobre tierra). Commit en rama `map`.
+
+**El defecto, medido.** Una capitana guardada donde el mapa nuevo tiene una isla abría la partida
+**sobre la arena** y navegaba **196 ticks — 19,6 segundos de juego — por encima de la isla** antes de
+llegar al agua. La causa: la escapatoria del casco varado sólo prohíbe ir MÁS adentro, y una isla es un
+cono suave, así que desde su centro **cada paso hacia la costa es "menos tierra"**. El casco caminaba
+por el cono.
+
+**El arreglo, en dos piezas que hacen cosas distintas.** `strandedHull(terrain, hull)` levanta un casco
+que está en tierra hasta el agua más cercana que aguanta su calado, en un paso y conservando rumbo e
+identidad. Y la puerta de profundidad **no congela** a un casco en tierra: la puerta corre cada tick, y
+congelarla ahí dejaría clavada a cualquier capitana cuyo guardado caiga sobre una isla. La puerta impide
+entrar en agua baja; sacar a un casco de la tierra es un rescate, no una regla de cada tick.
+
+**Un defecto que introduje y cacé con la suite.** Mi primera versión hacía que la puerta rechazara
+cualquier movimiento desde tierra, y rompió `S264-B: a parked captain under a destination keeps sailing
+it and arrives`: con el seed 7, el fixture de ese test pone la capitana en `(2000, 0)`, que **ahora es
+tierra** (profundidad −24,5 m). La suite lo cazó; el test tenía razón y mi regla estaba de más.
+
+**Y un fixture mío que confundía dos cosas.** El test de S339 (`a hull aground may sail out`) ponía el
+casco 20 m DENTRO de la orilla, que ahora es tierra. "Varado en agua" es otra cosa: un casco en agua
+somera pero fuera de la arena. El fixture ahora mide un rumbo con agua somera cerca de la orilla **y**
+agua profunda más allá, que es la situación que ese test describe.
+
+Verificación: `npm test` **1737/0**. Sabotaje: quitar el rescate de `strandedHull` hace fallar
+`S342: a save opened inside an island does not sail across the land`. Medido después: una capitana
+abierta en el centro de una isla termina a 1205 m del centro, en agua, sin un solo tick sobre la tierra.
+Smokes `smoke-sea` y `smoke-mode-save` sin errores.

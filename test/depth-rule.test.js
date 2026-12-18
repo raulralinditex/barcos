@@ -8,6 +8,7 @@ import {
   draftOf,
   shoreDepthAt,
   shipyardsFor,
+  strandedHull,
   terrainFor,
   wouldRunAground,
 } from "../src/model/depth-rule.js";
@@ -325,16 +326,38 @@ test("S339: a hull aground may sail out, but never deeper inland", () => {
   // of the island. The escape has to be a direction, not a permission.
   const terrain = seaOf(4);
   const island = islandOf(terrain);
-  // S347: the shoal is a band now, so a bearing chosen by hand can be a BAY where the water stays
-  // shallow for hundreds of metres. This test needs a bearing with deep water just outside the sand,
-  // or the hull could never sail out. The bearing is measured, not guessed.
-  const bearing = bearingWithWaterNear(terrain, island, 2.3);
-  const shore = shoreRadiusAt(island, bearing);
-  const at = (distance) => ({
-    x: island.x + Math.cos(bearing) * distance,
-    y: island.y + Math.sin(bearing) * distance,
-  });
-  const aground = { ...at(shore - 20), heading: bearing + Math.PI, currentSpeedKn: 5, speedKn: 5, draftM: 2.3 };
+  const shore = 0;
+  // Aground in WATER, not on land: she sits in the shallows just off the sand, which is the case this
+  // rule is about. A hull on land is a different problem (S342): she is lifted out, not sailed out.
+  // A bearing with shallow water beside the sand AND deep water further out: a hull in the shallows
+  // that can reach the sea by sailing away from the island. Both halves are measured.
+  let bearing = null;
+  let aground = null;
+  for (let index = 0; index < 72 && !aground; index += 1) {
+    const candidate = (index / 72) * Math.PI * 2;
+    const shoreAt = shoreRadiusAt(island, candidate);
+    const pointAt = (d) => ({
+      x: island.x + Math.cos(candidate) * d,
+      y: island.y + Math.sin(candidate) * d,
+    });
+    let shallow = null;
+    for (let offset = 5; offset <= 120; offset += 5) {
+      const point = pointAt(shoreAt + offset);
+      const depth = depthAt(terrain, point.x, point.y);
+      if (depth > 0 && wouldRunAground(terrain, { ...point, draftM: 2.3 })) { shallow = point; break; }
+    }
+    if (!shallow) continue;
+    // ... and the sea is reachable from there.
+    let deep = false;
+    for (let offset = 120; offset <= 600 && !deep; offset += 10) {
+      const point = pointAt(shoreAt + offset);
+      if (!wouldRunAground(terrain, { ...point, draftM: 2.3 })) deep = true;
+    }
+    if (!deep) continue;
+    bearing = candidate;
+    aground = { ...shallow, heading: candidate + Math.PI, currentSpeedKn: 5, speedKn: 5, draftM: 2.3 };
+  }
+  assert.ok(aground, "this island has no shallows with the sea beyond them");
   assert.equal(wouldRunAground(terrain, aground), true, "the fixture is not aground at all");
   const depthBefore = depthAt(terrain, aground.x, aground.y);
 
@@ -457,4 +480,43 @@ test("S341: the yards are placed deterministically, and every one of them lands 
     other.map((yard) => `${yard.id}:${yard.x.toFixed(0)},${yard.y.toFixed(0)}`),
     "two seeds placed the yards in the same places: they are not following the coast",
   );
+});
+
+test("S342: a save opened inside an island does not sail across the land", () => {
+  // S342 promises an old save opens and its things relocate themselves. The dangerous case is a hull
+  // saved where the new map has LAND: measured, a captain opened at the middle of an island spent
+  // 196 ticks — 19.6 seconds of play — sailing over the island before reaching the sea, because the
+  // escape for a hull aground only refuses water that is DEEPER inland, and from the top of an island
+  // every direction qualifies.
+  //
+  // The rule that has to hold: a hull that starts on land may move, but only toward the water — never
+  // over more land than she is already on.
+  const terrain = seaOf(4);
+  const island = islandOf(terrain);
+  const captain = { id: "cap", hullId: "galeon-pequeno", draftM: 2.3, speedKn: 6 };
+  const stranded = { ...captain, x: island.x, y: island.y, heading: 0 };
+  assert.equal(isLand(terrain, stranded.x, stranded.y), true, "the fixture does not start on land");
+
+  // The sea takes her in: she is lifted to the water in one step, not walked out.
+  const rescued = strandedHull(terrain, stranded);
+  assert.equal(
+    isLand(terrain, rescued.x, rescued.y),
+    false,
+    "a hull found on land was left on the land",
+  );
+  assert.equal(wouldRunAground(terrain, rescued), false, "the water she was put in does not take her draft");
+  // And she keeps her heading and her way: this is a relocation, not a new ship.
+  assert.equal(rescued.heading, stranded.heading, "the relocation turned her");
+  assert.equal(rescued.id, stranded.id, "the relocation gave her a new identity");
+
+  // The whole tick agrees: a world that opens with her on the sand does not spend a single tick with
+  // her over the island.
+  let world = createWorld(4, captain, 20000, { v: 1, captainId: "cap", ships: [captain] });
+  world = { ...world, ship: { ...world.ship, ...rescued } };
+  let onLand = 0;
+  for (let tick = 0; tick < 400; tick += 1) {
+    world = updateWorld(world, { throttle: 1 }, 0.1);
+    if (isLand(terrain, world.ship.x, world.ship.y)) onLand += 1;
+  }
+  assert.equal(onLand, 0, `the hull spent ${(onLand * 0.1).toFixed(1)} s sailing across the land`);
 });

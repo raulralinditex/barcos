@@ -187,8 +187,12 @@ export function gateByDepth(terrain, from, to) {
   const x = Number(from?.x);
   const y = Number(from?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return to;
-  // A hull already aground may still move, but only if she does not get deeper in: the way out is
-  // always open, and the way in is never. A hull that is afloat is refused the shallow water outright.
+  // A hull aground may still move, but only if she does not get deeper in: the way out is always open
+  // and the way in is never. A hull that is afloat is refused the shallow water outright.
+  //
+  // A hull on LAND is not frozen here on purpose: the gate runs every tick and a save that opens on
+  // land would leave the captain unable to move at all. Lifting her out is `strandedHull` s job, done
+  // once when the world is taken in (S342); the gate only refuses her the water ahead.
   if (runsAgroundAt(terrain, from, from) && !goesDeeper(terrain, from, to)) return to;
   return { ...to, x, y };
 }
@@ -205,6 +209,18 @@ function goesDeeper(terrain, from, to) {
   const after = depthAt(terrain, to.x, to.y);
   // A margin of a centimetre, so a hull rocking on a slope is not frozen by rounding.
   return after < before - 0.01;
+}
+
+/**
+ * Is this hull on LAND, as opposed to in water too shallow for her? (S342)
+ *
+ * The two are different problems with different answers. A hull in shallow water is aground and may
+ * work her way out; a hull on land is not sailing at all, and walking her out means sailing across an
+ * island — measured, 196 ticks of a captain over the sand. Land is lifted out by `strandedHull`; water
+ * is escaped by sailing.
+ */
+function onLand(terrain, hull) {
+  return depthAt(terrain, hull.x, hull.y) <= 0;
 }
 
 /**
@@ -409,4 +425,27 @@ export function placeYardsOnBeaches(terrain, yards) {
     next += 1;
     return { ...yard, x: beach.point.x, y: beach.point.y, beachIslandId: beach.island.id };
   });
+}
+
+/**
+ * A hull saved where the new map has LAND, put back on the water (S342).
+ *
+ * The map changed shape under the old saves: a captain written at a point that is now an island would
+ * open the game standing on the sand. Walking out is not a fix — measured, she sailed 196 ticks over
+ * the island because a cone is "less land" in every direction from its middle. So a hull found on land
+ * is lifted to the nearest water she can float in, once, when the sea takes her in.
+ *
+ * Deterministic, and it keeps her heading and her way: this is a relocation, not a new ship.
+ */
+export function strandedHull(terrain, hull, { reachM = 4000, stepM = 25 } = {}) {
+  if (!hull || !terrain) return hull;
+  const x = Number(hull.x);
+  const y = Number(hull.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return hull;
+  if (!runsAgroundAt(terrain, hull, hull)) return hull;
+  const water = nearestWater(terrain, { x, y }, hull, { reachM, stepM });
+  const wx = Number(water?.x);
+  const wy = Number(water?.y);
+  if (!Number.isFinite(wx) || !Number.isFinite(wy)) return hull;
+  return { ...hull, x: wx, y: wy };
 }

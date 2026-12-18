@@ -121,6 +121,7 @@ import {
 import { createSeaState } from "./sea-state.js";
 import { createTerrain } from "../model/terrain.js";
 import { ammoGuidance } from "../model/ammo-guidance.js";
+import { strandedHull } from "../model/depth-rule.js";
 import { drawTerrain } from "./sea-terrain.js";
 import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
@@ -5523,6 +5524,10 @@ function boot() {
   // fleet sheet is the authority here: a `stationYardId` left on a hull by her departure is
   // spent by this placement, and `writeFleetSave` drops it on the way back.
   state.world = withAfloatSquadrons(state.world, state.fleet);
+  // S342: an old save opens on a map that changed shape under her. A hull written where there is now
+  // LAND is lifted to the nearest water once, instead of sailing across the island: measured, a
+  // captain opened at the middle spent 19.6 s of play over the sand before reaching the sea.
+  state.world = withHullsOnWater(state.world);
   // Old game records can have a position but no serialized world.
   if (!savedWorld && Number.isFinite(savedGame?.ship?.x) && Number.isFinite(savedGame?.ship?.y)) {
     state.world = { ...state.world, ship: { ...state.world.ship, ...savedGame.ship } };
@@ -5805,3 +5810,29 @@ function boot() {
 // S152: the panels are wired before the first frame, so a saved layout is already in place.
 wireSeaPanels();
 boot();
+
+/**
+ * Put every hull of a sea that opens on LAND back on the water (S342).
+ *
+ * The map changed shape under the old saves. A hull written where there is now an island would open
+ * the game standing on the sand, and the depth gate cannot walk her out: from the middle of an island
+ * every direction is "less land", so she would sail across it. `strandedHull` lifts her in one step.
+ *
+ * Runs once, when a world is taken in — never per frame — so a hull that goes aground while playing
+ * still has to be sailed out, which is the rule the player asked for.
+ */
+function withHullsOnWater(world) {
+  const terrain = terrainFor();
+  if (!terrain) return world;
+  const rescue = (hull) => (hull && typeof hull === "object" ? strandedHull(terrain, hull) : hull);
+  return {
+    ...world,
+    ship: rescue(world.ship),
+    escorts: (world.escorts ?? []).map(rescue),
+    squadrons: (world.squadrons ?? []).map((squadron) => ({
+      ...squadron,
+      ship: rescue(squadron.ship),
+      escorts: (squadron.escorts ?? []).map(rescue),
+    })),
+  };
+}
