@@ -1,0 +1,23 @@
+src/model/depth-rule.js
+  s_ca02cac210b38e::t_a74dda73620f8f 190-195,214-225,429-451
+src/ui/sea.js
+  s_ca02cac210b38e::t_774ab2d8f79ec1 124,5527-5530,5813-5838
+test/depth-rule.test.js
+  s_ca02cac210b38e::t_39d9f4a3ad1044 11,329-360,484-522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d14b7ad62d63b300928267437177720e39bd4aae",
+  "prompts": {},
+  "sessions": {
+    "s_ca02cac210b38e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27fdf-d3cb-779f-8062-8b2a870cf904",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
