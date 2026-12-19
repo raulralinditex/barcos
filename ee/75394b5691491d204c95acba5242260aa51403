@@ -1,0 +1,18 @@
+odd/tasks/casco-inmortal.md
+  h_8b9b8fe190c867 1-44
+src/model/sea-combat.js
+  h_8b9b8fe190c867 483-495
+test/sea-combat-watcher.test.js
+  h_8b9b8fe190c867 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ee75394b5691491d204c95acba5242260aa51403",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
