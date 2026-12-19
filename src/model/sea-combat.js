@@ -480,7 +480,19 @@ export function stepHostileSails({
       continue;
     }
 
-    const aimedAt = nearest ?? (ship ? { id: ship.id, ...ship, combat: combatant } : null);
+    // S347: the fallback is for a hull that CAN be hurt, not for whatever hull the sea has.
+    //
+    // A sea with nobody afloat still carries a hull to stand in for the player (S207): the watcher
+    // is parked beside the yard with no combatant at all, because watching is not fighting. The
+    // fallback offered that hull to every sail in reach, so the tracers and the `hit` events were
+    // reported for a target nothing could damage — the screen painted hits that cost nothing and
+    // `applyDamage` was never called. The player read it exactly as it was (verbatim): "queda uno
+    // al lado del astillero, que no se mueve, y los enemigos le disparan pero no se hunde".
+    //
+    // A combatant that is sunk or struck is out of the fight for the same reason `alliedTargets`
+    // skips her, so the rule is the fight's own status, not the hull's presence.
+    const fallback = ship && combatant?.status === "fighting" ? { id: ship.id, ...ship, combat: combatant } : null;
+    const aimedAt = nearest ?? fallback;
     if (!aimedAt) {
       next.push(sail);
       continue;
