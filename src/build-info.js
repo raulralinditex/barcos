@@ -5,8 +5,8 @@
  * sees has to be a file in the repo.
  */
 export const BUILD = Object.freeze({
-  version: "0.11.0",
-  commit: "e7070cd",
+  version: "0.11.1",
+  commit: "84fba81",
   branch: "map",
   dirty: true,
 });
