@@ -18,7 +18,7 @@ import { startingOwnership, CONQUEST, bindSettingsBlocks } from "../src/model/mo
 import { SETTINGS_BLOCKS, applySettings } from "../src/model/settings.js";
 import { zoneOfYard } from "../src/model/garrison.js";
 import { createWorld, updateWorld, GARRISON_SPAWN } from "../src/model/world.js";
-import { shipyardById } from "../src/data/naval-data.js";
+import { shipyardIn } from "../src/model/world.js";
 
 const captain = () => ({ id: "cap", hullId: "patache", speedKn: 6 });
 
@@ -99,7 +99,7 @@ test("S258: a sunk garrison sail comes back after the delay, beside her own ship
   // their own, and the fixture is not about where they have sailed to.
   const arrived = sails.filter((sail) => !before.has(sail.id));
   assert.equal(arrived.length, 1, "exactly one sail comes back per delay");
-  const yard = shipyardById("caleta-de-sal");
+  const yard = shipyardIn(world, "caleta-de-sal");
   for (const sail of arrived) {
     const d = Math.hypot(sail.x - yard.x, sail.y - yard.y);
     assert.ok(d <= GARRISON_SPAWN.maxM + 1, `${sail.hullId} came back ${Math.round(d)} m from her shipyard`);

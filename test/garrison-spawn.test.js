@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { producingYards, zoneOfYard } from "../src/model/garrison.js";
 import { startingOwnership } from "../src/model/modes/conquest.js";
 import { createWorld, updateWorld, zoneAtRadius } from "../src/model/world.js";
-import { SHIPYARDS, shipyardById } from "../src/data/naval-data.js";
+import { SHIPYARDS } from "../src/data/naval-data.js";
+import { shipyardIn } from "../src/model/world.js";
 
 test("S257: every yard of the map is placed in the water it actually sits in", () => {
   for (const yard of SHIPYARDS) {
@@ -33,7 +34,7 @@ test("S257: the enemy yards of the six-yard map produce sails in their own water
 
 test("S257: a conquest sea spawns its water's sails around the enemy yard that holds it", () => {
   const world0 = createWorld(7, { id: "cap", hullId: "patache", speedKn: 6 }, 0, null, "conquista");
-  const yard = shipyardById("caleta-de-sal");
+  const yard = shipyardIn(world0, "caleta-de-sal");
   const world = { ...world0, ship: { ...world0.ship, x: yard.x, y: yard.y + 60 } };
   const next = updateWorld(world, {}, 0.1);
   const sails = next.encounters.filter((e) => e.type === "enemy" && !e.corsair);

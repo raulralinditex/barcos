@@ -93,7 +93,7 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
-import { currentShipyard, deserializeWorld, serializeWorld, shipyardZone } from "../model/world.js";
+import { currentShipyard, deserializeWorld, serializeWorld, shipyardIn, shipyardsOf, shipyardZone } from "../model/world.js";
 // S171: the progress the shipyard shows is the mode's answer, not a rule of its own. The
 // saved record names its mode; a record with none plays the shipped one, as it always did.
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
@@ -1467,11 +1467,11 @@ function captainYard() {
   if (mooredAt === null) return null;
   const ship = savedCaptainPosition();
   const at = ship && Number.isFinite(ship.x) && Number.isFinite(ship.y)
-    ? currentShipyard({ x: ship.x, y: ship.y })
+    ? currentShipyard({ x: ship.x, y: ship.y }, state.world)
     : null;
   // The sea save knows a position the fleet sheet does not: if she is floating, she sails.
   if (ship && !at) return null;
-  return shipyardById(at?.id) ?? shipyardById(mooredAt);
+  return shipyardIn(state.world, at?.id) ?? shipyardIn(state.world, mooredAt);
 }
 
 /* ---------------------------------------------------------------- yard selector (S133) */
@@ -1507,7 +1507,7 @@ function screenShipyard() {
   // The picked yard wins; with none picked the screen shows the captain's own water, or the
   // home port when she is at sea and therefore has none (S163-E). The fallback is what keeps
   // a screen with no pick showing a real yard instead of nothing.
-  return shipyardById(viewedYardId) ?? captainYard() ?? SHIPYARDS.find((entry) => entry.home) ?? SHIPYARDS[0] ?? null;
+  return shipyardIn(state.world, viewedYardId) ?? captainYard() ?? shipyardsOf(state.world).find((entry) => entry.home) ?? shipyardsOf(state.world)[0] ?? null;
 }
 
 /** The name the selector shows: the player's own, else the one the yard shipped with. */
@@ -1552,8 +1552,8 @@ function renderYardSelector() {
   // A save with no map — the shipped mode — still lists every yard, which is what it always did.
   const owners = readYardOwners();
   const ownYards = owners
-    ? SHIPYARDS.filter((yard) => owners[yard.id] === "player")
-    : SHIPYARDS;
+    ? shipyardsOf(state.world).filter((yard) => owners[yard.id] === "player")
+    : shipyardsOf(state.world);
   for (const yard of ownYards) {
     const option = document.createElement("option");
     option.value = yard.id;

@@ -21,12 +21,14 @@ import assert from "node:assert/strict";
 
 import * as fleetModel from "../src/model/fleet.js";
 import * as worldModel from "../src/model/world.js";
-import { SHIPYARDS } from "../src/data/naval-data.js";
 
 const A = "ensenada-abierta";
 const B = "cala-del-abismo";
 const hull = (id, fields = {}) => ({ id, name: id, speedKn: 5, ...fields });
-const yardOf = (id) => SHIPYARDS.find((yard) => yard.id === id);
+// S348: where a yard stands is the WORLD's answer, not the authored table's. The catalogue still
+// says which yard exists and what she sells; the sea says where she is, because her coordinates
+// were written when the sea was an empty disc.
+const yardOf = (world, id) => worldModel.shipyardIn(world, id);
 const yardAt = (world, id) => (world.squadrons ?? []).find((squadron) => squadron.id === id) ?? null;
 
 /** The rule under test, or the identity while the model has no such seam yet (RED). */
@@ -106,7 +108,7 @@ test("S183: a captain the sea has never held is placed at the anchor she sailed 
   const placed = withAfloatSquadrons(world, sailed);
   const squadron = yardAt(placed, "ship2");
   assert.ok(squadron, "the sea must show the captain who just put to sea");
-  const yard = yardOf(A);
+  const yard = yardOf(placed, A);
   assert.deepEqual({ x: squadron.ship.x, y: squadron.ship.y }, { x: yard.x, y: yard.y });
   assert.deepEqual(squadron.escorts, [], "she sailed alone");
 });
@@ -116,7 +118,7 @@ test("S183: a fresh sea places a command at its own yard, not on a ring from the
   const world = worldModel.createWorld(7, { speedKn: 8 }, 0, fleet);
   const squadron = yardAt(world, "ship3");
   assert.ok(squadron, "a fresh sea must hold every captain afloat");
-  const yard = yardOf(B);
+  const yard = yardOf(world, B);
   assert.deepEqual({ x: squadron.ship.x, y: squadron.ship.y }, { x: yard.x, y: yard.y });
 });
 
@@ -133,7 +135,7 @@ test("S183: her escort keeps station at the yard, not at the water she left", ()
   // is exactly the placement this rule has to correct.
   const world = worldModel.createWorld(7, { speedKn: 8 }, 0, sailed);
   const placed = withAfloatSquadrons(world, sailed);
-  const yard = yardOf(B);
+  const yard = yardOf(world, B);
   assert.deepEqual({ x: placed.ship.x, y: placed.ship.y }, { x: yard.x, y: yard.y });
   assert.equal(placed.escorts.length, 1);
   assert.ok(

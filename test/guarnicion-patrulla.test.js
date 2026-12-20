@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { CONQUEST } from "../src/model/modes/conquest.js";
 import { zoneOfYard } from "../src/model/garrison.js";
 import { createWorld, updateWorld } from "../src/model/world.js";
-import { shipyardById } from "../src/data/naval-data.js";
+import { shipyardIn } from "../src/model/world.js";
 
 const captain = () => ({ id: "cap", hullId: "patache", speedKn: 6 });
 const seeded = () => updateWorld(createWorld(7, captain(), 0, null, "conquista"), {}, 0.1);
@@ -37,7 +37,7 @@ test("S259: a shipyard's sails stay in her water and do not wander off", () => {
     // She patrols HER yard's water: the yard of the zone she was born in.
     const zone = zoneOfYard(sail.originYardId)?.id;
     assert.equal(zone, sail.zoneId, "a garrison sail remembers the yard that sent her");
-    const yard = shipyardById(sail.originYardId);
+    const yard = shipyardIn(world, sail.originYardId);
     const d = Math.hypot(sail.x - yard.x, sail.y - yard.y);
     assert.ok(d <= PATROL_M, `${sail.hullId} of ${sail.originYardId} strayed ${Math.round(d)} m from her yard`);
   }

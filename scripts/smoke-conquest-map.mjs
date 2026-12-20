@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 import { startingOwnership } from "../src/model/modes/conquest.js";
-import { serializeWorld } from "../src/model/world.js";
+import { serializeWorld, withPlacedYards } from "../src/model/world.js";
 import { SHIPYARDS } from "../src/data/naval-data.js";
 
 /**
@@ -34,7 +34,16 @@ const onMap = Object.keys(map.owners);
 const offMap = SHIPYARDS.map((yard) => yard.id).filter((id) => !onMap.includes(id));
 if (offMap.length === 0) throw new Error("smoke setup failed: the catalogue has no yard past the map");
 
-const yardById = (id) => SHIPYARDS.find((yard) => yard.id === id);
+/**
+ * The yards of the sea these cases open, by id (S348).
+ *
+ * `SHIPYARDS` is the authored catalogue and her coordinates predate the islands; where a yard stands
+ * is the world's answer, and it is a function of the seed. These cases used to seed the captain on
+ * the catalogue's coordinates, which is why they pointed at open water once the yards were placed on
+ * their beaches.
+ */
+const PLACED = withPlacedYards({ seed: 7 });
+const yardById = (id) => PLACED.shipyards.find((yard) => yard.id === id);
 /** A yard of the map the player OWNS, so entering her is allowed and the cursor can say so. */
 const mine = onMap.find((id) => map.owners[id] === "player");
 const stranger = offMap[0];

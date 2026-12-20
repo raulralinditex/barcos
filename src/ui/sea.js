@@ -195,6 +195,9 @@ import {
   zoneAtRadius,
   zoneById,
   currentShipyard,
+  shipyardsOf,
+  withPlacedYards,
+  shipyardIn,
 } from "../model/world.js";
 import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
@@ -685,7 +688,7 @@ function saveGame() {
  * a row, and the repair and the arrival open at her without touching this file.
  */
 function inHomePort() {
-  return state.world ? Boolean(currentShipyard({ x: state.world.ship.x, y: state.world.ship.y })) : false;
+  return state.world ? Boolean(currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }, state.world)) : false;
 }
 
 /**
@@ -758,7 +761,7 @@ function nearestEnemyYard() {
   const reach = playerMaxRangeM() + 200;
   if (!(reach > 0)) return null;
   let best = null;
-  for (const yard of SHIPYARDS) {
+  for (const yard of shipyardsOf(state.world)) {
     if (state.yards.owners?.[yard.id] !== "enemy") continue;
     const distance = Math.hypot(yard.x - ship.x, yard.y - ship.y);
     if (distance > reach) continue;
@@ -849,7 +852,7 @@ function refreshActiveFort() {
 
 /** The yard the captain is moored at right now, or null at sea (S112). *//** The yard the captain is moored at right now, or null at sea (S112). */
 function mooredShipyard() {
-  return state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }) : null;
+  return state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }, state.world) : null;
 }
 
 /** Quote and repair the actual combatants, not their last saved fleet copies. */
@@ -1016,7 +1019,7 @@ function updatePortArrival() {
   if (arrived) moorAtQuay();
   // A yard she cannot enter is said so when she crosses her ring, combat or not: the sea used to
   // stay silent on this path, and the captain was left wondering why her ship would not move.
-  const crossed = arrived && state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }) : null;
+  const crossed = arrived && state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }, state.world) : null;
   if (crossed && quayFor(state.yards, crossed.id) === null) {
     showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(crossed.id) }), "danger", 3000);
     return false;
@@ -1098,7 +1101,7 @@ function moorAtQuay() {
   ];
   for (const line of lines) {
     if (!line.captainId || !line.hull) continue;
-    const yard = currentShipyard({ x: line.hull.x, y: line.hull.y });
+    const yard = currentShipyard({ x: line.hull.x, y: line.hull.y }, state.world);
     // An enemy yard she cannot enter is no quay: passing her ring must not tie her there.
     if (!yard || quayFor(state.yards, yard.id) === null) continue;
     const next = moorSquadron(state.fleet, yard.id, line.captainId, line.escorts.map((escort) => escort.id));
@@ -1713,7 +1716,7 @@ function drawSea(ctx) {
 
   // Every shipyard, from the table (S112): a new yard appears here without touching
   // this function, which is the whole point of the list being data.
-  for (const yard of SHIPYARDS) {
+  for (const yard of shipyardsOf(state.world)) {
     // A quay she has not lit is not on her sea yet (S167-E). S300: nor is a yard the map does not hold.
     if (!yardKnown(yard) || !yardInPlay(state.world, yard.id)) continue;
     // An anchor under the pointer says it can be entered (S163-G): a ring around the quay
@@ -2213,7 +2216,7 @@ function yardAtPointer(event) {
   if (!state.world || !els.canvas) return null;
   const rect = els.canvas.getBoundingClientRect();
   const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
-  const yard = nearestShipyard(at, YARD_CLICK_RADIUS_M);
+  const yard = nearestShipyard(at, YARD_CLICK_RADIUS_M, state.world);
   // S300: a yard the conquest map does not hold cannot be sailed to.
   return yard && yardInPlay(state.world, yard.id) ? yard : null;
 }
@@ -2912,7 +2915,7 @@ function captainDrawnMoored() {
   if (!state.watcher) return false;
   const id = state.runtimeShip?.id;
   if (typeof id !== "string") return false;
-  for (const yard of SHIPYARDS) {
+  for (const yard of shipyardsOf(state.world)) {
     const moored = shipsAtYard(state.fleet, yard.id).find((ship) => ship.id === id);
     if (!moored) continue;
     return Number.isInteger(moored.berth) && berthsOf(yard).some((berth) => berth.index === moored.berth);
@@ -3148,7 +3151,7 @@ function drawMinimap() {
   // drawn in screen units, after undoing the world scale, or they would shrink with the
   // chart and be unreadable.
   const markPx = 1 / scale;
-  for (const yard of SHIPYARDS) {
+  for (const yard of shipyardsOf(state.world)) {
     if (!yardKnown(yard) || !yardInPlay(state.world, yard.id)) continue;
     // S303: the record of THIS yard, read once and used for both her ring and her bar. Never
     // `state.fortCombat`, which is another harbour's — whichever yard is active.
@@ -3376,7 +3379,7 @@ function occupiedFortCombatant() {
  */
 function activeFortPosition() {
   const yardId = state.activeYardId ?? null;
-  const yard = yardId ? shipyardById(yardId) : null;
+  const yard = yardId ? shipyardIn(state.world, yardId) : null;
   return { x: yard?.x ?? 0, y: yard?.y ?? 0 };
 }
 
@@ -4141,7 +4144,7 @@ function occupiedFortFire(dt) {
  */
 function fortYardId() {
   if (state.activeYardId) return state.activeYardId;
-  return (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null;
+  return (shipyardsOf(state.world).find((yard) => yard.home) ?? shipyardsOf(state.world)[0])?.id ?? null;
 }
 
 /**
@@ -5405,7 +5408,7 @@ function moorSavedYard(fleet, position) {
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId !== null) return reconciled;
   const yard = position && Number.isFinite(position.x) && Number.isFinite(position.y)
-    ? currentShipyard({ x: position.x, y: position.y })
+    ? currentShipyard({ x: position.x, y: position.y }, state.world)
     : null;
   if (!yard) return reconciled;
   return moorSquadron(reconciled, yard.id, captain.id);
@@ -5443,7 +5446,7 @@ function watcherHullFallback() {
     capacityKg: Math.max(0, (hull.displacementKg ?? 0) - (hull.lightMassKg ?? 0)),
     paidGold: hull.priceGold ?? 0,
     sails: false,
-    yardId: (SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0])?.id ?? null,
+    yardId: (shipyardsOf(state.world).find((yard) => yard.home) ?? shipyardsOf(state.world)[0])?.id ?? null,
     condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
     crew: {}, crewAlive: {}, batteries: [],
     days: 0, cargoKg: 0, ballastKg: 0, equipmentKg: 0, reserveKg: 0,
@@ -5519,6 +5522,11 @@ function boot() {
   // A saved sea carries her own mode (S172); a brand new one is born in the mode the player
   // picked at the restart button, or the shipped one when she picked nothing.
   state.world = savedWorld ?? createWorld(worldSeed, state.runtimeShip, 0, state.fleet, readChosenMode());
+  // S348: where the yards stand, before anybody reads them. A fresh sea carries the placement from
+  // `createWorld`; a sea restored from a save carries ids and ownership but no coordinates, so it is
+  // rebuilt from the seed here. It has to happen BEFORE `withAfloatSquadrons`, which anchors every
+  // command at the yard she sailed from, and before the fort is resolved by her position.
+  state.world = withPlacedYards(state.world);
   // A command that has just put to sea is placed at the yard it sailed from (S183-D), and a
   // command the sea has never held is added instead of staying invisible until a reload. The
   // fleet sheet is the authority here: a `stationYardId` left on a hull by her departure is

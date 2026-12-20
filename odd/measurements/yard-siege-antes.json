@@ -1,0 +1,429 @@
+{
+  "label": "baseline",
+  "rangeM": 300,
+  "yard": {
+    "hullToughness": 100,
+    "condition": {
+      "hull": 100,
+      "rigging": 100,
+      "crew": 100,
+      "morale": 100
+    },
+    "guns": 6,
+    "gunReachM": 430,
+    "reloadS": 295,
+    "secondsBetweenVolleys": 14.75,
+    "crew": 212,
+    "surrenderPct": 15,
+    "crewToBreak": 180,
+    "crewDamageToBreak": 901,
+    "perVolleyOnAReferenceHull": {
+      "hull": 20.8,
+      "rigging": 4.5,
+      "crew": 1.3
+    }
+  },
+  "hulls": [
+    {
+      "hull": "patache",
+      "toughness": 0.42,
+      "gunsOnABeam": 0,
+      "reloadS": 0,
+      "crewDamagePerVolley": 0,
+      "volleysToBreakHer": null,
+      "secondsToBreakHer": null,
+      "secondsToDie": 5,
+      "ratio": null,
+      "bestRound": null
+    },
+    {
+      "hull": "carabela-latina",
+      "toughness": 0.45,
+      "gunsOnABeam": 0,
+      "reloadS": 0,
+      "crewDamagePerVolley": 0,
+      "volleysToBreakHer": null,
+      "secondsToBreakHer": null,
+      "secondsToDie": 5,
+      "ratio": null,
+      "bestRound": null
+    },
+    {
+      "hull": "jacht",
+      "toughness": 0.36,
+      "gunsOnABeam": 2,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.03,
+      "volleysToBreakHer": 876,
+      "secondsToBreakHer": 12264,
+      "secondsToDie": 4,
+      "ratio": 2874.1,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.03,
+        "volleysToBreakHer": 876,
+        "secondsToBreakHer": 12264,
+        "ratio": 2874.1
+      }
+    },
+    {
+      "hull": "zabra",
+      "toughness": 1,
+      "gunsOnABeam": 3,
+      "reloadS": 260,
+      "crewDamagePerVolley": 1,
+      "volleysToBreakHer": 905,
+      "secondsToBreakHer": 11759,
+      "secondsToDie": 12,
+      "ratio": 996.08,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1,
+        "volleysToBreakHer": 905,
+        "secondsToBreakHer": 11759,
+        "ratio": 996.08
+      }
+    },
+    {
+      "hull": "galeon-pequeno",
+      "toughness": 0.75,
+      "gunsOnABeam": 3,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.54,
+      "volleysToBreakHer": 584,
+      "secondsToBreakHer": 8176,
+      "secondsToDie": 9,
+      "ratio": 919.71,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 2.21,
+        "volleysToBreakHer": 408,
+        "secondsToBreakHer": 5716,
+        "ratio": 642.97
+      }
+    },
+    {
+      "hull": "fluyt",
+      "toughness": 1.81,
+      "gunsOnABeam": 2,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.03,
+      "volleysToBreakHer": 876,
+      "secondsToBreakHer": 12264,
+      "secondsToDie": 21,
+      "ratio": 574.82,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.03,
+        "volleysToBreakHer": 876,
+        "secondsToBreakHer": 12264,
+        "ratio": 574.82
+      }
+    },
+    {
+      "hull": "nao-armada",
+      "toughness": 4.49,
+      "gunsOnABeam": 3,
+      "reloadS": 290,
+      "crewDamagePerVolley": 2.45,
+      "volleysToBreakHer": 368,
+      "secondsToBreakHer": 5330,
+      "secondsToDie": 53,
+      "ratio": 100.53,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 2.45,
+        "volleysToBreakHer": 368,
+        "secondsToBreakHer": 5330,
+        "ratio": 100.53
+      }
+    },
+    {
+      "hull": "galeon-guerra",
+      "toughness": 2.71,
+      "gunsOnABeam": 4,
+      "reloadS": 290,
+      "crewDamagePerVolley": 3.27,
+      "volleysToBreakHer": 276,
+      "secondsToBreakHer": 3997,
+      "secondsToDie": 32,
+      "ratio": 124.9,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 3.27,
+        "volleysToBreakHer": 276,
+        "secondsToBreakHer": 3997,
+        "ratio": 124.9
+      }
+    },
+    {
+      "hull": "gran-mercante",
+      "toughness": 3.61,
+      "gunsOnABeam": 3,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.54,
+      "volleysToBreakHer": 584,
+      "secondsToBreakHer": 8176,
+      "secondsToDie": 43,
+      "ratio": 191.61,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.54,
+        "volleysToBreakHer": 584,
+        "secondsToBreakHer": 8176,
+        "ratio": 191.61
+      }
+    },
+    {
+      "hull": "galeaza",
+      "toughness": 4.82,
+      "gunsOnABeam": 4,
+      "reloadS": 260,
+      "crewDamagePerVolley": 1.33,
+      "volleysToBreakHer": 678,
+      "secondsToBreakHer": 8819,
+      "secondsToDie": 57,
+      "ratio": 155.02,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.33,
+        "volleysToBreakHer": 678,
+        "secondsToBreakHer": 8819,
+        "ratio": 155.02
+      }
+    },
+    {
+      "hull": "gran-galeon",
+      "toughness": 6.02,
+      "gunsOnABeam": 3,
+      "reloadS": 295,
+      "crewDamagePerVolley": 4,
+      "volleysToBreakHer": 225,
+      "secondsToBreakHer": 3319,
+      "secondsToDie": 71,
+      "ratio": 46.66,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 4,
+        "volleysToBreakHer": 225,
+        "secondsToBreakHer": 3319,
+        "ratio": 46.66
+      }
+    },
+    {
+      "hull": "gran-buque-real",
+      "toughness": 5.72,
+      "gunsOnABeam": 4,
+      "reloadS": 295,
+      "crewDamagePerVolley": 5.34,
+      "volleysToBreakHer": 169,
+      "secondsToBreakHer": 2489,
+      "secondsToDie": 68,
+      "ratio": 36.84,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 5.34,
+        "volleysToBreakHer": 169,
+        "secondsToBreakHer": 2489,
+        "ratio": 36.84
+      }
+    },
+    {
+      "hull": "barca-costera",
+      "toughness": 0.2,
+      "gunsOnABeam": 0,
+      "reloadS": 0,
+      "crewDamagePerVolley": 0,
+      "volleysToBreakHer": null,
+      "secondsToBreakHer": null,
+      "secondsToDie": 2,
+      "ratio": null,
+      "bestRound": null
+    },
+    {
+      "hull": "pinaza",
+      "toughness": 0.3,
+      "gunsOnABeam": 2,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.03,
+      "volleysToBreakHer": 876,
+      "secondsToBreakHer": 12264,
+      "secondsToDie": 4,
+      "ratio": 3448.92,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.03,
+        "volleysToBreakHer": 876,
+        "secondsToBreakHer": 12264,
+        "ratio": 3448.92
+      }
+    },
+    {
+      "hull": "bark-armado",
+      "toughness": 0.9,
+      "gunsOnABeam": 3,
+      "reloadS": 280,
+      "crewDamagePerVolley": 1.54,
+      "volleysToBreakHer": 584,
+      "secondsToBreakHer": 8176,
+      "secondsToDie": 11,
+      "ratio": 766.43,
+      "bestRound": {
+        "ammo": "bala-hierro",
+        "crewDamagePerVolley": 1.54,
+        "volleysToBreakHer": 584,
+        "secondsToBreakHer": 8176,
+        "ratio": 766.43
+      }
+    }
+  ],
+  "pieces": [
+    {
+      "piece": "canon-60",
+      "reloadS": 300,
+      "reachM": 457,
+      "ammo": [
+        "bala-hierro",
+        "metralla",
+        "cadena"
+      ]
+    },
+    {
+      "piece": "canon-40",
+      "reloadS": 330,
+      "reachM": 457,
+      "ammo": [
+        "bala-hierro",
+        "metralla",
+        "cadena"
+      ]
+    },
+    {
+      "piece": "medio-canon-32",
+      "reloadS": 360,
+      "reachM": 457,
+      "ammo": [
+        "bala-hierro",
+        "metralla",
+        "cadena",
+        "bala-piedra"
+      ]
+    },
+    {
+      "piece": "culebrina-18",
+      "reloadS": 300,
+      "reachM": 366,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "media-culebrina-9",
+      "reloadS": 295,
+      "reachM": 430,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "sacre",
+      "reloadS": 290,
+      "reachM": 380,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "minion",
+      "reloadS": 280,
+      "reachM": 350,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "falcon",
+      "reloadS": 260,
+      "reachM": 320,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "falconete",
+      "reloadS": 240,
+      "reachM": 280,
+      "ammo": [
+        "bala-hierro",
+        "cadena",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "pedrero",
+      "reloadS": 300,
+      "reachM": 400,
+      "ammo": [
+        "bala-piedra",
+        "metralla"
+      ]
+    },
+    {
+      "piece": "verso",
+      "reloadS": 240,
+      "reachM": 180,
+      "ammo": [
+        "metralla",
+        "bala-hierro"
+      ]
+    }
+  ],
+  "ammo": [
+    {
+      "ammo": "bala-hierro",
+      "massFactor": 1,
+      "split": {
+        "hull": 0.78,
+        "rigging": 0.17,
+        "crew": 0.05
+      }
+    },
+    {
+      "ammo": "bala-piedra",
+      "massFactor": 0.75,
+      "split": {
+        "hull": 0.55,
+        "rigging": 0.1,
+        "crew": 0.35
+      }
+    },
+    {
+      "ammo": "cadena",
+      "massFactor": 0.6,
+      "split": {
+        "hull": 0.08,
+        "rigging": 0.86,
+        "crew": 0.06
+      }
+    },
+    {
+      "ammo": "metralla",
+      "massFactor": 0.35,
+      "split": {
+        "hull": 0.06,
+        "rigging": 0.14,
+        "crew": 0.8
+      }
+    }
+  ]
+}

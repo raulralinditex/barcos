@@ -11,7 +11,7 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
-import { gateByDepth, nearestWater, terrainFor } from "./depth-rule.js";
+import { gateByDepth, nearestWater, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { ESCORT, createEscort, escortStation, formationById, stepEscort } from "./formation.js";
@@ -218,8 +218,18 @@ export function shipyardZone(yard) {
 }
 
 /** The shipyard holding `position`, or null in open water (S112). */
-export function currentShipyard(position) {
-  return shipyardAt(position);
+export function currentShipyard(position, world = null) {
+  // S348: the yards of THIS sea. `shipyardAt` in the data module walks the authored table, whose
+  // coordinates predate the islands, so a hull tied up at a placed yard was told she was in open
+  // water — and a hull in the table's old spot was told she was in a harbour that is not there.
+  const x = Number(position?.x);
+  const y = Number(position?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  for (const yard of shipyardsOf(world)) {
+    const radius = Number.isFinite(yard.mooringM) && yard.mooringM > 0 ? yard.mooringM : 0;
+    if (Math.hypot(x - yard.x, y - yard.y) <= radius) return yard;
+  }
+  return null;
 }
 
 /**
@@ -373,14 +383,16 @@ export function nearestSquadron(world, point, radiusM = WORLD.pickupRadiusM) {
  *
  * A broken point or radius names nothing, so a click on open water leaves the voyage alone.
  */
-export function nearestShipyard(point, radiusM = WORLD.pickupRadiusM) {
+export function nearestShipyard(point, radiusM = WORLD.pickupRadiusM, world = null) {
   const x = Number(point?.x);
   const y = Number(point?.y);
   const radius = Number(radiusM);
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius) || radius <= 0) return null;
   let best = null;
   let bestDistance = radius;
-  for (const yard of SHIPYARDS) {
+  // S348: the yards of THIS sea, not the authored table. A hull moored at a placed yard was
+  // answering "no quay here" because the table still had the yard where the disc put her.
+  for (const yard of shipyardsOf(world)) {
     const distance = Math.hypot(yard.x - x, yard.y - y);
     if (distance <= bestDistance) {
       best = yard;
@@ -413,9 +425,23 @@ function shipyardOfCaptain(world) {
   return currentShipyard(world?.ship ?? null);
 }
 
+/**
+ * The yard with this id, as THIS sea places her (S348).
+ *
+ * `shipyardById` in the data module answers the authored catalogue, which is the right answer for
+ * "does this yard exist, what does she sell, how wide is her mooring". It is the wrong answer for
+ * "where does she stand": the authored coordinates predate the islands, and a third of the enemy
+ * yards sat on dry land because of it. Everything that turns a yard id into a POSITION asks here.
+ */
+export function shipyardIn(world, yardId) {
+  if (yardId === null || yardId === undefined) return null;
+  return shipyardsOf(world).find((yard) => yard.id === yardId) ?? null;
+}
+
 /** The yard a voyage starts from, so the builder screen knows where it opens (S112). */
-function homeShipyard() {
-  return SHIPYARDS.find((yard) => yard.home) ?? SHIPYARDS[0] ?? null;
+function homeShipyard(world = null) {
+  const yards = shipyardsOf(world);
+  return yards.find((yard) => yard.home) ?? yards[0] ?? null;
 }
 
 /**
@@ -429,9 +455,9 @@ function homeShipyard() {
  * A hull already afloat with no station flag keeps the position the sea saved, which is the
  * rule every voyage written before this one relies on.
  */
-function stationAnchor(fleet, shipId) {
+function stationAnchor(fleet, shipId, world = null) {
   const ship = (fleet?.ships ?? []).find((entry) => entry && entry.id === shipId);
-  return shipyardById(ship?.stationYardId) ?? null;
+  return shipyardIn(world, ship?.stationYardId);
 }
 
 /**
@@ -442,11 +468,11 @@ function stationAnchor(fleet, shipId) {
  * ensenada-abierta appeared on the ring around the captain of the helm, next to ships she has
  * nothing to do with, which is what the player reported.
  */
-function harbourAnchor(fleet, shipId) {
+function harbourAnchor(fleet, shipId, world = null) {
   const ship = (fleet?.ships ?? []).find((entry) => entry && entry.id === shipId);
   if (!ship || ship.yardId !== null) return null;
   // A hull the sea already draws keeps the station it has.
-  return shipyardById(ship.stationYardId) ?? null;
+  return shipyardIn(world, ship.stationYardId);
 }
 
 /**
@@ -466,7 +492,7 @@ export function withAfloatSquadrons(world, fleet) {
   const activeId = typeof world.activeId === "string" ? world.activeId : null;
   let next = world;
 
-  const anchored = stationAnchor(fleet, activeId ?? world.ship?.id);
+  const anchored = stationAnchor(fleet, activeId ?? world.ship?.id, world);
   if (anchored && world.ship && (world.ship.x !== anchored.x || world.ship.y !== anchored.y)) {
     const ship = { ...world.ship, x: anchored.x, y: anchored.y };
     // The formation follows her helm, as it does on any move of the squadron.
@@ -479,7 +505,7 @@ export function withAfloatSquadrons(world, fleet) {
   // from a yard while the sea was watching another one was invisible until a reload.
   const others = Array.isArray(world.squadrons) ? world.squadrons.map((squadron) => ({ ...squadron })) : [];
   const placed = others.map((squadron) => {
-    const anchor = stationAnchor(fleet, squadron?.id);
+    const anchor = stationAnchor(fleet, squadron?.id, world);
     if (!anchor || !squadron?.ship) return squadron;
     if (squadron.ship.x === anchor.x && squadron.ship.y === anchor.y) return squadron;
     const ship = { ...squadron.ship, x: anchor.x, y: anchor.y };
@@ -500,7 +526,7 @@ export function withAfloatSquadrons(world, fleet) {
     const id = squadron.captain.id;
     if (id === helmId) continue;
     if (placed.some((entry) => entry?.id === id)) continue;
-    const anchor = harbourAnchor(fleet, id);
+    const anchor = harbourAnchor(fleet, id, world);
     if (!anchor) continue;
     const ship = { ...world.ship, x: anchor.x, y: anchor.y, heading: 0, currentSpeedKn: 0, ...hullSpec(squadron.captain) };
     placed.push({
@@ -738,7 +764,25 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
     activeId: null,
     order: { throttle: 0, turn: 0 },
     squadrons: [],
+    /**
+     * Where the shipyards of THIS sea stand (S348).
+     *
+     * The authored `SHIPYARDS` table in `naval-data.js` was written when the sea was an empty disc,
+     * so a third of her positions fall on the islands the map grew later: measured over 16 seeds,
+     * 27 % of the enemy yards of the default map stood on dry land, where no hull can reach them and
+     * no gun can answer them. `placeYardsOnBeaches` was written to fix exactly that and was never
+     * called by the game — this field is where its answer travels.
+     *
+     * It lives in the world and not in the catalogue because the placement is a function of the SEED:
+     * two seas have two coasts, and mutating the shared table would move every sea at once. The
+     * authored table keeps saying which yard exists, her market and her mooring; the world says
+     * where she stands. `shipyardsOf` is the one door to it.
+     */
+    shipyards: [],
   };
+  // The geography of this sea is a function of its seed (S337), and the yards stand on her beaches
+  // (S341/S348). Asked here, once, so every reader of the world finds the same answer.
+  world.shipyards = shipyardsFor(terrainFor(world));
   const own = fleet?.captainId ?? ship.id ?? null;
   // The fleet's captain holds the helm (S155-C): she is the hull the player sails, and a
   // save written before captains existed has exactly one, so the old voyage is unchanged.
@@ -762,7 +806,7 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
     // Her own identity, not the captain-of-the-helm's (S159): spreading `world.ship` here
     // gave every command the first captain's hull, crew and load, so a second captain would
     // have rowed with another woman's crew.
-    const anchor = shipyardById(squadron.captain.stationYardId);
+    const anchor = shipyardIn(world, squadron.captain.stationYardId);
     const station = anchor
       ? { x: anchor.x, y: anchor.y, heading: 0, currentSpeedKn: 0 }
       : squadronStation(world.ship, index);
@@ -837,6 +881,21 @@ function squadronStation(captain, index) {
  */
 export function terrainOf(world) {
   return terrainFor(world);
+}
+
+/**
+ * Where the shipyards of THIS sea stand (S348).
+ *
+ * One door, so no consumer can read the authored table by accident. The answer is the placed table
+ * the world carries; a world that carries none — a save written before the placement existed, a
+ * fixture, a `null` asked from a test — falls back to the authored catalogue instead of throwing.
+ * A fallback is not a placement: it is the old sea, unchanged, and that is what an old save should
+ * open as.
+ */
+export function shipyardsOf(world) {
+  const placed = world?.shipyards;
+  if (Array.isArray(placed) && placed.length === SHIPYARDS.length) return placed;
+  return SHIPYARDS;
 }
 
 /**
@@ -954,7 +1013,7 @@ export function updateWorld(world, input = {}, dt = 0) {
     // the measurement was a garrison 6131 m from her own yard after 24 minutes of nothing: she was
     // simply sailing away on a random heading. The radius is a hard leash: the step is computed and
     // then clamped back into the yard's water, so she can never be outside it at the end of a tick.
-    const origin = encounter.garrison ? shipyardById(encounter.originYardId) : null;
+    const origin = encounter.garrison ? shipyardIn(world, encounter.originYardId) : null;
     if (origin) {
       const stepX = encounter.x + Math.cos(heading) * distance;
       const stepY = encounter.y + Math.sin(heading) * distance;
@@ -1110,7 +1169,7 @@ export function updateWorld(world, input = {}, dt = 0) {
     const band = zoneById(zoneId);
     if (!band) continue;
     const zoneGarrison = mode.zoneGarrison(world, zoneId, { afloat: 0, sinceLast: Number.MAX_SAFE_INTEGER });
-    const producers = (zoneGarrison.producers ?? []).map((yardId) => shipyardById(yardId)).filter(Boolean);
+    const producers = (zoneGarrison.producers ?? []).map((yardId) => shipyardIn(world, yardId)).filter(Boolean);
     if (producers.length === 0) continue;
     const full = Math.max(0, Number(zoneGarrison.cap) || 0);
     for (let i = 0; i < full; i += 1) {
@@ -1147,7 +1206,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // squadron, and dropping her for distance would have emptied two thirds of the map.
   const reachable = garrison
     ? producingYards(world.yards, zone.id)
-        .map((yardId) => shipyardById(yardId))
+        .map((yardId) => shipyardIn(world, yardId))
         .filter(Boolean)
     : [];
   const wanted = garrison
@@ -1244,7 +1303,7 @@ export function updateWorld(world, input = {}, dt = 0) {
       // rule (S222-C): a lost sail comes back after it, and a zone that never lost one waits it too.
       sinceLast: never ? 0 : Math.max(0, clock) + Math.max(0, Number(dt) || 0),
     });
-    const yardsHere = (state.producers ?? []).map((yardId) => shipyardById(yardId)).filter(Boolean);
+    const yardsHere = (state.producers ?? []).map((yardId) => shipyardIn(world, yardId)).filter(Boolean);
     if (yardsHere.length === 0) {
       clocks[zoneId] = 0;
       continue;
@@ -1947,4 +2006,21 @@ export function deserializeWorld(json) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Put the yards of a sea on her beaches, once, wherever the sea came from (S348).
+ *
+ * A fresh sea asks for this in `createWorld`; a sea restored from a save does not, because a save
+ * stores ids and ownership and not coordinates. The placement is a pure function of the seed, so
+ * rebuilding it on load is both cheaper and safer than serializing it: a save can never carry a
+ * coast that the seed no longer produces, and two clients of the same seed agree by construction.
+ *
+ * Idempotent and safe to call on anything: a world already carrying a placed table keeps it, and
+ * a null or broken world answers as it came.
+ */
+export function withPlacedYards(world) {
+  if (!world || typeof world !== "object") return world;
+  if (Array.isArray(world.shipyards) && world.shipyards.length === SHIPYARDS.length) return world;
+  return { ...world, shipyards: shipyardsFor(terrainFor(world)) };
 }

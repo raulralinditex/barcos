@@ -1,0 +1,3871 @@
+{
+  "label": "despues",
+  "reachM": 457,
+  "seeds": {
+    "1": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -2.9,
+            "onLand": true,
+            "nearestWaterM": 100,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 3,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -111.9,
+            "onLand": true,
+            "nearestWaterM": 520,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -2.9,
+            "onLand": true,
+            "nearestWaterM": 100,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 49,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": -32,
+            "onLand": true,
+            "nearestWaterM": 430,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 31.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 8.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 9.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 11.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "2": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -91.7,
+            "onLand": true,
+            "nearestWaterM": 470,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 1,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 56.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -91.7,
+            "onLand": true,
+            "nearestWaterM": 470,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 55.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 8.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 9.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "3": {
+      "authored": {
+        "total": 3,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -154.6,
+            "onLand": true,
+            "nearestWaterM": 655,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -7.8,
+            "onLand": true,
+            "nearestWaterM": 120,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 3,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -28.6,
+            "onLand": true,
+            "nearestWaterM": 410,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -154.6,
+            "onLand": true,
+            "nearestWaterM": 655,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -7.8,
+            "onLand": true,
+            "nearestWaterM": 120,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 8.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 8.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 5.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "4": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -18,
+            "onLand": true,
+            "nearestWaterM": 500,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -39.7,
+            "onLand": true,
+            "nearestWaterM": 195,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -18,
+            "onLand": true,
+            "nearestWaterM": 500,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 5.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 6.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 6.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "5": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -64.1,
+            "onLand": true,
+            "nearestWaterM": 255,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -94,
+            "onLand": true,
+            "nearestWaterM": 705,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -64.1,
+            "onLand": true,
+            "nearestWaterM": 255,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 6.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 10.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "6": {
+      "authored": {
+        "total": 3,
+        "onLand": 2,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -46.6,
+            "onLand": true,
+            "nearestWaterM": 310,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -19.1,
+            "onLand": true,
+            "nearestWaterM": 265,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 9.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 10.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 4,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -13.2,
+            "onLand": true,
+            "nearestWaterM": 90,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -46.6,
+            "onLand": true,
+            "nearestWaterM": 310,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -19.1,
+            "onLand": true,
+            "nearestWaterM": 265,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": -86.8,
+            "onLand": true,
+            "nearestWaterM": 415,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 9.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 10.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 8.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 11.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "7": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -15.3,
+            "onLand": true,
+            "nearestWaterM": 90,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 10.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -9.4,
+            "onLand": true,
+            "nearestWaterM": 110,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -15.3,
+            "onLand": true,
+            "nearestWaterM": 90,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 6.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 10.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 8.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 6.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 11.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "42": {
+      "authored": {
+        "total": 3,
+        "onLand": 2,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -8.7,
+            "onLand": true,
+            "nearestWaterM": 270,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -123.4,
+            "onLand": true,
+            "nearestWaterM": 420,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 8.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 3,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -8.7,
+            "onLand": true,
+            "nearestWaterM": 270,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": -123.4,
+            "onLand": true,
+            "nearestWaterM": 420,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": -3.5,
+            "onLand": true,
+            "nearestWaterM": 170,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 8.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 9.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 6.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 10.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 8.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 7.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "77": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 8.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": -43.6,
+            "onLand": true,
+            "nearestWaterM": 260,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": -56.4,
+            "onLand": true,
+            "nearestWaterM": 370,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 8.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 6.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 9.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 8.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 5.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 6.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "99": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 53.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": -12.8,
+            "onLand": true,
+            "nearestWaterM": 140,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": -123.8,
+            "onLand": true,
+            "nearestWaterM": 750,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 11.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 6.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 10.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 5.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "123": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -158,
+            "onLand": true,
+            "nearestWaterM": 1155,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -20.4,
+            "onLand": true,
+            "nearestWaterM": 215,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -158,
+            "onLand": true,
+            "nearestWaterM": 1155,
+            "outOfReach": true
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 56.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 8.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 8.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "777": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 8.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -134,
+            "onLand": true,
+            "nearestWaterM": 880,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": -33.3,
+            "onLand": true,
+            "nearestWaterM": 330,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 8.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 5.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 8.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 8.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 6.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 9.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 9.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "1234": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 3,
+            "onLand": false,
+            "nearestWaterM": 30,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 1,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 3,
+            "onLand": false,
+            "nearestWaterM": 30,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": -77.2,
+            "onLand": true,
+            "nearestWaterM": 675,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 10.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 9.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 6.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 8.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "2026": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 1,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 3,
+            "onLand": false,
+            "nearestWaterM": 20,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": -16.8,
+            "onLand": true,
+            "nearestWaterM": 285,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 5.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 11.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 5.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 9.4,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 10,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "9999": {
+      "authored": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 2.7,
+            "onLand": false,
+            "nearestWaterM": 55,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 1,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -92.8,
+            "onLand": true,
+            "nearestWaterM": 460,
+            "outOfReach": true
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 2.7,
+            "onLand": false,
+            "nearestWaterM": 55,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": -23.9,
+            "onLand": true,
+            "nearestWaterM": 170,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 3,
+            "onLand": false,
+            "nearestWaterM": 30,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 2.3,
+            "onLand": false,
+            "nearestWaterM": 65,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 8.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 8.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 6.9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 5.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 8.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 7.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 6.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 5.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    },
+    "31337": {
+      "authored": {
+        "total": 3,
+        "onLand": 1,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -38.4,
+            "onLand": true,
+            "nearestWaterM": 400,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 22.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placed": {
+        "total": 3,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "authoredAll": {
+        "total": 12,
+        "onLand": 2,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": -9.6,
+            "onLand": true,
+            "nearestWaterM": 135,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": -38.4,
+            "onLand": true,
+            "nearestWaterM": 400,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 22.5,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "placedAll": {
+        "total": 12,
+        "onLand": 0,
+        "noReach": 0,
+        "rows": [
+          {
+            "yard": "puerto-casa",
+            "depthM": 60,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-abierta",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-del-abismo",
+            "depthM": 7.1,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-de-sal",
+            "depthM": 7.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-mediodia",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-del-fin",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "bahia-de-los-faros",
+            "depthM": 6.6,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "rada-del-levante",
+            "depthM": 6.8,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "fondeadero-de-las-brumas",
+            "depthM": 9,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "caleta-del-sur",
+            "depthM": 7.7,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "ensenada-del-oeste",
+            "depthM": 7.2,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          },
+          {
+            "yard": "cala-profunda",
+            "depthM": 8.3,
+            "onLand": false,
+            "nearestWaterM": 0,
+            "outOfReach": false
+          }
+        ]
+      },
+      "sameAsShipyardsFor": true
+    }
+  },
+  "totals": {
+    "authored": 13,
+    "placed": 0,
+    "authoredNoReach": 4,
+    "placedNoReach": 0,
+    "total": 48,
+    "allAuthored": 34,
+    "allPlaced": 0
+  }
+}
