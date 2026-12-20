@@ -1,0 +1,23 @@
+odd/tasks/pais-de-cada-astillero.md
+  s_3f8b4986a78c52::t_7c4fc45dc366fb 1-121
+src/ui/app.js
+  s_3f8b4986a78c52::t_99fd2721a7e08e 41,420-422,446-468
+src/ui/sea.js
+  s_3f8b4986a78c52::t_8b0947073e65e6 130,2767-2769,2778
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9d5968c2229ef73cd90842f5cd7a051f397e98b6",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
