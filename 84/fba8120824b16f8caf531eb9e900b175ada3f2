@@ -1,0 +1,27 @@
+odd/tasks/pais-de-cada-astillero.md
+  s_3f8b4986a78c52::t_61c650abaa7fce 122-151
+src/build-info.js
+  s_3f8b4986a78c52::t_be3369d5bd2a5e 9
+src/ui/app.js
+  s_3f8b4986a78c52::t_7203058fa9b677 97,1787-1804,1806-1809,2748
+src/ui/sea.js
+  s_3f8b4986a78c52::t_665dd41266362b 5411,5423
+test/yard-nation.test.js
+  s_3f8b4986a78c52::t_b7b3ebefcaa785 20-21,230-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "84fba8120824b16f8caf531eb9e900b175ada3f2",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
