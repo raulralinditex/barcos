@@ -127,6 +127,7 @@ import { siegeWarning } from "../model/yard-siege.js";
 import { fortShotDamage } from "../model/fort-shot-damage.js";
 import { TIME_SCALES, hasEnemyInGunshot, hullBarShare, shipDrawSize, throttleOnTap, timeScaleOnEngage } from "../model/sea-hud.js";
 import { flagColours, flagFor, yardFlagFor } from "../model/flag.js";
+import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { yardOwnerColour, yardWaterRingColour } from "../model/yard-colour.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
@@ -2763,6 +2764,9 @@ function drawYardFlag(ctx, yard) {
   // S225-B: the colours say whose the port is. An enemy yard used to fly the player's own flag,
   // which made it read as home.
   const owner = state.yards?.owners?.[yard.id] ?? (yard.home ? "player" : null);
+  // S355: the colours are the yard's NATION, not a colour derived from her owner. Two neutral yards
+  // of two different countries must not fly the same flag.
+  const nation = nationOfYard(foundingOwnersOf(state.yards), yard.id, playerCountry);
   const x = yard.x + yard.mooringM * 0.42;
   const y = yard.y - yard.mooringM * 0.42;
   ctx.save();
@@ -2771,7 +2775,7 @@ function drawYardFlag(ctx, yard) {
   ctx.arc(0, 0, 5, 0, Math.PI * 2);
   ctx.fillStyle = "#3a4048";
   ctx.fill();
-  drawFlag(ctx, yardFlagFor(owner, playerCountry), { x: 0, size: 48 });
+  drawFlag(ctx, yardFlagFor(owner, playerCountry, nation), { x: 0, size: 48 });
   ctx.restore();
 }
 

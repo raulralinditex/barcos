@@ -64,9 +64,13 @@ export function yardFlag(country) {
  * holds her: the catalogue's first country that is not the player's, so the difference is always
  * visible whatever flag she picked.
  */
-export function yardFlagFor(owner, playerCountry) {
+export function yardFlagFor(owner, playerCountry, nation = null) {
   const mine = yardFlag(playerCountry);
   if (owner === "player") return mine;
+  // S355: with a nation per shipyard, the flag is the NATION's, not a colour derived by subtraction.
+  // The old rule assumed exactly one neutral power (`foreign[1]`), so two neutral yards of two
+  // different countries flew the same colours and the chart read as a single neutral power.
+  if (typeof nation === "string" && COUNTRIES.includes(nation)) return yardFlag(nation);
   // S254: a neutral port is a third thing. She is not the player's — she flies somebody else's
   // colours — but she is not the enemy either, so she gets her own country rather than the one the
   // enemy's yards fly. Without this a neutral read exactly like an enemy on the chart.

@@ -38,6 +38,7 @@ import {
   normaliseCountry,
   reconcileLoadout,
 } from "../model/country.js";
+import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { minimumShipPrice, normaliseGold } from "../model/economy.js";
 import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
@@ -416,7 +417,9 @@ function currentConfig() {
  */
 function applyCountryToLoadout() {
   const previousHull = state.hullId;
-  const reconciled = reconcileLoadout(currentConfig(), state.country);
+  // S357: the loadout is reconciled against the nation of the yard on screen, not against the
+  // player's country: a hull the shop in front of her does not sell cannot stay in the config.
+  const reconciled = reconcileLoadout(currentConfig(), screenYardNation());
   state.hullId = reconciled.hullId;
   state.batteries = reconciled.batteries;
   const hull = hullById(state.hullId);
@@ -440,9 +443,29 @@ function applyHullDefaults(hull) {
   state.reserveKg = defaults.reserveKg;
 }
 
-/** The country's catalogue: what the shipyard is allowed to sell right now. */
-const countryHulls = () => availableHulls(state.country);
-const countryPieces = () => availablePieces(state.country);
+/**
+ * The nation of the yard on screen (S353).
+ *
+ * The catalogue is the SHOP's, not the player's: her own yard sells her country, a neutral yard sells
+ * hers, and a yard she took from the enemy keeps selling the enemy's — which is the whole point of
+ * the feature (S354). `readYardOwners` answers null on a save with no map, and then the only yard is
+ * the player's own, so her country is the right answer.
+ */
+function screenYardNation() {
+  const yard = screenShipyard();
+  // S358: the nation is the PLACE's, so it is asked of the map as it was DRAWN, not as it stands
+  // now. A yard the player took from the enemy keeps selling the enemy's country, which is the
+  // promise the feature makes ("si consigo un astillero enemigo, entonces podre comprar barcos del
+  // pais enemigo"). The key order of `owners` is stable across a conquest, so the founding map is
+  // reconstructed from it and no save needs migrating.
+  const owners = readYardOwners();
+  const founding = owners ? foundingOwnersOf({ owners }) : null;
+  return nationOfYard(founding, yard?.id ?? null, state.country);
+}
+
+/** The catalogue of the yard on screen: what THIS shop is allowed to sell right now. */
+const countryHulls = () => availableHulls(screenYardNation());
+const countryPieces = () => availablePieces(screenYardNation());
 
 /**
  * The country selector. It is only usable while the fleet is empty (S26): a player

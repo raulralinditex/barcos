@@ -36,10 +36,14 @@ export function createYards(count = 3, { neutralEvery = 0, neutralYards = 0 } = 
   // map, and the shipped mode asks this one: a neutral port that only existed in the conquest seed
   // would be a port the other mode could not open.
   const neutral = Math.max(0, Math.floor(Number(neutralYards) || 0));
+  const owners = Object.fromEntries(
+    ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery, neutral)]),
+  );
   return {
-    owners: Object.fromEntries(
-      ids.map((yardId, index) => [yardId, startingOwnerOf(index, neutralEvery, neutral)]),
-    ),
+    owners,
+    // S358: the map remembers whose each place was when she was drawn, so a yard the player takes
+    // keeps selling the country it sold as the enemy's. A frozen copy, never written again.
+    founding: { ...owners },
     forts: {},
   };
 }

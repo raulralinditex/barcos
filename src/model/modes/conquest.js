@@ -196,14 +196,18 @@ export function startingOwnership(plan = null) {
   // comerciar y reparar, pero nada mas". They sit right after hers, so the enemy's yards are the
   // outer ones — the far water is the fight, the near water is the market.
   const neutral = Math.max(0, Math.floor(Number(resolved.neutralYards) || 0));
+  const owners = Object.fromEntries(
+    ids.map((yardId, index) => {
+      if (index < mine) return [yardId, PLAYER];
+      if (index < mine + neutral) return [yardId, NEUTRAL];
+      return [yardId, ENEMY];
+    }),
+  );
   return {
-    owners: Object.fromEntries(
-      ids.map((yardId, index) => {
-        if (index < mine) return [yardId, PLAYER];
-        if (index < mine + neutral) return [yardId, NEUTRAL];
-        return [yardId, ENEMY];
-      }),
-    ),
+    owners,
+    // S358: the map remembers whose each place was when she was drawn, so a yard the player takes
+    // keeps selling the country it sold as the enemy's. A frozen copy, never written again.
+    founding: { ...owners },
     forts: {},
   };
 }
