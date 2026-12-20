@@ -94,7 +94,7 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
-import { currentShipyard, deserializeWorld, serializeWorld, shipyardIn, shipyardsOf, shipyardZone } from "../model/world.js";
+import { currentShipyard, deserializeWorld, serializeWorld, shipyardIn, shipyardsOf, shipyardZone, withPlacedYards } from "../model/world.js";
 // S171: the progress the shipyard shows is the mode's answer, not a rule of its own. The
 // saved record names its mode; a record with none plays the shipped one, as it always did.
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
@@ -1784,8 +1784,29 @@ if (els.yardNameInput) {
  */
 let freshlyBoughtId = null;
 
+/**
+ * The shipyards of THIS sea, as the shipyard screen must read them (S348).
+ *
+ * The screen never holds a live `world` object: it reads the sea save, which carries a seed and no
+ * placed table (a save stores ids and ownership, not coordinates). So the placement is rebuilt from
+ * that seed here, exactly as the sea does on boot. Without this the screen answered the AUTHORED
+ * table, whose coordinates predate the islands — and a captain tied up at a yard the map had placed
+ * on a beach matched no authored ring, read as afloat, and lost her mooring on the next boot.
+ *
+ * A save with no sea at all (a player who never sailed) answers the authored table, which is the
+ * only table there is in that case.
+ */
+function placedYards() {
+  const world = readWorldOfSave();
+  if (!world || !Number.isFinite(Number(world.seed))) return shipyardsOf(null);
+  return shipyardsOf(withPlacedYards({ seed: world.seed }));
+}
+
 function reconcileSavedCaptain() {
-  const next = reconcileCaptainPosition(fleet, savedCaptainPosition(), { freshlyBought: freshlyBoughtId });
+  const next = reconcileCaptainPosition(fleet, savedCaptainPosition(), {
+    freshlyBought: freshlyBoughtId,
+    yards: placedYards(),
+  });
   if (next === fleet) return false;
   fleet = next;
   if (refitId && !localFleet().ships.some((ship) => ship.id === refitId)) refitId = null;
@@ -2724,7 +2745,7 @@ function saveFleet() {
  * who never sailed) or when the sheet has no captain.
  */
 function syncSeaMooring() {
-  const at = seaPositionFor(fleet);
+  const at = seaPositionFor(fleet, { yards: placedYards() });
   const record = readFortSave();
   // A hull the sheet leaves at sea is not placed anywhere: her position is the sea's business.
   if (!at || !record || typeof record !== "object") return;

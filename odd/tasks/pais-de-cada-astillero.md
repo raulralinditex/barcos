@@ -119,3 +119,33 @@ Medido en navegador real, mapa de conquista, jugador inglés (`seed` 7):
 
 La última fila es el pedido: antes de tomarlo vendía lo español como enemigo, y después de tomarlo
 sigue vendiendo lo español. Smokes `smoke-sea`, `smoke-conquest-map`, `smoke-mode-save`: los tres OK.
+
+L9 (bug reportado jugando, verbatim): "desde el ultimo cambio en los astilleros ahora funcionan mal,
+he conquistado un astillero, primero, entre en el, pero no me mostraba mis barcos, luego me los
+mostro, pero no habia capitana, luego cree una catitana, se di a zarpar, aparecieron las naves en eel
+mar, pero volvieron a desaparecer, entre en el astillero y me habia desaparecido la capitana otra vez".
+
+**La causa, medida, y era mía.** `reconcileCaptainPosition` (`src/model/fleet.js:83`) leía la posición
+con `shipyardAt`, que recorre la tabla AUTORAL. El astillero que el jugador conquistó se dibuja y se
+abre en la posición COLOCADA (`caleta-de-sal` está en 1624,-225; la tabla la tiene en 700,900), así que
+ningún anillo autoral contenía a la capitana: el arranque la leía como "a flote" y escribía
+`yardId: null` encima de su amarre. De ahí toda la secuencia del reporte: el astillero no listaba sus
+barcos, la capitana desaparecía, y volvía a desaparecer al reentrar. `seaPositionFor` tenía el mismo
+defecto desde el otro lado: astillero→posición.
+
+Es la MISMA familia que S348, en los módulos que dejé sin conectar: `fleet.js` es modelo puro y no
+recibe el mundo, así que se le pasa la tabla por parámetro opcional (`{ yards }`), con la autoral como
+respaldo para no romper los tests existentes ni los llamadores que no la tienen.
+
+**Y un segundo defecto, mío también**: `app.js` no tiene `state.world`, así que `shipyardsOf(state.world)`
+devolvía la tabla autoral y el arreglo no hacía nada en la pantalla. El accesor `placedYards()`
+reconstruye la colocación del seed del save del mar, que es lo único que la pantalla tiene: el save
+guarda ids y propiedad, no coordenadas.
+
+Verificación: `npm test` **1759/0** (un test nuevo que pinnea el defecto: sin la tabla colocada la
+capitana se lee a flote, con ella conserva el amarre; y `seaPositionFor` devuelve la posición
+colocada). Reproducido antes del arreglo en navegador real (`yard=null` con la capitana sembrada
+atracada), y después (`yard=caleta-de-sal`, panel mostrándola como capitana). Ciclo completo verificado
+en el modelo: atracada → zarpa (`null` + `stationYardId`) → arranque del mar (sigue en el mar) → vuelve
+al astillero (recupera su amarre). Smokes `smoke-sea`, `smoke-conquest-map`, `smoke-mode-save`,
+`smoke-anchor-yard`, `smoke-quay-moored`: los cinco OK.

@@ -5408,7 +5408,7 @@ function reportFrameFailure(error) {
  * somewhere else is never moved by opening the water.
  */
 function moorSavedYard(fleet, position) {
-  const reconciled = reconcileCaptainPosition(fleet, position);
+  const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId !== null) return reconciled;
   const yard = position && Number.isFinite(position.x) && Number.isFinite(position.y)
@@ -5420,7 +5420,7 @@ function moorSavedYard(fleet, position) {
 
 function departSavedYard(fleet, position) {
   // An explicit `null` is the sea (S163-E); a missing or real yard is a quay she may be at.
-  const reconciled = reconcileCaptainPosition(fleet, position);
+  const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId === null) return reconciled;
   const yardId = captainYardId(reconciled);

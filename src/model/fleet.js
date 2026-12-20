@@ -24,6 +24,33 @@ function yardOf(ship) {
 }
 
 /**
+ * The yard holding `position`, asked of the yards of THIS sea (S348).
+ *
+ * `shipyardAt` in the data module walks the authored table, whose coordinates predate the islands.
+ * A caller that knows the placed table must pass it, or a captain tied up at a placed yard reads as
+ * afloat — and the boot then erases her mooring.
+ */
+function shipyardAtIn(position, yards) {
+  const list = Array.isArray(yards) && yards.length > 0 ? yards : null;
+  if (!list) return shipyardAt(position);
+  const x = Number(position?.x);
+  const y = Number(position?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  for (const yard of list) {
+    const radius = Number.isFinite(yard?.mooringM) && yard.mooringM > 0 ? yard.mooringM : 0;
+    if (Math.hypot(x - yard.x, y - yard.y) <= radius) return yard;
+  }
+  return null;
+}
+
+/** The same question for a yard id: the yard of THIS sea, by id (S348). */
+function shipyardByIdIn(yardId, yards) {
+  const list = Array.isArray(yards) && yards.length > 0 ? yards : null;
+  if (!list) return shipyardById(yardId);
+  return list.find((yard) => yard?.id === yardId) ?? null;
+}
+
+/**
  * The yard the fleet's captain is tied up at, or null when she is under way (S163-E).
  *
  * `yardOf` answers "which yard does this hull belong to", and an older save with no
@@ -69,7 +96,7 @@ export function withShipYard(fleet, shipId, yardId) {
  * the two records disagreeing and the position teleport her back on the next screen change
  * (S196).
  */
-export function reconcileCaptainPosition(fleet, position, { freshlyBought = null } = {}) {
+export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null } = {}) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return fleet;
   const captain = captainShip(fleet);
   if (!captain) return fleet;
@@ -80,7 +107,13 @@ export function reconcileCaptainPosition(fleet, position, { freshlyBought = null
   // in Cala del abismo came out floating in open sea. The caller names the hull it just
   // bought, so this stays a rule about THAT purchase and not about the captain at all.
   if (freshlyBought && captain.id === freshlyBought && shipyardById(captain.yardId)) return fleet;
-  const yardId = shipyardAt(position)?.id ?? null;
+  // S348: the yards of THIS sea, when the caller knows them. A yard stands where the map placed
+  // her, not where the authored table (written when the sea was a disc) says. Reading the table
+  // here made the boot of a sea write `yardId: null` over a captain tied up at a placed yard: the
+  // position was her yard's, but no authored yard was within the ring, so she read as afloat. The
+  // player reported the consequence (verbatim): "entre en el astillero y me habia desaparecido la
+  // capitana otra vez".
+  const yardId = shipyardAtIn(position, yards)?.id ?? null;
   // S255: a hull that has just put to sea is PLACED at the anchor of the yard she sailed from
   // (S183-D), so her position is inside that yard's ring on purpose. Reading it as a mooring
   // undid the departure: she came back tied up at the quay she had just left, the sea read her
@@ -111,9 +144,10 @@ export function reconcileCaptainPosition(fleet, position, { freshlyBought = null
  * leaves her at sea — in which case the sea's own position is already the truth and nothing has
  * to be written. A fleet with no captain, or a captain whose yard is unknown, answers null.
  */
-export function seaPositionFor(fleet) {
+export function seaPositionFor(fleet, { yards = null } = {}) {
   const captain = captainShip(fleet);
-  const yard = shipyardById(captain?.yardId);
+  // S348: the yard she is tied up at stands where THIS sea placed her.
+  const yard = shipyardByIdIn(captain?.yardId, yards);
   if (!yard || !Number.isFinite(yard.x) || !Number.isFinite(yard.y)) return null;
   return { x: yard.x, y: yard.y, heading: 0 };
 }

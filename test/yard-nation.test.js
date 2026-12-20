@@ -17,6 +17,8 @@ import test from "node:test";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../src/data/naval-data.js";
 import { foundingOwnersOf, neutralCountries, nextCountry, nationForOwner, nationOfYard, yardNations } from "../src/model/yard-nation.js";
 import { yardFlagFor } from "../src/model/flag.js";
+import { reconcileCaptainPosition, seaPositionFor } from "../src/model/fleet.js";
+import { shipyardIn, shipyardsOf, withPlacedYards } from "../src/model/world.js";
 
 test("S351: the enemy is another country, never the player's", () => {
   for (const mine of COUNTRIES) {
@@ -224,4 +226,36 @@ test("S358: the founding record survives a conquest, and an old save falls back 
   // And the plan, when the caller knows it, wins over the shape.
   const planned = foundingOwnersOf({ owners: drawn }, { neutralYards: 0 });
   assert.equal(planned.n1, "enemy", "with no neutral ports planned, the second yard is the enemy's");
+});
+
+test("S348: a captain tied up at a PLACED yard is not read as afloat", () => {
+  // The defect the player reported (verbatim): "he conquistado un astillero, primero, entre en el,
+  // pero no me mostraba mis barcos, luego me los mostro, pero no habia capitana ... entre en el
+  // astillero y me habia desaparecido la capitana otra vez".
+  //
+  // The cause: `reconcileCaptainPosition` read the position against the AUTHORED table, so a
+  // captain moored at a yard the map had placed on a beach matched no authored ring, read as
+  // afloat, and the boot wrote `yardId: null` over her mooring.
+  const world = withPlacedYards({ seed: 7 });
+  const yard = shipyardIn(world, "caleta-de-sal");
+  assert.ok(yard, "the fixture needs the placed yard");
+  // The authored table still has her somewhere else: that is the whole point.
+  assert.notDeepEqual({ x: yard.x, y: yard.y }, { x: 700, y: 900 }, "the placed yard did not move");
+
+  const captain = { id: "cap", name: "Alfa", speedKn: 5, yardId: "caleta-de-sal", commandId: "cap" };
+  const fleet = { captainId: "cap", ships: [captain] };
+
+  // Without the placed table, the old behaviour: she reads as afloat. Kept as the contrast that
+  // proves the parameter is what fixes it.
+  assert.equal(reconcileCaptainPosition(fleet, { x: yard.x, y: yard.y }).ships[0].yardId, null);
+
+  // With the yards of THIS sea, her mooring survives.
+  assert.equal(
+    reconcileCaptainPosition(fleet, { x: yard.x, y: yard.y }, { yards: shipyardsOf(world) }).ships[0].yardId,
+    "caleta-de-sal",
+    "a captain at a placed yard must stay moored there",
+  );
+
+  // And the position the sheet writes back is the placed yard's, not the authored one.
+  assert.deepEqual(seaPositionFor(fleet, { yards: shipyardsOf(world) }), { x: yard.x, y: yard.y, heading: 0 });
 });
