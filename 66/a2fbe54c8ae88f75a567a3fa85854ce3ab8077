@@ -1,0 +1,41 @@
+odd/measurements/yard-siege-antes.json
+  s_3f8b4986a78c52::t_d41e0afb551cd7 1-429
+odd/measurements/yards-despues.json
+  s_3f8b4986a78c52::t_2480b9e239731e 1-3871
+odd/tasks/astilleros-en-tierra.md
+  s_3f8b4986a78c52::t_fd85a96538d046 1-94
+scripts/measure-yards.mjs
+  s_3f8b4986a78c52::t_0b70a90207d902 1-94
+scripts/smoke-conquest-map.mjs
+  s_3f8b4986a78c52::t_1ad58628964789 4,37-46
+src/model/world.js
+  s_3f8b4986a78c52::t_56304860952d28 14,221-232,386,393-395,428-440,442-444,458,460,471,475,495,508,529,767-781,783-785,809,886-900,1016,1172,1209,1306,2010-2026
+src/ui/app.js
+  s_3f8b4986a78c52::t_004661758eedd3 96,1470,1474,1510,1555-1556
+src/ui/sea.js
+  s_3f8b4986a78c52::t_010ba3eea2eb20 198-200,691,764,855,1022,1104,1719,2219,2918,3154,3382,4147,5411,5449,5525-5529
+test/garrison-spawn.test.js
+  s_3f8b4986a78c52::t_00d1eb0b0c3026 15-16,37
+test/guarnicion-inicial.test.js
+  s_3f8b4986a78c52::t_8be6132b34df66 21,102
+test/guarnicion-patrulla.test.js
+  s_3f8b4986a78c52::t_666d81546f65d5 19,40
+test/yard-captains.test.js
+  s_3f8b4986a78c52::t_679ca4c1e72763 28-31,111,121,138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "66a2fbe54c8ae88f75a567a3fa85854ce3ab8077",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
