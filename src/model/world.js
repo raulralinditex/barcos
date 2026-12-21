@@ -461,18 +461,26 @@ function stationAnchor(fleet, shipId, world = null) {
 }
 
 /**
- * The anchor a command the sea has never held belongs at (S183-D).
+ * The anchor a command the sea has never held belongs at (S183-D / S365).
  *
- * A hull afloat in a fleet with no `stationYardId` has no station of her own, and the only
- * honest place for her is the yard she left. Without this a captain bought and sailed from
- * ensenada-abierta appeared on the ring around the captain of the helm, next to ships she has
- * nothing to do with, which is what the player reported.
+ * A hull afloat in a fleet with no `stationYardId` has no station of her own, and the honest place
+ * for her is near the squadron already sailing. A hull the sea does not hold but that is A FLOAT is
+ * never dropped: dropping her is what made a whole command disappear from the map. The player
+ * reported it (verbatim): "la otra flota que tenia con otra capitana me ha desaparecido", "c2 no
+ * aparece en el mapa".
+ *
+ * `stationYardId` is spent on arrival and dropped by the sea's autosave, so a captain who has been
+ * sailing for a while has lost it — which made this guard the normal case instead of the edge one.
  */
 function harbourAnchor(fleet, shipId, world = null) {
   const ship = (fleet?.ships ?? []).find((entry) => entry && entry.id === shipId);
   if (!ship || ship.yardId !== null) return null;
-  // A hull the sea already draws keeps the station it has.
-  return shipyardIn(world, ship.stationYardId);
+  const station = shipyardIn(world, ship.stationYardId);
+  if (station) return station;
+  // No station left to name: she is somewhere on this water, and the squadron under the helm is the
+  // only water the sea knows about. `null` here is answered by the caller with a berth beside the
+  // helm (`squadronStation`), which is a real place on the sea rather than a lost command.
+  return null;
 }
 
 /**
@@ -527,8 +535,14 @@ export function withAfloatSquadrons(world, fleet) {
     if (id === helmId) continue;
     if (placed.some((entry) => entry?.id === id)) continue;
     const anchor = harbourAnchor(fleet, id, world);
-    if (!anchor) continue;
-    const ship = { ...world.ship, x: anchor.x, y: anchor.y, heading: 0, currentSpeedKn: 0, ...hullSpec(squadron.captain) };
+    // S365: a command that is really afloat is never dropped. With a station she appears at the
+    // yard she left; without one — the normal case after a while at sea, because the autosave
+    // spends that field — she appears in the water the squadron is already sailing.
+    // Skipping her is what made a whole fleet vanish from the map.
+    const station = anchor
+      ? { x: anchor.x, y: anchor.y, heading: 0, currentSpeedKn: 0 }
+      : squadronStation(world.ship, placed.length);
+    const ship = { ...world.ship, ...station, ...hullSpec(squadron.captain) };
     placed.push({
       id,
       ship,
