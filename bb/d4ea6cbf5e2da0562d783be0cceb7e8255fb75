@@ -1,0 +1,14 @@
+src/build-info.js
+  h_8b9b8fe190c867 9,11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bbd4ea6cbf5e2da0562d783be0cceb7e8255fb75",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
