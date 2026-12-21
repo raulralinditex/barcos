@@ -209,3 +209,36 @@ sin errores de página. Y `withoutLostHulls` borra sólo lo hundido, nunca el re
 Verificación: `npm test` **1766/0** (6 tests nuevos en `test/capitana-hundida.test.js`: la línea
 completa, el mando que pasa, el borrado que no resetea, el último capitán que sí termina la partida, y
 la regresión de abrir un astillero). Smokes del mar, conquista, guardado y ancla: OK.
+
+L12 (bugs jugando, verbatim): "acabo de entrar por primera vez a un astillero conquistado, y no veo
+mis naves en el", "puedo entrar dandole con el raton encima del ancla, pero el barco cuando pasa por
+encima no habre el astillero", "creo que ya encontre el error, cuando entro apunta a puerto de casa en
+vez de al astillero que acabo de conquistar", "acabo de perder una flota cuando he ido a un astillero,
+seleccionado una capitana y salido al mar, la otra flota que tenia con otra capitana me ha
+desaparecido", "c2 no aparece en el mapa".
+
+**Una raíz, seis síntomas.** El juego tiene TRES recorridos para TRES preguntas y cada recorrido
+resuelve por su cuenta:
+
+| | tabla AUTORAL (coordenadas del disco viejo) | tabla COLOCADA (el mapa real) |
+|---|---|---|
+| Q1 ¿dónde está esta capitana? | `yardOf`, `captainYardId`, `watcherStand` | `currentShipyard`, `captainYard`, `mooredShipyard` |
+| Q2 ¿qué astillero es esta id? | `shipyardById`, `shipyardAt`, `zoneOfYard`, `recallOrder` | `shipyardIn`, `shipyardsOf`, `activeYardId` |
+| Q3 ¿quién lleva el timón? | `captainAtHelm` | `afloatSquadrons` |
+
+**S362 (hecho)**: `deserializeWorld` reconstruye `world.shipyards` del seed. Sin eso, el mundo que
+recibían la física y las pantallas **no tenía astilleros**, así que `currentShipyard` caía a la tabla
+autoral: el barco pasaba sobre el ancla y no abría (el ratón sí, porque resuelve por su cuenta).
+
+**S363 (hecho)**: `purseAfterLoss` conserva `yards`. Antes, perder la flota borraba todos los
+astilleros conquistados — el jugador lo describe como "se resetea la partida".
+
+**S364 (hecho)**: `enterYard` sólo atraca si el casco está dentro del anillo; sin eso, abrir cualquier
+astillero sacaba del mar a la capitana activa.
+
+**Pendiente, identificado y con nombre (la unificación)**: `shipyardAtIn` (`fleet.js:35`) conserva el
+fallback a la tabla autoral cuando no recibe `yards`; `zoneOfYard` (`garrison.js:43`) lee una tabla
+id→zona escrita a mano mientras el astillero se dibuja en la colocada; `mergeSeaFleet` (`fleet.js:769`)
+borra `stationYardId` y `harbourAnchor` (`world.js:471`) exige ese campo para colocar una capitanía que
+el mar no tiene registrada — así desaparece una flota entera. `world.activeId` y `fleet.captainId` se
+escriben los dos y divergen.

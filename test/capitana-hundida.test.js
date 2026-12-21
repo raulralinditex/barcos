@@ -19,7 +19,7 @@ import test from "node:test";
 
 import { squadronStatus } from "../src/model/squadron.js";
 import { handOverCommand } from "../src/model/sea-combat.js";
-import { withoutLostHulls } from "../src/model/loss.js";
+import { purseAfterLoss, withoutLostHulls } from "../src/model/loss.js";
 import { enterYard } from "../src/model/fleet.js";
 
 
@@ -126,3 +126,47 @@ test("S361: a hull the sea says was lost is not erased while she is moored", () 
   assert.deepEqual(remaining.ships.map((ship) => ship.id), ["cap1"], "the moored hull survives the boot");
 });
 
+
+test("S363: losing the fleet does not wipe the empire", () => {
+  // The player's rule (verbatim): "cuando te hunden los barcos ... vuelve pero no se resetea la
+  // partida". Her empire is hers, not the voyage's: the map she took and the forts she left it in
+  // travel with her, and only the fleet goes down.
+  const world = {
+    seed: 7,
+    mode: "conquista",
+    level: 3,
+    levelVictories: 12,
+    yards: {
+      owners: { "puerto-casa": "player", "cala-del-abismo": "neutral", "caleta-de-sal": "player", "fondeadero-del-fin": "enemy" },
+      forts: { "caleta-de-sal": { status: "fighting", condition: { hull: 95, crew: 23 } } },
+    },
+    ship: { x: 100, y: 100 },
+    encounters: [{ id: 1 }],
+    levelEnemies: [1, 2, 3],
+  };
+  const record = {
+    gold: 50000,
+    markets: { sal: 1 },
+    world: JSON.stringify(world),
+    combat: { player: { id: "cap", status: "sunk" }, escorts: {}, squadrons: {} },
+    fort: { status: "fighting" },
+    supplyByHull: { cap: 100 },
+  };
+
+  const after = purseAfterLoss(record);
+  const kept = JSON.parse(after.world);
+
+  // What survives: the purse, the progress she earned, and every port she took.
+  assert.equal(after.gold, 50000, "the purse survives a lost voyage");
+  assert.equal(kept.level, 3, "the level she reached survives");
+  assert.equal(kept.levelVictories, 12, "and the victories of it");
+  assert.equal(kept.mode, "conquista");
+  const mine = Object.keys(kept.yards.owners).filter((id) => kept.yards.owners[id] === "player").sort();
+  assert.deepEqual(mine, ["caleta-de-sal", "puerto-casa"], "the map she holds survives whole");
+  assert.ok(kept.yards.forts["caleta-de-sal"], "and the fort she left it in");
+
+  // What goes with the voyage: the ships afloat and the enemies she was fighting.
+  assert.equal(kept.ship, undefined, "the voyage's hull goes with it");
+  assert.equal(kept.encounters, undefined, "and the sails she was fighting");
+  assert.equal(after.combat, undefined, "and the fight's record");
+});

@@ -22,26 +22,32 @@
 export const PURSE_KEYS = ["world", "combat", "supplyByHull", "ship"];
 
 /**
- * What a lost voyage keeps of the world it was playing (S208).
+ * What a lost voyage keeps of the world it was playing (S208 / S363).
  *
  * The level is not the voyage's, it is the player's: she reached it by winning fights, and
  * losing her last hull does not un-win them. It lives INSIDE `world`, though, so dropping the
  * world on a lost voyage dropped her progress with it. The player reported it (verbatim):
  * "cuando pierdo todos los barcos y vuelvo al astillero en nivel alcanzado vuelve a 1".
  *
- * These are the only fields of the world the shipyard reads without the sea: the level, how
- * many victories of it are already won, and the mode the save is playing. The rest of the
- * world — the sails afloat, the seeded quota, the fog, the sea's own clock — belongs to the
- * voyage and goes with it.
+ * S363: her EMPIRE is hers too. The map — which yards she holds, and the forts she left them
+ * in — was travelling with the voyage, so losing the fleet wiped every conquest she had made
+ * and the shipyard came back owning only its home port. The player's rule (verbatim): "si me
+ * matan una capitana ... no resetear el juego", and she chose that her empire survives whole.
+ *
+ * What still belongs to the voyage and goes with it: the sails afloat, the seeded quota, the fog,
+ * the sea's own clock, and the enemies she was fighting. A lost fleet loses its ships, not the
+ * ports it had taken.
  */
 const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
+/** The map travels with the player, not with the voyage (S363). */
+const EMPIRE_FIELDS = ["yards"];
 
 /** The `world` a lost voyage leaves behind: only what the shipyard needs to keep showing. */
 function survivingWorld(world) {
   const source = world && typeof world === "object" && !Array.isArray(world) ? world : null;
   if (!source) return null;
   const kept = {};
-  for (const key of LEVEL_FIELDS) {
+  for (const key of [...LEVEL_FIELDS, ...EMPIRE_FIELDS]) {
     if (source[key] === undefined) continue;
     kept[key] = source[key];
   }

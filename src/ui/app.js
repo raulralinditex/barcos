@@ -1490,12 +1490,21 @@ function captainYard() {
   const mooredAt = captainYardId(fleet);
   if (mooredAt === null) return null;
   const ship = savedCaptainPosition();
+  // S348/S362: the yards of THIS sea. The screen holds no `world` object — it reads the sea save,
+  // which carries a seed — so `state.world` is undefined here and `placedYards()` rebuilds the
+  // placement from that seed. Reading `state.world` answered the AUTHORED table, whose coordinates
+  // predate the islands, so a captain tied up at a placed yard matched no ring, read as afloat, and
+  // the yard listed nobody. The player reported it (verbatim): "acabo de entrar por primera vez a
+  // un astillero conquistado, y no veo mis naves en el" and then "si salgo y vuelvo a entrar ya
+  // aparece" — the second entry worked because by then the fleet had been written with her mooring.
+  const yards = placedYards();
   const at = ship && Number.isFinite(ship.x) && Number.isFinite(ship.y)
-    ? currentShipyard({ x: ship.x, y: ship.y }, state.world)
+    ? currentShipyard({ x: ship.x, y: ship.y }, { shipyards: yards })
     : null;
   // The sea save knows a position the fleet sheet does not: if she is floating, she sails.
   if (ship && !at) return null;
-  return shipyardIn(state.world, at?.id) ?? shipyardIn(state.world, mooredAt);
+  const found = (id) => yards.find((yard) => yard?.id === id) ?? null;
+  return found(at?.id) ?? found(mooredAt);
 }
 
 /* ---------------------------------------------------------------- yard selector (S133) */
@@ -1531,7 +1540,15 @@ function screenShipyard() {
   // The picked yard wins; with none picked the screen shows the captain's own water, or the
   // home port when she is at sea and therefore has none (S163-E). The fallback is what keeps
   // a screen with no pick showing a real yard instead of nothing.
-  return shipyardIn(state.world, viewedYardId) ?? captainYard() ?? shipyardsOf(state.world).find((entry) => entry.home) ?? shipyardsOf(state.world)[0] ?? null;
+  //
+  // S362: the yards of THIS sea, rebuilt from the save's seed. The screen holds no `world` object,
+  // so `shipyardsOf(state.world)` and `shipyardIn(state.world, …)` both answered the AUTHORED table,
+  // whose coordinates predate the islands. A yard the map placed on a beach was then resolved
+  // against the place the disc gave her, and the screen talked about the wrong port — which read
+  // to the player as "apunta a puerto de casa en vez de al astillero que acabo de conquistar".
+  const yards = placedYards();
+  const found = (id) => (id ? yards.find((yard) => yard?.id === id) ?? null : null);
+  return found(viewedYardId) ?? captainYard() ?? yards.find((entry) => entry.home) ?? yards[0] ?? null;
 }
 
 /** The name the selector shows: the player's own, else the one the yard shipped with. */
@@ -1575,9 +1592,10 @@ function renderYardSelector() {
   //
   // A save with no map — the shipped mode — still lists every yard, which is what it always did.
   const owners = readYardOwners();
+  const yards = placedYards();
   const ownYards = owners
-    ? shipyardsOf(state.world).filter((yard) => owners[yard.id] === "player")
-    : shipyardsOf(state.world);
+    ? yards.filter((yard) => owners[yard.id] === "player")
+    : yards;
   for (const yard of ownYards) {
     const option = document.createElement("option");
     option.value = yard.id;

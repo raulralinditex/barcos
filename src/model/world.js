@@ -2002,6 +2002,16 @@ export function deserializeWorld(json) {
       // opt-in, so it costs an old save nothing while it is off, and the player who turns it
       // on wants to see it.
       discovered: normaliseDiscovered(data.discovered),
+      // S348/S362: the yards of THIS sea, rebuilt from her own seed on every read.
+      //
+      // The placement is a pure function of the seed, so it never needs to be stored: a save holds
+      // ids and ownership, and the coast is recomputed. Without this the world the screens and the
+      // sea physics receive carried NO `shipyards`, so `currentShipyard` fell back to the authored
+      // table whose coordinates predate the islands — and a captain sailing over a placed yard's
+      // anchor did not open her port, while the mouse did (that path resolves the yard its own way).
+      // The player reported it (verbatim): "puedo entrar dandole con el raton encima del ancla, pero
+      // el barco cuando pasa por encima no habre el astillero".
+      shipyards: shipyardsFor(terrainFor({ seed: data.seed >>> 0, rngState: data.rngState, timeS: 0 })),
     };
   } catch {
     return null;
