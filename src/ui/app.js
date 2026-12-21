@@ -1830,7 +1830,26 @@ function reconcileSavedCaptain() {
 function dropLostHulls() {
   const lost = lostHullIds(readFortSave()?.combat);
   if (lost.length === 0) return false;
-  const next = withoutLostHulls(fleet, lost);
+  // S361: a hull the SEA says was lost is only erased if the sheet agrees she is gone.
+  //
+  // The sea's combat record is the record of ONE voyage, and it is never rewritten for a hull that
+  // is not in the water: a captain who sank stays `sunk` in that record forever. The boot read it
+  // as "this hull is gone" and erased her from the fleet on EVERY entry to a shipyard — so a hull
+  // that had come home, or one bought again, silently disappeared. The player reported it
+  // (verbatim): "me estan desapareciendo, cuando entro y salgo de los astilleros".
+  //
+  // The sheet is the authority for who the player owns. What the sea can say is that a hull which
+  // the sheet still lists has no live fight left — and that only means something while she is
+  // afloat. A hull moored at a yard is a hull she has, whatever an old voyage says about her.
+  const gone = lost.filter((id) => {
+    const ship = fleet.ships.find((entry) => entry.id === id);
+    // Not on the sheet: nothing to erase.
+    if (!ship) return false;
+    // Tied up at a quay: she came home, so the voyage that sank her is over and does not own her.
+    return ship.yardId === null;
+  });
+  if (gone.length === 0) return false;
+  const next = withoutLostHulls(fleet, gone);
   if (next.ships.length === fleet.ships.length) return false;
   fleet = next;
   saveFleet();

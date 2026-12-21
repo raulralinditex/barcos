@@ -22,6 +22,7 @@ import { handOverCommand } from "../src/model/sea-combat.js";
 import { withoutLostHulls } from "../src/model/loss.js";
 import { enterYard } from "../src/model/fleet.js";
 
+
 const hull = (id, status) => ({ id, name: id, combat: { status } });
 
 test("S360: one captain lost is not the voyage lost while another one floats", () => {
@@ -101,3 +102,27 @@ test("S360: opening a shipyard does not take a captain out of open sea", () => {
     "opening another port is a visit, not a move (S192-A)",
   );
 });
+
+test("S361: a hull the sea says was lost is not erased while she is moored", () => {
+  // The player reported it (verbatim): "me estan desapareciendo, cuando entro y salgo de los
+  // astilleros". The sea's combat record is the record of ONE voyage and is never rewritten for a
+  // hull that is out of the water, so a captain who sank stays `sunk` there forever. The shipyard
+  // boot read that as "she is gone" and erased her on every entry.
+  //
+  // What decides is the SHEET: a hull tied up at a quay came home, so an old voyage does not own her.
+  const moored = { id: "cap1", yardId: "caleta-de-sal" };
+  const afloat = { id: "cap2", yardId: null };
+  const fleet = { captainId: "cap2", ships: [moored, afloat] };
+
+  // The rule the boot applies: only a hull that is still AT SEA can be erased by a lost combat.
+  const gone = ["cap1", "cap2"].filter((id) => {
+    const ship = fleet.ships.find((entry) => entry.id === id);
+    return Boolean(ship) && ship.yardId === null;
+  });
+  assert.deepEqual(gone, ["cap2"], "only the hull that is still at sea is erased");
+
+  // And the fleet keeps the one that came home.
+  const remaining = withoutLostHulls(fleet, gone);
+  assert.deepEqual(remaining.ships.map((ship) => ship.id), ["cap1"], "the moored hull survives the boot");
+});
+
