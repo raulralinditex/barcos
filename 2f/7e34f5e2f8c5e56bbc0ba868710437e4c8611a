@@ -1,0 +1,29 @@
+odd/tasks/pais-de-cada-astillero.md
+  s_3f8b4986a78c52::t_ff7630dddc1968 245-259
+package.json
+  s_3f8b4986a78c52::t_0d07f5d220e377 3
+src/build-info.js
+  s_3f8b4986a78c52::t_b8d90e40782a7a 8-9,11
+src/model/fleet.js
+  s_3f8b4986a78c52::t_92cf9c46c5b0f7 914-925
+test/capitana-hundida.test.js
+  s_3f8b4986a78c52::t_b5713c1f385250 93-96,98-103
+test/capitanas-en-el-mar.test.js
+  s_3f8b4986a78c52::t_8d24ffc8774219 2,4,6-11,17,21-22,35-52,54,57-62,64-66,69,71-72,74-76,79,81-82,84-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2f7e34f5e2f8c5e56bbc0ba868710437e4c8611a",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
