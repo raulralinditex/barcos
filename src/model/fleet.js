@@ -883,3 +883,39 @@ export function serializeFleet(fleet) {
     captainId: fleet?.captainId ?? null,
   });
 }
+
+/**
+ * Entering a port is mooring (S359).
+ *
+ * The player reported it (verbatim): "una vez rendido el astillero, la primera vez que entro no veo
+ * los barcos en el tab de la flota, salgo y vuelvo a entrar y ya veo los barcos, pero con dos
+ * capitanas en vez de una", and then "si intento volver a entrar a ese astillero que ya es mio, la
+ * capitana no aparece, si salgo y vuelvo a entrar ya aparece".
+ *
+ * `stationYardId` marks a hull placed at the anchor she sailed from, so a position inside that
+ * yard's ring does not mean she is moored (S255). That is right for a captain who has just put to
+ * sea. It is wrong for one who has WALKED INTO the yard: nothing told "I am here because I sailed"
+ * from "I am here because I opened the shop", so the yard listed nobody — and a hull bought there
+ * became a second captain instead of an escort.
+ *
+ * Entering a port is mooring: the station is spent and the squadron is tied up, exactly as an
+ * arrival by sea would do. The sea's own departure rule is untouched, so sailing out still works.
+ */
+export function enterYard(fleet, yardId, captainId = null) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  if (!shipyardById(yardId)) return { ...fleet, ships };
+  const id = typeof captainId === "string" ? captainId : fleet?.captainId ?? null;
+  const captain = ships.find((ship) => ship && ship.id === id) ?? null;
+  // Nothing to moor: a fleet with no captain in it is not a squadron that walked in.
+  if (!captain) return { ...fleet, ships };
+  // A captain already tied up at another yard is not dragged here by opening this one (S192-A:
+  // a visit does not move a fleet). Only one who is under way comes in.
+  if (yardOf(captain) !== null && yardOf(captain) !== yardId) return { ...fleet, ships };
+  // The station is spent either way: she is in port, not at the anchor she sailed from.
+  const spent = ships.map((ship) => {
+    if (!ship || ship.stationYardId === undefined) return ship;
+    const { stationYardId, ...rest } = ship;
+    return rest;
+  });
+  return moorSquadron({ ...fleet, ships: spent }, yardId, captain.id);
+}

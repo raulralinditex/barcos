@@ -17,7 +17,7 @@ import test from "node:test";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../src/data/naval-data.js";
 import { foundingOwnersOf, neutralCountries, nextCountry, nationForOwner, nationOfYard, yardNations } from "../src/model/yard-nation.js";
 import { yardFlagFor } from "../src/model/flag.js";
-import { reconcileCaptainPosition, seaPositionFor } from "../src/model/fleet.js";
+import { addCaptain, enterYard, reconcileCaptainPosition, seaPositionFor, shipsAtYard } from "../src/model/fleet.js";
 import { shipyardIn, shipyardsOf, withPlacedYards } from "../src/model/world.js";
 
 test("S351: the enemy is another country, never the player's", () => {
@@ -258,4 +258,44 @@ test("S348: a captain tied up at a PLACED yard is not read as afloat", () => {
 
   // And the position the sheet writes back is the placed yard's, not the authored one.
   assert.deepEqual(seaPositionFor(fleet, { yards: shipyardsOf(world) }), { x: yard.x, y: yard.y, heading: 0 });
+});
+
+test("S359: entering a shipyard moors the captain who was sailing from it", () => {
+  // The player reported it (verbatim): "ahora una vez rendido el astillero, la primera vez que entro
+  // no veo los barcos en el tab de la flota, salgo y vuelvo a entrar y ya veo los barcos, pero con
+  // dos capitanas en vez de una".
+  //
+  // The cause: `stationYardId` marks a hull as placed at the anchor she sailed from, so a position
+  // inside that yard's ring does not mean she is moored there (S255). That rule is right for a
+  // captain who has just put to sea — but it also protected a captain who had ENTERED the yard,
+  // because nothing tells "I am here because I sailed" from "I am here because I walked in". So the
+  // yard listed nobody, and buying a hull there made a SECOND captain instead of an escort.
+  //
+  // The decision: entering a port is mooring. `stationYardId` is spent the moment the yard is
+  // opened, and `moorSquadron` brings her in like any other arrival.
+  const world = withPlacedYards({ seed: 7 });
+  const yard = shipyardIn(world, "caleta-de-sal");
+  const captain = { id: "cap", name: "Alfa", speedKn: 5, yardId: null, commandId: "cap", stationYardId: "caleta-de-sal" };
+  const fleet = { captainId: "cap", ships: [captain] };
+
+  // The sea still protects her while she is AT SEA: she sailed, so her position is the anchor.
+  assert.equal(
+    reconcileCaptainPosition(fleet, { x: yard.x, y: yard.y }, { yards: shipyardsOf(world) }).ships[0].yardId,
+    null,
+    "at sea, the anchor she sailed from is still not a mooring (S255)",
+  );
+
+  // Entering the yard is a different act: it spends the station and moors her there.
+  const entered = enterYard(fleet, "caleta-de-sal", "cap");
+  assert.equal(entered.ships[0].yardId, "caleta-de-sal", "entering a port moors her in it");
+  assert.equal(entered.ships[0].stationYardId, undefined, "and spends the station she sailed with");
+  // The yard now lists her, which is the first symptom gone.
+  assert.equal(shipsAtYard(entered, "caleta-de-sal").length, 1);
+
+  // And a hull bought there is her ESCORT, not a second captain: one captain, as it should be.
+  const bought = addCaptain(entered, { id: "new", name: "Avispa", speedKn: 5, yardId: "caleta-de-sal" });
+  assert.equal(bought.captainId, "cap", "the fleet keeps its captain");
+  assert.equal(bought.ships.find((ship) => ship.id === "new").commandId, "cap", "the new hull answers to her");
+  const captains = bought.ships.filter((ship) => ship.id === ship.commandId);
+  assert.equal(captains.length, 1, "buying in a port with a captain there must not make a second one");
 });

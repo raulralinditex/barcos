@@ -50,6 +50,7 @@ import {
   captainYardId,
   deserializeFleet,
   departYard,
+  enterYard,
   isEmptyFleet,
   moorSquadron,
   reconcileCaptainPosition,
@@ -3758,6 +3759,20 @@ draftOfCaptainId = captain?.id ?? null;
 // draw the captain's own water.
 const enteredYard = parseEntryHash(window.location.hash).yardId;
 if (enteredYard) viewedYardId = enteredYard;
+// S359: entering a port is mooring. A captain who was sailing FROM this yard carries
+// `stationYardId` for it, which the sea reads as "placed at the anchor she sailed from" and not as
+// a mooring (S255). That is right at sea and wrong here: the player walked in, so the yard must
+// list her squadron from the FIRST entry. Without this the list was empty until a second boot, and
+// a hull bought meanwhile became a second captain instead of an escort.
+//
+// It runs before the yard is resolved below, so the fleet the screens draw is the moored one.
+if (enteredYard) {
+  const moored = enterYard(fleet, enteredYard);
+  if (moored !== fleet) {
+    fleet = moored;
+    saveFleet();
+  }
+}
 // S230-B, S241: a yard that is not the player's does not open, whatever the URL says. The sea
 // refuses the click already; this is the second door — a link, a reload of a page opened before
 // the yard fell, an entry hash left behind by a save from before this rule, or the yard a saved

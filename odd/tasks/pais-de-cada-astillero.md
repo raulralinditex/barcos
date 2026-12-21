@@ -149,3 +149,37 @@ atracada), y después (`yard=caleta-de-sal`, panel mostrándola como capitana). 
 en el modelo: atracada → zarpa (`null` + `stationYardId`) → arranque del mar (sigue en el mar) → vuelve
 al astillero (recupera su amarre). Smokes `smoke-sea`, `smoke-conquest-map`, `smoke-mode-save`,
 `smoke-anchor-yard`, `smoke-quay-moored`: los cinco OK.
+
+L10 (tres síntomas reportados jugando, verbatim): "ahora una vez rendido el astillero, la primera vez
+que entro no veo los barcos en el tab de la flota, salgo y vuelvo a entrar y ya veo los barcos, pero
+con dos capitanas en vez de una" y "tambien despues si intento volver a entrar a ese astillero que ya
+es mio, la capitana no aparece, si salgo y vuelvo a entrar ya aparece".
+
+**Una sola causa, medida, y los tres síntomas son la misma cadena.** `stationYardId` marca un casco
+"colocado en el ancla del astillero del que zarpó", así que una posición dentro del anillo de ESE
+astillero no significa amarre (S255). La regla es correcta para una capitana que acaba de zarpar y
+estaba protegiendo también a la que **entró** al astillero: nada distinguía "estoy acá porque zarpé" de
+"estoy acá porque abrí la tienda".
+
+La cadena, reproducida en navegador real:
+1. Rendís el astillero, entrás. `reconcileCaptainPosition` protege a la capitana por `stationYardId` →
+   `captainYardId` null → `moorSavedSquadron` sale sin atracar → `shipsAtYard` 0 → **panel vacío**.
+2. Comprás una nave. `addCaptain` no encuentra capitana local, así que la nueva toma el mando →
+   **dos capitanas**.
+3. Volvés a entrar y la capitana no aparece, hasta el segundo arranque: el primer arranque gastaba un
+   `saveFleet` que reescribía el estado, y sólo el segundo lo veía.
+
+**Decisión del jugador (verbatim de la opción elegida)**: "Entrar al astillero atraca la capitana" —
+entrar a puerto es atracar; `stationYardId` se gasta al entrar. Agrega S359.
+
+**El arreglo**: `enterYard(fleet, yardId, captainId)` en `src/model/fleet.js` gasta el `stationYardId`
+de todo el escuadrón y llama a `moorSquadron`. En `src/ui/app.js` corre en el arranque, apenas se lee
+el astillero del hash y ANTES de resolver la pantalla, así la flota que dibujan los paneles es la
+atracada. La regla del mar no se toca: zarpar sigue funcionando, y una capitana en el mar sigue
+protegida por `stationYardId` mientras no entre a puerto.
+
+Verificación: `npm test` **1760/0** (un test nuevo, RED observado: `enterYard` no existía). Reproducido
+antes y después en navegador real con la secuencia completa (rendir, entrar, comprar, salir, volver):
+antes el panel decía "Ninguna nave atracada aquí" y la compra creaba una segunda capitana; después la
+capitana aparece en la primera entrada y la compra queda como ESCOLTA suya, con una sola capitana.
+Smokes del mar, conquista, guardado, ancla y atraque: OK.
