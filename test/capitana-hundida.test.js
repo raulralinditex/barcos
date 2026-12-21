@@ -1,0 +1,103 @@
+/**
+ * S360: losing one captain is not losing the game while another one floats.
+ *
+ * The player reported it (verbatim): "si me matan una capitana y su flota en el mar me sale el
+ * mensaje de capitana hundida volver al astillero, y se me resetea el juego, si tengo otra capitana
+ * el juego no se ha perdido, simplemente me tiene que salir un mensaje de capitana hundida, me puede
+ * dar la opcion de volver al astillero, pero no resetear el juego".
+ *
+ * Two rules, both about the SAME question — what is left to sail — asked of the wrong list:
+ *
+ *   1. `squadronStatus` must answer over the whole sea, not only the squadron under the helm. A sea
+ *      with another captain afloat is still a game.
+ *   2. A lost voyage erases the hulls that were LOST, not the fleet. A captain who went down takes
+ *      her squadron with her; the other commands are not hers to lose.
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { squadronStatus } from "../src/model/squadron.js";
+import { handOverCommand } from "../src/model/sea-combat.js";
+import { withoutLostHulls } from "../src/model/loss.js";
+import { enterYard } from "../src/model/fleet.js";
+
+const hull = (id, status) => ({ id, name: id, combat: { status } });
+
+test("S360: one captain lost is not the voyage lost while another one floats", () => {
+  // The squadron under the helm went down; another command is still on the water.
+  const line = [hull("cap1", "sunk"), hull("e1", "sunk"), hull("cap2", "fighting")];
+  assert.deepEqual(squadronStatus(line), { over: false, reason: null }, "a sea with a captain afloat is still a game");
+});
+
+test("S360: the voyage is over only when nothing is left to sail", () => {
+  assert.deepEqual(squadronStatus([hull("cap1", "sunk"), hull("e1", "sunk")]), { over: true, reason: "sunk" });
+  assert.deepEqual(squadronStatus([hull("cap1", "surrendered")]), { over: true, reason: "surrendered" });
+  // And an empty line is NOT over: a watched sea has no squadron of the player's (S207-F).
+  assert.deepEqual(squadronStatus([]), { over: false, reason: null });
+});
+
+test("S360: a lost captain hands the helm to the one still afloat", () => {
+  // The sea calls this with the line of the squadron under the helm and the captains afloat.
+  const answer = handOverCommand({
+    line: [hull("cap1", "sunk")],
+    fleet: { ships: [{ id: "cap1" }, { id: "cap2" }] },
+    captainId: "cap1",
+    afloat: [{ id: "cap2" }],
+  });
+  assert.equal(answer.handed, true, "the helm must move to the captain who is still afloat");
+  assert.equal(answer.reason, "switched-squadron");
+  assert.equal(answer.helm.id, "cap2");
+  assert.equal(answer.buried.id, "cap1", "the lost one is buried, and only her");
+});
+
+test("S360: the voyage's loss erases the lost hulls, never the fleet", () => {
+  // The player's rule: a sunk hull is gone from the sheet. What must NOT happen is the other
+  // captains going with her — that is the reset the player reported.
+  const fleet = {
+    captainId: "cap1",
+    ships: [
+      { id: "cap1", name: "Alfa", commandId: "cap1" },
+      { id: "e1", name: "Escolta", commandId: "cap1" },
+      { id: "cap2", name: "Bravo", commandId: "cap2" },
+      { id: "e2", name: "Escolta2", commandId: "cap2" },
+    ],
+  };
+  const remaining = withoutLostHulls(fleet, ["cap1", "e1"]);
+  assert.deepEqual(remaining.ships.map((ship) => ship.id), ["cap2", "e2"], "only the lost squadron leaves");
+  assert.equal(remaining.captainId, "cap2", "the fleet still has a captain to sail");
+});
+
+test("S360: losing the last captain is still the end of the voyage", () => {
+  // The other half of the rule: when there is nobody left, the sea is over and the fleet empties.
+  const fleet = { captainId: "cap1", ships: [{ id: "cap1", commandId: "cap1" }, { id: "e1", commandId: "cap1" }] };
+  const remaining = withoutLostHulls(fleet, ["cap1", "e1"]);
+  assert.equal(remaining.ships.length, 0);
+  assert.equal(remaining.captainId, null);
+});
+
+test("S360: opening a shipyard does not take a captain out of open sea", () => {
+  // The regression my own fix caused, reported by the player (verbatim): "ahora no puedo tener
+  // varias capitanas con su propia flota en el mar". Entering a port moors the squadron (S359),
+  // but ONLY if her hull is in that yard's water: otherwise opening a shop would pull the captain
+  // the player is sailing out of the sea, and a fleet of several commands could not exist.
+  const yard = { id: "caleta-de-sal", x: 1624, y: -225, mooringM: 120 };
+  const captain = { id: "cap", name: "Alfa", speedKn: 5, yardId: null, commandId: "cap" };
+  const fleet = { captainId: "cap", ships: [captain] };
+
+  // Sailing far from the yard: opening it is a visit, not a move.
+  const far = enterYard(fleet, "caleta-de-sal", "cap", { at: { x: 4000, y: 4000 }, yard });
+  assert.equal(far.ships[0].yardId, null, "a captain in open sea stays in open sea");
+
+  // Inside the yard's ring: she walked in, so she moors.
+  const near = enterYard(fleet, "caleta-de-sal", "cap", { at: { x: yard.x, y: yard.y }, yard });
+  assert.equal(near.ships[0].yardId, "caleta-de-sal", "a captain in the yard's water is moored by walking in");
+
+  // And a captain already tied up somewhere is never dragged by opening another port.
+  const moored = { captainId: "cap", ships: [{ ...captain, yardId: "puerto-casa" }] };
+  assert.equal(
+    enterYard(moored, "caleta-de-sal", "cap", { at: { x: yard.x, y: yard.y }, yard }).ships[0].yardId,
+    "puerto-casa",
+    "opening another port is a visit, not a move (S192-A)",
+  );
+});

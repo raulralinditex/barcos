@@ -4667,9 +4667,13 @@ function recallToOwnYard() {
 function showGameOver() {
   if (state.gameOverShown) return;
   state.gameOverShown = true;
-  const sunk = state.playerCombat.status === "sunk";
+  // S360: the card is about a CAPTAIN going down, and there may be no captain under the helm at
+  // all — the last one sank and the sea is over. Reading `.status` off nothing killed the frame
+  // loop and left the player with a frozen sea instead of the card she had earned.
+  const status = state.playerCombat?.status ?? null;
+  const sunk = status === "sunk";
   els.gameoverTitle.textContent = t(sunk ? "sea.gameOver.sunk" : "sea.gameOver.surrendered", {
-    name: state.runtimeShip.name,
+    name: state.runtimeShip?.name ?? "",
   });
   els.gameoverGold.textContent = t("sea.gameOver.purse", { gold: fmtInt.format(state.gold) });
   els.gameoverOverlay.classList.remove("is-hidden");

@@ -183,3 +183,29 @@ antes y después en navegador real con la secuencia completa (rendir, entrar, co
 antes el panel decía "Ninguna nave atracada aquí" y la compra creaba una segunda capitana; después la
 capitana aparece en la primera entrada y la compra queda como ESCOLTA suya, con una sola capitana.
 Smokes del mar, conquista, guardado, ancla y atraque: OK.
+
+L11 (dos reportes jugando, verbatim): "como manejamos la capitana esta roto, ahora no puedo tener
+varias capitanas con su propia flota en el mar, ademas, si me matan una capitana y su flota en el mar
+me sale el mensaje de capitana hundida volver al astillero, y se me resetea el juego, si tengo otra
+capitana el juego no se ha perdido, simplemente me tiene que salir un mensaje de capitana hundida, me
+puede dar la opcion de volver al astillero, pero no resetear el juego".
+
+**Regresión mía, de `enterYard`.** S359 atracaba a la capitana al abrir un astillero, pero sin mirar
+DÓNDE estaba: abrir la tienda para gestionar la flota sacaba del mar a la capitana activa, así que no
+se podían tener varias capitanas navegando. Medido: capitana en (5000,5000) abriendo un astillero en
+(1624,-225) quedaba atracada. El arreglo: `enterYard` recibe la posición del mar y el astillero
+colocado, y sólo atraca si el casco está DENTRO del anillo (`mooringM`). Un llamador sin posición
+conserva la conducta vieja (caminó adentro, está acá).
+
+**Segundo defecto, independiente**: `showGameOver` (`sea.js:4667`) leía `state.playerCombat.status`
+sin guarda. Cuando la última capitana se hunde no queda combatiente, y leer `.status` de nada rompía el
+bucle de frames: el jugador veía un mar congelado en vez de la tarjeta. Ahora usa `?.status ?? null`.
+
+**Lo que NO era un defecto, verificado en navegador real**: el modelo ya hace lo correcto. Con la
+capitana activa hundida y otra viva, `squadronStatus` sobre la línea completa responde `over:false`, y
+`handOverCommand` pasa el mando con `reason: "switched-squadron"`. Medido: overlay de derrota `false`,
+sin errores de página. Y `withoutLostHulls` borra sólo lo hundido, nunca el resto de la flota (S360).
+
+Verificación: `npm test` **1766/0** (6 tests nuevos en `test/capitana-hundida.test.js`: la línea
+completa, el mando que pasa, el borrado que no resetea, el último capitán que sí termina la partida, y
+la regresión de abrir un astillero). Smokes del mar, conquista, guardado y ancla: OK.

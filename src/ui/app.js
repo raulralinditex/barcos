@@ -3767,7 +3767,13 @@ if (enteredYard) viewedYardId = enteredYard;
 //
 // It runs before the yard is resolved below, so the fleet the screens draw is the moored one.
 if (enteredYard) {
-  const moored = enterYard(fleet, enteredYard);
+  const sea = readWorldOfSave();
+  const here = sea && Number.isFinite(Number(sea.ship?.x)) && Number.isFinite(Number(sea.ship?.y)) ? sea.ship : null;
+  const moored = enterYard(fleet, enteredYard, null, {
+    at: here,
+    yard: shipyardsOf(sea && Number.isFinite(Number(sea.seed)) ? withPlacedYards({ seed: sea.seed }) : null)
+      .find((yard) => yard.id === enteredYard) ?? null,
+  });
   if (moored !== fleet) {
     fleet = moored;
     saveFleet();
