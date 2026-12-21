@@ -911,18 +911,18 @@ export function enterYard(fleet, yardId, captainId = null, { at = null, yard = n
   if (!captain) return { ...fleet, ships };
   // A captain already tied up somewhere keeps her yard: opening another port is a visit, not a move.
   if (yardOf(captain) !== null) return { ...fleet, ships };
-  // S360: only a captain whose hull is IN THIS YARD's water is moored by walking in. Without this
-  // every opening of a shipyard pulled the active captain out of open sea, and a player who keeps
-  // several commands at sea could not look at one of her yards without losing the one she sails.
-  // The position is the sea's, so a caller that has none (a fixture, a screen with no sea save)
-  // keeps the old answer: she walked in, so she is here.
-  if (at && Number.isFinite(Number(at.x)) && Number.isFinite(Number(at.y))) {
-    const radius = Number.isFinite(place.mooringM) && place.mooringM > 0 ? place.mooringM : 0;
-    const inside = Math.hypot(Number(at.x) - place.x, Number(at.y) - place.y) <= radius;
-    // She is sailing somewhere else: opening this yard must not take her out of the water.
-    if (!inside) return { ...fleet, ships };
-  }
-  // The station is spent either way: she is in port, not at the anchor she sailed from.
+  // S366: only a captain with a REAL link to this port is moored by walking in.
+  //
+  // The player reported it (verbatim): "teniendo una capitana en el mar, he ido a por otra capitana
+  // de un astillero y la primera se ha movido al astillero tambien". The sea holds ONE position —
+  // the helm's — and reading it as "every command is in this port's water" dragged a captain who
+  // was sailing somewhere else into a port she had nothing to do with.
+  //
+  // The link is the station: `stationYardId` names the yard she sailed FROM, so walking back into
+  // that yard is her arrival. A captain with no station here is simply not in this port, whatever
+  // the helm's position says, and she is left where the sea has her.
+  if (captain.stationYardId !== yardId) return { ...fleet, ships };
+  // The station is spent: she is in port, not at the anchor she sailed from.
   const spent = ships.map((ship) => {
     if (!ship || ship.stationYardId === undefined) return ship;
     const { stationYardId, ...rest } = ship;

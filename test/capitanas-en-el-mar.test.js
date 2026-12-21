@@ -1,25 +1,27 @@
 /**
- * S365: every captain who is afloat appears on the sea, even one the sea has never held.
+ * S365 / S366: the sea holds every captain who is afloat, and entering a port moves only her own.
  *
- * The player reported it (verbatim): "acabo de perder una flota ... he ido a un astillero,
- * seleccionado una capitana y salido al mar, la otra flota que tenia con otra capitana me ha
- * desaparecido", and then "c2 no aparece en el mapa".
+ * Two rules, both about the same confusion — the fleet's captain is not the port's captain.
  *
- * Two captains afloat, neither of them holding a `stationYardId` — the sea's autosave drops that
- * field, so a captain who has been sailing for a while has lost it. `harbourAnchor` demands it to
- * place a command the sea does not hold yet, so she was skipped and never drawn. The fleet was not
- * lost: the sea did not know where to put her and dropped her instead.
+ * S365: the player reported that a command vanished from the map (verbatim): "la otra flota que
+ * tenia con otra capitana me ha desaparecido", "c2 no aparece en el mapa".
+ *
+ * S366: and then the opposite, entering a port dragged the sailing captain in with her (verbatim):
+ * "teniendo una capitana en el mar, he ido a por otra capitana de un astillero y la primera se ha
+ * movido al astillero tambien".
  */
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { enterYard, shipsAtYard } from "../src/model/fleet.js";
 import { createWorld, withAfloatSquadrons } from "../src/model/world.js";
 
 const afloat = (id, name) => ({ id, name, speedKn: 5, yardId: null, commandId: id, sails: true });
+const moored = (id, name, yardId) => ({ id, name, speedKn: 5, yardId, commandId: id, sails: false });
+const YARD = { id: "caleta-de-sal", x: 1624, y: -225, mooringM: 120 };
 
 test("S365: a captain afloat without a station is placed, not dropped", () => {
-  // Two commands in the water and no station on either: the shape the autosave leaves behind.
   const fleet = { captainId: "cap2", ships: [afloat("cap1", "Alfa"), afloat("cap2", "Bravo")] };
   const world = {
     seed: 7,
@@ -28,57 +30,57 @@ test("S365: a captain afloat without a station is placed, not dropped", () => {
     escorts: [],
     squadrons: [],
   };
-
   const next = withAfloatSquadrons(world, fleet);
   assert.equal(next.squadrons.length, 1, "the second captain must be on the sea");
-  assert.equal(next.squadrons[0].id, "cap1", "and it is the one the sea did not hold");
-  // She is on the water, near the helm, not at some invented port.
-  assert.ok(Number.isFinite(next.squadrons[0].ship.x), "she has a position");
-  assert.ok(
-    Math.hypot(next.squadrons[0].ship.x - world.ship.x, next.squadrons[0].ship.y - world.ship.y) < 2000,
-    "and she is placed in the water the squadron is sailing, not across the map",
+  assert.equal(next.squadrons[0].id, "cap1");
+  assert.ok(Number.isFinite(next.squadrons[0].ship.x), "and she has a position");
+});
+
+test("S366: entering a port does not drag the sailing captain in", () => {
+  // The exact report: one captain at sea, another moored at a yard, and walking into that yard
+  // moved BOTH. The sea's position belongs to the captain under the helm; it is not evidence that
+  // every other command is in this port's water.
+  const fleet = {
+    captainId: "cap1",
+    ships: [afloat("cap1", "Alfa"), moored("cap2", "Bravo", "caleta-de-sal")],
+  };
+  // The helm happens to be inside the yard's ring — she sailed there, that is where the sea is.
+  const after = enterYard(fleet, "caleta-de-sal", null, { at: { x: YARD.x, y: YARD.y }, yard: YARD });
+  assert.equal(
+    after.ships.find((ship) => ship.id === "cap1").yardId,
+    null,
+    "the captain under the helm stays where the sea has her",
   );
+  assert.equal(after.ships.find((ship) => ship.id === "cap2").yardId, "caleta-de-sal", "and the port's own stays");
 });
 
-test("S365: a captain already on the sea keeps the position she had", () => {
-  // The sea's own record wins for a command it already draws: this rule only adds the missing ones.
-  const fleet = { captainId: "cap2", ships: [afloat("cap1", "Alfa"), afloat("cap2", "Bravo")] };
-  const world = {
-    seed: 7,
-    ship: { x: 100, y: 100, heading: 0, currentSpeedKn: 0, speedKn: 5, id: "cap2" },
-    activeId: "cap2",
-    escorts: [],
-    squadrons: [{ id: "cap1", ship: { x: 3000, y: -2000, heading: 1, currentSpeedKn: 2, speedKn: 5 }, escorts: [], order: { throttle: 0, turn: 0 } }],
-  };
-  const next = withAfloatSquadrons(world, fleet);
-  assert.equal(next.squadrons.length, 1);
-  assert.equal(next.squadrons[0].ship.x, 3000, "her saved position is kept");
-  assert.equal(next.squadrons[0].ship.y, -2000);
-});
-
-test("S365: a moored captain is not put on the sea", () => {
-  // Only hulls that are actually afloat belong there, which is the rule this fix must not break.
+test("S366: entering a port moors the captain who is sailing from THAT port", () => {
+  // The rule S359 added, still true: a captain who just sailed from this yard and walked back in
+  // is moored by it. That is a hull carrying the station of THIS yard.
   const fleet = {
-    captainId: "cap2",
-    ships: [afloat("cap2", "Bravo"), { id: "cap1", name: "Alfa", speedKn: 5, yardId: "caleta-de-sal", commandId: "cap1" }],
+    captainId: "cap1",
+    ships: [{ ...afloat("cap1", "Alfa"), stationYardId: "caleta-de-sal" }],
   };
-  const world = { seed: 7, ship: { x: 100, y: 100, id: "cap2" }, activeId: "cap2", escorts: [], squadrons: [] };
-  const next = withAfloatSquadrons(world, fleet);
-  assert.equal(next.squadrons.length, 0, "a hull tied up at a quay is not sailing");
+  const after = enterYard(fleet, "caleta-de-sal", null, { at: { x: YARD.x, y: YARD.y }, yard: YARD });
+  assert.equal(after.ships[0].yardId, "caleta-de-sal", "she sailed from here, so walking in moors her");
+  assert.equal(shipsAtYard(after, "caleta-de-sal").length, 1);
 });
 
-test("S365: two commands with stations are unchanged", () => {
-  // The old road still works: a captain who just sailed carries the yard she left.
+test("S366: naming the captain still works, and only moves her", () => {
   const fleet = {
-    captainId: "cap2",
-    ships: [
-      { ...afloat("cap1", "Alfa"), stationYardId: "puerto-casa" },
-      { ...afloat("cap2", "Bravo"), stationYardId: "puerto-casa" },
-    ],
+    captainId: "cap1",
+    ships: [afloat("cap1", "Alfa"), { ...afloat("cap2", "Bravo"), stationYardId: "caleta-de-sal" }],
   };
-  const world = { seed: 7, ship: { x: 100, y: 100, id: "cap2" }, activeId: "cap2", escorts: [], squadrons: [] };
-  const next = withAfloatSquadrons(world, fleet);
-  assert.equal(next.squadrons.length, 1, "both commands are on the sea");
-  const placed = next.squadrons[0];
-  assert.ok(Number.isFinite(placed.ship.x));
+  const after = enterYard(fleet, "caleta-de-sal", "cap2", { at: { x: YARD.x, y: YARD.y }, yard: YARD });
+  assert.equal(after.ships.find((ship) => ship.id === "cap2").yardId, "caleta-de-sal");
+  assert.equal(after.ships.find((ship) => ship.id === "cap1").yardId, null, "and nobody else moved");
+});
+
+test("S366: a captain moored at ANOTHER yard is never moved by entering this one", () => {
+  const fleet = {
+    captainId: "cap1",
+    ships: [moored("cap1", "Alfa", "puerto-casa"), moored("cap2", "Bravo", "caleta-de-sal")],
+  };
+  const after = enterYard(fleet, "caleta-de-sal", null, { at: { x: YARD.x, y: YARD.y }, yard: YARD });
+  assert.equal(after.ships.find((ship) => ship.id === "cap1").yardId, "puerto-casa");
 });

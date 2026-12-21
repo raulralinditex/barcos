@@ -90,9 +90,17 @@ test("S360: opening a shipyard does not take a captain out of open sea", () => {
   const far = enterYard(fleet, "caleta-de-sal", "cap", { at: { x: 4000, y: 4000 }, yard });
   assert.equal(far.ships[0].yardId, null, "a captain in open sea stays in open sea");
 
-  // Inside the yard's ring: she walked in, so she moors.
+  // S366 tightened this: being inside the ring is NOT enough. The sea holds ONE position — the
+  // helm's — so reading it as "this captain is in this port" dragged a captain who was sailing
+  // somewhere else into a port she had nothing to do with. The link is the station: the yard she
+  // sailed FROM. Without it she was not here, whatever the ring says.
   const near = enterYard(fleet, "caleta-de-sal", "cap", { at: { x: yard.x, y: yard.y }, yard });
-  assert.equal(near.ships[0].yardId, "caleta-de-sal", "a captain in the yard's water is moored by walking in");
+  assert.equal(near.ships[0].yardId, null, "being in the ring is not an arrival");
+
+  // With the station of THIS yard, walking in moors her — the case S359 added.
+  const sailed = { captainId: "cap", ships: [{ ...captain, stationYardId: "caleta-de-sal" }] };
+  const home = enterYard(sailed, "caleta-de-sal", "cap", { at: { x: yard.x, y: yard.y }, yard });
+  assert.equal(home.ships[0].yardId, "caleta-de-sal", "she sailed from here, so walking in is arriving");
 
   // And a captain already tied up somewhere is never dragged by opening another port.
   const moored = { captainId: "cap", ships: [{ ...captain, yardId: "puerto-casa" }] };

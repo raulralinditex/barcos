@@ -242,3 +242,18 @@ id→zona escrita a mano mientras el astillero se dibuja en la colocada; `mergeS
 borra `stationYardId` y `harbourAnchor` (`world.js:471`) exige ese campo para colocar una capitanía que
 el mar no tiene registrada — así desaparece una flota entera. `world.activeId` y `fleet.captainId` se
 escriben los dos y divergen.
+
+L13 (bug jugando, verbatim): "teniendo una capitana en el mar, he ido a por otra capitana de un
+astillero y la primera se ha movido al astillero tambien".
+
+**S366.** `enterYard` atracaba a la capitana de la FLOTA si su posición caía dentro del anillo del
+astillero abierto. El mar guarda UNA sola posición — la del timón — y leerla como "esta capitanía
+está en el agua de este puerto" arrastraba a una capitana que navegaba en otro sitio.
+
+El vínculo real es la estación: `stationYardId` nombra el astillero del que zarpó, así que volver a
+entrar en ESE astillero es su llegada (S359). Sin estación no está en este puerto, diga lo que diga el
+anillo, y se la deja donde el mar la tiene.
+
+Verificación: `npm test` **1775/0**. Reproducido antes (`c1=caleta-de-sal` tras entrar) y después
+(`c1=MAR`), y confirmado en el navegador con el módulo recargado. Un test mío anterior (S360) quedó
+corregido: asumía que estar dentro del anillo bastaba, que es exactamente el error que S366 deshace.
