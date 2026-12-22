@@ -23,7 +23,7 @@ import { ARRIVAL_RADIUS_M, ORDER, destinationOf, reachedDestination, sailFor } f
 import { afloatSquadrons, createWorld, deserializeWorld, serializeWorld, updateWorld, WORLD } from "../src/model/world.js";
 
 /** A world with a captain under the helm and a second one parked, at the given place. */
-function twoCaptains({ parkedOrder, parkedAt = { x: 2000, y: 0 } } = {}) {
+function twoCaptains({ parkedOrder, parkedAt = { x: 300, y: 300 } } = {}) {
   const world = createWorld(7, { id: "a", hullId: "galeon-pequeno", speedKn: 6 }, 0, null);
   return {
     ...world,
@@ -62,7 +62,7 @@ test("S264-A: a destination survives the switch into the parked record", () => {
 
 test("S264-B: a parked captain under a destination keeps sailing it and arrives", () => {
   const world = twoCaptains({
-    parkedOrder: { throttle: 0, turn: 0, destination: { kind: "destination", x: 2400, y: 0 } },
+    parkedOrder: { throttle: 0, turn: 0, destination: { kind: "destination", x: 900, y: 600 } },
   });
   // A parked captain with the sail at zero and a destination is the exact defect the player hit:
   // before S264 she was hove to, because the destination was thrown away when the helm changed.
@@ -75,7 +75,7 @@ test("S264-B: a parked captain under a destination keeps sailing it and arrives"
 
 test("S264-B: the grace does not cut a destination short, however small it is", () => {
   const world = twoCaptains({
-    parkedOrder: { throttle: 0, turn: 0, graceLeftS: 0, destination: { kind: "destination", x: 2400, y: 0 } },
+    parkedOrder: { throttle: 0, turn: 0, graceLeftS: 0, destination: { kind: "destination", x: 900, y: 600 } },
   });
   const after = stepParked(world, 200);
   assert.ok(after.ship.currentSpeedKn > 1, "a trip is an order, not a grace: zero grace does not stop her");
@@ -121,12 +121,12 @@ test("S264-D: a save keeps the trip and the clock, and an old save opens as it d
       throttle: 0,
       turn: 0,
       graceLeftS: 4.5,
-      destination: { kind: "destination", x: 2400, y: 0 },
+      destination: { kind: "destination", x: 900, y: 600 },
     },
   });
   const reloaded = deserializeWorld(serializeWorld(world));
   const parked = afloatSquadrons(reloaded).find((squadron) => squadron.id === "b");
-  assert.equal(parked.order.destination.x, 2400, "the trip rides with the save");
+  assert.equal(parked.order.destination.x, 900, "the trip rides with the save");
   assert.equal(parked.order.graceLeftS, 4.5, "and so does her clock");
 
   // A save written before this rule has neither field: she opens hove to, exactly as she was.

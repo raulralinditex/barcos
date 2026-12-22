@@ -78,13 +78,20 @@ test("S208: losing the last hull does not reset the level the player reached", (
   assert.equal(kept.mode, "batalla-nivel", "the mode the save is playing, so the chip can read it");
 });
 
-test("S208: the rest of the world still dies with the voyage", () => {
+test("S208/S368: the voyage dies with the fleet, but the MAP is hers", () => {
+  // The ships, the sails she was fighting and the fog she had lit belong to the voyage and go with it.
+  //
+  // The SEED does not, and this test used to say it did. Without it the game drew a new world on the
+  // next boot — new islands, the shipyards in other places — and the ports she still owned came back
+  // floating on a coast that had never held them. The player reported it (verbatim): "cuando me matan
+  // la capitana se resetea el juego y cambia el mapa".
   const world = { level: 3, levelVictories: 1, mode: "batalla-nivel", encounters: [{ id: 1 }], seed: 7, fog: { x: 1 } };
   const after = purseAfterLoss({ gold: 10, world: JSON.stringify(world) });
   const kept = JSON.parse(after.world);
-  for (const gone of ["encounters", "seed", "fog"]) {
+  for (const gone of ["encounters", "fog"]) {
     assert.equal(kept[gone], undefined, `${gone} belongs to the voyage and must not survive`);
   }
+  assert.equal(kept.seed, 7, "the map is hers: the same seed draws the same coast");
 });
 
 test("S208: the shipyard reads the surviving level out of the record it gets", () => {

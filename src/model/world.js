@@ -630,11 +630,25 @@ export function stepHull(ship, input = {}, dt = 0) {
 
   // The shallow water is a wall (S339). This is the one gate every hull passes — the captain's, the
   // escorts', the enemies' — because it sits in the physics they all share (S57), not in a caller.
-  // A hull whose draft does not fit the water ahead keeps her position and her way through it; the
-  // border clamp above is a projection and still applies, so the two rules live side by side.
+  //
+  // S368: a hull that could not take her step loses her way through it instead of keeping it.
+  //
+  // Measured before this: a hull pressed on the shore kept 5 kn and moved 0 m, frame after frame,
+  // forever — her speed was returned untouched while the gate gave her back her own position, so
+  // nothing ever slowed her and the fleet stayed pinned against the beach. The player reported it
+  // (verbatim): "los barcos se quedan bloqueados en las playas ... no pierdan a la flota".
+  //
+  // What she carries into the next tick is the speed she REALLY made. The share is measured on the
+  // step she wanted and the step she got, so open water is untouched (a share of 1 costs nothing)
+  // and a hull against the sand is stopped by her own physics instead of by a rule about beaches.
   const reached = gateByDepth(input.terrain ?? null, ship, { x, y });
+  const wantedM = Math.hypot(x - Number(ship.x), y - Number(ship.y));
+  const madeM = Math.hypot(reached.x - Number(ship.x), reached.y - Number(ship.y));
+  // A hull with no way on has nothing to lose, and a step that was not shortened costs nothing.
+  const stopped = wantedM > 1e-9 && madeM < wantedM - 1e-9;
+  const carriedKn = stopped ? currentSpeedKn * Math.max(0, madeM / wantedM) : currentSpeedKn;
 
-  return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn };
+  return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn: carriedKn };
 }
 
 /**

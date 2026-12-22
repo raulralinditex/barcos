@@ -257,3 +257,31 @@ anillo, y se la deja donde el mar la tiene.
 Verificación: `npm test` **1775/0**. Reproducido antes (`c1=caleta-de-sal` tras entrar) y después
 (`c1=MAR`), y confirmado en el navegador con el módulo recargado. Un test mío anterior (S360) quedó
 corregido: asumía que estar dentro del anillo bastaba, que es exactamente el error que S366 deshace.
+
+L14 (bugs jugando, verbatim): "cuando me matan la capitana se resetea el juego y cambia el mapa" y
+"los barcos se quedan bloqueados en las playas, vamos a hacer que en vez de quedarse bloqueados
+resvalen y no pierdan a la flota".
+
+**S368, el mapa que cambiaba al morir.** `survivingWorld` conservaba `level`, `levelVictories`, `mode`
+y `yards`, pero **no el `seed`**. Sin semilla el juego sortea un mundo nuevo: islas distintas,
+astilleros en otros sitios. Y peor: conservaba `yards` sin la semilla, así que los puertos del jugador
+volvían flotando sobre una costa que nunca los tuvo. Ahora sobreviven `seed`, `conquestLevel` y
+`levelEnemies` junto con el imperio. Lo que sigue muriendo con el viaje: los cascos, los enemigos y la
+niebla.
+
+**S368, los barcos clavados en la playa.** Medido: un casco apoyado en la orilla conservaba sus 5 kn y
+avanzaba **0 m**, cuadro tras cuadro, para siempre. La causa no era la puerta —`gateByDepth` frenaba
+bien— sino `stepHull`, que devolvía la posición vieja **con la velocidad intacta**: el barco empujaba
+la arena sin gastar su manera. Ahora la velocidad que pasa al tick siguiente es la que REALMENTE hizo,
+medida sobre el paso que quiso y el que obtuvo. Agua abierta no cuesta nada (proporción 1) y la arena
+cuesta exactamente lo que cuesta. Medido después: 5 kn → 0,13 → 0 en dos segundos.
+
+**Cuatro fixtures obsoletos, y el patrón.** Al hacer que el barco frene de verdad, cuatro tests viejos
+revelaron que sus barcos estaban **dentro de una isla** (medido: −24,5 m de profundidad en `2000,0`):
+`oars-sea` (medía olas sobre un barco encallado), `handover-grace` ×2 (viaje y gracia desde tierra) y
+el destino de esos viajes (`2400,0`, también tierra). Antes "pasaban" porque la puerta dejaba navegar
+por la arena — el bug S342. Se corrigieron moviendo los escenarios a agua legal, sin cambiar lo que
+cada uno mide.
+
+Verificación: `npm test` **1780/0** (6 tests nuevos en `test/varado-en-la-playa.test.js`). El test de
+S208 que decía "el seed no sobrevive" se actualizó: ahora pinnea lo contrario, que es la regla nueva.

@@ -39,8 +39,18 @@ export const PURSE_KEYS = ["world", "combat", "supplyByHull", "ship"];
  * ports it had taken.
  */
 const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
-/** The map travels with the player, not with the voyage (S363). */
-const EMPIRE_FIELDS = ["yards"];
+/**
+ * The map travels with the player, not with the voyage (S363 / S368).
+ *
+ * `seed` is the identity of the world: it is what places the islands, the beaches and every
+ * shipyard. Keeping `yards` without it was worse than dropping both — the ports she held came back
+ * floating on a coast that had never held them. The player reported it playing (verbatim):
+ * "cuando me matan la capitana se resetea el juego y cambia el mapa".
+ *
+ * `conquestLevel` and `levelEnemies` are progress she earned the same way as `level`: losing her
+ * last hull does not un-lose the conquest she was in the middle of.
+ */
+const EMPIRE_FIELDS = ["yards", "seed", "conquestLevel", "levelEnemies"];
 
 /** The `world` a lost voyage leaves behind: only what the shipyard needs to keep showing. */
 function survivingWorld(world) {
