@@ -1,0 +1,35 @@
+odd/tasks/pais-de-cada-astillero.md
+  s_3f8b4986a78c52::t_e6d8bcc108e6c6 260-287
+package.json
+  s_3f8b4986a78c52::t_a05ec2b42762ae 3
+src/build-info.js
+  s_3f8b4986a78c52::t_6b3c261b62155a 8-9,11
+src/model/loss.js
+  s_3f8b4986a78c52::t_b3cd951092378d 42-53
+src/model/world.js
+  s_3f8b4986a78c52::t_557822adc2c3c7 633-643,645-649,651
+test/handover-grace.test.js
+  s_3f8b4986a78c52::t_3dffc5dff0b2e7 26,65,78,124,129
+test/oars-sea.test.js
+  s_3f8b4986a78c52::t_be80b245f9be04 77-81,84-85,88-89
+test/purse-survives-loss.test.js
+  s_3f8b4986a78c52::t_517a396528f2f5 81-87,91,94
+test/varado-en-la-playa.test.js
+  s_3f8b4986a78c52::t_f26edea43608e8 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a12d6cd6d802184f00d3e86b1b946afa71169fb6",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
