@@ -1,0 +1,29 @@
+odd/tasks/tesoros-solo-en-el-mar.md
+  s_c873a7646e165f::t_a976f4f839bcc8 20,24-36
+package.json
+  s_c873a7646e165f::t_fe340c913ee83e 3
+src/build-info.js
+  s_c873a7646e165f::t_3a06013a6c93c5 8-9,11
+src/model/world.js
+  s_c873a7646e165f::t_27315a5e93020c 14,2005,2115-2118,2135-2165
+src/ui/sea.js
+  s_c873a7646e165f::t_91cbba454f9d78 201,5545-5548
+test/treasure-in-the-sea.test.js
+  s_c873a7646e165f::t_c85e04667bc4ec 17,56-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d52d6ee3e2015041d75ee63def385f57d8ef1579",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
