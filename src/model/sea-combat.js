@@ -16,7 +16,7 @@
 
 import { targetForSide } from "./autofire.js";
 import { closestTarget, escortFire, nextCommandShip } from "./squadron.js";
-import { deckFire } from "./boarding.js";
+import { deckFire, gapBetween } from "./boarding.js";
 import {
   damageFort,
   damageOccupiedFort,
@@ -198,7 +198,9 @@ export function fireDeckVolleys({ lines = [], targets = [] } = {}) {
       const target = closestTarget(targets, hull);
       if (!target) continue;
       const distance = Math.hypot(hull.x - target.x, hull.y - target.y);
-      const fire = deckFire(hull.combat ?? hull, distance);
+      // S374: the deck fire reaches the water between the hulls, not the water between their
+      // centres, so a galleon can hail a galleon again.
+      const fire = deckFire(hull.combat ?? hull, gapBetween(hull, target, distance));
       if (fire.crew <= 0) continue;
       const applied = applyDamage(target.combat, fire);
       target.combat = applied.combatant ?? target.combat;

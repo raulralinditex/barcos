@@ -19,6 +19,7 @@
  */
 
 import { soldiersWorth } from "./oars.js";
+import { hullExtentM } from "./ship-size.js";
 
 export const BOARDING = {
   /**
@@ -75,11 +76,38 @@ export function soldiersAboard(combatant) {
 }
 
 /**
+ * S374: the water between two hulls' EDGES, not between their centres.
+ *
+ * The reach was measured centre to centre, and once two hulls are kept apart by the collision
+ * (S370) the distance between centres is already most of a hull's drawn length: two galleons are
+ * 263 m apart before anybody is close. Measured that way, `deckRangeM` only ever reached a barge
+ * against a barge, and the boarding fire the player paid soldiers for never happened.
+ *
+ * The edge is half the drawn length along the line between them, which is the same measure the
+ * collision and the formation use. An entry with no readable size answers 0, so a caller that knows
+ * no hulls keeps the old centre-to-centre reading instead of losing the rule.
+ */
+export function hullEdgeM(entry) {
+  const extent = hullExtentM(entry);
+  return extent ? extent.lengthM / 2 : 0;
+}
+
+/** The water between two hulls' edges, from the distance between their centres. */
+export function gapBetween(a, b, centreDistanceM) {
+  const distance = Number(centreDistanceM);
+  if (!Number.isFinite(distance) || distance < 0) return distance;
+  return Math.max(0, distance - hullEdgeM(a) - hullEdgeM(b));
+}
+
+/**
  * The damage a hull's soldiers put on an enemy deck at `distanceM` (S160-C).
  *
  * It is crew damage only: a musket does not hole a hull, and the round that does is the
  * player's business. The reach falls off with distance like every other shot in the sea, and
  * a hull that is sunk, struck or has no soldiers aboard fires nothing at all.
+ *
+ * S374: `distanceM` is the water between the two hulls' EDGES. A caller that hands over the
+ * distance between centres gets the old reading, and `gapBetween` is what turns one into the other.
  */
 export function deckFire(combatant, distanceM) {
   const empty = { hull: 0, rigging: 0, crew: 0 };

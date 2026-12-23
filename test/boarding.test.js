@@ -5,6 +5,8 @@ import {
   boardingOdds,
   canBoard,
   deckFire,
+  gapBetween,
+  hullEdgeM,
   garrisonSurrenderPct,
   soldiersAboard,
 } from "../src/model/boarding.js";
@@ -148,4 +150,32 @@ test("S160-G: a hull with no soldiers behaves as it always did, minus the captur
   assert.equal(deckFire(bare, 30).crew, 0);
   assert.equal(garrisonSurrenderPct(bare), BOARDING.baseSurrenderPct);
   assert.equal(canBoard(bare, combatant({ crew: { soldado: 1 } })).allowed, false);
+});
+
+/**
+ * S374: the deck fire reaches the water between the hulls, not between their centres.
+ *
+ * `BOARDING.deckRangeM` was measured centre to centre, and once two hulls are held apart by the
+ * collision (S370) the distance between centres is already most of a drawn length: two galleons are
+ * 263 m apart before anybody is close. Measured that way the boarding fire only ever reached a barge
+ * against a barge, and the soldiers the player paid for fired nothing.
+ */
+test("S374: two galleons side by side are inside deck range, measured edge to edge", () => {
+  const galleon = { lengthM: 40 };
+  // Their drawn water is 263 m long, so their edges are 263 m apart at 263 m between centres.
+  const centres = 263;
+  const edges = gapBetween(galleon, galleon, centres);
+  assert.ok(edges < BOARDING.deckRangeM, `edge to edge they are ${edges.toFixed(0)} m apart, inside the reach`);
+  // Centre to centre the same pair is out of reach, which is the defect: nothing fired.
+  assert.ok(centres > BOARDING.deckRangeM, "and centre to centre they are not, which was the defect");
+  const crew = deckFire(combatant({ crew: { soldado: 40 } }), edges).crew;
+  assert.ok(crew > 0, `a galleon alongside must put men on the enemy deck, got ${crew}`);
+});
+
+test("S374: a hull with no readable size keeps the old centre-to-centre reading", () => {
+  // A caller that knows no hulls must not lose the rule: an entry with no length adds no edge.
+  assert.equal(hullEdgeM({}), 0);
+  assert.equal(gapBetween({}, {}, 90), 90);
+  // And two edges never overlap into a negative gap: hulls alongside are at zero, not behind.
+  assert.equal(gapBetween({ lengthM: 40 }, { lengthM: 40 }, 100), 0);
 });

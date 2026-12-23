@@ -14,7 +14,7 @@ import { advanceRng, mulberry32, spreadRng } from "./spread.js";
 import { gateByDepth, nearestWater, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
-import { ESCORT, createEscort, escortStation, formationById, stepEscort } from "./formation.js";
+import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
 import { sailFor } from "./orders.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
@@ -503,9 +503,11 @@ export function withAfloatSquadrons(world, fleet) {
   const anchored = stationAnchor(fleet, activeId ?? world.ship?.id, world);
   if (anchored && world.ship && (world.ship.x !== anchored.x || world.ship.y !== anchored.y)) {
     const ship = { ...world.ship, x: anchored.x, y: anchored.y };
-    // The formation follows her helm, as it does on any move of the squadron.
-    const escorts = (Array.isArray(world.escorts) ? world.escorts : [])
-      .map((escort, index) => ({ ...escort, ...escortStation(ship, index) }));
+    // The formation follows her helm, as it does on any move of the squadron. S372: the stations
+    // are sized to the hulls being moved, so a squadron anchored into port is spaced like one.
+    const line = Array.isArray(world.escorts) ? world.escorts : [];
+    const extents = formationExtents(ship, line, resolveHullOf);
+    const escorts = line.map((escort, index) => ({ ...escort, ...escortStation(ship, index, DEFAULT_FORMATION_ID, extents) }));
     next = { ...next, ship, escorts };
   }
 
@@ -517,11 +519,12 @@ export function withAfloatSquadrons(world, fleet) {
     if (!anchor || !squadron?.ship) return squadron;
     if (squadron.ship.x === anchor.x && squadron.ship.y === anchor.y) return squadron;
     const ship = { ...squadron.ship, x: anchor.x, y: anchor.y };
+    const line = Array.isArray(squadron.escorts) ? squadron.escorts : [];
+    const extents = formationExtents(ship, line, resolveHullOf);
     return {
       ...squadron,
       ship,
-      escorts: (Array.isArray(squadron.escorts) ? squadron.escorts : [])
-        .map((escort, index) => ({ ...escort, ...escortStation(ship, index) })),
+      escorts: line.map((escort, index) => ({ ...escort, ...escortStation(ship, index, squadron.formation, extents) })),
     };
   });
   // The command holding the helm is already `ship`/`escorts`; she is not a second squadron.
@@ -548,7 +551,14 @@ export function withAfloatSquadrons(world, fleet) {
       ship,
       escorts: squadron.ships
         .filter((entry) => entry.id !== id)
-        .map((entry, index) => createEscort({ ...entry, ...hullSpec(entry) }, ship, index)),
+        .map((entry, index) =>
+          createEscort(
+            { ...entry, ...hullSpec(entry) },
+            ship,
+            index,
+            formationExtents(ship, squadron.ships.filter((one) => one.id !== id), resolveHullOf),
+          ),
+        ),
       order: { throttle: 0, turn: 0 },
     });
   }
@@ -823,9 +833,17 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
   // old rule, restricted to the command that holds the helm. Another captain's hulls are
   // not hers to form up, which is the whole point of a sea with several commands.
   const ownCommand = new Set((leading?.ships ?? []).map((entry) => entry.id));
-  world.escorts = shipsSailingAtSea(fleet)
-    .filter((entry) => entry.id !== own && ownCommand.has(entry.id))
-    .map((entry, index) => createEscort({ ...entry, ...hullSpec(entry) }, world.ship, index));
+  // S372: the line is spaced by the hulls that sail in it, so the stations are sized once, from the
+  // captain and the escorts this sea is about to write.
+  const sailingLine = shipsSailingAtSea(fleet).filter((entry) => entry.id !== own && ownCommand.has(entry.id));
+  const helmExtents = formationExtents(
+    { ...world.ship, ...hullSpec(leading?.captain ?? world.ship) },
+    sailingLine,
+    resolveHullOf,
+  );
+  world.escorts = sailingLine.map((entry, index) =>
+    createEscort({ ...entry, ...hullSpec(entry) }, world.ship, index, helmExtents),
+  );
   // Every other captain puts to sea too, each with her own formation. A command that has
   // just sailed from a yard stands at that yard's anchor (S183-D); one the fleet has no
   // station for keeps the old ring, so a sea written before this rule opens unchanged.
@@ -846,7 +864,16 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
       ship: at,
       escorts: squadron.ships
         .filter((entry) => entry.id !== squadron.captain.id)
-        .map((entry, station) => withDraft(createEscort({ ...entry, ...hullSpec(entry) }, at, station))),
+        .map((entry, station) =>
+          withDraft(
+            createEscort(
+              { ...entry, ...hullSpec(entry) },
+              at,
+              station,
+              formationExtents(at, squadron.ships.filter((one) => one.id !== squadron.captain.id), resolveHullOf),
+            ),
+          ),
+        ),
       order: { throttle: 0, turn: 0 },
     };
   });
@@ -857,6 +884,16 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
   if (options?.level !== undefined) world.conquestLevel = normaliseLevel(options.level);
   return updateWorld(modeOf(world).seed(world), {}, 0);
 }
+
+/**
+ * S372: how a hull entry finds her own catalogue record, for the formation's stations.
+ *
+ * The sea's entries carry a `hullId`, never a `lengthM`, and the stations need the water she covers.
+ * A broken or missing id answers `null`, which `formationExtents` reads as "skip this hull": a bad
+ * record must not stretch the whole line.
+ */
+const resolveHullOf = (entry) =>
+  (typeof entry?.hullId === "string" ? hullById(entry.hullId) : null) ?? null;
 
 /**
  * What a fleet entry contributes to the sea beyond her position (S159).
@@ -981,11 +1018,22 @@ export function updateWorld(world, input = {}, dt = 0) {
 
   // The rest of the fleet keeps its station relative to the captain, each hull with
   // its own speed, so a slow escort really does fall behind (S36).
-  const escorts = (world.escorts ?? []).map((escort, index) =>
+  // S372: the stations are sized to the hulls that sail in them, so a squadron of galleons does not
+  // sit inside its own collision. S373: an escort on station keeps the captain's heading, so the
+  // squadron reads as one line of parallel hulls.
+  const line = Array.isArray(world.escorts) ? world.escorts : [];
+  const extents = formationExtents(ship, line, resolveHullOf);
+  const escorts = line.map((escort, index) =>
     stepEscort(
       withDraft(escort),
-      escortStation(ship, index, formation.id),
-      { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars.forHull(escort), terrain },
+      escortStation(ship, index, formation.id, extents),
+      {
+        wind,
+        captainSpeedKn: ship.currentSpeedKn,
+        captainHeading: ship.heading,
+        oars: oars.forHull(escort),
+        terrain,
+      },
       dt,
     ),
   );
@@ -1527,16 +1575,23 @@ function stepSquadron(squadron, wind, dt, oars = null, terrain = null) {
     { throttle, turn, wind, oars: oars?.forHull(squadron.ship) ?? null, terrain },
     dt,
   );
-  const escorts = (Array.isArray(squadron.escorts) ? squadron.escorts : [])
-    .filter(isShip)
-    .map((escort, index) =>
-      stepEscort(
-        withDraft(escort),
-        escortStation(ship, index),
-        { wind, captainSpeedKn: ship.currentSpeedKn, oars: oars?.forHull(escort) ?? null, terrain },
-        dt,
-      ),
-    );
+  const line = (Array.isArray(squadron.escorts) ? squadron.escorts : []).filter(isShip);
+  // S372/S373: a parked squadron spaces and points her line exactly as the helm's does.
+  const extents = formationExtents(ship, line, resolveHullOf);
+  const escorts = line.map((escort, index) =>
+    stepEscort(
+      withDraft(escort),
+      escortStation(ship, index, squadron.formation, extents),
+      {
+        wind,
+        captainSpeedKn: ship.currentSpeedKn,
+        captainHeading: ship.heading,
+        oars: oars?.forHull(escort) ?? null,
+        terrain,
+      },
+      dt,
+    ),
+  );
   // The clock runs on WORLD time, so the fast-forward shortens the grace in real time like every
   // other rule of the sea. A trip does not spend it: it is not a grace, it is an order (S264-B).
   const spent = order.destination ? grace : Math.max(0, grace - Math.max(0, Number(dt) || 0));

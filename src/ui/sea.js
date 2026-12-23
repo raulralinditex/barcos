@@ -115,6 +115,7 @@ import {
   FORMATIONS,
   createEscort,
   formationById,
+  formationExtents,
   nextFormation,
   lineWithPrize,
 } from "../model/formation.js";
@@ -5618,7 +5619,11 @@ function boot() {
   // The hulls that put to sea with the captain (S35, S36): her own command, afloat. Another
   // captain's hulls are on the water too, and they are not hers to form up (S201-B) — the same
   // rule the world writes when it builds the squadron under the helm.
-  state.escorts = commandSailingWith(state.fleet, state.runtimeShip?.id)
+  // S372: the whole line is spaced once, from the captain and the hulls that sail with her, so an
+  // escort is born on the station her squadron actually keeps.
+  const sailing = commandSailingWith(state.fleet, state.runtimeShip?.id);
+  const helmExtents = formationExtents(state.world.ship, sailing, (entry) => hullById(entry?.hullId));
+  state.escorts = sailing
     .map((ship, index) => {
     const combatant = createPlayerCombatant(ship);
     const saved = savedWorld?.combat?.[ship.id] ?? savedGame?.combat?.escorts?.[ship.id];
@@ -5659,6 +5664,7 @@ function boot() {
       },
       state.world.ship,
       index,
+      helmExtents,
     );
     return {
       ...escort,

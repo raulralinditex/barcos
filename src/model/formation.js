@@ -13,6 +13,7 @@ import { KN_TO_MS, WORLD } from "./world.js";
 import { gateByDepth } from "./depth-rule.js";
 import { windEffect } from "./wind.js";
 import { oarTurnFactor, speedUnderOars } from "./oars.js";
+import { hullExtentM } from "./ship-size.js";
 
 export const ESCORT = {
   /** How far astern of the captain the first station sits, in metres. */
@@ -63,21 +64,62 @@ function normaliseAngle(angle) {
 }
 
 /**
- * The station of escort `index` in the captain's own frame: x is along her keel
- * (negative astern), y is across it (positive to starboard on screen).
+ * S372: how much room the formation gives between hulls, as a share of the drawn water.
  *
- * The first escort rides astern on the centreline, then they alternate beams and
- * fall back one column at a time, so a big fleet makes two trailing columns instead
- * of a wide wall that would foul the captain's broadsides.
+ * 1.15 is a margin, not a gap: the stations are derived from the size of the hulls that actually
+ * sail in them (S370's capsule is the drawn shape), and a squadron whose stations are exactly
+ * touching jitters against its own collision on every frame. The margin is what turns "they fit"
+ * into "they sail quietly".
  */
-export function formationOffset(index) {
+export const FORMATION_FIT = 1.15;
+
+/**
+ * The station of escort `index` in the captain's own frame, sized to the hulls that sail in it
+ * (S372).
+ *
+ * x is along her keel (negative astern), y is across it (positive to starboard on screen).
+ *
+ * The stations used to be two fixed numbers — 120 m astern, 95 m between columns — and a squadron
+ * of galleons overflowed them: measured, a gran buque real overlapped her five escorts in all
+ * fifteen pairs, by up to 287 m. That is the jitter the player saw. The spacing is the water the
+ * hulls really cover now, so no station can sit inside another hull.
+ *
+ * `extents.captain` is the captain's own drawn water and `extents.escorts[i]` is escort `i`'s
+ * (`hullExtentM`, `ship-size.js`). A caller that knows nothing about hulls gets the old stations.
+ */
+export function formationOffset(index, extents = null) {
   const i = Number.isFinite(index) && index > 0 ? Math.floor(index) : 0;
   const rank = Math.floor((i + 1) / 2); // 0 for the first, then 1, 1, 2, 2...
   const side = i % 2 === 0 ? -1 : 1; // even indices to port, odd to starboard
+  const spacing = stationSpacing(extents);
+  // S372: a rank falls back a whole station and moves a whole column out. The old 0.8 and 0.25 were
+  // fractions of fixed numbers and they are what let a big hull's second rank slide into her first
+  // (measured on a gran buque real: 15 m of overlap). A full step in both axes cannot: the capsule
+  // is exactly one station long, so the rank behind is always clear of the rank in front.
   return {
-    x: -(ESCORT.stationM + rank * ESCORT.stationM * 0.8),
-    y: i === 0 ? 0 : side * (ESCORT.columnM + rank * 20),
+    x: -(spacing.asternM + rank * spacing.asternM),
+    y: i === 0 ? 0 : side * (spacing.columnM + rank * spacing.columnM),
   };
+}
+
+/**
+ * The two numbers the stations are built from, from the water the hulls cover (S372).
+ *
+ * Astern is the captain's reach plus the first escort's, so the two capsules clear each other. The
+ * column is the beam of the widest hull in the squadron on each side, so line abreast is line
+ * abreast and not a pile. Without extents the shipped numbers are the answer, which keeps every
+ * caller that has no catalogue working.
+ */
+export function stationSpacing(extents = null) {
+  const captain = extents?.captain ?? null;
+  const escorts = Array.isArray(extents?.escorts) ? extents.escorts.filter(Boolean) : [];
+  if (!captain || escorts.length === 0) return { asternM: ESCORT.stationM, columnM: ESCORT.columnM };
+  const first = escorts[0];
+  const asternM = Math.max(ESCORT.stationM, ((captain.lengthM + first.lengthM) / 2) * FORMATION_FIT);
+  // The widest hull on the squadron, and the captain: line abreast has to clear the widest of them.
+  const widest = Math.max(captain.beamM, ...escorts.map((extent) => extent.beamM));
+  const columnM = Math.max(ESCORT.columnM, widest * FORMATION_FIT);
+  return { asternM, columnM };
 }
 
 /**
@@ -101,7 +143,7 @@ export const FORMATIONS = [
   {
     id: "navegacion",
     nameKey: "sea.formation.navegacion",
-    station: (index) => formationOffset(index),
+    station: (index, extents) => formationOffset(index, extents),
     captainSpeedShare: 1,
   },
   {
@@ -111,8 +153,8 @@ export const FORMATIONS = [
     // the beam it was on, but rides AHEAD of her instead of astern. That is the whole point —
     // the player put it plainly (verbatim): "hasta alcanzar la misma distancia que tenia a la
     // capitana, adelantada a ella".
-    station: (index) => {
-      const offset = formationOffset(index);
+    station: (index, extents) => {
+      const offset = formationOffset(index, extents);
       return { x: -offset.x, y: offset.y };
     },
     // She shortens sail so the squadron can pass her. A captain at full speed could never be
@@ -137,19 +179,24 @@ export function nextFormation(id) {
 }
 
 /** The station of escort `index` in a given formation. */
-export function stationIn(formation, index) {
-  return formationById(formation).station(index);
+export function stationIn(formation, index, extents = null) {
+  return formationById(formation).station(index, extents);
 }
 
-/** The station in world coordinates for a captain at `captain` with heading `heading`. *//** The station in world coordinates for a captain at `captain` with heading `heading`. */
-export function escortStation(captain, index, formation = DEFAULT_FORMATION_ID) {
+/**
+ * The station in world coordinates for a captain at `captain` with heading `heading`.
+ *
+ * `extents` is the water the hulls cover (S372); without it the stations are the shipped ones, so a
+ * caller with no catalogue still gets a formation instead of an exception.
+ */
+export function escortStation(captain, index, formation = DEFAULT_FORMATION_ID, extents = null) {
   const base = {
     x: Number.isFinite(captain?.x) ? captain.x : 0,
     y: Number.isFinite(captain?.y) ? captain.y : 0,
     heading: Number.isFinite(captain?.heading) ? captain.heading : 0,
   };
   // S213: the station comes from the formation the squadron is sailing in.
-  const offset = stationIn(formation, index);
+  const offset = stationIn(formation, index, extents);
   const cos = Math.cos(base.heading);
   const sin = Math.sin(base.heading);
   return {
@@ -159,9 +206,29 @@ export function escortStation(captain, index, formation = DEFAULT_FORMATION_ID) 
 }
 
 /** The stations a fleet of `count` escorts needs, in order. */
-export function stationsFor(count) {
+export function stationsFor(count, extents = null) {
   const total = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
-  return Array.from({ length: total }, (_, index) => formationOffset(index));
+  return Array.from({ length: total }, (_, index) => formationOffset(index, extents));
+}
+
+/**
+ * The water every hull of a squadron covers, in the shape `formationOffset` reads (S372).
+ *
+ * `captain` is the hull at the head of the line and `escorts` the hulls behind her, each one either
+ * a catalogue record or an entry with a `hullId`. A hull whose size cannot be read is skipped: a
+ * broken record must not stretch the whole formation.
+ */
+export function formationExtents(captain, escorts, resolveHull) {
+  const read = (entry) => {
+    const own = hullExtentM(entry);
+    if (own) return own;
+    const hull = typeof resolveHull === "function" ? resolveHull(entry) : null;
+    return hullExtentM(hull);
+  };
+  const head = read(captain);
+  const behind = (Array.isArray(escorts) ? escorts : []).map(read).filter(Boolean);
+  if (!head || behind.length === 0) return null;
+  return { captain: head, escorts: behind };
 }
 
 /**
@@ -170,9 +237,12 @@ export function stationsFor(count) {
  * hull facts the world needs (`id`, `speedKn`); anything missing falls back to a sane
  * default so a broken fleet entry still sails instead of throwing.
  */
-export function createEscort(spec = {}, captain = {}, index = 0) {
+export function createEscort(spec = {}, captain = {}, index = 0, extents = null, formation = DEFAULT_FORMATION_ID) {
   const speedKn = Number.isFinite(spec.speedKn) && spec.speedKn > 0 ? spec.speedKn : 5;
-  const station = escortStation(captain, index);
+  // S372: a hull born on her station needs the station the fleet actually sails in, so the caller
+  // hands over the sizes it knows. Without them she is born on the shipped stations and sails out
+  // to find her real one, which reads as a hull that is not in formation.
+  const station = escortStation(captain, index, formation, extents);
   return {
     id: typeof spec.id === "string" ? spec.id : "escort",
     x: station.x,
@@ -252,6 +322,11 @@ export function capturePosition(takenAt) {
  * station at the same rudder authority as the captain's ship, and accelerates
  * towards the speed that closes the gap, capped by its own hull speed (times the
  * catch-up factor when it has fallen behind).
+ *
+ * S373: on station she points the way the CAPTAIN points, not the way her station is. Aiming at the
+ * point made every escort converge on a spot and come out at its own angle, which is what a column
+ * that looks like a crowd looks like. The station is where she is; the captain's heading is where
+ * she aims. Off station she still bears on the station, because that is the shortest way back.
  */
 export function stepEscort(escort, station, input = {}, dt = 0) {
   const time = Number.isFinite(dt) && dt > 0 ? dt : 0;
@@ -278,9 +353,13 @@ export function stepEscort(escort, station, input = {}, dt = 0) {
   const onStation = distance <= ESCORT.stationToleranceM;
 
   const bearing = Math.atan2(dy, dx);
-  // Inside the tolerance the escort still points at its station, just gently: a hard
+  // S373: on station the escort keeps the captain's heading, so the squadron reads as one line of
+  // parallel hulls. Off station she bears on her station, which is the shortest way back to it.
+  const captainHeading = Number.isFinite(input.captainHeading) ? input.captainHeading : null;
+  const wanted = onStation && captainHeading !== null ? captainHeading : bearing;
+  // Inside the tolerance the escort still points at what she wants, just gently: a hard
   // rudder there would make it pivot around a point it already holds.
-  const turn = clamp(angleDiff(bearing, ship.heading) / Math.max(time, 1e-6), -1, 1) * (onStation ? 0.5 : 1);
+  const turn = clamp(angleDiff(wanted, ship.heading) / Math.max(time, 1e-6), -1, 1) * (onStation ? 0.5 : 1);
   // Each escort turns at its own hull's rate (S48): a heavy one swings wide.
   const turnFactor = Number.isFinite(escort?.turnFactor) && escort.turnFactor > 0 ? escort.turnFactor : 1;
   // A crew at the oars sharpens her helm exactly as her captain's (S159-F).

@@ -16,24 +16,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { COLLISION, hullRadiusM, separateHulls } from "../src/model/collision.js";
+import { COLLISION, hullRadiusM, hullShape, separateHulls } from "../src/model/collision.js";
 import { SETTINGS_FIELDS } from "../src/model/settings.js";
 
 /** A hull at a position, with the length the catalogue gives her. */
 const hull = (id, x, y, lengthM, extra = {}) => ({ id, x, y, lengthM, heading: 0, currentSpeedKn: 6, ...extra });
 
-test("S284/S289: a hull's radius is her own length times the factor, and the factor keeps drawings apart", () => {
-  // S289: the player's rule is about what she SEES — "los dibujos de los barcos no se pueden
-  // superponer" — and the drawings are oversized. Measured at 0.4 px per metre, a zabra's 73 px
-  // drawing covers 182 m of water for a 26 m hull, so the factor has to be 3.5: two zabras keep
-  // 182 m and their drawings just touch. A factor of 1 separated the hulls at 52 m and left the
-  // drawings 130 m into each other, which is why the player saw no change at all.
-  assert.equal(COLLISION.factor, 3.5);
-  assert.equal(hullRadiusM({ lengthM: 26 }), 91);
-  assert.equal(hullRadiusM({ lengthM: 55 }), 192.5);
-  // The factor is what the settings screen moves (S285).
-  assert.equal(hullRadiusM({ lengthM: 55 }, { factor: 1 }), 55);
-  assert.equal(hullRadiusM({ lengthM: 55 }, { factor: 2 }), 110);
+test("S370/S371: a hull claims the shape she is drawn with, and the factor is back to 1", () => {
+  // S371: the factor used to be 3.5 because the rule was a CIRCLE of the hull's own length, and a
+  // circle cannot represent a long hull: big enough to keep two drawings apart, it was also three
+  // times too wide, and a squadron line abreast looked like marbles bouncing off each other. The
+  // rule is the drawn capsule now, so the drawing fits by construction and the factor is 1.
+  assert.equal(COLLISION.factor, 1);
+  const zabra = hullShape({ lengthM: 26 });
+  // Her drawn water is 182 m by 68 m (0.4 px per metre, `ship-size.js`).
+  assert.equal(Math.round(zabra.lengthM), 182);
+  assert.equal(Math.round(zabra.beamM), 68);
+  // The round end is the beam, and the segment is what is left of the length.
+  assert.equal(Math.round(hullRadiusM({ lengthM: 26 })), 34);
+  assert.equal(Math.round(zabra.halfLengthM), 57);
+  // The factor still grows the whole shape, which is what the settings screen moves (S285).
+  const double = hullShape({ lengthM: 26 }, { factor: 2 });
+  assert.ok(Math.abs(double.beamM - 2 * zabra.beamM) < 1e-6, "the factor grows the beam too");
+  assert.ok(Math.abs(double.halfLengthM - 2 * zabra.halfLengthM) < 1e-6, "the factor grows the segment too");
+});
+
+test("S370: two hulls abreast are held apart by their beam, not by their length", () => {
+  // This is the defect the player reported (verbatim): "la flota parecen bolas chocando entre ellas
+  // en vez de barcos en formacion". Two zabras 100 m apart across the water are clear of each
+  // other — their drawn beams are 68 m each — and the circle rule pushed them 182 m apart.
+  const a = hull("a", 0, 0, 26);
+  const b = hull("b", 0, 100, 26);
+  assert.deepEqual(separateHulls([a, b]), [a, b], "abreast hulls with room between them must not move");
+  // One behind the other is a different story: the capsule reaches 182 m along the keel.
+  const astern = hull("c", 150, 0, 26);
+  const moved = separateHulls([a, astern]);
+  assert.ok(moved[1].x - moved[0].x > 181, "astern hulls must be kept a length apart, got " + (moved[1].x - moved[0].x));
 });
 
 test("S287: something with no hull to measure is not a hull for this rule", () => {
@@ -44,16 +62,19 @@ test("S287: something with no hull to measure is not a hull for this rule", () =
 });
 
 test("S283: two hulls that overlap are pushed apart, and only as far as needed", () => {
-  // Two 20 m hulls 10 m apart, with the factor at 1 so the arithmetic is readable: they need 40 m
-  // between centres, so each moves 15 m.
+  // Two 20 m hulls one behind the other, 10 m apart: their capsules are 140 m long, so they need
+  // 140 m between centres and each moves half of what is missing (65 m).
   const a = hull("a", 0, 0, 20);
   const b = hull("b", 10, 0, 20);
   const moved = separateHulls([a, b], { factor: 1 });
-  const gap = Math.hypot(moved[1].x - moved[0].x, moved[1].y - moved[0].y);
-  assert.ok(Math.abs(gap - 40) < 1e-6, `they must end exactly touching, got ${gap}`);
+  const gap = moved[1].x - moved[0].x;
+  assert.ok(Math.abs(gap - 140) < 1e-6, "they must end exactly touching, got " + gap);
   // Each one moved half the correction: neither is favoured.
-  assert.ok(Math.abs(moved[0].x - -15) < 1e-6, `a must move back 15, got ${moved[0].x}`);
-  assert.ok(Math.abs(moved[1].x - 25) < 1e-6, `b must move forward 15, got ${moved[1].x}`);
+  assert.ok(Math.abs(moved[0].x - -65) < 1e-6, "a must move back 65, got " + moved[0].x);
+  assert.ok(Math.abs(moved[1].x - 75) < 1e-6, "b must move forward 65, got " + moved[1].x);
+  // Nothing moved across the water: the push is along the line that separates them.
+  assert.equal(moved[0].y, 0);
+  assert.equal(moved[1].y, 0);
 });
 
 test("S283: hulls that already have room between them are not touched at all", () => {
@@ -83,8 +104,8 @@ test("S283: two hulls exactly on top of each other still come apart", () => {
   const b = hull("b", 100, 100, 20);
   const moved = separateHulls([a, b], { factor: 1 });
   const gap = Math.hypot(moved[1].x - moved[0].x, moved[1].y - moved[0].y);
-  assert.ok(gap > 39.9, `they must come apart, got ${gap}`);
-  assert.ok(gap < 41, `and not overshoot, got ${gap}`);
+  assert.ok(gap > 139.9, "they must come apart, got " + gap);
+  assert.ok(gap < 141, "and not overshoot, got " + gap);
 });
 
 test("S288: one hull alone is not touched by a rule about pairs", () => {
@@ -108,10 +129,17 @@ test("S283: three hulls in a pile all end up clear of each other", () => {
   // A single pass is not enough when several overlap at once, which is what a fleet entering a
   // harbour looks like. Every pair must end up separated.
   const moved = separateHulls([hull("a", 0, 0, 20), hull("b", 4, 0, 20), hull("c", 0, 4, 20)], { factor: 1 });
+  // The rule is the capsule (S370), so the honest check is the rule itself: no pair may still be
+  // overlapping when the passes are done. Three overlapping capsules are solved by relaxation, so
+  // the passes need a few more than a circle pair did (S370): the shipped count must be enough.
   for (let i = 0; i < moved.length; i += 1) {
     for (let j = i + 1; j < moved.length; j += 1) {
-      const gap = Math.hypot(moved[j].x - moved[i].x, moved[j].y - moved[i].y);
-      assert.ok(gap > 39, `hulls ${i} and ${j} must be apart, got ${gap}`);
+      const clear = separateHulls([moved[i], moved[j]], { factor: 1, passes: 1 });
+      // Relaxation converges, so the tolerance is a millimetre: the rule is that no pair may still
+      // be overlapping, not that floating point lands exactly on zero.
+      const moved_a = Math.hypot(clear[0].x - moved[i].x, clear[0].y - moved[i].y);
+      const moved_b = Math.hypot(clear[1].x - moved[j].x, clear[1].y - moved[j].y);
+      assert.ok(moved_a < 0.05 && moved_b < 0.05, "hulls " + i + " and " + j + " still overlap by " + moved_a.toFixed(3) + " m");
     }
   }
 });
@@ -125,11 +153,12 @@ test("S283: three hulls in a pile all end up clear of each other", () => {
  * off entirely, with two hulls sharing a point again.
  */
 test("S291: a factor that cannot separate anybody falls back to the shipped one", () => {
+  const shipped = hullRadiusM({ lengthM: 20 }, { factor: COLLISION.factor });
   for (const zero of [0, -1, -0.5, "0"]) {
     assert.equal(
       hullRadiusM({ lengthM: 20 }, { factor: zero }),
-      20 * COLLISION.factor,
-      `a factor of ${JSON.stringify(zero)} must not switch the rule off`,
+      shipped,
+      "a factor of " + JSON.stringify(zero) + " must not switch the rule off",
     );
   }
   // And the sea still separates them.
