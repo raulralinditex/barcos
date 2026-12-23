@@ -1,0 +1,35 @@
+odd/tasks/bodega-en-el-pecio.md
+  s_c873a7646e165f::t_a25f71ecb4c859 28-33,79-94
+package.json
+  s_c873a7646e165f::t_42325cb0ce2b96 3
+src/build-info.js
+  s_c873a7646e165f::t_c8d3f03e9bf514 8-9,11
+src/i18n/en.js
+  s_c873a7646e165f::t_44fbd9b809b1fa 835
+src/i18n/es.js
+  s_c873a7646e165f::t_0aedcdb7ab3cc8 833
+src/model/world.js
+  s_c873a7646e165f::t_176411c4393824 1154-1158,1163,1166,1173-1174
+src/ui/sea-state.js
+  s_c873a7646e165f::t_80fc97d01590d4 44-46
+src/ui/sea.js
+  s_c873a7646e165f::t_93081d82e57af0 94,4644,4646-4652,4656-4664,4666,4668-4678,4686-4742,5506-5511
+test/wreck-cargo-picked.test.js
+  s_c873a7646e165f::t_c4e1e8f0549336 91-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "de4b2c8b2cf0269fcb250af755270a9a5eb831cf",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
