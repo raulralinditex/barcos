@@ -1,0 +1,33 @@
+odd/tasks/recoger-pecios.md
+  s_c873a7646e165f::t_faf990dc1b96cc 1-43
+package.json
+  s_c873a7646e165f::t_5936fbc551246d 3
+src/build-info.js
+  s_c873a7646e165f::t_3af656f40f52fc 8-9
+src/i18n/en.js
+  s_c873a7646e165f::t_757b8d362b11cd 292,294
+src/i18n/es.js
+  s_c873a7646e165f::t_81854caaac687f 289,291
+src/model/orders.js
+  s_c873a7646e165f::t_dabc2387c78f34 89-104,121,196,202,216
+test/orders.test.js
+  s_c873a7646e165f::t_e82d3952669fed 75-79,89-93
+test/pickup-wrecks.test.js
+  s_c873a7646e165f::t_e42dbe6686b8a5 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "64c70d4d31f4d15f2875f153a0a519d0930cc25a",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
