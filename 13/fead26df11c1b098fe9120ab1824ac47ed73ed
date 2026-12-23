@@ -1,0 +1,19 @@
+src/build-info.js
+  s_c873a7646e165f::t_0397bacf8541d7 9,11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "13fead26df11c1b098fe9120ab1824ac47ed73ed",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
