@@ -1,0 +1,19 @@
+odd/tasks/bodega-en-el-pecio.md
+  s_c873a7646e165f::t_9c6e5c42200c1e 30,33,36-37,64-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6e334093981d411592def70517d8d5bb414ddfe7",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
