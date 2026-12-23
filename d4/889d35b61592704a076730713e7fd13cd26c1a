@@ -1,0 +1,23 @@
+src/model/sea-camera.js
+  s_c873a7646e165f::t_45be88df339f62 48-112
+src/ui/sea.js
+  s_c873a7646e165f::t_546b5cdfaa02ed 205,2326-2391,2411-2418,2427-2434,2437-2448,2463-2465,4643-4673,5362-5367
+test/sea-camera-drag.test.js
+  s_c873a7646e165f::t_3d4e69426571b3 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d4889d35b61592704a076730713e7fd13cd26c1a",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
