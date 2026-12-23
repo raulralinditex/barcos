@@ -28,6 +28,8 @@
  * instead of half. That is not visible on a 128 px tile, and the rule the player asked for — crests
  * perpendicular to the wind — still holds to the eye.
  */
+import { WIND } from "./wind.js";
+
 const QUANTUM = (5 * Math.PI) / 180;
 
 /** The turn, in radians, that makes the tile's crests perpendicular to a wind of `direction`. */
@@ -37,3 +39,28 @@ export function waveTileAngle(direction) {
   const steps = Math.round((wind + Math.PI / 2) / QUANTUM);
   return steps * QUANTUM;
 }
+
+/**
+ * S369: how strongly the swell is painted, so the sea says how hard it blows.
+ *
+ * The player's rule (verbatim): "la ola se hace mas marcada con el viento, ademas para saber hacia
+ * donde va, el dibujo de la ola es con una cresta mas clara sobre fondo azul, pues en el sentido del
+ * viento el cambio entre cresta y mar es mas abrupto que en el lado en contra de viento".
+ *
+ * Two halves, deliberately split: the DIRECTION lives in the tile (S369's asymmetric crest, whose
+ * abrupt edge is on the downwind side) and the STRENGTH lives here, as one opacity multiplier. A
+ * calm sea is barely there; a fresh wind makes the crests read at a glance.
+ *
+ * A strength that cannot be read answers a calm sea: the tile is still drawn, faintly, so a broken
+ * save costs the player nothing.
+ */
+export function waveSwell(strengthKn) {
+  const kn = Number(strengthKn);
+  if (!Number.isFinite(kn)) return CALM_WEIGHT;
+  const span = WIND.maxStrengthKn - WIND.minStrengthKn;
+  if (!(span > 0)) return CALM_WEIGHT;
+  const fraction = Math.max(0, Math.min(1, (kn - WIND.minStrengthKn) / span));
+  return CALM_WEIGHT + (1 - CALM_WEIGHT) * fraction;
+}
+
+const CALM_WEIGHT = 0.18;

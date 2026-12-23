@@ -1,31 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
-  <title id="title">Open sea current tile · Carta de derrota</title>
-  <desc id="desc">128 by 128 transparent overlay, seamless horizontally and vertically. The game paints the solid sea color underneath. S330: soft bands instead of drawn lines, so the water reads as depth and not as ink.</desc>
+  <title id="title">Open sea swell · Carta de derrota</title>
+  <desc id="desc">128 by 128 transparent overlay, seamless horizontally and vertically. The game paints the solid sea colour underneath.</desc>
   <defs>
-    <!-- S330: the tile used to be hard strokes, and the sea read as a drawing of waves instead of
-         water. The same geometry, blurred, becomes a soft swell: no line to follow, only light and
-         shade moving with the wind. The blur is the whole change — the crests are still horizontal
-         at zero turn, so the tile still answers to `waveTileAngle`. -->
+    <!-- S330: soft bands, so the water reads as depth and not as ink. -->
     <filter id="swell" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur stdDeviation="4" />
     </filter>
-    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="7" />
+    <!-- S369: the crest is not symmetric any more.
+         The tile's local -y is the DOWNWIND side: for a wind towards +x the tile turns 90 degrees and
+         local +y maps to -x, so -y is where the wave is going. The player asked for exactly this
+         (verbatim): "en el sentido del viento el cambio entre cresta y mar es mas abrupto que en el
+         lado en contra de viento". The dark band's top edge is sharp (0.6 px of blur) and its bottom
+         edge is soft (6 px), which puts the abrupt change on the downwind side. -->
+    <filter id="crest" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="0.6" />
     </filter>
+    <filter id="trough" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+    <!-- The gradient does the asymmetry: opaque at the sharp top, gone by the soft bottom. -->
+    <linearGradient id="asym" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8FB7B5" stop-opacity=".42"/>
+      <stop offset=".28" stop-color="#8FB7B5" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#8FB7B5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4EFE4" stop-opacity=".34"/>
+      <stop offset=".22" stop-color="#F4EFE4" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#F4EFE4" stop-opacity="0"/>
+    </linearGradient>
   </defs>
-  <g fill="none" stroke-linecap="round" filter="url(#swell)">
-    <!-- Period 64 in y (bands at 32 and 96) and 128 in x, drawn well past every edge so the blur
-         has neighbours to mix with and the repeat stays seamless in both directions. -->
-    <path d="M-128 -32 C-112 -32 -80 -18 -64 -18 C-48 -18 -16 -32 0 -32 C16 -32 48 -18 64 -18 C80 -18 112 -32 128 -32 C144 -32 176 -18 192 -18 C208 -18 240 -32 256 -32" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
-    <path d="M-128 32 C-112 32 -80 46 -64 46 C-48 46 -16 32 0 32 C16 32 48 46 64 46 C80 46 112 32 128 32 C144 32 176 46 192 46 C208 46 240 32 256 32" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
-    <path d="M-128 96 C-112 96 -80 110 -64 110 C-48 110 -16 96 0 96 C16 96 48 110 64 110 C80 110 112 96 128 96 C144 96 176 110 192 110 C208 110 240 96 256 96" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
-    <path d="M-128 160 C-112 160 -80 174 -64 174 C-48 174 -16 160 0 160 C16 160 48 174 64 174 C80 174 112 160 128 160 C144 160 176 174 192 174 C208 174 240 160 256 160" stroke="#8FB7B5" stroke-width="13" opacity=".30"/>
-  </g>
-  <g fill="none" stroke-linecap="round" filter="url(#haze)">
-    <!-- The lighter crest that used to be a dashed line: now the highlight on top of the swell. -->
-    <path d="M-128 32 C-112 32 -80 46 -64 46 C-48 46 -16 32 0 32 C16 32 48 46 64 46 C80 46 112 32 128 32 C144 32 176 46 192 46 C208 46 240 32 256 32" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
-    <path d="M-128 96 C-112 96 -80 110 -64 110 C-48 110 -16 96 0 96 C16 96 48 110 64 110 C80 110 112 96 128 96 C144 96 176 110 192 110 C208 110 240 96 256 96" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
-    <path d="M-128 -32 C-112 -32 -80 -18 -64 -18 C-48 -18 -16 -32 0 -32 C16 -32 48 -18 64 -18 C80 -18 112 -32 128 -32 C144 -32 176 -18 192 -18 C208 -18 240 -32 256 -32" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
-    <path d="M-128 160 C-112 160 -80 174 -64 174 C-48 174 -16 160 0 160 C16 160 48 174 64 174 C80 174 112 160 128 160 C144 160 176 174 192 174 C208 174 240 160 256 160" stroke="#F4EFE4" stroke-width="8" opacity=".22"/>
+  <!-- Period 64 in y (bands at 32 and 96) and 128 in x, drawn past every edge so the blur has
+       neighbours to mix with and the repeat stays seamless in both directions. -->
+  <g fill="none" stroke-linecap="round">
+    <!-- The soft trough under each crest: symmetric, it is only the body of the wave. -->
+    <g filter="url(#trough)" opacity=".5">
+      <path d="M-128 32 C-112 32 -80 46 -64 46 C-48 46 -16 32 0 32 C16 32 48 46 64 46 C80 46 112 32 128 32 C144 32 176 46 192 46 C208 46 240 32 256 32" stroke="#8FB7B5" stroke-width="14"/>
+      <path d="M-128 96 C-112 96 -80 110 -64 110 C-48 110 -16 96 0 96 C16 96 48 110 64 110 C80 110 112 96 128 96 C144 96 176 110 192 110 C208 110 240 96 256 96" stroke="#8FB7B5" stroke-width="14"/>
+      <path d="M-128 -32 C-112 -32 -80 -18 -64 -18 C-48 -18 -16 -32 0 -32 C16 -32 48 -18 64 -18 C80 -18 112 -32 128 -32 C144 -32 176 -18 192 -18 C208 -18 240 -32 256 -32" stroke="#8FB7B5" stroke-width="14"/>
+      <path d="M-128 160 C-112 160 -80 174 -64 174 C-48 174 -16 160 0 160 C16 160 48 174 64 174 C80 174 112 160 128 160 C144 160 176 174 192 174 C208 174 240 160 256 160" stroke="#8FB7B5" stroke-width="14"/>
+    </g>
+    <!-- S369: the crest itself. A short, sharp stroke on the downwind edge, painted with the
+         asymmetric gradient so the change from crest to sea is abrupt on that side and gradual on
+         the other. This is the part the eye reads as "the water is going that way". -->
+    <g filter="url(#crest)">
+      <path d="M-128 26 C-112 26 -80 40 -64 40 C-48 40 -16 26 0 26 C16 26 48 40 64 40 C80 40 112 26 128 26 C144 26 176 40 192 40 C208 40 240 26 256 26" stroke="url(#asym)" stroke-width="7"/>
+      <path d="M-128 90 C-112 90 -80 104 -64 104 C-48 104 -16 90 0 90 C16 90 48 104 64 104 C80 104 112 90 128 90 C144 90 176 104 192 104 C208 104 240 90 256 90" stroke="url(#asym)" stroke-width="7"/>
+      <path d="M-128 -38 C-112 -38 -80 -24 -64 -24 C-48 -24 -16 -38 0 -38 C16 -38 48 -24 64 -24 C80 -24 112 -38 128 -38 C144 -38 176 -24 192 -24 C208 -24 240 -38 256 -38" stroke="url(#asym)" stroke-width="7"/>
+      <path d="M-128 154 C-112 154 -80 168 -64 168 C-48 168 -16 154 0 154 C16 154 48 168 64 168 C80 168 112 154 128 154 C144 154 176 168 192 168 C208 168 240 154 256 154" stroke="url(#asym)" stroke-width="7"/>
+    </g>
+    <!-- The glint that used to be the highlight: now it rides the sharp edge, so the crest catches
+         the light exactly where the sea breaks. -->
+    <g filter="url(#crest)">
+      <path d="M-128 23 C-112 23 -80 37 -64 37 C-48 37 -16 23 0 23 C16 23 48 37 64 37 C80 37 112 23 128 23 C144 23 176 37 192 37 C208 37 240 23 256 23" stroke="url(#glint)" stroke-width="4"/>
+      <path d="M-128 87 C-112 87 -80 101 -64 101 C-48 101 -16 87 0 87 C16 87 48 101 64 101 C80 101 112 87 128 87 C144 87 176 101 192 101 C208 101 240 87 256 87" stroke="url(#glint)" stroke-width="4"/>
+      <path d="M-128 -41 C-112 -41 -80 -27 -64 -27 C-48 -27 -16 -41 0 -41 C16 -41 48 -27 64 -27 C80 -27 112 -41 128 -41 C144 -41 176 -27 192 -27 C208 -27 240 -41 256 -41" stroke="url(#glint)" stroke-width="4"/>
+      <path d="M-128 151 C-112 151 -80 165 -64 165 C-48 165 -16 151 0 151 C16 151 48 165 64 165 C80 165 112 151 128 151 C144 151 176 165 192 165 C208 165 240 151 256 151" stroke="url(#glint)" stroke-width="4"/>
+    </g>
   </g>
 </svg>

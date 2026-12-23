@@ -9,7 +9,7 @@ import { HULLS, SHIPYARDS, ammoById, hullById, pieceById, shipyardById } from ".
 import { createAppTranslator } from "../i18n/index.js";
 import { localisedAmmo, localisedHull, localisedZone } from "../i18n/terms.js";
 import { compassPoint, windAt, windForecast } from "../model/wind.js";
-import { waveTileAngle } from "../model/waves.js";
+import { waveSwell, waveTileAngle } from "../model/waves.js";
 import {
   LAYOUT_KEY,
   SEA_PANELS,
@@ -1640,11 +1640,16 @@ function drawSea(ctx) {
   // fallback if the image has not decoded yet.
   // The crests of the open-water tile are perpendicular to the wind (S-waves, the player's request):
   // the tile turns by the wind's direction plus a quarter turn, read from the same wind the sea uses.
-  const waveAngle = state.world ? waveTileAngle(windAt(state.world.seed, state.world.timeS).direction) : 0;
+  // S369: the sea says how hard it blows as well as which way. The DIRECTION is the tile's turn plus
+  // its asymmetric crest (the abrupt edge sits on the downwind side); the STRENGTH is the opacity,
+  // so a fresh wind reads at a glance and a calm one barely shows.
+  const wind = state.world ? windAt(state.world.seed, state.world.timeS) : null;
+  const waveAngle = wind ? waveTileAngle(wind.direction) : 0;
+  const swell = waveSwell(wind ? wind.strengthKn : null);
   const oceanPattern = visualPattern(ctx, "ocean", 2, waveAngle);
   if (oceanPattern) {
     ctx.save();
-    ctx.globalAlpha = 0.42;
+    ctx.globalAlpha = 0.42 * swell;
     ctx.fillStyle = oceanPattern;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
