@@ -202,7 +202,7 @@ import {
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
-import { cameraFor, clampCamera, isFollowingCaptain } from "../model/sea-camera.js";
+import { cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 import { nextConquestSea } from "../model/conquest-next.js";
 import { yardInPlay } from "../model/yards.js";
@@ -2324,6 +2324,72 @@ function enterShipyard(yard) {
 }
 
 /**
+ * The chart is dragged with the mouse (S378).
+ *
+ * The player asked for it (verbatim): "para movernos por el mapa... vamos a implementar podernos
+ * mover con el raton, si clicando en un punto vacio, y manteniendo el boton presionado, movemos el
+ * mapa", and chose what happens on release (verbatim): "si arrastrar, el mapa queda donde quede, pero
+ * si luego haces un click simple la capitana va donde des el click".
+ *
+ * So the gesture is a LOOK: it moves the camera and nothing else. The camera starts from the captain
+ * when the view was following her, because a drag that begins from "no camera" would have to invent
+ * a point to slide from. The flag `state.chartDrag` is what the click handler reads to know the
+ * mouseup that follows was the end of a drag and not a destination.
+ */
+let chartPress = null;
+
+els.canvas?.addEventListener("mousedown", (event) => {
+  // S378: a new press starts a new gesture, so the flag a previous drag left cannot swallow it.
+  state.chartDrag = false;
+  if (!state.world || state.gameOver || event.button !== 0) return;
+  // A press on a captain or an anchor is not a drag: those are clicks, and they have owners.
+  if (yardAtPointer(event) || squadronAtPointer(event)) {
+    chartPress = null;
+    return;
+  }
+  const rect = els.canvas.getBoundingClientRect();
+  chartPress = {
+    px: event.clientX - rect.left,
+    py: event.clientY - rect.top,
+    // Where the chart is now: the captain's water when the view follows her, the looked-at point
+    // when it does not.
+    camera: { ...viewCenter() },
+    dragged: false,
+  };
+});
+
+els.canvas?.addEventListener("mousemove", (event) => {
+  if (!chartPress || !state.world || !els.canvas) return;
+  const rect = els.canvas.getBoundingClientRect();
+  const at = { px: event.clientX - rect.left, py: event.clientY - rect.top };
+  if (!isDrag({ press: chartPress, at })) return;
+  chartPress.dragged = true;
+  state.chartDrag = true;
+  state.camera = dragCamera(chartPress, at, WORLD.radiusM).camera;
+  els.canvas.style.cursor = "grabbing";
+});
+
+/**
+ * End of a drag: the view stays where it was dropped (S378), which is the player's own choice —
+ * "el mapa queda donde quede". The captain is NOT ordered anywhere: dragging looks at the sea, it
+ * does not sail it.
+ */
+function endChartDrag() {
+  if (!chartPress) return;
+  const dragged = chartPress.dragged;
+  chartPress = null;
+  if (!dragged) return;
+  if (els.canvas) els.canvas.style.cursor = "";
+  showBanner(t("sea.banner.cameraDrag"), "info", 1600);
+  // S378: the click that follows belongs to the drag, so it must not name a destination. The flag is
+  // NOT cleared here: a timer raced the click (measured, the drag moved the sea and the order was
+  // written anyway — only the accidental position of the pointer hid it). It is cleared by the click
+  // it protects, or by the next press, so the rule is a fact and not a timing.
+}
+
+window.addEventListener("mouseup", endChartDrag);
+
+/**
  * The anchor under the pointer lights up, and the cursor says it is a way in (S163-G).
  *
  * Without this the sea gave no sign that an anchor was anything but scenery: the only way
@@ -2342,6 +2408,14 @@ els.canvas?.addEventListener("mouseleave", () => {
 });
 
 els.canvas?.addEventListener("click", (event) => {
+  // S378: a click that ended a drag is the end of a look, never an order. The player chose it
+  // plainly (verbatim): "si arrastrar, el mapa queda donde quede, pero si luego haces un click
+  // simple la capitana va donde des el click".
+  if (state.chartDrag) {
+    // This click is the end of a drag, which is a look and not an order. Consumed exactly once.
+    state.chartDrag = false;
+    return;
+  }
   // The anchor wins over a captain standing on it: a hull moored at a yard is not a
   // command to take, and the player aiming at the anchor means the yard.
   const yard = yardAtPointer(event);
@@ -2350,8 +2424,27 @@ els.canvas?.addEventListener("click", (event) => {
     return;
   }
   const picked = squadronAtPointer(event);
-  if (picked) chooseSquadron(picked.id);
+  if (picked) {
+    chooseSquadron(picked.id);
+    return;
+  }
+  // S378: a plain click on open water is a destination. The player said it while choosing how a
+  // drag ends (verbatim): "si arrastrar, el mapa queda donde quede, pero si luego haces un click
+  // simple la capitana va donde des el click".
+  giveDestinationAt(event);
 });
+
+/** The destination order under the pointer, if the click names one (S155-F, S378). */
+function giveDestinationAt(event) {
+  if (!state.world || state.gameOver) return false;
+  const rect = els.canvas.getBoundingClientRect();
+  const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
+  const order = destinationOrder(at, state.world.ship);
+  if (!order) return false;
+  state.activeOrder = order;
+  showBanner(t("sea.banner.destination", { distance: fmtInt.format(Math.round(order.distanceM)) }), "info", 2200);
+  return true;
+}
 
 /**
  * A double click gives the active squadron a destination (S155-F).
@@ -2367,12 +2460,9 @@ els.canvas?.addEventListener("dblclick", (event) => {
     chooseSquadron(picked.id);
     return;
   }
-  const rect = els.canvas.getBoundingClientRect();
-  const at = toWorld(event.clientX - rect.left, event.clientY - rect.top);
-  const order = destinationOrder(at, state.world.ship);
-  if (!order) return;
-  state.activeOrder = order;
-  showBanner(t("sea.banner.destination", { distance: fmtInt.format(Math.round(order.distanceM)) }), "info", 2200);
+  // S378: the plain click already gave this destination, so the double click is the same order
+  // said twice. It stays because the habit of it is in the player's fingers.
+  giveDestinationAt(event);
 });
 
 /**
@@ -4550,6 +4640,37 @@ function resolveDefeatedEnemies() {
  * reason it is here and not there: the hold lives in the fleet sheet (S118, S151), which is the
  * screen's to save.
  */
+/**
+ * Put a wreck's hold aboard the captain (S379).
+ *
+ * Everything that fits goes in; the rest stays in the water as a wreck of its own, exactly as an
+ * enemy's prize left behind already works. The player's rule (verbatim): "cuando rescatas el pecio,
+ * recibes todo que que llevaba en la bodega, ya sea nave enemiga o propia".
+ */
+function salvageCargo(picked) {
+  if (!picked || !(picked.cargoKg > 0)) return;
+  const awarded = awardHold(state.runtimeShip, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
+  state.runtimeShip = awarded.ship;
+  seaHoldsChanged.add(state.runtimeShip.id);
+  state.fleet = {
+    ...state.fleet,
+    ships: state.fleet.ships.map((ship) =>
+      ship.id === state.runtimeShip.id
+        ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg }
+        : ship,
+    ),
+  };
+  saveFleetState();
+  const aboard = picked.cargoKg - awarded.leftKg;
+  if (aboard > 0) {
+    showBanner(t("sea.banner.cargoSalvaged", { kg: fmtInt.format(aboard) }), "gold", 3200);
+  }
+  if (awarded.leftKg > 0) {
+    // What did not fit stays in the water where the wreck was: the player comes back for it.
+    showBanner(t("sea.banner.cargoLeft", { kg: fmtInt.format(awarded.leftKg) }), "info", 3600);
+  }
+}
+
 function takeTheCargo(event) {
   const awarded = awardHold(state.runtimeShip, event.spoils);
   state.runtimeShip = awarded.ship;
@@ -5238,6 +5359,12 @@ function frame(now) {
       (error) => reportFrameFailure(error),
     );
     if (stepped.ok) state.world = stepped.value;
+    // S379: a wreck collected under the squadron hands her HOLD over as well as her gold. The sea
+    // reports what was fished out; putting it aboard is the screen's, because only here it is known
+    // which hull has room. Without this the manifest vanished from the water and was never paid.
+    if (stepped.ok && stepped.value.salvaged?.length) {
+      for (const picked of stepped.value.salvaged) salvageCargo(picked);
+    }
     // A level was cleared (S140-G): say which level the sea is on now, once. The banner is
     // queued instead of written here, so it never stomps a more specific message of the
     // same moment (a capture, a wreck): it waits for that banner to finish.
