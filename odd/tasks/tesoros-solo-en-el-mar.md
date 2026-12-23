@@ -17,9 +17,22 @@ jugador es peor que moverlo.
 ## Tasks
 
 - [x] T1 — S375: `spawnOne` pasa el tesoro por `nearestWater`, con `test/treasure-in-the-sea.test.js`. Ruta: inline.
-- [ ] T2 — S376: la carga reubica el tesoro que quedó en tierra. Ruta: inline.
+- [x] T2 — S376: la carga reubica el tesoro que quedó en tierra. Ruta: inline.
 
 ## Log
+
+L3 (S376, hecho). `withFloatingTreasures(world)` en `src/model/world.js`: recorre los encuentros, y
+todo tesoro que `runsAgroundAt` (calado de la barca costera) declara en tierra se mueve con
+`nearestWater`. Solo el tesoro: un pecio no se toca, porque es la tumba de un casco y moverla sería
+ponerla donde nunca se hundió. Se llama en `deserializeWorld` —"el mar se abre" ES esa función, y un
+loader que lo olvide devolvería oro inalcanzable— y también en el arranque de `src/ui/sea.js`, junto a
+`withPlacedYards`. No borra nada: el jugador conserva el oro.
+
+Medido en el navegador con un guardado que tiene un tesoro de 777 doblones en el centro de una isla
+(2170, 142): el mar lo levanta a (2347, −440), en agua, y el oro sigue siendo 777. Dos tests nuevos:
+el que arranca en tierra y vuelve a flote conservando el valor, y el que se asegura de que un tesoro
+que ya estaba en el agua NO se mueve ni un metro.
+
 
 L1 (pedido, verbatim): "otra tarea, los tesoros solo pueden estar en el mar"
 

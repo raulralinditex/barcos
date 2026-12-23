@@ -198,6 +198,7 @@ import {
   zoneById,
   currentShipyard,
   shipyardsOf,
+  withFloatingTreasures,
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
@@ -5541,6 +5542,10 @@ function boot() {
   // rebuilt from the seed here. It has to happen BEFORE `withAfloatSquadrons`, which anchors every
   // command at the yard she sailed from, and before the fort is resolved by her position.
   state.world = withPlacedYards(state.world);
+  // S376: gold an older voyage left on the island comes back afloat. The rule of S375 is about where
+  // a treasure is born; a save written before it can still carry a buoy on the sand, where nobody can
+  // reach it. It is moved, never deleted: it is the player's gold.
+  state.world = withFloatingTreasures(state.world);
   // A command that has just put to sea is placed at the yard it sailed from (S183-D), and a
   // command the sea has never held is added instead of staying invisible until a reload. The
   // fleet sheet is the authority here: a `stationYardId` left on a hull by her departure is

@@ -11,7 +11,7 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
-import { gateByDepth, nearestWater, shipyardsFor, terrainFor } from "./depth-rule.js";
+import { gateByDepth, nearestWater, runsAgroundAt, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
@@ -2002,7 +2002,7 @@ export function deserializeWorld(json) {
     if (!Number.isFinite(data.rngState) || !Number.isFinite(data.gold)) return null;
     if (!data.ship || !Number.isFinite(data.ship.x) || !Number.isFinite(data.ship.y)) return null;
     if (!Array.isArray(data.encounters)) return null;
-    return {
+    const world = {
       // S172: a save written before modes existed has none, and it plays the shipped mode,
       // which is what it was played as. An unknown or broken id is the same case.
       mode: modeById(data.mode).id,
@@ -2112,6 +2112,10 @@ export function deserializeWorld(json) {
       // el barco cuando pasa por encima no habre el astillero".
       shipyards: shipyardsFor(terrainFor({ seed: data.seed >>> 0, rngState: data.rngState, timeS: 0 })),
     };
+    // S376: the gold an older voyage left on the island comes back afloat. Done HERE and not only in
+    // the screen, because "the sea opens" is this function: a loader that forgets it would hand back
+    // a save with unreachable gold.
+    return withFloatingTreasures(world);
   } catch {
     return null;
   }
@@ -2128,6 +2132,37 @@ export function deserializeWorld(json) {
  * Idempotent and safe to call on anything: a world already carrying a placed table keeps it, and
  * a null or broken world answers as it came.
  */
+/**
+ * S376: the gold an old voyage left on the island comes back afloat.
+ *
+ * S375 says where a treasure is BORN, and a voyage saved before it can still carry gold on the sand:
+ * visible on the chart and unreachable, because shallow water is a wall (S339/S340). Deleting the
+ * player's gold is worse than moving it, so the sea walks it to the nearest water with the rule a
+ * stranded hull already uses (`nearestWater`), and it keeps what it was worth.
+ *
+ * Only the TREASURE moves: a wreck is not gold the player was promised, it is the sea's own mark, and
+ * moving a wreck off the sand would put a hull's grave somewhere she never sank.
+ *
+ * Pure and safe on anything: a world with no terrain, no encounters or no island answers unchanged.
+ */
+export function withFloatingTreasures(world) {
+  if (!world || typeof world !== "object" || !Array.isArray(world.encounters)) return world;
+  const terrain = terrainFor(world);
+  if (!terrain) return world;
+  let moved = false;
+  const encounters = world.encounters.map((encounter) => {
+    if (encounter?.type !== "treasure" || !Number.isFinite(encounter.x) || !Number.isFinite(encounter.y)) {
+      return encounter;
+    }
+    if (!runsAgroundAt(terrain, SHALLOWEST_HULL, encounter)) return encounter;
+    const afloat = nearestWater(terrain, { x: encounter.x, y: encounter.y }, SHALLOWEST_HULL);
+    if (afloat.x === encounter.x && afloat.y === encounter.y) return encounter;
+    moved = true;
+    return { ...encounter, x: afloat.x, y: afloat.y };
+  });
+  return moved ? { ...world, encounters } : world;
+}
+
 export function withPlacedYards(world) {
   if (!world || typeof world !== "object") return world;
   if (Array.isArray(world.shipyards) && world.shipyards.length === SHIPYARDS.length) return world;
