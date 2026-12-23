@@ -72,7 +72,11 @@ test("S155-F: the helm cancels the order, because taking the wheel ends it", () 
   assert.equal(orderDone(ship(0, 0), order, { cancelled: true }), true);
 });
 
-test("S155-G: the pick-up order chases the nearest golden buoy", () => {
+test("S155-G: the pick-up order chases the nearest salvage", () => {
+  // S377 changed this rule: the player asked for the pick-up key to work the wrecks too (verbatim):
+  // "cuando le das a la tecla G ademas de buscar tesoros, busca pecios hundidos". The mark is now the
+  // nearest thing worth collecting — a golden buoy or a sunk hull — and both are paid by sailing over
+  // them (S128). An enemy is still not salvage: sailing into her is a fight, not a pick-up.
   const buoys = [
     { id: 1, type: "treasure", x: 400, y: 0 },
     { id: 2, type: "treasure", x: 120, y: 0 },
@@ -82,8 +86,11 @@ test("S155-G: the pick-up order chases the nearest golden buoy", () => {
 
   const order = pickUpOrder({ x: 0, y: 0 }, buoys);
   assert.equal(order.kind, ORDER.pickUp);
-  assert.equal(order.targetId, 2, "the nearest treasure, not the nearest thing on the sea");
-  assert.deepEqual({ x: order.x, y: order.y }, { x: 120, y: 0 });
+  assert.equal(order.targetId, 4, "the nearest salvage, and the enemy at 10 m is not salvage");
+  assert.deepEqual({ x: order.x, y: order.y }, { x: 30, y: 0 });
+  // Without the wreck the nearest buoy is the mark, exactly as before.
+  const noWreck = buoys.filter((entry) => entry.type !== "wreck");
+  assert.equal(pickUpOrder({ x: 0, y: 0 }, noWreck).targetId, 2, "the nearest treasure");
 });
 
 test("S155-G: a pick-up with nothing to pick up is no order", () => {

@@ -86,9 +86,22 @@ export function recallOrder(yards, from, current = null) {
 }
 
 /**
- * An order to work the golden buoys, aimed at the nearest one. Only treasures count: an
- * enemy is not something to sail into, and a wreck is paid by sailing over it, which the
- * world already does for any hull of the squadron (S128).
+ * Whether an encounter is something the pick-up key works (S377).
+ *
+ * A golden buoy and a sunk hull are the same thing to the world: both are paid by sailing over them
+ * (S128). The order used to take only treasures, so a sea with three wrecks and no buoy answered
+ * "no golden buoy left". The player asked for the wreck to count too (verbatim): "cuando le das a la
+ * tecla G ademas de buscar tesoros, busca pecios hundidos".
+ *
+ * An enemy is not salvage: sailing into her is a fight, not a pick-up.
+ */
+export function isSalvage(encounter) {
+  return Boolean(encounter) && (encounter.type === "treasure" || encounter.type === "wreck");
+}
+
+/**
+ * An order to work the salvage, aimed at the nearest piece of it: a golden buoy or a wreck. Both are
+ * paid by sailing over them, which the world already does for any hull of the squadron (S128).
  *
  * `remaining` is how many buoys this round set out for (S158). The sea tops its treasures
  * back up to the zone's quota on every tick, so "no golden buoy left" never comes true and
@@ -105,7 +118,7 @@ export function pickUpOrder(from, encounters) {
   // another round, started by the player.
   const ids = [];
   for (const encounter of encounters) {
-    if (encounter?.type !== "treasure" || !isPoint(encounter)) continue;
+    if (!isSalvage(encounter) || !isPoint(encounter)) continue;
     if (Number.isFinite(encounter.id)) ids.push(encounter.id);
     const distance = Math.hypot(encounter.x - from.x, encounter.y - from.y);
     if (distance < bestDistance) {
@@ -180,15 +193,13 @@ export function orderDone(ship, order, { cancelled = false } = {}) {
 export function orderProgress(ship, order, encounters) {
   if (!order || order.kind !== ORDER.pickUp) return order ?? null;
   const list = Array.isArray(encounters) ? encounters : [];
-  const current = list.find(
-    (encounter) => encounter?.type === "treasure" && encounter.id === order.targetId,
-  );
+  const current = list.find((encounter) => isSalvage(encounter) && encounter.id === order.targetId);
   // S181: the round is the list of ids it named. A buoy is owed while it is still in the
   // water, whether or not it is the one being chased right now — the sea keeps seeding new
   // ones, and those are not this round's business.
   const named = Array.isArray(order.ids) ? order.ids : null;
   const stillAfloat = named
-    ? named.filter((id) => list.some((entry) => entry?.type === "treasure" && entry.id === id))
+    ? named.filter((id) => list.some((entry) => isSalvage(entry) && entry.id === id))
     : null;
   const remaining = named
     ? stillAfloat.length
@@ -202,7 +213,7 @@ export function orderProgress(ship, order, encounters) {
   if (left === 0) return null;
   // The next mark is the nearest buoy this round named, never one the sea seeded afterwards.
   const candidates = named
-    ? list.filter((entry) => entry?.type === "treasure" && named.includes(entry.id) && isPoint(entry))
+    ? list.filter((entry) => isSalvage(entry) && named.includes(entry.id) && isPoint(entry))
     : list;
   const next = pickUpOrder(ship, candidates);
   if (!next) return null;

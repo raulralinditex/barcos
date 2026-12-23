@@ -286,9 +286,9 @@ export const es = {
   "sea.banner.noSquadrons": "No hay otra capitana en el mar",
   "sea.banner.destination": "Rumbo puesto: {distance} m a la marca",
   "sea.banner.destinationDone": "El {name} llegó a su destino",
-  "sea.banner.collectOn": "El {name} va por las bolas amarillas",
+  "sea.banner.collectOn": "El {name} va por lo que hay que recoger: bolas y pecios",
   "sea.banner.collectOff": "El {name} abandona la recogida",
-  "sea.banner.collectNone": "No queda ninguna bola amarilla en el mar",
+  "sea.banner.collectNone": "No queda nada que recoger en el mar",
   /* S160: los soldados disparan desde la cubierta y abordan las presas. */
   "sea.banner.deckFire": "{name} abre fuego de fusilería desde la cubierta",
   "sea.banner.noBoard.noSoldiers": "¡{theirs} hombres en su cubierta y no llevás soldados! La presa se saquea, no se toma",

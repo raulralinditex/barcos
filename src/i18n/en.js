@@ -289,9 +289,9 @@ export const en = {
   "sea.banner.noSquadrons": "There is no other captain at sea",
   "sea.banner.destination": "Course set: {distance} m to the mark",
   "sea.banner.destinationDone": "The {name} reached her destination",
-  "sea.banner.collectOn": "The {name} goes for the golden buoys",
+  "sea.banner.collectOn": "The {name} goes for whatever is worth picking up: buoys and wrecks",
   "sea.banner.collectOff": "The {name} abandons the pick-up",
-  "sea.banner.collectNone": "No golden buoy left on the sea",
+  "sea.banner.collectNone": "Nothing left to pick up on the sea",
   /* S160: soldiers fire from the deck and board the prizes. */
   "sea.banner.deckFire": "{name} opens musketry from the deck",
   "sea.banner.noBoard.noSoldiers": "She has {theirs} men on her deck and you carry no soldiers! The prize is looted, not taken",
