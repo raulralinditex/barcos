@@ -696,6 +696,16 @@ export const GARRISON_SPAWN = { minM: 400, maxM: 1100 };
  */
 export const GARRISON_PATROL_M = 1800;
 
+/**
+ * The hull a floating thing is placed for (S375).
+ *
+ * A treasure is not a ship, so it has no draft of its own: it is placed in the water the SHALLOWEST
+ * hull of the catalogue can float in, which is what makes every treasure in the sea reachable by
+ * every hull that can put to sea. Asking for a deep hull instead would keep the gold away from the
+ * small ones, and asking for none would put it back on the sand.
+ */
+const SHALLOWEST_HULL = { hullId: "barca-costera" };
+
 function spawnOne(rnd, ship, type, zone, id, near = null, terrain = null) {
   const angle = rnd() * Math.PI * 2;
   const distance = near
@@ -711,9 +721,14 @@ function spawnOne(rnd, ship, type, zone, id, near = null, terrain = null) {
   }
 
   if (type === "treasure") {
+    // S375: a treasure is a thing afloat. It used to leave this function BEFORE the walk to water,
+    // which only an enemy sail got, so one in six of them was born on the sand: visible on the chart
+    // and unreachable, because shallow water is a wall (S339/S340). The shallowest hull in the
+    // catalogue is the measure, so every hull that can put to sea can come and take it.
+    const afloat = terrain ? nearestWater(terrain, { x, y }, SHALLOWEST_HULL) : { x, y };
     const [min, max] = WORLD.treasureBaseGold;
     const gold = Math.round((min + rnd() * (max - min)) * zone.lootFactor);
-    return { id, type, x, y, gold, zoneId: zone.id };
+    return { id, type, x: afloat.x, y: afloat.y, gold, zoneId: zone.id };
   }
 
   // A spawn is never placed inside the safe zone around the shipyard (S66).
@@ -1334,7 +1349,8 @@ export function updateWorld(world, input = {}, dt = 0) {
   const haveTreasures = encounters.filter((e) => e.type === "treasure").length;
 
   for (let i = haveTreasures; i < wantTreasures; i += 1) {
-    encounters.push(spawnOne(rnd, ship, "treasure", zone, nextId));
+    // S375: the sea has a geography, so a treasure is born in water like every other thing on it.
+    encounters.push(spawnOne(rnd, ship, "treasure", zone, nextId, null, terrainFor(world)));
     nextId += 1;
   }
 
