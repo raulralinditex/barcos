@@ -1,0 +1,37 @@
+assets/visual-v1/ocean-128.svg
+  s_3f8b4986a78c52::t_54abf39f94396c 2-3,5,9-16,18-31,33-59
+odd/tasks/ola-con-viento.md
+  s_c873a7646e165f::t_0c427f59d6786a 1-32
+package.json
+  s_c873a7646e165f::t_07bc8366431ecf 3
+src/build-info.js
+  s_c873a7646e165f::t_ffe95be272d57f 8-9,11
+src/model/waves.js
+  s_3f8b4986a78c52::t_873d994215bdd0 31-32,42-66
+src/ui/sea.js
+  s_c873a7646e165f::t_12da49bc2c9e19 12,1643-1648,1652
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "770db92e9cc5e4d456bf677e25796d5c1c9e27dc",
+  "prompts": {},
+  "sessions": {
+    "s_3f8b4986a78c52": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a29062-37b7-7630-9a37-e2894d5edcf1",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
