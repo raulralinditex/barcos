@@ -25,6 +25,12 @@ configurable?" y resolvió (verbatim): "si no lo es, hazlo configurable". Ya lo 
 pasa a 100 %, que es lo que dice S379; el campo se queda para que el jugador pueda volver a hacer que
 hundir cueste mercancía.
 
+S382. **La carga se queda en el casco que descubre el pecio, no en la capitana.** Pedido del
+jugador (verbatim): "ahora toda la mercancia va para la capitana, la mercancia se queda en la nave que
+descubre el pecio". El evento de salvamento nombra el casco que estaba encima del pecio; la pantalla
+carga la bodega de ESE casco (capitana, escolta viva o casco de un mando aparcado) y el aviso dice su
+nombre. Si quien lo encuentra es la capitana, el aviso es el de siempre.
+
 ## Tasks
 
 - [x] T1 — S379: el pecio lleva la bodega. `defeatedHold` deja de repartir al hundir (el defecto de
@@ -70,3 +76,19 @@ L6 (cierre, medido). `defeatedHold(hold,"sunk").cargoKg` = `hold.cargoKg` (antes
 L7 (pedidos nuevos del jugador, verbatim, pendientes de ficha propia): "vamos a hacer que en la
 configuracion podamos seleccionar que paneles ver o no ver en el mapa" y "tambien vamos a crear la
 funcionalidad de import/export configuration". No se tocaron todavía.
+
+L8 (pedido, verbatim): "otra cosa, ahora toda la mercancia va para la capitana, la mercancia se queda
+en la nave que descubre el pecio". Defecto confirmado: `salvageCargo` cargaba siempre sobre
+`state.runtimeShip` (la capitana). Arreglado en S382: `updateWorld` reporta `hullId` del casco que
+encontró el pecio (`finder`), y la pantalla carga ahí.
+
+L9 (evidencia medida en el navegador). Pecio de vino de 10 unidades plantado sobre la escolta `e1`,
+con la capitana `c1` a 200 m: la flota queda `[{c1, 0 kg}, {e1, 2800 kg}]` y el aviso dice "El Sombra
+rescató 2800 kg del pecio: la carga va en su bodega." Dos defectos propios corregidos en la medición:
+el aviso de oro del mismo frame tapaba el de la carga (ahora `cargoBannerUntil` le da prioridad), y el
+número del aviso leía `picked.cargoKg` (1000) en vez de lo que la bodega ganó (2800).
+
+L10 (trampa de medición, para no repetirla). Editar `barcos:game:v1` con la página ABIERTA y luego
+recargar no sirve: el `unload` de la página vieja reescribe el save y pisa la edición. Medido: el pecio
+plantado así desaparecía. Hay que inyectarlo en la CARGA siguiente (`addInitScript` antes del
+`reload`), que es lo que usó la medición buena.

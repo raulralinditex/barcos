@@ -832,6 +832,7 @@ export const en = {
   "shipyard.cala-profunda": "Deep cove",
   "sea.banner.cargoTaken": "The enemy's cargo is yours: {kg} kg aboard.",
   "sea.banner.cargoSalvaged": "You salvaged {kg} kg from the wreck.",
+  "sea.banner.cargoSalvagedBy": "{name} salvaged {kg} kg from the wreck: the cargo is in her hold.",
   "sea.banner.cargoLeft": "No room for more: {kg} kg stayed in the water.",
   "sea.banner.ownWreck": "{name} went to the bottom. Her wreck keeps everything she was carrying: sail over it to collect it.",
   "fleet.rearm": "Rearm · {gold} ({rounds} rounds)",

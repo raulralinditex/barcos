@@ -830,6 +830,7 @@ export const es = {
   "shipyard.cala-profunda": "Cala profunda",
   "sea.banner.cargoTaken": "La carga del enemigo es tuya: {kg} kg a bordo.",
   "sea.banner.cargoSalvaged": "Rescataste {kg} kg del pecio.",
+  "sea.banner.cargoSalvagedBy": "El {name} rescató {kg} kg del pecio: la carga va en su bodega.",
   "sea.banner.cargoLeft": "No entraba más: {kg} kg quedaron en el agua.",
   "sea.banner.ownWreck": "{name} se fue al fondo. Su pecio guarda todo lo que llevaba: navega encima para cobrarlo.",
   "fleet.rearm": "Rearmar · {gold} ({rounds} rondas)",

@@ -88,3 +88,58 @@ test("S379: a wreck out of reach is left alone with her cargo for the next pass"
   assert.ok(next.encounters.some((entry) => entry.id === 502), "it is still in the water");
   assert.deepEqual(next.salvaged ?? [], [], "and pays nothing yet");
 });
+
+/**
+ * S382: the cargo belongs to the hull that FOUND the wreck, not to the captain.
+ *
+ * The player reported it (verbatim): "ahora toda la mercancia va para la capitana, la mercancia se
+ * queda en la nave que descubre el pecio". Her rule makes salvaging a reason to spread the squadron
+ * out, instead of the captain's hold being the only account worth sailing over a wreck with.
+ */
+
+test("S382: the hold goes to the escort that found the wreck, not to the captain", () => {
+  const captain = ship();
+  const escort = ship({ id: "e1", name: "Sombra", x: 0, y: 0 });
+  const wreck = {
+    id: 600,
+    type: "wreck",
+    x: 0,
+    y: 0,
+    heading: 0,
+    gold: 90,
+    zoneId: "abierto",
+    manifest: hold.manifest,
+    cargoKg: hold.cargoKg,
+  };
+  // The captain is far away and the escort is on top of the wreck.
+  const world = createWorld(99, captain, 0, { ships: [captain, escort], captainId: "c1" }, "libre");
+  const live = {
+    ...world,
+    ship: { ...captain, x: 5000, y: 5000 },
+    escorts: [{ ...escort, x: 0, y: 0 }],
+    encounters: [wreck],
+  };
+  const next = updateWorld(live, { throttle: 0, turn: 0 }, 0.1);
+  assert.equal(next.salvaged?.length, 1, "the escort's find is reported");
+  assert.equal(next.salvaged[0].hullId, "e1", "and it names the escort that found it");
+  assert.equal(next.salvaged[0].isCaptain, false, "it must not be handed to the captain");
+});
+
+test("S382: when the captain finds it herself, the find is hers", () => {
+  const captain = ship();
+  const wreck = {
+    id: 601,
+    type: "wreck",
+    x: 0,
+    y: 0,
+    heading: 0,
+    gold: 90,
+    zoneId: "abierto",
+    manifest: hold.manifest,
+    cargoKg: hold.cargoKg,
+  };
+  const world = createWorld(99, captain, 0, { ships: [captain], captainId: "c1" }, "libre");
+  const next = updateWorld({ ...world, ship: { ...captain, x: 0, y: 0 }, encounters: [wreck] }, { throttle: 0, turn: 0 }, 0.1);
+  assert.equal(next.salvaged[0].hullId, "c1");
+  assert.equal(next.salvaged[0].isCaptain, true);
+});

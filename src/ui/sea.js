@@ -91,7 +91,7 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets } from "../model/commerce.js";
+import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold } from "../model/commerce.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
@@ -4641,34 +4641,103 @@ function resolveDefeatedEnemies() {
  * screen's to save.
  */
 /**
- * Put a wreck's hold aboard the captain (S379).
+ * Put a wreck's hold aboard the hull that found it (S379, S382).
  *
- * Everything that fits goes in; the rest stays in the water as a wreck of its own, exactly as an
- * enemy's prize left behind already works. The player's rule (verbatim): "cuando rescatas el pecio,
- * recibes todo que que llevaba en la bodega, ya sea nave enemiga o propia".
+ * The player's two rules. What a wreck carries (verbatim): "cuando rescatas el pecio, recibes todo
+ * que que llevaba en la bodega, ya sea nave enemiga o propia". And who keeps it (verbatim, after
+ * seeing the first version send everything to the helm): "ahora toda la mercancia va para la
+ * capitana, la mercancia se queda en la nave que descubre el pecio".
+ *
+ * So the finder is the one who loads it, and the captain only when SHE is the finder. Everything
+ * that fits goes in; the rest stays in the water, exactly as an enemy's prize left behind works.
  */
 function salvageCargo(picked) {
   if (!picked || !(picked.cargoKg > 0)) return;
-  const awarded = awardHold(state.runtimeShip, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
-  state.runtimeShip = awarded.ship;
-  seaHoldsChanged.add(state.runtimeShip.id);
-  state.fleet = {
-    ...state.fleet,
-    ships: state.fleet.ships.map((ship) =>
-      ship.id === state.runtimeShip.id
-        ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg }
-        : ship,
-    ),
-  };
+  const finder = hullByIdOf(picked.hullId);
+  if (!finder) return;
+  // What actually went aboard is what the hold gained, not the difference of the reported total: a
+  // wreck drawn before the rule carries a cargoKg that does not match its own manifest, and reading
+  // the total reported 1000 kg for a hold that loaded 2800 (measured in the browser).
+  const hadKg = shipHold(finder.hull).cargoKg;
+  const awarded = awardHold(finder.hull, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
+  finder.store(awarded.ship);
+  seaHoldsChanged.add(awarded.ship.id);
   saveFleetState();
-  const aboard = picked.cargoKg - awarded.leftKg;
+  const aboard = shipHold(awarded.ship).cargoKg - hadKg;
   if (aboard > 0) {
-    showBanner(t("sea.banner.cargoSalvaged", { kg: fmtInt.format(aboard) }), "gold", 3200);
+    showBanner(
+      t(picked.isCaptain ? "sea.banner.cargoSalvaged" : "sea.banner.cargoSalvagedBy", {
+        kg: fmtInt.format(aboard),
+        name: finder.hull.name ?? "",
+      }),
+      "gold",
+      3200,
+    );
+    // S382: the gold of the same wreck is paid in the same step, and its banner would run over this
+    // one. This is the line that says who kept the cargo, so it holds the banner for its duration.
+    state.ui.cargoBannerUntil = performance.now() + 3200;
   }
   if (awarded.leftKg > 0) {
     // What did not fit stays in the water where the wreck was: the player comes back for it.
     showBanner(t("sea.banner.cargoLeft", { kg: fmtInt.format(awarded.leftKg) }), "info", 3600);
   }
+}
+
+/**
+ * The hull with this id as the screen holds it, plus the way to write her back (S382).
+ *
+ * A salvage can land on the captain, on an escort of the live squadron, or on a hull of a parked
+ * command, and each of those lives in a different place. One lookup keeps the three callers from
+ * disagreeing about who the player's ship is.
+ */
+function hullByIdOf(id) {
+  if (!id || !state.world) return null;
+  if (state.runtimeShip?.id === id) {
+    return {
+      hull: state.runtimeShip,
+      store: (next) => {
+        state.runtimeShip = next;
+        state.fleet = withHoldInFleet(state.fleet, next);
+      },
+    };
+  }
+  const live = (state.escorts ?? []).find((escort) => escort.id === id);
+  if (live) {
+    return {
+      hull: live,
+      store: (next) => {
+        state.escorts = state.escorts.map((escort) => (escort.id === id ? { ...escort, ...next } : escort));
+        state.fleet = withHoldInFleet(state.fleet, next);
+      },
+    };
+  }
+  for (const squadron of state.squadrons ?? []) {
+    const hulls = [squadron.ship, ...(squadron.escorts ?? [])];
+    const found = hulls.find((hull) => hull?.id === id);
+    if (found) {
+      return {
+        hull: found,
+        store: (next) => {
+          for (const line of state.squadrons ?? []) {
+            if (line.ship?.id === id) line.ship = { ...line.ship, ...next };
+            line.escorts = (line.escorts ?? []).map((escort) => (escort.id === id ? { ...escort, ...next } : escort));
+          }
+          state.fleet = withHoldInFleet(state.fleet, next);
+        },
+      };
+    }
+  }
+  return null;
+}
+
+/** The fleet sheet with one hull's hold written to it (S382). */
+function withHoldInFleet(fleet, hull) {
+  return {
+    ...fleet,
+    ships: (fleet?.ships ?? []).map((ship) =>
+      ship.id === hull.id ? { ...ship, manifest: hull.manifest, cargoKg: hull.cargoKg } : ship,
+    ),
+  };
 }
 
 function takeTheCargo(event) {
@@ -5434,7 +5503,12 @@ function frame(now) {
   }
   if (state.goldEarned > before) {
     state.gold += state.goldEarned - before;
-    showBanner(t("sea.banner.treasure", { gold: fmtInt.format(state.goldEarned - before) }), "gold");
+    // S382: a wreck pays gold AND cargo in the same step, and the cargo banner is the one that says
+    // WHO kept it. The gold line used to run over it in the same frame, so the player saw
+    // "+150 doblones · tesoro rescatado" and never learned that her escort had taken the hold.
+    if (!state.ui.cargoBannerUntil || now >= state.ui.cargoBannerUntil) {
+      showBanner(t("sea.banner.treasure", { gold: fmtInt.format(state.goldEarned - before) }), "gold");
+    }
   }
 
   // wake trail, thinned to keep it cheap

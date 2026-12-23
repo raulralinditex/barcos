@@ -41,6 +41,9 @@ function createSeaUi() {
     keys: new Set(),
     trail: [],
     bannerUntil: 0,
+    // S382: a wreck pays gold and cargo in one step, and the cargo banner says who kept it, so it
+    // holds the area instead of being overwritten by the gold line of the same frame.
+    cargoBannerUntil: 0,
     lastEnemyWarning: 0,
   };
 }

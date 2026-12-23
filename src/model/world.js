@@ -1151,20 +1151,27 @@ export function updateWorld(world, input = {}, dt = 0) {
   // "cuando rescatas el pecio, recibes todo que que llevaba en la bodega, ya sea nave enemiga o
   // propia". What is picked up is reported so the screen can load it, because the sea knows the
   // manifest and only the screen knows which hull has room for it.
+  //
+  // S382: the cargo belongs to the hull that FOUND it, not to the captain. The player's rule
+  // (verbatim): "toda la mercancia va para la capitana, la mercancia se queda en la nave que
+  // descubre el pecio". So the event names the picker: the sea knows who was on top of the wreck,
+  // and loading the captain's hold with it was the defect she reported.
   const pickers = [ship, ...escorts];
   const salvaged = [];
   encounters = encounters.filter((encounter) => {
     if (encounter.type !== "treasure" && encounter.type !== "wreck") return true;
-    const reached = pickers.some(
+    const finder = pickers.find(
       (hull) => Math.hypot(encounter.x - hull.x, encounter.y - hull.y) <= WORLD.pickupRadiusM,
     );
-    if (!reached) return true;
+    if (!finder) return true;
     gold += encounter.gold;
     collected += 1;
     const cargoKg = Number(encounter.cargoKg) || 0;
     if (cargoKg > 0) {
       salvaged.push({
         encounterId: encounter.id,
+        hullId: finder.id ?? null,
+        isCaptain: finder.id === ship.id,
         manifest: (encounter.manifest ?? []).map((entry) => ({ ...entry })),
         cargoKg,
       });
