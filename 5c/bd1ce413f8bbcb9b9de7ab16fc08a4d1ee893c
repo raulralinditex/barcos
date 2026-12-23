@@ -1,0 +1,45 @@
+odd/tasks/formacion-sin-bolas.md
+  s_c873a7646e165f::t_186f0c0b5e2c36 1-137
+package.json
+  s_c873a7646e165f::t_070f4cbfcfd6c9 3
+src/build-info.js
+  s_c873a7646e165f::t_6c535e257be97f 8-9
+src/model/boarding.js
+  s_c873a7646e165f::t_e5ed1a1520b6bc 22,78-101,108-110
+src/model/collision.js
+  s_c873a7646e165f::t_6b4db1ce025e9a 9-15,20-21,25,27-30,32-34,36,41-46,48,53-74,78-80,83-176,204-206,212-218,270-271,292,297,299-310,313,323-325,327-330,333-339
+src/model/formation.js
+  s_c873a7646e165f::t_93b6c60e0696cb 16,67,69-72,74-90,94-98,100-101,105-124,146,156-157,182-183,186-192,199,209,211-231,240,242-245,325-329,356-360,362
+src/model/sea-combat.js
+  s_c873a7646e165f::t_217b51c3b956e8 19,201-203
+src/model/sea-hud.js
+  s_c873a7646e165f::t_c47db359860d81 66,68-70,72
+src/model/ship-size.js
+  s_c873a7646e165f::t_fa1015e57d613d 1-86
+src/model/world.js
+  s_c873a7646e165f::t_182e5b182d1fd2 17,506-510,522-523,527,554-561,836-846,867-876,888-897,1021-1026,1029-1036,1578-1594
+src/ui/sea.js
+  s_c873a7646e165f::t_50ba7446129827 118,5622-5626,5667
+test/boarding.test.js
+  s_c873a7646e165f::t_c9026db1602764 8-9,154-181
+test/collision.test.js
+  s_c873a7646e165f::t_a019fc08f59473 19,25-54,65-66,70-71,73-77,107-108,132-134,137-142,156,160-161
+test/formation-fit.test.js
+  s_c873a7646e165f::t_adc0bfc366b372 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5cbd1ce413f8bbcb9b9de7ab16fc08a4d1ee893c",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
