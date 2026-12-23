@@ -1,0 +1,45 @@
+odd/tasks/bodega-en-el-pecio.md
+  s_c873a7646e165f::t_3e60a49c8c3f41 1-63
+package.json
+  s_c873a7646e165f::t_39c8d53dc9b40f 3
+src/build-info.js
+  s_c873a7646e165f::t_5790de5827a642 8-9,11
+src/i18n/en.js
+  s_c873a7646e165f::t_2c5cb84188deb7 275,836
+src/i18n/es.js
+  s_c873a7646e165f::t_5bf15db31bf1c1 272,834
+src/model/commerce.js
+  s_c873a7646e165f::t_27b2327fca7eae 31-40
+src/model/sea-combat.js
+  s_c873a7646e165f::t_d3747a6aa7e5b3 666-670,673,715-717,726-728
+src/model/sinking.js
+  s_c873a7646e165f::t_d39d6a5d0d50b7 18,39-42,52-54,63
+src/model/world.js
+  s_c873a7646e165f::t_cfc13640cf05ba 1149-1153,1155,1164-1171,1458-1459
+test/cargo-in-the-wreck.test.js
+  s_c873a7646e165f::t_1942f168d697f9 1-105
+test/cargo-loot.test.js
+  s_c873a7646e165f::t_f61787be9689a0 43-47,52-53
+test/commerce.test.js
+  s_c873a7646e165f::t_10e6266e1a8653 143-145,185
+test/prize-value.test.js
+  s_c873a7646e165f::t_2797aa51d7af77 117-119,122,124-125
+test/wreck-cargo-picked.test.js
+  s_c873a7646e165f::t_09865a40cc8ae4 1-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d213ac8211d81654a899ab8602a104dc6d107446",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
