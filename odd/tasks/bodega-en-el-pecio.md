@@ -27,14 +27,14 @@ hundir cueste mercancía.
 
 ## Tasks
 
-- [ ] T1 — S379: el pecio lleva la bodega. `defeatedHold` deja de repartir al hundir (el defecto de
+- [x] T1 — S379: el pecio lleva la bodega. `defeatedHold` deja de repartir al hundir (el defecto de
   `commerce.sunkCargoShare` pasa a 1), el pecio del enemigo y el pecio propio guardan el manifiesto,
   y `updateWorld` lo cobra al navegar encima. Ruta: inline.
-- [ ] T2 — S379/S380/S381: los tests viejos que fijaban el 35 % (`test/cargo-loot.test.js`,
+- [x] T2 — S379/S380/S381: los tests viejos que fijaban el 35 % (`test/cargo-loot.test.js`,
   `test/commerce.test.js` ×2, `test/prize-value.test.js`) se reescriben a la regla nueva, con el OK
   explícito del jugador. Ruta: inline.
-- [ ] T3 — S379: la pantalla dice lo que pasó. El aviso del pecio propio y el del cargamento cobrado
-  nombran la bodega, no solo el oro. i18n es/en. Ruta: inline.
+- [x] T3 — S379: la pantalla dice lo que pasó. El aviso del pecio propio y el del cargamento cobrado
+  nombran la bodega, no solo el oro. i18n es/en. Ruta: inline. Commit `d213ac8` (con T1 y T2); versión 0.19.0 en `8973e7a`.
 
 ## Log
 
@@ -61,3 +61,12 @@ casco en (210, 70) vuelve como "SIN MAR" — `purseAfterLoss` (`src/model/loss.j
 `gold` y un `world` reducido a `LEVEL_FIELDS` + `EMPIRE_FIELDS` (`loss.js:46-54`), y el pecio, los
 tesoros, los enemigos vivos, la niebla y el casco se van con el viaje. Es un defecto abierto, no parte
 de esta feature: queda anotado aquí porque se midió mientras se exploraba esta.
+
+L6 (cierre, medido). `defeatedHold(hold,"sunk").cargoKg` = `hold.cargoKg` (antes 35 %). Un pecio de
+2800 kg con manifiesto de vino y trigo, con el casco encima, devuelve `salvaged[0].cargoKg` = 2800 kg y
+120 de oro. `npm test` 1812/0. Servidor en `http://localhost:8765` sirviendo 0.19.0 · `d213ac8` ·
+árbol limpio.
+
+L7 (pedidos nuevos del jugador, verbatim, pendientes de ficha propia): "vamos a hacer que en la
+configuracion podamos seleccionar que paneles ver o no ver en el mapa" y "tambien vamos a crear la
+funcionalidad de import/export configuration". No se tocaron todavía.
