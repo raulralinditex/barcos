@@ -663,12 +663,14 @@ export function resolveDefeatedEnemies(world, { zone = null, boardingParty = nul
     beaten.push(encounter);
     events.push({ kind: "victory", encounterId: encounter.id, status });
 
-    // Her hold is the real prize (S115): a hull that strikes hands over all of it, a hull that goes
-    // down leaves only the share that can still be fished out of the water. Only the DECISION is
-    // made here; writing the captain's hold to the fleet sheet is the screen's.
+    // Her hold is the real prize (S115). S379 changed where a SUNK one pays: the player's rule
+    // (verbatim) "cuando rescatas el pecio, recibes todo que que llevaba en la bodega" means the goods
+    // of a hull that goes down travel in her wreck and are collected by sailing over it, not handed
+    // over at the moment she sinks. A hull that strikes her colours hands everything over on the spot.
+    // Only the DECISION is made here; writing the captain's hold to the fleet sheet is the screen's.
     const carried = enemyHoldFor(encounter);
     const spoils = defeatedHold(carried, status);
-    if (spoils && spoils.cargoKg > 0) {
+    if (spoils && spoils.cargoKg > 0 && status === "surrendered") {
       events.push({ kind: "cargo-taken", encounterId: encounter.id, spoils, status });
     }
 
@@ -710,6 +712,9 @@ export function resolveDefeatedEnemies(world, { zone = null, boardingParty = nul
       kind: status === "sunk" ? "enemy-sunk" : "enemy-surrendered",
       encounterId: encounter.id,
     });
+    // S379: the wreck carries what the hull was carrying. The sea pays it when a hull of the
+    // squadron sails over it, which is what makes salvaging a trip and not a bonus.
+    const wreckHold = status === "sunk" ? defeatedHold(carried, status) : null;
     resolved.push({
       id: encounter.id,
       type: "wreck",
@@ -718,6 +723,9 @@ export function resolveDefeatedEnemies(world, { zone = null, boardingParty = nul
       heading: encounter.heading ?? 0,
       gold: wreckPrize(encounter, zone),
       zoneId: zone?.id ?? encounter.zoneId,
+      ...(wreckHold && wreckHold.cargoKg > 0
+        ? { manifest: wreckHold.manifest, cargoKg: wreckHold.cargoKg }
+        : {}),
     });
   }
 

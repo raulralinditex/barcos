@@ -40,14 +40,17 @@ test("deeper water carries more, and it is worth more", () => {
   assert.ok(kg("abierto") < kg("abismo"), "the abyss must pay better than open water");
 });
 
-test("a captured hull hands over the whole hold, a sunk one only a share", () => {
+test("a captured hull and a sunk one both hand over the whole hold (S379)", () => {
+  // S115 said "si se unde, solo conseguimos un % de carga", and S379 REPLACES it. The player's rule
+  // now (verbatim): "los barcos cuando se hunden conservan todo lo que lleva en la bodega, cuando
+  // rescatas el pecio, recibes todo que que llevaba en la bodega". This test is rewritten with her
+  // explicit approval, not loosened: it asserts the opposite of what it used to.
   const hold = enemyHoldFor(encounter(3));
   const captured = defeatedHold(hold, "surrendered");
   const sunk = defeatedHold(hold, "sunk");
   assert.equal(captured.cargoKg, hold.cargoKg, "striking the colours gives it all");
-  assert.ok(sunk.cargoKg < hold.cargoKg, "a sunk hold is mostly at the bottom");
-  // The share is the declared one, and it is a real manifest of whole units.
-  assert.ok(Math.abs(sunk.cargoKg / hold.cargoKg - COMMERCE.sunkCargoShare) < 0.35);
+  assert.equal(sunk.cargoKg, hold.cargoKg, "and going down keeps it all for whoever fishes it out");
+  assert.deepEqual(sunk.manifest, hold.manifest, "the same goods, not an equivalent weight");
   assert.ok(sunk.manifest.every((entry) => Number.isInteger(entry.units) && entry.units > 0));
 });
 

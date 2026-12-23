@@ -1,0 +1,63 @@
+# Feature: la bodega viaja al pecio y se cobra entera
+
+Rama `map`. Cierra el pedido de potenciar el comercio: un casco hundido conserva TODO lo que
+llevaba en la bodega, y quien rescata el pecio cobra ese cargamento entero — sea la nave del
+enemigo o una propia. Un casco que se rinde también conserva lo suyo.
+
+## Specs
+
+S379. **Un casco hundido conserva toda su bodega, y el pecio la lleva.** Pedido del jugador
+(verbatim): "los barcos cuando se hunden conservan todo lo que lleva en la bodega, cuando rescatas el
+pecio, recibes todo que que llevaba en la bodega, ya sea nave enemiga o propia".
+
+- El cargamento de un casco hundido NO se reparte en el momento del hundimiento: viaja entero en el
+  pecio que queda en el agua. Navegar encima del pecio lo cobra completo.
+- Vale para el enemigo hundido y para el casco propio hundido. Pedido del jugador (verbatim): "los
+  pecios de mis barcos hundidos igual".
+
+S380. **Un casco que se rinde conserva lo suyo.** Pedido del jugador (verbatim): "si un barco se
+rinde, tambien conserva lo que lleva en la bodega". Se mantiene la regla que ya estaba: rendirse
+entrega la bodega entera, y ahora con más razón, porque es la misma regla que el hundimiento.
+
+S381. **El reparto sigue siendo configurable.** El jugador preguntó (verbatim): "el 35% es
+configurable?" y resolvió (verbatim): "si no lo es, hazlo configurable". Ya lo era
+(`commerce.sunkCargoShare`, Configuración → Comercio, 0–100 % en pasos de 5). El valor de fábrica
+pasa a 100 %, que es lo que dice S379; el campo se queda para que el jugador pueda volver a hacer que
+hundir cueste mercancía.
+
+## Tasks
+
+- [ ] T1 — S379: el pecio lleva la bodega. `defeatedHold` deja de repartir al hundir (el defecto de
+  `commerce.sunkCargoShare` pasa a 1), el pecio del enemigo y el pecio propio guardan el manifiesto,
+  y `updateWorld` lo cobra al navegar encima. Ruta: inline.
+- [ ] T2 — S379/S380/S381: los tests viejos que fijaban el 35 % (`test/cargo-loot.test.js`,
+  `test/commerce.test.js` ×2, `test/prize-value.test.js`) se reescriben a la regla nueva, con el OK
+  explícito del jugador. Ruta: inline.
+- [ ] T3 — S379: la pantalla dice lo que pasó. El aviso del pecio propio y el del cargamento cobrado
+  nombran la bodega, no solo el oro. i18n es/en. Ruta: inline.
+
+## Log
+
+L1 (pedido, verbatim): "vamos a potenciar el comercio, los barcos cuando se hunden conservan todo lo
+que lleva en la bodega, cuando rescatas el pecio, recibes todo que que llevaba en la bodega, ya sea
+nave enemiga o propia, si un barco se rinde, tambien conserva lo que lleva en la bodega."
+
+L2 (aclaración, verbatim): "los pecios de mis barcos hundidos igual".
+
+L3 (pregunta del jugador, verbatim): "el 35% es configurable?". Medido: sí. `src/model/settings.js:186`
+declara el campo `commerce.sunkCargoShare`, escala porcentual, mínimo 0, máximo 1, paso 0,05, y
+`applySettings` lo escribe en la constante viva `COMMERCE.sunkCargoShare` (`src/model/commerce.js:32`,
+valor de fábrica 0,35). El jugador resolvió (verbatim): "si no lo es, hazlo configurable", que con la
+medición encima significa: dejarlo configurable y subir el defecto a 100 %.
+
+L4 (decisión del jugador, entre tres opciones): actualizar los 4 tests viejos a la regla nueva y dejar
+el ajuste con defecto 100 %.
+
+L5 (defecto medido antes de tocar nada, y su causa). El jugador reportó (verbatim): "cuando me hunden
+la capitana y me sale el dialogo de volver al hastillero, cuand le clickeo, aparezco en el astillero,
+pero al ir al mar este es nuevo, el antiguo desaparece, el mar no debe de cambiar". Medido con
+`createWorld` + `purseAfterLoss` + `deserializeWorld`: un mar con 10 encuentros, semilla 1234 y
+casco en (210, 70) vuelve como "SIN MAR" — `purseAfterLoss` (`src/model/loss.js:93`) deja solo
+`gold` y un `world` reducido a `LEVEL_FIELDS` + `EMPIRE_FIELDS` (`loss.js:46-54`), y el pecio, los
+tesoros, los enemigos vivos, la niebla y el casco se van con el viaje. Es un defecto abierto, no parte
+de esta feature: queda anotado aquí porque se midió mientras se exploraba esta.

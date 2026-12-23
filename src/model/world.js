@@ -1146,7 +1146,13 @@ export function updateWorld(world, input = {}, dt = 0) {
   // Collect treasures and wrecks under any hull of the squadron (S128). The captain used
   // to be the only one who could pick anything up, so a prize she sailed past went to
   // nobody: the sea has no reason to care which of our hulls reaches it.
+  //
+  // S379: a wreck pays her HOLD too, not only the gold of her hull. The player's rule (verbatim):
+  // "cuando rescatas el pecio, recibes todo que que llevaba en la bodega, ya sea nave enemiga o
+  // propia". What is picked up is reported so the screen can load it, because the sea knows the
+  // manifest and only the screen knows which hull has room for it.
   const pickers = [ship, ...escorts];
+  const salvaged = [];
   encounters = encounters.filter((encounter) => {
     if (encounter.type !== "treasure" && encounter.type !== "wreck") return true;
     const reached = pickers.some(
@@ -1155,6 +1161,14 @@ export function updateWorld(world, input = {}, dt = 0) {
     if (!reached) return true;
     gold += encounter.gold;
     collected += 1;
+    const cargoKg = Number(encounter.cargoKg) || 0;
+    if (cargoKg > 0) {
+      salvaged.push({
+        encounterId: encounter.id,
+        manifest: (encounter.manifest ?? []).map((entry) => ({ ...entry })),
+        cargoKg,
+      });
+    }
     return false;
   });
 
@@ -1441,6 +1455,8 @@ export function updateWorld(world, input = {}, dt = 0) {
     rngState,
     nextId,
     collected,
+    // S379: what the wrecks under the squadron handed over, so the screen can put it aboard.
+    salvaged,
     timeS,
     level,
     levelEnemies,

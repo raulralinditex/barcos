@@ -15,6 +15,7 @@
  */
 
 import { wreckPrize } from "./combat.js";
+import { shipHold } from "./commerce.js";
 
 /**
  * Whether a stored fleet entry is a hull that S117 left waiting in a yard (S169-E).
@@ -35,6 +36,10 @@ export function isWreck(ship) {
  * encounter under any hull of the squadron. `gold` is the same prize a defeated enemy of
  * that hull would have paid, which is what makes the loss cost something and not everything.
  *
+ * S379: her HOLD travels with her. The player's rule (verbatim): "los pecios de mis barcos hundidos
+ * igual" — her own wrecks keep the cargo too. So going down no longer destroys the goods; it puts
+ * them out of reach until the player sails back over the wreck to pick them up.
+ *
  * Returns null for a hull with no position: a wreck nobody can sail over is not a wreck,
  * it is a lost entry.
  */
@@ -44,6 +49,9 @@ export function ownWreck(ship, position, zone, id) {
   const y = Number(position?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   if (!Number.isFinite(id)) return null;
+  // The hold she was carrying, read through the one door that can never disagree with itself: the
+  // manifest is the source and `cargoKg` is its sum.
+  const hold = shipHold(ship);
   return {
     id,
     type: "wreck",
@@ -52,5 +60,6 @@ export function ownWreck(ship, position, zone, id) {
     heading: Number(position?.heading) || 0,
     gold: wreckPrize({ hullId: ship.hullId }, zone),
     zoneId: zone?.id ?? null,
+    ...(hold.cargoKg > 0 ? { manifest: hold.manifest, cargoKg: hold.cargoKg } : {}),
   };
 }

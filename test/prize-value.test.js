@@ -114,11 +114,14 @@ test("S177: junk never throws and never invents a prize", () => {
   }
 });
 
-test("S177: a sunk prize is still a share of her hold, and a struck one is whole", () => {
+test("S177, as S379 changed it: a sunk prize keeps her hold too", () => {
+  // S177 pinned the share a sunken prize lost. S379 replaces that rule, with the player's explicit
+  // approval: what a sinking costs is the trip back to the wreck, not the cargo.
   const hold = enemyHoldFor({ id: 3, hullId: "galeon-guerra", zoneId: "abierto" });
   const whole = defeatedHold(hold, "surrendered");
-  const salvaged = defeatedHold(hold, "sunk");
+  const sunk = defeatedHold(hold, "sunk");
   assert.deepEqual(whole.manifest, hold.manifest);
-  assert.ok(salvaged.cargoKg < hold.cargoKg, "a sunk hold must lose part of itself");
+  assert.deepEqual(sunk.manifest, hold.manifest, "a sunk hold reaches the wreck whole");
+  assert.equal(sunk.cargoKg, hold.cargoKg, "and weighs the same");
   assert.deepEqual(defeatedHold(hold, "fighting").manifest, []);
 });

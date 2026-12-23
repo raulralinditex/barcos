@@ -28,8 +28,16 @@ export const MARKETS = {
 
 /** The trade tuning the settings screen may change (S113). */
 export const COMMERCE = {
-  /** Share of a sunk enemy's hold that can still be salvaged (S115). */
-  sunkCargoShare: 0.35,
+  /**
+   * Share of a sunk enemy's hold that can still be salvaged (S115, changed by S379).
+   *
+   * The player's rule now (verbatim): "los barcos cuando se hunden conservan todo lo que lleva en la
+   * bodega, cuando rescatas el pecio, recibes todo que que llevaba en la bodega". So the factory value
+   * is the whole hold: what a sinking costs is the voyage back to the wreck, not cargo burned in the
+   * water. The setting stays, because the player asked whether it was configurable and chose to keep
+   * the door open to make sinking cost cargo again.
+   */
+  sunkCargoShare: 1,
   /** Cap on the manifest a spawned enemy carries, in kg, before the zone factor (S115). */
   enemyHoldKg: 12000,
 };

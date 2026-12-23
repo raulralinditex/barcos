@@ -140,7 +140,9 @@ test("the market shows how much a hull can still take", () => {
   assert.equal(affordableUnits(hull({ cargoKg: 40000 }), commodity.id, "costera"), 0);
 });
 
-test("a sunk hold is mostly lost, and what survives is a real manifest", () => {
+test("a lowered sunk share still burns cargo, in whole units (S381)", () => {
+  // The shipshare is still a setting, so its behaviour must still hold: a player who lowers it buys
+  // back the old loss. The factory value is 1 (S379), which is why this test names a share itself.
   const commodity = COMMODITIES[0];
   const hold = holdOf([{ commodityId: commodity.id, units: 10 }]);
   const salvaged = salvageHold(hold.manifest, 0.35);
@@ -180,5 +182,5 @@ test("S113: a market price is a setting like any other, and the spread stays a s
   } finally {
     resetSettings();
   }
-  assert.equal(normaliseSettings({})["commerce.sunkCargoShare"], 0.35);
+  assert.equal(normaliseSettings({})["commerce.sunkCargoShare"], 1); // S379: the whole hold by default
 });
