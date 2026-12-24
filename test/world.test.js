@@ -205,7 +205,13 @@ test("S8: a corrupted save yields null instead of a broken sea", () => {
   assert.equal(deserializeWorld("not json"), null);
   assert.equal(deserializeWorld("{}"), null);
   assert.equal(deserializeWorld('{"v":1}'), null);
-  assert.equal(deserializeWorld('{"v":1,"rngState":1,"gold":10,"ship":{},"encounters":[]}'), null);
+  // S383 changed the last case. A sea with no helm used to be rejected, which threw the whole map
+  // away and drew a new one on the next boot. The player's rule (verbatim): "el mar no debe de
+  // cambiar". A lost fleet leaves a sea with no captain on it, and that is a sea, not a broken file.
+  const helmless = deserializeWorld('{"v":1,"rngState":1,"gold":10,"ship":{},"encounters":[]}');
+  assert.ok(helmless, "a sea whose fleet was lost is still a sea");
+  assert.equal(helmless.seed, 0, "with the seed it was saved with");
+  assert.deepEqual(helmless.encounters, [], "and everything that was in the water");
 });
 
 /* S58 — an engaged enemy is not erased for being far; it disengages instead. */

@@ -2023,7 +2023,13 @@ export function deserializeWorld(json) {
     const data = JSON.parse(json);
     if (!data || data.v !== 1) return null;
     if (!Number.isFinite(data.rngState) || !Number.isFinite(data.gold)) return null;
-    if (!data.ship || !Number.isFinite(data.ship.x) || !Number.isFinite(data.ship.y)) return null;
+    // S383: a sea whose fleet was lost carries no helm. It used to be rejected here, which threw the
+    // whole map away and drew a new one on the next boot — exactly what the player reported
+    // (verbatim): "el mar no debe de cambiar". A sea with no `ship` still has a shape and a position,
+    // and the boat screen anchors a stand-in hull on it when the sea opens.
+    const helm = data.ship && Number.isFinite(data.ship.x) && Number.isFinite(data.ship.y)
+      ? data.ship
+      : { x: 0, y: 0 };
     if (!Array.isArray(data.encounters)) return null;
     const world = {
       // S172: a save written before modes existed has none, and it plays the shipped mode,
@@ -2036,16 +2042,16 @@ export function deserializeWorld(json) {
       // A save from before the wind existed starts its clock at zero.
       timeS: Number.isFinite(data.timeS) ? data.timeS : 0,
       ship: {
-        x: data.ship.x,
-        y: data.ship.y,
-        heading: Number.isFinite(data.ship.heading) ? data.ship.heading : 0,
-        currentSpeedKn: Number.isFinite(data.ship.currentSpeedKn) ? data.ship.currentSpeedKn : 0,
-        speedKn: Number.isFinite(data.ship.speedKn) ? data.ship.speedKn : 5,
+        x: helm.x,
+        y: helm.y,
+        heading: Number.isFinite(helm.heading) ? helm.heading : 0,
+        currentSpeedKn: Number.isFinite(helm.currentSpeedKn) ? helm.currentSpeedKn : 0,
+        speedKn: Number.isFinite(helm.speedKn) ? helm.speedKn : 5,
         // Her identity and her load come back with her (S159). The effort at the oars is
         // keyed by hull id and read from the hull she is: dropping either on load left the
         // record orphaned and the captain rowing nothing after every reload (S159-I).
-        id: typeof data.ship.id === "string" ? data.ship.id : null,
-        ...hullSpec(data.ship),
+        id: typeof helm.id === "string" ? helm.id : null,
+        ...hullSpec(helm),
       },
       // A save written before the formation existed has no escorts: it sails with
       // the captain alone, which is exactly what it did (S39).

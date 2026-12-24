@@ -52,14 +52,39 @@ const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
  */
 const EMPIRE_FIELDS = ["yards", "seed", "conquestLevel", "levelEnemies"];
 
-/** The `world` a lost voyage leaves behind: only what the shipyard needs to keep showing. */
+/**
+ * The fields that die with the voyage, because nobody is sailing any more (S383).
+ *
+ * The fight is over, the stores have no hull to feed and the helm has no hand on it. Everything
+ * ELSE of the sea survives: the water, its islands, the wrecks, the treasures, the sails she had not
+ * beaten and the fog she had lit.
+ */
+const VOYAGE_FIELDS = new Set([
+  "combat",
+  "supplyByHull",
+  "order",
+  "escorts",
+  "squadrons",
+  "activeId",
+  // The helm: she is gone, and a sea opened with a dead hull at the wheel rebuilt her afloat.
+  "ship",
+]);
+
+/**
+ * The `world` a lost voyage leaves behind (S208 / S363 / S368 / S383).
+ *
+ * The player's rule on the map (verbatim): "el mar no debe de cambiar". Before S383 this kept only
+ * the level and the empire, so every wreck, every uncollected treasure, every sail still afloat and
+ * the whole fog were thrown away and the next boot drew a brand new sea from a fresh seed. The
+ * voyage's own bookkeeping is what goes; the sea stays as she left it.
+ */
 function survivingWorld(world) {
   const source = world && typeof world === "object" && !Array.isArray(world) ? world : null;
   if (!source) return null;
   const kept = {};
-  for (const key of [...LEVEL_FIELDS, ...EMPIRE_FIELDS]) {
-    if (source[key] === undefined) continue;
-    kept[key] = source[key];
+  for (const [key, value] of Object.entries(source)) {
+    if (VOYAGE_FIELDS.has(key)) continue;
+    kept[key] = value;
   }
   return Object.keys(kept).length > 0 ? kept : null;
 }

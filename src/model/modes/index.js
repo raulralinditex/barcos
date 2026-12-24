@@ -35,10 +35,13 @@ export const MODES = {
 };
 
 /**
- * The mode a game plays when nothing says otherwise. It is the rule the game had before
- * modes existed, so every save written before this refactor opens as it always played.
+ * The mode a game plays when nothing says otherwise (S384).
+ *
+ * The player asked for it (verbatim): "pon el modo conquista por defecto". So a fresh game is a
+ * conquest. This is only the DEFAULT: `modeById` still honours any id a save names, which is what
+ * keeps an old voyage playing the mode it was played in instead of being rewritten under her.
  */
-export const DEFAULT_MODE_ID = byLevel.id;
+export const DEFAULT_MODE_ID = conquest.id;
 
 /** The mode by id, falling back to the shipped one for anything unknown. */
 export function modeById(id) {

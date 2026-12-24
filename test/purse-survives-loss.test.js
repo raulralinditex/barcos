@@ -30,8 +30,10 @@ test("S180: the purse survives the loss of the voyage", () => {
   };
   const after = purseAfterLoss(record);
   assert.equal(after.gold, 50000, "the purse must survive");
-  // Everything the sea owned goes: the voyage is over.
-  assert.equal(after.world, undefined, "the dead sea must go");
+  // S383 REPLACES what this test used to say ("the dead sea must go"). The player's rule (verbatim):
+  // "el mar no debe de cambiar". Even this nearly empty world survives, because a sea is a sea: the
+  // shipyard reads its level out of it, and nothing else about it is the voyage's to erase.
+  assert.equal(typeof after.world, "string", "the sea stays; only its voyage is gone");
   assert.equal(after.combat, undefined, "the dead fight must go");
   assert.equal(after.supplyByHull, undefined, "the dead squadron's reserves must go");
   // What the shipyard owns stays: the fort she invested in, and the markets she traded.
@@ -88,9 +90,14 @@ test("S208/S368: the voyage dies with the fleet, but the MAP is hers", () => {
   const world = { level: 3, levelVictories: 1, mode: "batalla-nivel", encounters: [{ id: 1 }], seed: 7, fog: { x: 1 } };
   const after = purseAfterLoss({ gold: 10, world: JSON.stringify(world) });
   const kept = JSON.parse(after.world);
-  for (const gone of ["encounters", "fog"]) {
-    assert.equal(kept[gone], undefined, `${gone} belongs to the voyage and must not survive`);
+  // S383 REPLACES the list this test used to pin. The player's rule (verbatim): "el mar no debe de
+  // cambiar". What used to be thrown away here — the encounters and the fog — is the sea itself, and
+  // a captain who goes down does not repaint the ocean. What dies is the voyage's bookkeeping.
+  for (const gone of ["combat", "supplyByHull", "order", "escorts", "squadrons", "ship"]) {
+    assert.equal(kept[gone], undefined, `${gone} is the voyage's and must not survive`);
   }
+  assert.deepEqual(kept.encounters, [{ id: 1 }], "the sails she was fighting are still there");
+  assert.deepEqual(kept.fog, { x: 1 }, "and the fog she had lit");
   assert.equal(kept.seed, 7, "the map is hers: the same seed draws the same coast");
 });
 
