@@ -1,0 +1,27 @@
+index.html
+  s_b388f3a005bbec::t_24c2ee14c1a796 308-342
+src/i18n/en.js
+  s_b388f3a005bbec::t_27a0e760cf07bc 306-307,792-814
+src/i18n/es.js
+  s_b388f3a005bbec::t_c109d671d2c50b 303-304,789-811
+src/ui/app.js
+  s_b388f3a005bbec::t_e08cd5aadc1d95 51,99-107,293-302,2078-2079,2171-2321
+src/ui/sea.js
+  s_b388f3a005bbec::t_9480d1f6369272 96,98-104,1398-1559,5666-5668
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "76d3743db7f1e63bef3d115c060e93d4312851d5",
+  "prompts": {},
+  "sessions": {
+    "s_b388f3a005bbec": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a7f3-5ca3-708d-8c34-0da6f13913e9",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
