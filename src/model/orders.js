@@ -20,6 +20,15 @@ export const ORDER = {
   destination: "destination",
   /** Chase the nearest golden buoy until the sea has none left. */
   pickUp: "pickUp",
+  /**
+   * Sail to the yard a trade mission is working (S389).
+   *
+   * The player chose a mission that sails for real (verbatim): "A: navega de verdad en el mar",
+   * and that is attacked like any other squadron ("combate real con enemigos"). So this is not a
+   * timer: it is a destination with a yard's id on it, and everything the sea already does to a
+   * destination — the wind, the inertia, the enemies that bear — happens to it unchanged.
+   */
+  trade: "trade",
 };
 
 /**
@@ -163,6 +172,34 @@ export function steerTowards(ship, order) {
 }
 
 /**
+ * An order to sail to a yard on the business of a trade mission (S389).
+ *
+ * The mark is the yard's own anchor, and the id travels with it so the screen can name the port
+ * she is making for and the mission can tell "arrived" from "still at sea". A yard that is not
+ * in the catalogue is not a destination: a mission that names one is a mission with no route.
+ */
+export function tradeOrder(yardId, from) {
+  const yard = shipyardById(yardId);
+  if (!yard) return null;
+  return { ...destinationOrder({ x: yard.x, y: yard.y }, from), kind: ORDER.trade, yardId: yard.id };
+}
+
+/** Whether the squadron has tied up at the yard her trade order names (S393). */
+export function arrivalAtYard(ship, order) {
+  if (!order || order.kind !== ORDER.trade || !isPoint(ship)) return false;
+  return Math.hypot(Number(order.x) - ship.x, Number(order.y) - ship.y) <= ARRIVAL_RADIUS_M;
+}
+
+/**
+ * Whether a trade order is over. It ends where a destination ends — inside the arrival radius —
+ * and never on a phase: the mission decides what happens once she is tied up (S393).
+ */
+export function tradeOrderDone(ship, order) {
+  if (!order || order.kind !== ORDER.trade) return false;
+  return arrivalAtYard(ship, order);
+}
+
+/**
  * Whether the order is over. A destination ends when the hull is inside the arrival radius;
  * a pick-up ends when the round has no buoy left to chase, which `orderProgress` decides.
  *
@@ -176,6 +213,8 @@ export function steerTowards(ship, order) {
 export function orderDone(ship, order, { cancelled = false } = {}) {
   if (!order || typeof order !== "object") return false;
   if (cancelled) return true;
+  // S392: a trade order ends where a destination ends, and only there.
+  if (order.kind === ORDER.trade) return tradeOrderDone(ship, order);
   if (order.kind !== ORDER.destination) return false;
   if (!isPoint(ship)) return false;
   return Math.hypot(ship.x - order.x, ship.y - order.y) <= ARRIVAL_RADIUS_M;
@@ -281,13 +320,14 @@ export function sailFor(ship, order, { graceLeftS = 0 } = {}) {
  */
 export function destinationOf(order) {
   if (!isPoint(order)) return null;
-  const kind = order.kind === ORDER.pickUp ? ORDER.pickUp : order.kind === ORDER.destination ? ORDER.destination : null;
+  const kind = order.kind === ORDER.pickUp ? ORDER.pickUp : order.kind === ORDER.destination ? ORDER.destination : order.kind === ORDER.trade ? ORDER.trade : null;
   if (!kind) return null;
   const ids = Array.isArray(order.ids) ? order.ids.filter((id) => Number.isFinite(id)) : [];
   return {
     kind,
     x: order.x,
     y: order.y,
+    ...(kind === ORDER.trade && typeof order.yardId === "string" ? { yardId: order.yardId } : {}),
     ...(Number.isFinite(order.targetId) ? { targetId: order.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };
