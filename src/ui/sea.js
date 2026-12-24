@@ -93,9 +93,15 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold } from "../model/commerce.js";
+import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
-import { missionDestination } from "../model/trade-mission.js";
+import {
+  TRADE_MISSION,
+  buyAtYard,
+  missionDestination,
+  planTrade,
+  sellAtYard,
+} from "../model/trade-mission.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
@@ -1387,6 +1393,168 @@ function resumeTradeMission() {
   state.activeOrder = order;
   state.parkedTradeOrder = null;
   showBanner(t("sea.banner.tradeResumed"), "good", 2200);
+}
+
+/* ---------------------------------------------------------------- the trade mission (S388-S396) */
+
+/**
+ * Put one squadron's trip into her record, so the sea sails it without the helm (S264-A, S396).
+ *
+ * A parked merchant is not steered by the screen: the world already sails every squadron by her
+ * own standing orders, and the destination is what tells her where. This writes it and nothing
+ * else, so her sail, her formation and her grace are left exactly as they were.
+ */
+function withSquadronDestination(world, captainId, destination) {
+  const base = world && typeof world === "object" ? world : {};
+  const list = Array.isArray(base.squadrons) ? base.squadrons : [];
+  const index = list.findIndex((squadron) => squadron && squadron.id === captainId);
+  if (index < 0) return base;
+  const squadron = list[index];
+  const order = { ...(squadron.order ?? {}), ...(destination ? { destination } : {}) };
+  if (!destination) delete order.destination;
+  const next = [...list];
+  next[index] = { ...squadron, order };
+  return { ...base, squadrons: next };
+}
+
+/**
+ * How much a squadron can carry, as the sum of the holds of every hull under her (S387).
+ *
+ * The mission buys for the fleet and not for the captain alone: the player's request was that
+ * the commerce belongs to "la flota entera comandada por la capitana". A hull with no declared
+ * capacity adds nothing, which is the honest answer for a sheet that never filled one in.
+ */
+function squadronCapacityKg(captainId) {
+  const ships = state.fleet?.ships ?? [];
+  const captain = ships.find((ship) => ship.id === captainId) ?? state.runtimeShip ?? null;
+  const escorts = (state.escorts ?? []).filter((escort) => (escort.commandId ?? captainId) === captainId);
+  return [captain, ...escorts]
+    .filter(Boolean)
+    .reduce((sum, hull) => sum + Math.max(0, Number(hull.capacityKg) || 0), 0);
+}
+
+/**
+ * The yard a hull is tied up at right now, or null in open water (S112).
+ *
+ * The mission reads the WATER and not the order: a merchant that arrived, traded and is waiting
+ * for the market is moored at the same yard she is working, and the order she carried may already
+ * have been dropped.
+ */
+function yardAtHull(position) {
+  if (!position || !state.world) return null;
+  return currentShipyard({ x: position.x, y: position.y }, state.world)?.id ?? null;
+}
+
+/**
+ * Put every merchant afloat back on the business she was about (S389, S393).
+ *
+ * Called once per frame, after the world stepped. It is the sea and not the model that owns this
+ * loop, because only the sea knows where the hulls are, which port each of them is inside, and
+ * what the purse and the markets hold at this very moment. The mission itself is pure
+ * (`trade-mission.js`): this only decides when to call it and what to do with the answer.
+ */
+function workTradeMissions() {
+  if (!state.world || state.gameOver || state.watcher) return;
+  const markets = state.markets ?? {};
+  for (const captainId of Object.keys(state.missions ?? {})) {
+    const mission = missionOf(state.missions, captainId);
+    if (!mission) continue;
+    // The squadron of that captain: the one at the helm, or one of the parked ones.
+    const atHelm = captainId === state.runtimeShip?.id;
+    const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
+    const position = atHelm ? state.world.ship : parked?.ship;
+    if (!position) continue;
+
+    // A mission with no pair in force chooses one (S390), at the yard she is at or on the water.
+    let current = mission;
+    if (!mission.buyYardId || !mission.sellYardId || !mission.commodityId) {
+      const plan = planTrade({
+        yards: state.world.yards,
+        markets,
+        budget: mission.budget,
+        mode: mission.mode,
+        buyYardId: mission.buyYardId,
+        sellYardId: mission.sellYardId,
+        world: state.world,
+      });
+      if (!plan) {
+        // Nothing worth sailing for right now: she waits where she is and the clock brings the
+        // markets back (S119, S391).
+        state.missions = withMission(state.missions, captainId, {
+          ...mission,
+          phase: TRADE_MISSION.phase.waiting,
+          waitingReason: TRADE_MISSION.reason.noRoute,
+        });
+        continue;
+      }
+      current = { ...mission, ...plan, phase: mission.phase === TRADE_MISSION.phase.toSell ? TRADE_MISSION.phase.toBuy : mission.phase };
+      state.missions = withMission(state.missions, captainId, current);
+    }
+
+    const yardId = yardAtHull(position);
+    const target = missionDestination(current);
+    const phase = current.phase;
+
+    // Buying: only at the port of the phase, and only when she is really there.
+    if (phase === TRADE_MISSION.phase.toBuy && yardId && yardId === current.buyYardId) {
+      const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: squadronCapacityKg(captainId) });
+      if (bought) {
+        state.missions = withMission(state.missions, captainId, bought.mission);
+        applyMissionCargo(captainId, bought.mission);
+        if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship) ?? clearOrder();
+        continue;
+      }
+    }
+
+    // Selling: only at the port of the phase, and never at a loss (S391).
+    if (phase === TRADE_MISSION.phase.toSell && yardId && yardId === current.sellYardId) {
+      const sold = sellAtYard({ mission: current, yardId, markets });
+      if (sold) {
+        state.missions = withMission(state.missions, captainId, sold.mission);
+        applyMissionCargo(captainId, sold.mission);
+        if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship) ?? clearOrder();
+        if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
+        else showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
+        continue;
+      }
+    }
+
+    // Sailing: the order of the phase is what moves her. A squadron the player is steering is
+    // suspended (S396) and keeps her mission without obeying it.
+    const destination = missionDestination(current);
+    if (!destination) continue;
+    const wanted = tradeOrder(destination, position);
+    if (!wanted) continue;
+    if (atHelm) {
+      if (state.parkedTradeOrder) continue; // the player's hand owns the helm (S396)
+      const live = state.activeOrder;
+      if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) state.activeOrder = wanted;
+    } else if (parked) {
+      // A parked merchant sails her own trip (S264-A): the destination travels in her record.
+      const live = parked.order?.destination;
+      if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) {
+        state.world = withSquadronDestination(state.world, captainId, destinationOf(wanted));
+      }
+    }
+  }
+}
+
+/**
+ * Put the mission's manifest on the hulls of the squadron (S387).
+ *
+ * The load is the captain's hold (S114): the mission is hers, and every hull of the squadron
+ * that is not the captain is an escort whose own hold the shipyard owns. Writing it on the
+ * captain keeps the rule that a sinking costs what she carried (S116).
+ */
+function applyMissionCargo(captainId, mission) {
+  const ships = state.fleet?.ships ?? [];
+  const ship = ships.find((entry) => entry.id === captainId) ?? null;
+  if (!ship) return;
+  const next = withHold(ship, { manifest: mission.manifest });
+  state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
+  if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
+  // The hull afloat carries the same load: the sea reads the captain's manifest from the water.
+  if (state.world?.ship?.id === captainId) state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
 }
 
 /* ---------------------------------------------------------------- banner */
@@ -5495,6 +5663,9 @@ function frame(now) {
     if (stepped.ok && stepped.value.salvaged?.length) {
       for (const picked of stepped.value.salvaged) salvageCargo(picked);
     }
+    // S389: every merchant afloat works her mission — she sails to the port of her phase, trades
+    // there, and starts the next round. The mission is the model's; this only decides when.
+    if (stepped.ok) workTradeMissions();
     // A level was cleared (S140-G): say which level the sea is on now, once. The banner is
     // queued instead of written here, so it never stomps a more specific message of the
     // same moment (a capture, a wreck): it waits for that banner to finish.

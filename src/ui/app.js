@@ -48,6 +48,7 @@ import {
   addCaptain,
   captainShip,
   captainYardId,
+  captains,
   deserializeFleet,
   departYard,
   enterYard,
@@ -95,6 +96,15 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
+import { normaliseMissions, serializeMissions } from "../model/mission-store.js";
+import {
+  TRADE_MISSION,
+  cancelMission,
+  missionDestination,
+  normaliseMission,
+  startMission,
+  tradeableYardIds,
+} from "../model/trade-mission.js";
 import { currentShipyard, deserializeWorld, serializeWorld, shipyardIn, shipyardsOf, shipyardZone, withPlacedYards } from "../model/world.js";
 // S171: the progress the shipyard shows is the mode's answer, not a rule of its own. The
 // saved record names its mode; a record with none plays the shipped one, as it always did.
@@ -280,6 +290,16 @@ const els = {
   marketShip: $("#market-ship"),
   marketBoard: $("#market-board"),
   marketStatus: $("#market-status"),
+  missionCaptain: $("#mission-captain"),
+  missionBudget: $("#mission-budget"),
+  missionMode: $("#mission-mode"),
+  missionBuyYard: $("#mission-buy-yard"),
+  missionSellYard: $("#mission-sell-yard"),
+  missionStart: $("#mission-start"),
+  missionCancel: $("#mission-cancel"),
+  missionState: $("#mission-state"),
+  missionDetail: $("#mission-detail"),
+  missionNotice: $("#mission-notice"),
   purchaseNotice: $("#purchase-notice"),
   fleetList: $("#fleet-list"),
   fleetPanel: $("#fleet-panel"),
@@ -2055,6 +2075,8 @@ function renderMarket() {
     : t("market.noYard");
 
   renderMarketShipPicker(ship);
+  // S394: the mission panel lives with the board it works with, so it is redrawn with it.
+  renderMission();
   const hold = ship ? shipHold(ship) : { manifest: [], cargoKg: 0 };
   els.marketHold.textContent = ship
     ? t("market.hold", { used: gold(hold.cargoKg), capacity: gold(ship.capacityKg ?? 0) })
@@ -2144,6 +2166,157 @@ els.marketBoard?.addEventListener("click", (event) => {
   if (buy) return marketBuy(buy.dataset.buy);
   const sell = event.target.closest("[data-sell]");
   if (sell) return marketSell(sell.dataset.sell);
+});
+
+/* ---------------------------------------------------------------- trade missions (S394) */
+
+/**
+ * The missions the sea carries, one per captain (S395), read from the same record the water
+ * writes. The shipyard only ever assigns and cancels them: what a mission does once she sails
+ * is the sea's, and this screen must not invent a second engine for it.
+ */
+function readMissions() {
+  try {
+    const game = JSON.parse(localStorage.getItem(GAME_KEY));
+    return normaliseMissions(game?.missions);
+  } catch {
+    return {};
+  }
+}
+
+function writeMissions(missions) {
+  try {
+    const record = JSON.parse(localStorage.getItem(GAME_KEY)) ?? {};
+    localStorage.setItem(GAME_KEY, JSON.stringify({ ...record, missions: serializeMissions(missions) }));
+  } catch {
+    /* storage disabled: the mission lives in memory for this session */
+  }
+}
+
+/** The captain the mission panel is about: the picked one, or the fleet's own. */
+function missionCaptain() {
+  const id = els.missionCaptain?.value || null;
+  const ships = localFleet().ships;
+  return ships.find((ship) => ship.id === id) ?? captains(localFleet())[0] ?? ships[0] ?? null;
+}
+
+/** The yards a mission may work from this screen (S389): mine and the neutral ones. */
+function missionYardOptions() {
+  const yards = state.world?.yards ?? null;
+  return tradeableYardIds(yards, state.world ?? null);
+}
+
+function renderMission() {
+  if (!els.missionCaptain) return;
+  const ships = captains(localFleet());
+  els.missionCaptain.textContent = "";
+  for (const ship of ships) {
+    const option = document.createElement("option");
+    option.value = ship.id;
+    option.textContent = ship.name ?? ship.hullName ?? ship.id;
+    els.missionCaptain.append(option);
+  }
+  const captain = missionCaptain();
+  if (captain) els.missionCaptain.value = captain.id;
+
+  // The two port pickers offer the same yards: a mission that could buy where it cannot sell
+  // is not a route the player can assign.
+  const options = missionYardOptions();
+  for (const select of [els.missionBuyYard, els.missionSellYard]) {
+    if (!select) continue;
+    const previous = select.value;
+    select.textContent = "";
+    for (const yardId of options) {
+      const yard = shipyardById(yardId);
+      const option = document.createElement("option");
+      option.value = yardId;
+      option.textContent = yard ? yardName(yard) : yardId;
+      select.append(option);
+    }
+    if (options.includes(previous)) select.value = previous;
+  }
+  const fixed = els.missionMode?.value === TRADE_MISSION.mode.fixed;
+  for (const select of [els.missionBuyYard, els.missionSellYard]) {
+    if (select) select.disabled = !fixed;
+  }
+
+  const mission = captain ? readMissions()[captain.id] ?? null : null;
+  if (els.missionState) els.missionState.textContent = mission ? t(`market.mission.phase.${mission.phase}`) : t("market.mission.none");
+  if (els.missionDetail) {
+    els.missionDetail.textContent = mission
+      ? t("market.mission.detail", {
+          budget: gold(mission.budget),
+          earned: gold(mission.earned),
+          kg: gold(mission.cargoKg),
+          route: missionRouteText(mission),
+        })
+      : t("market.mission.noneDetail");
+  }
+  if (els.missionStart) els.missionStart.hidden = Boolean(mission);
+  if (els.missionCancel) els.missionCancel.hidden = !mission;
+  if (els.missionBudget) {
+    els.missionBudget.disabled = Boolean(mission);
+    if (!els.missionBudget.value) els.missionBudget.value = String(Math.max(0, Math.floor(state.gold)));
+  }
+}
+
+/** The two ports a mission works, named, or the word for a free route (S390). */
+function missionRouteText(mission) {
+  const name = (yardId) => {
+    const yard = shipyardById(yardId);
+    return yard ? yardName(yard) : t("market.mission.anywhere");
+  };
+  return `${name(mission.buyYardId)} → ${name(mission.sellYardId)}`;
+}
+
+function missionNotice(key, params = null, isError = false) {
+  if (!els.missionNotice) return;
+  els.missionNotice.textContent = t(key, params ?? undefined);
+  els.missionNotice.classList.toggle("is-error", Boolean(isError));
+}
+
+els.missionCaptain?.addEventListener("change", () => renderMission());
+els.missionMode?.addEventListener("change", () => renderMission());
+
+els.missionStart?.addEventListener("click", () => {
+  const captain = missionCaptain();
+  if (!captain) return missionNotice("market.mission.noCaptain", null, true);
+  const budget = Math.floor(Number(els.missionBudget?.value) || 0);
+  const mode = els.missionMode?.value === TRADE_MISSION.mode.fixed ? TRADE_MISSION.mode.fixed : TRADE_MISSION.mode.free;
+  const started = startMission({
+    gold: state.gold,
+    budget,
+    mode,
+    buyYardId: els.missionBuyYard?.value ?? null,
+    sellYardId: els.missionSellYard?.value ?? null,
+  });
+  if (!started) return missionNotice("market.mission.refused", null, true);
+  // The budget leaves the purse in the same step (S388), and the record is the one the sea reads.
+  state.gold = started.gold;
+  savePurse();
+  const missions = readMissions();
+  missions[captain.id] = started.mission;
+  writeMissions(missions);
+  missionNotice("market.mission.started", { name: captain.name ?? captain.id });
+  renderMission();
+  render();
+});
+
+els.missionCancel?.addEventListener("click", () => {
+  const captain = missionCaptain();
+  if (!captain) return;
+  const missions = readMissions();
+  const mission = missions[captain.id] ?? null;
+  if (!mission) return missionNotice("market.mission.noMission", null, true);
+  // S388: cancelling gives the budget and what she earned back to the purse, once.
+  const { gold: returned } = cancelMission(mission);
+  state.gold = normaliseGold(state.gold + returned);
+  delete missions[captain.id];
+  writeMissions(missions);
+  savePurse();
+  missionNotice("market.mission.cancelled", { gold: gold(returned) });
+  renderMission();
+  render();
 });
 
 /* ------------------------------------------------- holding the buy button (S138) */

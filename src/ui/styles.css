@@ -3066,6 +3066,23 @@ input[type="number"] {
 
 /* The market of the yard the captain is moored at (S118). Each commodity fits inside
    the yard's narrow column, with its prices and actions grouped together. */
+/* S394: the market room's slot holds the board AND the trade mission, one under the other, in
+   the same left column. Without this the slot keeps `display: contents` and both panels claim
+   `grid-area: left`, so the mission panel is drawn on top of the board and eats its clicks. */
+.screen-panel.is-active > .builder-slot.market-column {
+  display: grid;
+  gap: 10px;
+  grid-area: left;
+  align-self: start;
+  min-width: 0;
+}
+
+/* Inside that column the panels are stacked in flow order, not placed by the room's template:
+   both would otherwise claim `left` again and land on top of each other. */
+.screen-panel.is-active > .builder-slot.market-column > .panel-market {
+  grid-area: auto;
+}
+
 .panel-market {
   min-width: 0;
   display: grid;
@@ -3282,4 +3299,28 @@ input[type="number"] {
 .banner-info {
   background: rgba(23, 54, 93, 0.92);
   color: #eaf1fa;
+}
+
+/* S394: the trade mission panel rides in the Mercado tab, under the board it works with. */
+.panel-market + .panel-market {
+  margin-top: 0;
+}
+
+#mission-budget {
+  width: 100%;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+
+#mission-start,
+#mission-cancel {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  width: 100%;
+}
+
+#mission-cancel[hidden],
+#mission-start[hidden] {
+  display: none;
 }

@@ -305,6 +305,41 @@
             <ul class="market-board" id="market-board"></ul>
             <p class="market-status" id="market-status" aria-live="polite"></p>
           </section>
+          <!-- Misión de comercio (S394): la flota entera de una capitana trabaja un par de
+               astilleros con un presupuesto apartado de la bolsa. -->
+          <section class="panel panel-market" aria-labelledby="mission-title">
+            <div class="market-head">
+              <span class="market-label" id="mission-title" data-i18n="market.mission.title">Misión de comercio</span>
+              <span class="market-yard" id="mission-state">—</span>
+            </div>
+            <p class="market-zone" id="mission-detail">—</p>
+            <label class="market-ship-pick">
+              <span data-i18n="market.mission.captain">Capitana</span>
+              <select id="mission-captain"></select>
+            </label>
+            <label class="market-ship-pick">
+              <span data-i18n="market.mission.budget">Presupuesto</span>
+              <input id="mission-budget" type="number" min="1" step="100" />
+            </label>
+            <label class="market-ship-pick">
+              <span data-i18n="market.mission.mode">Ruta</span>
+              <select id="mission-mode">
+                <option value="free" data-i18n="market.mission.mode.free">Libre</option>
+                <option value="fixed" data-i18n="market.mission.mode.fixed">Fija</option>
+              </select>
+            </label>
+            <label class="market-ship-pick">
+              <span data-i18n="market.mission.buyYard">Comprar en</span>
+              <select id="mission-buy-yard"></select>
+            </label>
+            <label class="market-ship-pick">
+              <span data-i18n="market.mission.sellYard">Vender en</span>
+              <select id="mission-sell-yard"></select>
+            </label>
+            <button id="mission-start" class="market-action" type="button" data-i18n="market.mission.start">Asignar misión</button>
+            <button id="mission-cancel" class="market-action" type="button" data-i18n="market.mission.cancel">Cancelar misión</button>
+            <p class="market-status" id="mission-notice" aria-live="polite"></p>
+          </section>
         </div>
         <div id="mercado-builder-slot" class="builder-slot" hidden></div>
       </section>
