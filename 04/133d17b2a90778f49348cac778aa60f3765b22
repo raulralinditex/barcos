@@ -1,0 +1,63 @@
+index.html
+  s_c873a7646e165f::t_4a78656d949e32 334-342
+package.json
+  s_c873a7646e165f::t_f67efc9b8d9ac8 3
+src/build-info.js
+  s_c873a7646e165f::t_c8f190e480dd3e 8-9,11
+src/i18n/en.js
+  s_c873a7646e165f::t_f27eff62fbf493 418-422,432-439
+src/i18n/es.js
+  s_c873a7646e165f::t_03607b8b44536c 415-419,429-436
+src/model/modes/index.js
+  s_c873a7646e165f::t_6c099848a53872 33-35,37
+src/model/sea-panels.js
+  s_c873a7646e165f::t_a7ffc6086b08cb 81,83-88,92,141-143,148-152,172-173,202,211-251
+src/ui/sea.js
+  s_c873a7646e165f::t_cbd1b1c62c8ff4 18-19,1454-1457
+src/ui/settings-tab.js
+  s_c873a7646e165f::t_00c3c67d575bb3 26-27,48-50,247,251-307,478-534
+src/ui/styles.css
+  s_c873a7646e165f::t_235667a34b5f25 1871-1878
+test/capitana-hundida.test.js
+  s_c873a7646e165f::t_6b5fe795ad17bc 176-179,181
+test/conquest-mode.test.js
+  s_a59f15d42aab05::t_2e3e1f493c702c 33
+test/conquest-next.test.js
+  s_a59f15d42aab05::t_4fd1e4c3f3f1ec 56
+test/level-quota.test.js
+  s_a59f15d42aab05::t_2f5b3246d9af51 42,51,63,84,98,109,133,146,158
+test/modes.test.js
+  s_a59f15d42aab05::t_060a64016e54a2 50,67
+test/panel-visibility.test.js
+  s_c873a7646e165f::t_1b548563636c1f 1-75
+test/settings-import-export.test.js
+  s_c873a7646e165f::t_09d16af4d97f5f 1-80
+test/world.test.js
+  s_a59f15d42aab05::t_202a63201868f8 53,157
+test/zone-quota.test.js
+  s_a59f15d42aab05::t_7dfddd71eb27c3 73,84,108,125,143,155,161,176,187,204,237,270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "04133d17b2a90778f49348cac778aa60f3765b22",
+  "prompts": {},
+  "sessions": {
+    "s_a59f15d42aab05": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a7bb-a2e6-76ba-9d89-f549da70a807",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
