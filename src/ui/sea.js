@@ -94,6 +94,7 @@ import {
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold } from "../model/commerce.js";
+import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
@@ -593,6 +594,9 @@ function saveGame() {
     const payload = {
       gold: state.gold,
       markets: state.markets,
+      // S395: the trade missions afloat travel with the voyage, one per captain. A reload puts
+      // every merchant back on the business she was about instead of leaving her adrift.
+      missions: serializeMissions(state.missions),
       // The captain's own reserve, kept in the old key so the sea save stays readable
       // (S132): a save written before the per-hull rule only has this one.
       supplyLeftS: Number(state.supplyByHull[state.runtimeShip?.id]) || 0,
@@ -5699,6 +5703,8 @@ function boot() {
 
   const savedGame = loadSavedGame();
   state.markets = normaliseMarkets(savedGame?.markets);
+  // S395: a save written before the trade missions has none, and opens with every squadron free.
+  state.missions = normaliseMissions(savedGame?.missions);
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;
   // S314: the fight moved from a block beside the world into the world itself. A voyage saved by
   // an older build still carries the old block, so both are read here and the world's copy wins:

@@ -88,6 +88,11 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
     gold: 0,
     goldEarned: 0,
     markets: {},
+    /**
+     * The trade missions afloat, one per captain (S395). It rides in the sea save under
+     * `missions`, so a reload puts every merchant back on the business she was about.
+     */
+    missions: {},
     // What the sea has not yet applied to the stored record (S151): the clock the ports
     // recover on, and the purse as the sea last agreed it with that record.
     marketElapsedS: 0,
