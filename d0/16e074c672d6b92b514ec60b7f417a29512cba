@@ -1,0 +1,20 @@
+src/model/mission-store.js
+  h_8b9b8fe190c867 1-58
+src/ui/sea-state.js
+  h_8b9b8fe190c867 91-95
+src/ui/sea.js
+  h_8b9b8fe190c867 97,597-599,5706-5707
+test/mission-store.test.js
+  h_8b9b8fe190c867 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d016e074c672d6b92b514ec60b7f417a29512cba",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
