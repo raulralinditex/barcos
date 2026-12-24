@@ -1,6 +1,6 @@
 # Juego de barcos — misión de comercio
 
-Estado: borrador de especificación, pendiente de que el usuario confirme antes de escribir código. Rama: `multimap` (la actual); el trabajo se hará en slices pequeños con commits propios.
+Estado: cerrada S387-S396, sin pendientes. Rama: `multimap`, en seis commits de trabajo.
 
 La flota entera de una capitana (ella y sus escoltas) puede recibir una misión de comercio con un presupuesto: compra mercancía en un astillero, la vende en otro, y repite. Reutiliza el mercado con memoria (S119), el manifiesto por casco (S114) y las órdenes de escuadra (S155).
 
@@ -63,12 +63,12 @@ S395. **La misión sobrevive al cierre.** Decisión propuesta por el orquestador
 
 ## Tasks
 
-- T143 — S388, S389, S390, S391: `src/model/trade-mission.js` puro (estado, `planTrade`, pasos de compra y venta, presupuesto) y `test/trade-mission.test.js`. Ruta: inline, test-first.
-- T144 — S387, S392: `ORDER.trade` en `src/model/orders.js` y la navegación de la escuadra hacia el destino de la misión, con `test/orders-trade.test.js`. Ruta: inline.
-- T145 — S393, S395: fondeo en el puerto y la persistencia de la misión en el guardado del mar. Ruta: inline.
-- T146 — S396: suspender en vez de cancelar al tomar el timón, y devolver el mando con su tecla. Toca `readInput` y el ciclo de escuadras en `src/ui/sea.js`, con test de modelo para la transición. Ruta: inline.
-- T147 — S394: panel de asignación y estado, i18n es/en y smokes. Ruta: inline o worker según tamaño.
-- T148 — Verificación: `npm test` completo, los smokes de comercio, escuadras y guardado, y el Risk de cierre.
+- T143 — S388, S389, S390, S391: `src/model/trade-mission.js` puro (estado, `planTrade`, pasos de compra y venta, presupuesto) y `test/trade-mission.test.js` (12 tests). Ruta: inline, test-first. Hecho. Commit: `c8fac34`.
+- T144 — S387, S392: `ORDER.trade` en `src/model/orders.js` (`tradeOrder`, `arrivalAtYard`, `tradeOrderDone`) y `test/orders-trade.test.js`. Ruta: inline, test-first. Hecho. Commit: `d5c1ce0`.
+- T145 — S395: `src/model/mission-store.js` (una misión por capitana, normalizada al leer) y el campo `missions` del guardado del mar, con `test/mission-store.test.js` (5 tests). Ruta: inline, test-first. Hecho. Commit: `d016e07`.
+- T146 — S396: `suspendsOnHelm` y `resumeTrade` en el modelo, la suspensión en `readInput` de `src/ui/sea.js`, la tecla `M` y los banners es/en. Ruta: inline, test-first. Hecho. Commit: `708f998`.
+- T147 — S387, S389, S393, S394: `workTradeMissions` en `src/ui/sea.js` (navega a la fase, compra con la capacidad de toda la escuadra, vende sólo con margen, arranca la ronda siguiente), el panel de misión en la pestaña Mercado (`index.html`, `src/ui/app.js`, `src/styles.css`) y el i18n es/en. Hecho. Commit: `76d3743`. Más el smoke `scripts/smoke-trade-mission.mjs`. Commit: `91c5777`.
+- T148 — Verificación: `npm test` 1861/1861 y los smokes `smoke-market`, `smoke-market-ship`, `smoke-market-price-line`, `smoke-fleet-hold`, `smoke-sea`, `smoke-dock`, `smoke-fleet-squadrons` y `smoke-trade-mission` en verde. Hecho.
 
 ## Log
 
@@ -79,3 +79,9 @@ L2 (respuestas del usuario a las decisiones de diseño): ejecución "A: navega d
 L3 (verbatim): "tenemos una flota, con una capitana y escoltas, a la flota entera comandada por la capitana es a la que se le asigna el comercio, cuando el mercante entra en el puerto a operar se ve al mercante en el puerto, fondeado"
 
 L4 (verbatim): "S387 con la tecla C o el raton, puedo coger el control de la capitana y operar con ella, luego con otra tecla vuelve a comerciar" — de ahí S396: tomar el mando suspende la misión, no la cancela.
+
+L5 (cierre). Seis commits en `multimap`. `npm test` **1861/1861** (1846 antes de T143; 15 nuevos en tres archivos). Smokes en verde: `smoke-trade-mission` (nuevo), `smoke-market`, `smoke-market-ship`, `smoke-market-price-line`, `smoke-fleet-hold`, `smoke-sea`, `smoke-dock`, `smoke-fleet-squadrons`.
+
+Un defecto real apareció al montar el panel: los dos paneles de la pestaña Mercado caían en la misma `grid-area: left` del grid del astillero y el de la misión se dibujaba encima del tablero, comiéndose sus clics. `smoke-market` falló en rojo con "subtree intercepts pointer events". Arreglado en `src/ui/styles.css`: el slot de la columna del mercado pasa a `display: grid` con sus paneles en flujo, en vez de heredar el `display: contents` que reparte las áreas.
+
+Lo que no se hizo: la misión no compra ni vende en las escoltas por separado — la carga va a la bodega de la capitana (S387 lo permite, pero el reparto entre bodegas queda para cuando el jugador lo pida).
