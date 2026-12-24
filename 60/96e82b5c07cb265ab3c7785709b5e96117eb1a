@@ -1,0 +1,27 @@
+odd/tasks/el-mar-no-cambia.md
+  s_c873a7646e165f::t_bb58a1c334de1b 1-43
+test/conquest-default-mode.test.js
+  s_c873a7646e165f::t_2002d00c9b30c0 1-62
+test/purse-survives-loss.test.js
+  s_c873a7646e165f::t_cb351834a2e628 33-36,93-97,99-100
+test/sea-survives-loss.test.js
+  s_c873a7646e165f::t_9486f9ea023008 1-84
+test/world.test.js
+  s_c873a7646e165f::t_01f897a36c4ee4 208-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6096e82b5c07cb265ab3c7785709b5e96117eb1a",
+  "prompts": {},
+  "sessions": {
+    "s_c873a7646e165f": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a22d-c921-7620-a8f9-746b4d25fc97",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
