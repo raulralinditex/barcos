@@ -1,0 +1,24 @@
+src/i18n/en.js
+  h_8b9b8fe190c867 302-305
+src/i18n/es.js
+  h_8b9b8fe190c867 299-302
+src/model/orders.js
+  h_8b9b8fe190c867 202-227
+src/ui/sea-state.js
+  h_8b9b8fe190c867 96-101
+src/ui/sea.js
+  h_8b9b8fe190c867 98,230-232,1280-1284,1335-1347,1365-1391,3994-3998
+test/orders-trade.test.js
+  h_8b9b8fe190c867 10,12,89-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "708f998851c57b8a23d1b063e2f2da695dbe5420",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
