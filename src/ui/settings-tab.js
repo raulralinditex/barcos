@@ -23,6 +23,8 @@ import {
 } from "../model/settings-storage.js";
 import { applyCatalogue, loadStoredCatalogue, saveStoredCatalogue } from "../model/catalogue-storage.js";
 import { SETTINGS_BRANCHES, resolveSelection, selectionKey } from "../model/settings-branches.js";
+import { LAYOUT_KEY, SEA_PANELS, hidePanel, isPanelHidden } from "../model/sea-panels.js";
+import { exportSettings, importSettings } from "../model/settings-io.js";
 import { createCatalogueEditor } from "./catalogue-editor.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -43,6 +45,9 @@ const els = {
   status: $("#settings-status"),
   apply: $("#settings-apply"),
   reset: $("#settings-reset"),
+  export: $("#settings-export"),
+  import: $("#settings-import"),
+  importFile: $("#settings-import-file"),
 };
 
 /**
@@ -239,7 +244,65 @@ function render(settings) {
     card.append(body);
     els.groups.append(card);
   }
+  els.groups.append(panelCard());
   paintVisibility();
+}
+
+/**
+ * The card that chooses which panels the sea shows (S385).
+ *
+ * The player asked for it (verbatim): "vamos a hacer que en la configuracion podamos seleccionar que
+ * paneles ver o no ver en el mapa". It lives in the same block as the rest of the sea because that is
+ * what it changes, and it writes the SEA's own layout record rather than a numeric setting: the
+ * layout is the panel's memory of where she is, whether she is folded and whether she is shown, and
+ * splitting the last one into another file would let the two disagree.
+ */
+function panelCard() {
+  const card = document.createElement("section");
+  card.className = "settings-card";
+  card.dataset.group = "sea";
+  const heading = document.createElement("h2");
+  heading.textContent = t("settings.group.panels");
+  card.append(heading);
+  const body = document.createElement("div");
+  body.className = "settings-card-body";
+  const layout = readPanelLayout();
+  for (const panel of SEA_PANELS) {
+    const row = document.createElement("label");
+    row.className = "settings-row settings-check";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !isPanelHidden(layout, panel.id);
+    box.dataset.panelVisibility = panel.id;
+    box.addEventListener("change", () => {
+      // Written at once, like the fold: the sea reads the record on her next paint, so the player
+      // sees the panel come back without saving the whole screen.
+      writePanelLayout(hidePanel(readPanelLayout(), panel.id, !box.checked));
+    });
+    const text = document.createElement("span");
+    text.textContent = t(`settings.panel.${panel.id}`);
+    row.append(box, text);
+    body.append(row);
+  }
+  card.append(body);
+  return card;
+}
+
+/** The sea's panel layout as it stands, or an empty one when storage is unavailable. */
+function readPanelLayout() {
+  try {
+    return JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function writePanelLayout(layout) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    /* a settings screen with no storage changes nothing, and says nothing */
+  }
 }
 
 /* ---------------------------------------------------------------- the menu (S143) */
@@ -410,6 +473,63 @@ els.reset.addEventListener("click", () => {
   // Restore the live constants too, so this page is already telling the truth.
   resetSettings();
   showStatus(t("settings.resetDone"), "ok");
+});
+
+/**
+ * Export the configuration as a file (S386).
+ *
+ * The player asked for it (verbatim): "tambien vamos a crear la funcionalidad de import/export
+ * configuration". What leaves is the whole configuration — the tuning AND which panels the sea shows
+ * — because a file that carried half of it would restore a different game than the one it came from.
+ * The values are the ones on screen, so an unsaved edit travels too instead of being silently dropped.
+ */
+els.export?.addEventListener("click", () => {
+  const text = exportSettings({ settings: readScreen(), layout: readPanelLayout() });
+  try {
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "barcos-config.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    // The object URL is a handle on memory the browser keeps until it is told otherwise.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    showStatus(t("settings.exported"), "ok");
+  } catch {
+    showStatus(t("settings.importFailed"), "bad");
+  }
+});
+
+/** Ask for the file, and read it when the player picks one (S386). */
+els.import?.addEventListener("click", () => els.importFile?.click());
+
+els.importFile?.addEventListener("change", async () => {
+  const file = els.importFile.files?.[0];
+  if (!file) return;
+  let text = "";
+  try {
+    text = await file.text();
+  } catch {
+    showStatus(t("settings.importFailed"), "bad");
+    return;
+  }
+  const imported = importSettings(text);
+  // A refused file changes nothing at all: the answer is null, not an empty configuration, so the
+  // player never loses her settings to a wrong file.
+  if (!imported) {
+    showStatus(t("settings.importFailed"), "bad");
+    els.importFile.value = "";
+    return;
+  }
+  saveStoredSettings(imported.settings);
+  applySettings(imported.settings);
+  writePanelLayout(imported.layout);
+  syncScreen(imported.settings);
+  showStatus(t("settings.imported"), "ok");
+  // The same file may be chosen again after an edit: a file input keeps its value otherwise.
+  els.importFile.value = "";
 });
 
 /** Repaint everything after a language change (S13): fields, catalogue and status. */

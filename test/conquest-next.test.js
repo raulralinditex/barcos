@@ -53,7 +53,7 @@ test("S299-B: the discovered sea stays lit, and the previous victory does not co
 });
 
 test("a sea that was never a conquest carries no conquest level", () => {
-  const plain = createWorld(7, ship);
+  const plain = createWorld(7, ship, 0, null, "batalla-por-nivel");
   assert.equal("conquestLevel" in plain, false);
 });
 

@@ -15,6 +15,8 @@ import {
   SEA_PANELS,
   clampPanel,
   foldPanel,
+  hidePanel,
+  isPanelHidden,
   layoutFromRecord,
   withPanelAt,
 } from "../model/sea-panels.js";
@@ -1449,6 +1451,10 @@ function applySeaPanels() {
       for (const property of ["left", "top", "right", "bottom"]) element.style[property] = "";
     }
     setPanelFolded(id, element, entry?.folded === true);
+    // S385: a panel the player hid is not on the chart at all. It is a different state from the
+    // fold: a folded panel still shows her title, a hidden one is gone, so she cannot be dragged,
+    // folded or reached, and the corner she took belongs to the sea again.
+    element.classList.toggle("is-panel-hidden", entry?.hidden === true);
   }
 }
 

@@ -70,7 +70,7 @@ test("S150: a level caps the enemies of a zone with the same curve as the quota"
 });
 
 test("S150: a fresh sea fills the water the captain is in, and no other water", () => {
-  const world = createWorld(11, ship);
+  const world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const here = zoneAtRadius(Math.hypot(world.ship.x, world.ship.y));
   assert.equal(here.id, "costera");
   assert.equal(inZone(world, "costera").length, enemiesPerZone(1));
@@ -81,7 +81,7 @@ test("S150: a fresh sea fills the water the captain is in, and no other water", 
 });
 
 test("S150: a beaten sail is replaced by one of her own zone, up to the cap", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const first = inZone(world, "costera")[0];
   world = beat(world, first.id);
   assert.equal(inZone(world, "costera").length, 2, "beating her must leave two afloat");
@@ -105,7 +105,7 @@ test("S150: a beaten sail is replaced by one of her own zone, up to the cap", ()
 });
 
 test("S150: a water the captain left is not refilled behind her back", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   world = beat(world, inZone(world, "costera")[0].id);
   assert.equal(inZone(world, "costera").length, 2, "beating her must leave two afloat");
 
@@ -122,7 +122,7 @@ test("S150: a water the captain left is not refilled behind her back", () => {
 });
 
 test("S150: the level advances on victories, not on an empty sea", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const target = victoriesForLevel(world.level);
   assert.equal(world.levelVictories, 0);
 
@@ -140,7 +140,7 @@ test("S150: the level advances on victories, not on an empty sea", () => {
 });
 
 test("S150: a captain who never fires a shot never advances, and the sea never grows", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   // The reported bug: 677 one-second updates climbed from level 1 to level 2 with nobody
   // beaten. Sails drift past `despawnRadiusM`, the level reads empty, and it advanced.
   world = sail(world, 700);
@@ -152,13 +152,13 @@ test("S150: a captain who never fires a shot never advances, and the sea never g
 });
 
 test("S150: the victories survive the save, and an old save opens at zero", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   world = beat(world, inZone(world, "costera")[0].id);
   const back = deserializeWorld(serializeWorld(world));
   assert.equal(back.levelVictories, 1, "the victories did not survive the save");
 
   // A save written before S150 knows no victories.
-  const old = JSON.parse(serializeWorld(createWorld(11, ship)));
+  const old = JSON.parse(serializeWorld(createWorld(11, ship, 0, null, "batalla-por-nivel")));
   delete old.levelVictories;
   const reopened = deserializeWorld(JSON.stringify(old));
   assert.equal(reopened.levelVictories, 0, "an old save must open with no victories");
@@ -173,7 +173,7 @@ test("S150: the victories survive the save, and an old save opens at zero", () =
 });
 
 test("S150: seeding a level starts its victory count clean", () => {
-  const world = { ...createWorld(11, ship), levelVictories: 9 };
+  const world = { ...createWorld(11, ship, 0, null, "batalla-por-nivel"), levelVictories: 9 };
   const seeded = seedLevel(world, 3);
   assert.equal(seeded.level, 3);
   assert.equal(seeded.levelVictories, 0, "the new level inherited the victories of the old one");
@@ -184,7 +184,7 @@ test("S150: a replacement never takes an id the sea is already using", () => {
   // A save can carry a `nextId` that sits behind a sail still afloat (a hand-written save, an
   // older writer). Handing that id to a replacement put two sails under one name, and the
   // panel and the combat pass read the wrong one.
-  const world = createWorld(11, ship);
+  const world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const afloat = inZone(world, "costera");
   const lowest = Math.min(...afloat.map((entry) => entry.id));
   const stale = { ...world, nextId: lowest };
@@ -201,7 +201,7 @@ test("S162: seeding a new level does not erase a prize that struck", () => {
   // already struck her colours and was waiting to be boarded. Measured on the real screen:
   // the enemy went from `hull 95` to gone in one tick, was never recorded as defeated, and
   // the capture the player had earned simply vanished.
-  const world = createWorld(4, { speedKn: 6 }, 0);
+  const world = createWorld(4, { speedKn: 6 }, 0, null, "batalla-por-nivel");
   const struck = {
     id: 501,
     type: "enemy",
@@ -234,7 +234,7 @@ test("S162: seeding a new level does not erase a prize that struck", () => {
 });
 
 test("S162: a sail still in the fight is not erased by the new level either", () => {
-  const world = createWorld(4, { speedKn: 6 }, 0);
+  const world = createWorld(4, { speedKn: 6 }, 0, null, "batalla-por-nivel");
   const fighting = {
     id: 502,
     type: "enemy",
@@ -267,7 +267,7 @@ test("S162: a sail still in the fight is not erased by the new level either", ()
 test("S162: a sail of the previous level that is still drifting is still cleared", () => {
   // The rule the old filter was for: the level owns its quota, so a sail from the level just
   // finished does not linger on the new one. Only the ones still in play are kept.
-  const world = createWorld(4, { speedKn: 6 }, 0);
+  const world = createWorld(4, { speedKn: 6 }, 0, null, "batalla-por-nivel");
   const drifting = {
     id: 503,
     type: "enemy",

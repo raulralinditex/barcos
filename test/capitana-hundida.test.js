@@ -173,8 +173,11 @@ test("S363: losing the fleet does not wipe the empire", () => {
   assert.deepEqual(mine, ["caleta-de-sal", "puerto-casa"], "the map she holds survives whole");
   assert.ok(kept.yards.forts["caleta-de-sal"], "and the fort she left it in");
 
-  // What goes with the voyage: the ships afloat and the enemies she was fighting.
+  // What goes with the voyage: her hull and the fight's record. S383 CHANGED the encounters half of
+  // this rule, with the player's explicit approval: her rule (verbatim) is "el mar no debe de
+  // cambiar", so the sails she was fighting stay in the water where she left them. What a lost
+  // voyage costs is the fleet, not the sea.
   assert.equal(kept.ship, undefined, "the voyage's hull goes with it");
-  assert.equal(kept.encounters, undefined, "and the sails she was fighting");
+  assert.deepEqual(kept.encounters, [{ id: 1 }], "but the sea keeps what was in the water");
   assert.equal(after.combat, undefined, "and the fight's record");
 });

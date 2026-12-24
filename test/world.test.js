@@ -50,7 +50,7 @@ test("S9: the same seed always produces the same sea", () => {
 });
 
 test("S9: the starting sea has the coastal zone density", () => {
-  const world = createWorld(7, testShip);
+  const world = createWorld(7, testShip, 0, null, "batalla-por-nivel");
   const band = ZONE_BANDS[0];
   // S140: the level owns the enemy quota, so the coastal band no longer decides how many
   // hostiles there are. Level 1 is the starting level, and the treasures keep their share,
@@ -154,7 +154,7 @@ test("S9: sailing over a wreck loots its gold like a treasure", () => {
 });
 
 test("S9: collecting keeps the zone density by spawning replacements", () => {
-  let world = createWorld(11, testShip);
+  let world = createWorld(11, testShip, 0, null, "batalla-por-nivel");
   const band = ZONE_BANDS[0];
   // remove every treasure, then tick: the sea should restock itself
   world = { ...world, encounters: world.encounters.filter((e) => e.type === "enemy") };

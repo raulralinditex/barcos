@@ -30,7 +30,7 @@ test("S214-A: the mode is registered and named", () => {
   assert.equal(typeof mode.labelKey, "string");
   assert.equal(typeof mode.descriptionKey, "string");
   // An unknown id still falls back to the shipped mode, never to nothing.
-  assert.equal(modeById("no-existe").id, "batalla-por-nivel");
+  assert.equal(modeById("no-existe").id, "conquista");
 });
 
 test("S214-C: six shipyards by default (S251), and the number is configurable", () => {

@@ -30,8 +30,11 @@ import { conquest } from "./conquest.js";
  * nothing in `world.js`, `sea.js` or the screens needs to know its name.
  */
 export const MODES = {
-  [byLevel.id]: byLevel,
+  // S384: the order of this object is the order the restart screen offers, so the DEFAULT mode is
+  // declared first. The player asked for it (verbatim): "pon el modo conquista por defecto", and a
+  // list that opens on a mode other than the one a fresh game plays would be the screen lying.
   [conquest.id]: conquest,
+  [byLevel.id]: byLevel,
 };
 
 /**

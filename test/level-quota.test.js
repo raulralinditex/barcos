@@ -39,7 +39,7 @@ const defeat = (world, id) => {
 };
 
 test("S140: a fresh sea seeds exactly the level's quota, and level 1 is three sails", () => {
-  const world = createWorld(11, ship);
+  const world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   assert.equal(world.level, 1);
   assert.equal(enemiesOf(world).length, 3);
   assert.equal(levelRemaining(world), 3);
@@ -48,7 +48,7 @@ test("S140: a fresh sea seeds exactly the level's quota, and level 1 is three sa
 });
 
 test("S140: seedLevel seeds exactly the quota of the level it is handed", () => {
-  const seeded = seedLevel(createWorld(11, ship), 3);
+  const seeded = seedLevel(createWorld(11, ship, 0, null, "batalla-por-nivel"), 3);
   assert.equal(seeded.level, 3);
   assert.equal(seeded.levelEnemies.length, enemiesForLevel(3));
   assert.equal(seeded.levelEnemies.length, 7);
@@ -60,7 +60,7 @@ test("S140: seedLevel seeds exactly the quota of the level it is handed", () => 
 
 test("S140/S150: the zone's density no longer tops the enemies up, the level's cap does", () => {
   // Sail the whole sea into the abyss band, where the old density wanted 13 hostiles.
-  const world = createWorld(11, ship);
+  const world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const moved = {
     ...world,
     ship: { ...world.ship, x: 5000, y: 0, currentSpeedKn: 0 },
@@ -81,7 +81,7 @@ test("S140/S150: the zone's density no longer tops the enemies up, the level's c
 });
 
 test("S140/S150: a beaten enemy is replaced by one of her own water, up to the cap", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const first = world.levelEnemies[0];
   world = recordVictory({ ...world, encounters: world.encounters.filter((e) => e.id !== first) }, { type: "enemy" });
   world = markDefeated(world, first);
@@ -95,7 +95,7 @@ test("S140/S150: a beaten enemy is replaced by one of her own water, up to the c
 });
 
 test("S140: treasures keep their top-up", () => {
-  const world = createWorld(11, ship);
+  const world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const zone = zoneAtRadius(Math.hypot(world.ship.x, world.ship.y));
   const want = Math.max(0, zone.encounters - enemiesForLevel(1));
   assert.equal(world.encounters.filter((entry) => entry.type === "treasure").length, want);
@@ -106,7 +106,7 @@ test("S140: treasures keep their top-up", () => {
 });
 
 test("S140/S150: the victories the level asks for advance it, once, and seed the next quota", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const target = victoriesForLevel(1);
   // Win the fights the level asks for, one at a time, the way the sea counts them.
   for (let i = 0; i < target; i += 1) {
@@ -130,7 +130,7 @@ test("S140/S150: the victories the level asks for advance it, once, and seed the
 });
 
 test("S140: levelRemaining counts the level's own enemies, and a defeated id counts as done", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   assert.equal(levelRemaining(world), 3);
   world = markDefeated(world, world.levelEnemies[0]);
   assert.equal(levelRemaining(world), 2, "a defeated id was not counted as done");
@@ -143,7 +143,7 @@ test("S140: levelRemaining counts the level's own enemies, and a defeated id cou
 });
 
 test("S140/S150: the level survives the save, and an old or broken save opens at level 1", () => {
-  let world = createWorld(11, ship);
+  let world = createWorld(11, ship, 0, null, "batalla-por-nivel");
   world = { ...world, level: 2, levelVictories: 3, levelEnemies: [] };
   world = seedLevel(world, 2);
   world = { ...world, levelVictories: 2 };
@@ -155,7 +155,7 @@ test("S140/S150: the level survives the save, and an old or broken save opens at
 
   // A save written before levels existed: no level, no record. It opens at level 1 with
   // the sails it already had, and the sea does not seed a second quota on top of them.
-  const fresh = createWorld(11, ship);
+  const fresh = createWorld(11, ship, 0, null, "batalla-por-nivel");
   const old = JSON.parse(serializeWorld(fresh));
   delete old.level;
   delete old.levelEnemies;

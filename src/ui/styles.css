@@ -1868,6 +1868,14 @@ input[type="number"] {
   transform: rotate(-90deg);
 }
 
+/* S385: a panel the player hid is not on the chart at all. Unlike the fold, which keeps the
+   title in sight so it can be opened again, hiding takes the whole panel away: the corner it
+   occupied belongs to the sea again, and nothing of it can be dragged or clicked. The player
+   brings it back from Settings, which is why hiding is a preference and not a game action. */
+.is-panel-hidden {
+  display: none !important;
+}
+
 /* A folded panel keeps only its handle in sight, and the fold button with it. The body is
    hidden by rule, not by the game's own `is-hidden`, so nothing the panel says is touched
    (S273): every readout keeps painting into the same element, folded or not.

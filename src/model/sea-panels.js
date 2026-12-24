@@ -78,11 +78,18 @@ export function clampPanel(position, size, view) {
 function entryOf(raw, known) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { x, y } = raw;
+  const hidden = known.hidden === true;
   if (!isFiniteNumber(x) || !isFiniteNumber(y)) {
-    return known.folded === true ? { folded: true } : null;
+    // S385: a panel that is only hidden (never moved, never folded) is a real entry too, and so is
+    // one that is both. Without this the flag was dropped on the way in and hiding was forgotten.
+    const entry = {};
+    if (known.folded === true) entry.folded = true;
+    if (hidden) entry.hidden = true;
+    return Object.keys(entry).length > 0 ? entry : null;
   }
   const entry = { x, y };
   if (known.folded === true) entry.folded = true;
+  if (hidden) entry.hidden = true;
   return entry;
 }
 
@@ -131,12 +138,18 @@ export function layoutFromRecord(raw, { view = null, sizes = {} } = {}) {
     // CSS corner, so there is nothing to clamp — and clamping nothing would read as (0,0), which is
     // the defect this rule exists to fix.
     if (!isFiniteNumber(entry.x) || !isFiniteNumber(entry.y)) {
-      clamped[id] = { folded: true };
+      clamped[id] = entry.hidden === true
+        ? { ...(entry.folded === true ? { folded: true } : {}), hidden: true }
+        : { folded: true };
       continue;
     }
     const size = sizes[id] ?? panelById(id)?.size ?? { width: 0, height: 0 };
     const position = clampPanel(entry, size, view);
-    clamped[id] = entry.folded ? { ...position, folded: true } : position;
+    clamped[id] = {
+      ...position,
+      ...(entry.folded ? { folded: true } : {}),
+      ...(entry.hidden ? { hidden: true } : {}),
+    };
   }
   return clamped;
 }
@@ -156,6 +169,8 @@ export function withPanelAt(layout, id, position) {
   // on a resize, and dropping the flag here made the next reload unfold her — the per-panel fold
   // memory S269 promises. Found in review (R3-002).
   if (previous[id]?.folded === true) entry.folded = true;
+  // S385: nor must it forget that she was hidden.
+  if (previous[id]?.hidden === true) entry.hidden = true;
   return { ...previous, [id]: entry };
 }
 
@@ -184,7 +199,7 @@ export function foldPanel(layout, id, folded) {
       return rest;
     }
     const { x, y } = entry;
-    return { ...previous, [id]: { x, y } };
+    return { ...previous, [id]: { x, y, ...(entry.hidden === true ? { hidden: true } : {}) } };
   }
   return { ...previous, [id]: { ...entry, folded: true } };
 }
@@ -192,4 +207,45 @@ export function foldPanel(layout, id, folded) {
 /** The layout that forgets everything (S272): every panel back to its corner, all unfolded. */
 export function resetLayout() {
   return {};
+}
+
+/* ------------------------------------------------- panels the player hides (S385) */
+
+/**
+ * Hide or show one panel of the sea (S385).
+ *
+ * The player asked for it (verbatim): "vamos a hacer que en la configuracion podamos seleccionar que
+ * paneles ver o no ver en el mapa". This is NOT the fold (S269): a folded panel is still there with
+ * her title asking to be opened, while a hidden one is not on the chart at all.
+ *
+ * Everything else about her is kept — where she was and whether she was folded — so showing her
+ * again puts the same panel back in the same place. Hiding a panel she never moved stores only the
+ * flag, exactly as folding does, so "never moved" keeps meaning the CSS corner.
+ */
+export function hidePanel(layout, id, hidden) {
+  if (!PANEL_IDS.has(id)) return layout;
+  const previous = normaliseLayout(layout);
+  const entry = previous[id] ?? {};
+  if (!hidden) {
+    const { hidden: _gone, ...rest } = entry;
+    // A panel that is neither hidden, nor folded, nor placed is simply "never touched": no entry.
+    if (Object.keys(rest).length === 0) {
+      const { [id]: _dropped, ...others } = previous;
+      return others;
+    }
+    return { ...previous, [id]: rest };
+  }
+  return { ...previous, [id]: { ...entry, hidden: true } };
+}
+
+/** Whether the sea should leave this panel off the chart (S385). */
+export function isPanelHidden(layout, id) {
+  if (!PANEL_IDS.has(id)) return false;
+  return normaliseLayout(layout)[id]?.hidden === true;
+}
+
+/** The panels the sea shows, in the order it declares them (S385). */
+export function visiblePanels(layout) {
+  const normal = normaliseLayout(layout);
+  return SEA_PANELS.map((panel) => panel.id).filter((id) => normal[id]?.hidden !== true);
 }

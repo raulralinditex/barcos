@@ -47,7 +47,7 @@ const quietMode = {
 registerMode(quietMode);
 
 test("S171: the registry hands out the shipped mode, and an unknown id falls back to it", () => {
-  assert.equal(DEFAULT_MODE_ID, "batalla-por-nivel");
+  assert.equal(DEFAULT_MODE_ID, "conquista");
   assert.ok(MODES[DEFAULT_MODE_ID], "the shipped mode must be registered");
   assert.equal(modeById(DEFAULT_MODE_ID).id, DEFAULT_MODE_ID);
   // An unknown id is not a crash: it is the game as it plays today.
@@ -64,7 +64,7 @@ test("S171: a world with no mode field plays the shipped mode", () => {
 });
 
 test("S171: the zone cap comes from the mode, not from the level curve", () => {
-  const shipped = createWorld(11, ship);
+  const shipped = createWorld(11, ship, 0, null, "batalla-por-nivel");
   // The shipped mode caps the water the captain is in with the level's curve.
   const shippedAfloat = shipped.encounters.filter((e) => e.type === "enemy").length;
   assert.equal(shippedAfloat, enemiesPerZone(shipped.level), "the shipped mode must fill its own cap");

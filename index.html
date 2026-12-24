@@ -331,6 +331,15 @@
           <button id="settings-apply" class="btn btn-launch" type="button" data-i18n="settings.apply">
             Guardar
           </button>
+          <!-- S386: the configuration travels as a file. The player asked for it (verbatim):
+               "tambien vamos a crear la funcionalidad de import/export configuration". -->
+          <button id="settings-export" class="btn" type="button" data-i18n="settings.export">
+            Exportar
+          </button>
+          <button id="settings-import" class="btn" type="button" data-i18n="settings.import">
+            Importar
+          </button>
+          <input id="settings-import-file" type="file" accept="application/json,.json" hidden />
         </div>
       </section>
     </main>
