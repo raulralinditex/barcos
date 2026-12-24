@@ -200,6 +200,32 @@ export function tradeOrderDone(ship, order) {
 }
 
 /**
+ * Whether taking the wheel SUSPENDS this order instead of cancelling it (S396).
+ *
+ * The player asked for both halves (verbatim): "con la tecla C o el raton, puedo coger el control
+ * de la capitana y operar con ella, luego con otra tecla vuelve a comerciar". Steering by hand has
+ * always ended whatever order was live — that is what makes the wheel the wheel — but a merchant
+ * who loses her trip the moment the player touches the helm cannot be handed back to her business.
+ *
+ * So a trade order survives the hand: it is parked, and the key that returns the command resumes
+ * it. Every other order keeps the old rule and is cleared.
+ */
+export function suspendsOnHelm(order, mission) {
+  if (!order || order.kind !== ORDER.trade) return false;
+  return Boolean(mission) && typeof mission === "object";
+}
+
+/**
+ * The order the command key puts back (S396): the trade order that was parked when the player took
+ * the wheel, rebuilt from what her record kept. Anything else answers null, so the key does
+ * nothing on a squadron that is not trading.
+ */
+export function resumeTrade(order) {
+  if (!order || order.kind !== ORDER.trade) return null;
+  return destinationOf(order);
+}
+
+/**
  * Whether the order is over. A destination ends when the hull is inside the arrival radius;
  * a pick-up ends when the round has no buoy left to chase, which `orderProgress` decides.
  *

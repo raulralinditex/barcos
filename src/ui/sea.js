@@ -95,6 +95,7 @@ import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold } from "../model/commerce.js";
 import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { missionDestination } from "../model/trade-mission.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
@@ -226,6 +227,9 @@ import {
   steerTowards,
   destinationOf,
   recallOrder,
+  resumeTrade,
+  suspendsOnHelm,
+  tradeOrder,
 } from "../model/orders.js";
 
 const SHIP_KEY = "barcos:current-ship:v1";
@@ -1273,6 +1277,11 @@ window.addEventListener("keydown", (event) => {
     // captain, and the mouse picks one, but the keyboard has to be able to as well.
     event.preventDefault();
     if (!event.repeat) cycleSquadron();
+  } else if (key === "m") {
+    // S396: the command key. A merchant whose trip was suspended by the player's own hand gets it
+    // back here, and she goes on trading from where she was.
+    event.preventDefault();
+    if (!event.repeat) resumeTradeMission();
   } else if (key === "g") {
     // The pick-up order (S155-G): the active captain works the golden buoys by herself.
     event.preventDefault();
@@ -1323,8 +1332,19 @@ function readInput() {
   // destination that kept steering under her hands would be a second captain on the same hull.
   const steering = left || right;
   if (steering && state.activeOrder) {
-    state.activeOrder = clearOrder();
-    showBanner(t("sea.banner.orderCancelled"), "info", 1800);
+    // S396: a merchant is suspended, not cancelled. The player's rule (verbatim): "con la tecla C
+    // o el raton, puedo coger el control de la capitana y operar con ella, luego con otra tecla
+    // vuelve a comerciar". Her order stays parked with her mission, and the command key puts it
+    // back. Every other order keeps the old rule: the wheel clears it.
+    const merchant = missionOf(state.missions, state.runtimeShip?.id);
+    if (suspendsOnHelm(state.activeOrder, merchant)) {
+      state.parkedTradeOrder = state.activeOrder;
+      state.activeOrder = clearOrder();
+      showBanner(t("sea.banner.tradeSuspended"), "info", 2200);
+    } else {
+      state.activeOrder = clearOrder();
+      showBanner(t("sea.banner.orderCancelled"), "info", 1800);
+    }
   }
   // An order sets the helm and the sail; the helm keys still win when they are held.
   if (state.activeOrder && !steering) {
@@ -1340,6 +1360,33 @@ function readInput() {
     turn: ((right ? 1 : 0) - (left ? 1 : 0)) * helmFactor,
     throttle: state.ui.throttle * sailFactor,
   };
+}
+
+/* ---------------------------------------------------------------- the trade mission (S388-S396) */
+
+/**
+ * The command key of S396: a merchant suspended by the player's own hand goes back to trading.
+ *
+ * The parked order is the whole trip — the yard and the point — so resuming is putting it back,
+ * not guessing where she was going. Without a parked order there is nothing to resume, and the key
+ * says so instead of silently doing nothing.
+ */
+function resumeTradeMission() {
+  const captainId = state.runtimeShip?.id;
+  const mission = missionOf(state.missions, captainId);
+  if (!mission) {
+    showBanner(t("sea.banner.noMission"), "info", 1800);
+    return;
+  }
+  const parked = state.parkedTradeOrder ?? orderFromDestination(missionDestination(mission), state.world);
+  const order = resumeTrade(parked);
+  if (!order) {
+    showBanner(t("sea.banner.noRoute"), "info", 1800);
+    return;
+  }
+  state.activeOrder = order;
+  state.parkedTradeOrder = null;
+  showBanner(t("sea.banner.tradeResumed"), "good", 2200);
 }
 
 /* ---------------------------------------------------------------- banner */
@@ -3944,7 +3991,11 @@ function orderFromDestination(destination, world) {
       ...(Array.isArray(destination.ids) && destination.ids.length > 0 ? { ids: [...destination.ids], remaining: destination.ids.length } : {}),
     };
   }
-  return { ...base, kind: ORDER.destination };
+  return {
+    ...base,
+    kind: destination.kind === ORDER.trade && typeof destination.yardId === "string" ? ORDER.trade : ORDER.destination,
+    ...(destination.kind === ORDER.trade && typeof destination.yardId === "string" ? { yardId: destination.yardId } : {}),
+  };
 }
 
 /**

@@ -7,7 +7,9 @@ import {
   clearOrder,
   destinationOf,
   orderDone,
+  resumeTrade,
   steerTowards,
+  suspendsOnHelm,
   tradeOrder,
   tradeOrderDone,
 } from "../src/model/orders.js";
@@ -83,4 +85,23 @@ test("S389: tradeOrderDone sigue la regla de la orden de destino", () => {
   const order = tradeOrder("cala-del-abismo", ship);
   assert.equal(tradeOrderDone(ship, order), false);
   assert.equal(tradeOrderDone({ ...ship, x: yard.x, y: yard.y }, order), true);
+});
+
+test("S396: tomar el timón suspende la orden de comercio en vez de cancelarla", () => {
+  const order = tradeOrder("cala-del-abismo", ship);
+  const mission = { mode: "free", budget: 2000, phase: "toBuy" };
+  assert.equal(suspendsOnHelm(order, mission), true, "a merchant keeps her trip when the player steers");
+  assert.equal(suspendsOnHelm(tradeOrder("cala-del-abismo", ship), null), false, "no mission, no suspension: the wheel clears");
+  assert.equal(suspendsOnHelm(null, mission), false);
+  assert.equal(suspendsOnHelm({ kind: ORDER.destination, x: 0, y: 0 }, mission), false, "a plain destination is still cancelled");
+});
+
+test("S396: la orden suspendida vuelve entera al devolver el mando", () => {
+  const order = tradeOrder("cala-del-abismo", ship);
+  const back = resumeTrade(order);
+  assert.equal(back.kind, ORDER.trade);
+  assert.equal(back.yardId, "cala-del-abismo");
+  assert.equal(back.x, yard.x);
+  assert.equal(resumeTrade(null), null);
+  assert.equal(resumeTrade({ kind: ORDER.destination, x: 0, y: 0 }), null, "only a trade order is resumed by this key");
 });
