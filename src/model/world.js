@@ -307,20 +307,33 @@ function normaliseOrder(order) {
 /**
  * A destination a squadron keeps sailing after she loses the helm (S264-A), or null.
  *
- * The shape is the one `orders.js` already uses: the kind of trip, the point, and the buoy ids a
- * pick-up round named. A point that is not a point is not a destination, so a broken record is a
- * squadron with no trip instead of a throw in the middle of the frame.
+ * The shape is the one `orders.js` already uses: the kind of trip, the point, the yard a trade
+ * trip is making for (S406) and the buoy ids a pick-up round named. A point that is not a point is
+ * not a destination, so a broken record is a squadron with no trip instead of a throw in the
+ * middle of the frame.
  */
 function normaliseDestination(value) {
   if (!value || typeof value !== "object") return null;
   if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
-  const kind = value.kind === "pickUp" ? "pickUp" : value.kind === "destination" ? "destination" : null;
+  // S406: a merchant's TRADE trip is a destination with a yard's id on it, and it travels in her
+  // record exactly as a plain one does. Dropping it here is what made a parked merchant lose her
+  // port after the handover grace and stop dead on the water (the player's report, verbatim: "la
+  // primera despues de estar un tiempo, pierde el destino y se queda quieta").
+  const kind =
+    value.kind === "pickUp"
+      ? "pickUp"
+      : value.kind === "destination"
+        ? "destination"
+        : value.kind === "trade"
+          ? "trade"
+          : null;
   if (!kind) return null;
   const ids = Array.isArray(value.ids) ? value.ids.filter((id) => Number.isFinite(id)) : [];
   return {
     kind,
     x: value.x,
     y: value.y,
+    ...(kind === "trade" && typeof value.yardId === "string" ? { yardId: value.yardId } : {}),
     ...(Number.isFinite(value.targetId) ? { targetId: value.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };
