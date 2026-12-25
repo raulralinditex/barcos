@@ -1,0 +1,19 @@
+odd/tasks/la-flota-que-desaparece.md
+  s_b388f3a005bbec::t_ef0439f06f384a 3,31,45-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8adbaf2f3d356a3fdb67acb027989a24de43eaad",
+  "prompts": {},
+  "sessions": {
+    "s_b388f3a005bbec": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a7f3-5ca3-708d-8c34-0da6f13913e9",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
