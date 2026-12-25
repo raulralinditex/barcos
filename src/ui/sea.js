@@ -3614,12 +3614,21 @@ function ensureEnemyCombat(encounter) {
     // The level of the sail decides how tough she is (S140-D): the hull she was seeded
     // with, or the sea's level when she was seeded before levels existed.
     const level = Number.isFinite(encounter.level) ? encounter.level : state.world.level;
-    encounter.combat = createEnemyCombatant(
+    const combat = createEnemyCombatant(
       encounter,
       currentZone(),
       state.world.seed,
       toughnessForLevel(level),
     );
+    // S404: `engaged` says the combat AI owns this hull's movement, so it may only be claimed when
+    // there is a fight to hand her to. `createEnemyCombatant` answers null for a hull the catalogue
+    // does not hold any more (an old save, a renamed hull), and this line used to mark her engaged
+    // anyway: the drift step then stepped aside for an AI that did not exist, the combat step owns
+    // only the sails that HAVE a fight, and she was never moved again. The player reported exactly
+    // that (verbatim): "a veces se quedan dibujos de barcos sobre el mar, que no se mueven ni hacen
+    // nada". A hull nobody can build keeps her drift and stays a sail the sea can still move.
+    if (!combat) return null;
+    encounter.combat = combat;
     encounter.heading = encounter.heading ?? encounter.drift?.heading ?? 0;
     encounter.currentSpeedKn = 0;
     // from now on the combat AI owns this hull's movement, not the drift step

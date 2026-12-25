@@ -29,12 +29,18 @@ S399. **El refugio del bajío se mide por profundidad, no por distancia.** Decis
 - **No se toca ninguna regla del juego**: ni el deslizamiento (S397), ni la velocidad (S398), ni la puerta de profundidad (S339). Cambian los tests, porque medían el síntoma viejo.
 - Los dos tests siguen siendo la promesa del jugador ("Refugio: los chicos escapan de los grandes"), medida con la física real del juego.
 
+S404. **Un velamen que se rindió no se congela: el registro de deriva sobrevive.** Fallo previo, no causado por S397-S403: `smoke-sea-drift` falla en `S249: the enemy must come back with a drift record` **también sobre el código base** (verificado en un worktree del commit anterior).
+- **El fixture del smoke ya no llega al código que prueba.** Siembra un enemigo con `wasEngaged: true`, `engaged: false` y sin `drift`, esperando que `deserializeWorld` le ponga una deriva (`withDrift`). Medido en el navegador: a los 1,2 s el enemigo guardado **ya no tiene `drift`**, y a los 5 s y a los 13 s está quieto en el mismo punto (300,108): se movió 28 m y se paró.
+- **La regla**: un enemigo que dio por terminada la persecución conserva su registro de deriva en el guardado, y sigue navegando. Un enemigo empeñado en combate es el AI de combate el que la mueve, y al desengancharse vuelve a su deriva; lo que no puede pasar es que el registro desaparezca del guardado y el velamen quede pintado y quieto, que es el síntoma que el jugador reportó (verbatim): "a veces se quedan dibujos de barcos sobre el mar, que no se mueven ni hacen nada".
+- **Dónde se pierde**: entre `deserializeWorld` (que garantiza la deriva con `withDrift`) y el guardado (`serializeWorld` escribe `encounters` tal cual). Hay que encontrar el punto exacto con evidencia, no suponerlo.
+
 ## Tasks
 
 - T149 — S397: el deslizamiento en `gateByDepth` con la pendiente de la profundidad, y los tests en `test/depth-rule.test.js` (rojo primero). Ruta: worker con contrato cerrado. Allowed edit surfaces: `src/model/depth-rule.js`, `test/depth-rule.test.js`. Hecho.
 - T150 — S397: verificación independiente (item 3: `gateByDepth` lo usan también las escoltas, los enemigos y los pecios, que el pedido no nombra), más `npm test` y los smokes del mar. Hecho: PASS, con un hueco de spec que abrió S398.
 - T151 — S398: el deslizamiento no cobra velocidad en `stepHull` (`src/model/world.js`), los tests de invariantes del verificador en `test/s397-invariants.test.js` y el test de S398 (rojo primero). Ruta: worker con contrato cerrado.
 - T152 — S399: reescribir R1 y R3 en `test/shoal.test.js` para medir la profundidad del refugio, con rojo/verde medido y `scripts/measure-shoal-refuge.mjs` como evidencia. Ruta: worker con contrato cerrado.
+- T154 — S404: encontrar dónde se pierde el registro de deriva del velamen que se rindió y hacer que `smoke-sea-drift` pase de verdad (rojo medido antes), con test de modelo si la causa está en el modelo. Ruta: worker con contrato cerrado.
 
 ## Log
 

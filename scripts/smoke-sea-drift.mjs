@@ -3,9 +3,20 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 const b=[]; for (const side of ["babor","estribor"]) b.push({ pieceId:"minion", qty:8, side, shotsPerPiece:60, ammoId:"bala-hierro" });
 const cap = {...toRuntimeShip(buildShip({hullId:"galeon-pequeno",batteries:b,crew:{marino:40,artillero:20,soldado:20},days:45,cargoKg:2000,ballastKg:2000,equipmentKg:1000,reserveKg:1000},12000),{name:"Golden Hind"}),yardId:null};
 // An enemy that was engaged, gave up the chase, and came back from a save with NO drift record.
+//
+// S404: the fixture's POSITION was wrong, not its state. It used to put her at (300,80), which is
+// 90 m from the captain — well inside `COMBAT.engageRadiusM` (620 m, src/model/combat.js:29). A sail
+// that close is not a sail that gave up the chase: the screen builds her combatant on boot
+// (`ensureEnemyCombat`, src/ui/sea.js), she is `fighting` inside the first second, and in this sea
+// the player's own broadside sinks her — measured, she came back as a `wreck` at (300,108) and the
+// save had no enemy left to ask about. That is a state the game can never produce, because
+// `wasEngaged` is only ever written by the disengage rule in `updateWorld`
+// (src/model/world.js:1216), and that rule only runs when she is BEYOND `WORLD.disengageRadiusM`
+// (4600 m). So the fixture is placed where the rule can actually have left her: outside 4600 m,
+// still `wasEngaged`, still carrying no `drift`. Every assertion below is kept.
 const world = { v:1, seed:4242, rngState:4242, nextId:900, gold:0, timeS:30,
-  ship:{x:210,y:70,heading:0,currentSpeedKn:0,speedKn:cap.speedKn}, escorts:[], 
-  encounters:[{ id:7, type:"enemy", zoneId:"abismo", hullId:"galeon-pequeno", x:300, y:80, heading:0, engaged:false, wasEngaged:true }],
+  ship:{x:210,y:70,heading:0,currentSpeedKn:0,speedKn:cap.speedKn}, escorts:[],
+  encounters:[{ id:7, type:"enemy", zoneId:"abismo", hullId:"galeon-pequeno", x:4900, y:0, heading:Math.PI, engaged:false, wasEngaged:true }],
   yards:null };
 /**
  * Browser smoke for S249: a sail that gave up the chase does not freeze the sea.
