@@ -1,6 +1,6 @@
 # Juego de barcos — misión de comercio
 
-Estado: S387-S396 cerradas; S405 abierta (la orden apuntaba al astillero de la tabla, no al del mapa). Rama: `multimap`.
+Estado: cerrada S387-S396 y S405, sin pendientes. Rama: `multimap`.
 
 La flota entera de una capitana (ella y sus escoltas) puede recibir una misión de comercio con un presupuesto: compra mercancía en un astillero, la vende en otro, y repite. Reutiliza el mercado con memoria (S119), el manifiesto por casco (S114) y las órdenes de escuadra (S155).
 
@@ -74,7 +74,7 @@ S405. **La orden de comercio apunta al astillero de ESTE mapa, no al de la tabla
 - T145 — S395: `src/model/mission-store.js` (una misión por capitana, normalizada al leer) y el campo `missions` del guardado del mar, con `test/mission-store.test.js` (5 tests). Ruta: inline, test-first. Hecho. Commit: `d016e07`.
 - T146 — S396: `suspendsOnHelm` y `resumeTrade` en el modelo, la suspensión en `readInput` de `src/ui/sea.js`, la tecla `M` y los banners es/en. Ruta: inline, test-first. Hecho. Commit: `708f998`.
 - T147 — S387, S389, S393, S394: `workTradeMissions` en `src/ui/sea.js` (navega a la fase, compra con la capacidad de toda la escuadra, vende sólo con margen, arranca la ronda siguiente), el panel de misión en la pestaña Mercado (`index.html`, `src/ui/app.js`, `src/styles.css`) y el i18n es/en. Hecho. Commit: `76d3743`. Más el smoke `scripts/smoke-trade-mission.mjs`. Commit: `91c5777`.
-- T155 — S405: `tradeOrder` resuelto contra los astilleros del mundo (`shipyardsOf`/`shipyardIn`), el mar pasándole su mundo, y un test que fije que la orden apunta al mismo punto que `currentShipyard` reconoce como atraque (rojo primero). Ruta: worker con contrato cerrado.
+- T155 — S405: `tradeOrder(yardId, from, world)` resuelve contra los astilleros del mundo (`yardsOf`, la misma regla que `shipyardsOf`, local porque `world.js` importa este módulo), el mar pasa `state.world` en los tres llamadores, y el viaje reanudado se reconstruye desde el astillero. `test/orders-trade-yard.test.js` (5 tests). Hecho. Commit: `b3b72e3`.
 - T148 — Verificación: `npm test` 1861/1861 y los smokes `smoke-market`, `smoke-market-ship`, `smoke-market-price-line`, `smoke-fleet-hold`, `smoke-sea`, `smoke-dock`, `smoke-fleet-squadrons` y `smoke-trade-mission` en verde. Hecho.
 
 ## Log
@@ -92,3 +92,5 @@ L5 (cierre). Seis commits en `multimap`. `npm test` **1861/1861** (1846 antes de
 Un defecto real apareció al montar el panel: los dos paneles de la pestaña Mercado caían en la misma `grid-area: left` del grid del astillero y el de la misión se dibujaba encima del tablero, comiéndose sus clics. `smoke-market` falló en rojo con "subtree intercepts pointer events". Arreglado en `src/ui/styles.css`: el slot de la columna del mercado pasa a `display: grid` con sus paneles en flujo, en vez de heredar el `display: contents` que reparte las áreas.
 
 Lo que no se hizo: la misión no compra ni vende en las escoltas por separado — la carga va a la bodega de la capitana (S387 lo permite, pero el reparto entre bodegas queda para cuando el jugador lo pida).
+
+L5 (S405, cierre). Medido en la semilla 1: la tabla pone `cala-del-abismo` en (4600,0) y el mapa en (-183,4075) — **6.283 m de diferencia**. La orden mandaba al mercante a un punto de mar abierto; llegaba, `currentShipyard` no encontraba atraque ahí, no compraba, la fase no avanzaba y se quedaba quieta. Rojo medido antes del arreglo (`S405: la orden apunta al atraque que el mapa reconoce como ese astillero`), verde después. `npm test` **1884/1884**. `smoke-trade-mission` en verde.
