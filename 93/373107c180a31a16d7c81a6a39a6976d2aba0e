@@ -1,0 +1,19 @@
+odd/tasks/misiones-de-comercio.md
+  s_b388f3a005bbec::t_a8cc9f65b9e48d 3,77,95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "93373107c180a31a16d7c81a6a39a6976d2aba0e",
+  "prompts": {},
+  "sessions": {
+    "s_b388f3a005bbec": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a7f3-5ca3-708d-8c34-0da6f13913e9",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
