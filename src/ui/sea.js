@@ -1390,7 +1390,11 @@ function resumeTradeMission() {
     showBanner(t("sea.banner.noMission"), "info", 1800);
     return;
   }
-  const parked = state.parkedTradeOrder ?? orderFromDestination(missionDestination(mission), state.world);
+  // S405: the trip is rebuilt from the YARD, not from the saved point. A mission saved before this
+  // rule carries the authored coordinate, and a mission whose order was never parked has no point at
+  // all — `missionDestination` answers a yard id, not a destination object. Resolving it through the
+  // world is what makes the resumed trip land on the quay the sea actually has.
+  const parked = state.parkedTradeOrder ?? tradeOrder(missionDestination(mission), state.world.ship, state.world);
   const order = resumeTrade(parked);
   if (!order) {
     showBanner(t("sea.banner.noRoute"), "info", 1800);
@@ -1507,7 +1511,7 @@ function workTradeMissions() {
       if (bought) {
         state.missions = withMission(state.missions, captainId, bought.mission);
         applyMissionCargo(captainId, bought.mission);
-        if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship) ?? clearOrder();
+        if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship, state.world) ?? clearOrder();
         continue;
       }
     }
@@ -1518,7 +1522,7 @@ function workTradeMissions() {
       if (sold) {
         state.missions = withMission(state.missions, captainId, sold.mission);
         applyMissionCargo(captainId, sold.mission);
-        if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship) ?? clearOrder();
+        if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
         else showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
         continue;
@@ -1529,7 +1533,7 @@ function workTradeMissions() {
     // suspended (S396) and keeps her mission without obeying it.
     const destination = missionDestination(current);
     if (!destination) continue;
-    const wanted = tradeOrder(destination, position);
+    const wanted = tradeOrder(destination, position, state.world);
     if (!wanted) continue;
     if (atHelm) {
       if (state.parkedTradeOrder) continue; // the player's hand owns the helm (S396)

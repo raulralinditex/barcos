@@ -11,7 +11,7 @@
  * the only thing that moves a hull.
  */
 
-import { shipyardById } from "../data/naval-data.js";
+import { SHIPYARDS, shipyardById } from "../data/naval-data.js";
 import { nearestOwnYard } from "./yards.js";
 
 
@@ -172,14 +172,39 @@ export function steerTowards(ship, order) {
 }
 
 /**
+ * The yards of one sea, resolved without importing `world.js` (S405).
+ *
+ * `world.js` imports THIS module to sail a squadron nobody steers, so reaching for `shipyardsOf`
+ * here would close a cycle and every test would die on an uninitialised binding. The rule is the
+ * same one, kept in one line: a sea that carries her own placed yards answers with them, and a sea
+ * with none answers the authored table. `garrison.js` resolves the zone of a yard the same way and
+ * for the same reason.
+ */
+function yardsOf(world) {
+  const placed = world?.shipyards;
+  return Array.isArray(placed) && placed.length === SHIPYARDS.length ? placed : SHIPYARDS;
+}
+
+/**
  * An order to sail to a yard on the business of a trade mission (S389).
  *
  * The mark is the yard's own anchor, and the id travels with it so the screen can name the port
  * she is making for and the mission can tell "arrived" from "still at sea". A yard that is not
  * in the catalogue is not a destination: a mission that names one is a mission with no route.
+ *
+ * S405: the anchor is the yard's place on THIS sea, not her row in the authored table. The player
+ * reported (verbatim): "la mision de comercio no funciona, no llega a ningun puerto, cuando elige
+ * ella marca un punto en el mar y cuando llega ahi permanece sin moverse". The sea places her yards
+ * on the beaches of her own map (`withPlacedYards`), so resolving the order against `SHIPYARDS` sent
+ * the merchant to a point of open water: she arrived, `currentShipyard` found no quay there, nothing
+ * was bought, the phase never advanced and she sat still. The order and the arrival test have to
+ * resolve the same yard, and the yard is the one the sea sails.
+ *
+ * A caller with no world keeps the authored table, which is exactly what `shipyardsOf` answers for
+ * a sea with none: the fallback is the model's, not a second rule invented here.
  */
-export function tradeOrder(yardId, from) {
-  const yard = shipyardById(yardId);
+export function tradeOrder(yardId, from, world = null) {
+  const yard = yardsOf(world).find((entry) => entry?.id === yardId) ?? null;
   if (!yard) return null;
   return { ...destinationOrder({ x: yard.x, y: yard.y }, from), kind: ORDER.trade, yardId: yard.id };
 }

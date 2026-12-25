@@ -1,6 +1,6 @@
 # Juego de barcos — misión de comercio
 
-Estado: cerrada S387-S396, sin pendientes. Rama: `multimap`, en seis commits de trabajo.
+Estado: S387-S396 cerradas; S405 abierta (la orden apuntaba al astillero de la tabla, no al del mapa). Rama: `multimap`.
 
 La flota entera de una capitana (ella y sus escoltas) puede recibir una misión de comercio con un presupuesto: compra mercancía en un astillero, la vende en otro, y repite. Reutiliza el mercado con memoria (S119), el manifiesto por casco (S114) y las órdenes de escuadra (S155).
 
@@ -61,6 +61,12 @@ S395. **La misión sobrevive al cierre.** Decisión propuesta por el orquestador
 - Un guardado anterior sin misión carga como siempre: ninguna escuadra tiene misión.
 - Un registro de misión roto (presupuesto no numérico, astillero desconocido) se descarta sin cobrar ni acreditar nada.
 
+S405. **La orden de comercio apunta al astillero de ESTE mapa, no al de la tabla.** Reporte del jugador (verbatim): "la mision de comercio no funciona, no llega a ningun puerto, cuando elige ella marca un punto en el mar y cuando llega ahi permanece sin moverse".
+- **Causa**: `tradeOrder` (`src/model/orders.js:181`) resuelve el destino con `shipyardById`, que lee la tabla de autor (`SHIPYARDS`). El mar, en cambio, coloca sus astilleros en las playas de **este** mapa (`withPlacedYards` → `shipyardsFor` → `placeYardsOnBeaches`, `src/model/world.js:2217`). Medido: la tabla pone `cala-del-abismo` en un punto y el mapa en otro, así que la orden manda al mercante a un punto del mar abierto, no al atraque.
+- **El bucle se cierra sobre sí mismo**: al llegar a ese punto la orden se da por cumplida (`arrivalAtYard` mide contra el mismo punto equivocado), la misión intenta operar, `yardAtHull` (`currentShipyard`, que sí lee el mapa) no encuentra ningún astillero ahí, y no compra. La fase no avanza, la orden ya terminó, y el mercante queda parado: exactamente lo que el jugador describe.
+- **La regla**: la orden de comercio se resuelve contra los astilleros del mundo que se le pasa, nunca contra la tabla. Sin mundo (un test, una llamada suelta), la tabla sigue siendo el respaldo, que es lo que el mar hace en `shipyardsOf`.
+- **El mismo error puede existir en la otra dirección**: `yardAtHull` usa `currentShipyard` con el mundo (correcto) mientras `tradeOrder` usa la tabla. Los dos lados tienen que resolver el MISMO astillero, o el mercante nunca atraca donde la misión cree que está.
+
 ## Tasks
 
 - T143 — S388, S389, S390, S391: `src/model/trade-mission.js` puro (estado, `planTrade`, pasos de compra y venta, presupuesto) y `test/trade-mission.test.js` (12 tests). Ruta: inline, test-first. Hecho. Commit: `c8fac34`.
@@ -68,6 +74,7 @@ S395. **La misión sobrevive al cierre.** Decisión propuesta por el orquestador
 - T145 — S395: `src/model/mission-store.js` (una misión por capitana, normalizada al leer) y el campo `missions` del guardado del mar, con `test/mission-store.test.js` (5 tests). Ruta: inline, test-first. Hecho. Commit: `d016e07`.
 - T146 — S396: `suspendsOnHelm` y `resumeTrade` en el modelo, la suspensión en `readInput` de `src/ui/sea.js`, la tecla `M` y los banners es/en. Ruta: inline, test-first. Hecho. Commit: `708f998`.
 - T147 — S387, S389, S393, S394: `workTradeMissions` en `src/ui/sea.js` (navega a la fase, compra con la capacidad de toda la escuadra, vende sólo con margen, arranca la ronda siguiente), el panel de misión en la pestaña Mercado (`index.html`, `src/ui/app.js`, `src/styles.css`) y el i18n es/en. Hecho. Commit: `76d3743`. Más el smoke `scripts/smoke-trade-mission.mjs`. Commit: `91c5777`.
+- T155 — S405: `tradeOrder` resuelto contra los astilleros del mundo (`shipyardsOf`/`shipyardIn`), el mar pasándole su mundo, y un test que fije que la orden apunta al mismo punto que `currentShipyard` reconoce como atraque (rojo primero). Ruta: worker con contrato cerrado.
 - T148 — Verificación: `npm test` 1861/1861 y los smokes `smoke-market`, `smoke-market-ship`, `smoke-market-price-line`, `smoke-fleet-hold`, `smoke-sea`, `smoke-dock`, `smoke-fleet-squadrons` y `smoke-trade-mission` en verde. Hecho.
 
 ## Log
