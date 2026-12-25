@@ -13,6 +13,8 @@
  * and writes that.
  */
 
+import { isMoored } from "./fleet.js";
+
 /**
  * The fields of `barcos:game:v1` that belong to the voyage and die with it (S180).
  *
@@ -200,4 +202,75 @@ export function withoutLostHulls(fleet, lostIds) {
     ? fleet.captainId
     : (ships[0]?.id ?? null);
   return { ...fleet, ships, captainId };
+}
+
+/* ------------------------------------------------- S400-S403: whose loss it is */
+
+/**
+ * S400: whether this voyage may take a hull out of the fleet sheet.
+ *
+ * The player reported it (verbatim): "cree dos capitanas con sus flotas, cuando le di a zarpar,
+ * desalarece una flota y cuando pierdo la otra van apareciendo los barcos de la flota desaparecida
+ * uno a uno segun me los van hundiendo, rarisimo".
+ *
+ * The rule is ownership, hull by hull, exactly as it is for the condition (S151): a loss belongs to
+ * the squadron that suffered it. The sheet is the shipyard's list, and a hull it holds tied up at a
+ * yard never entered this voyage's water. So the sea may only delete a hull that actually sailed —
+ * her own command, afloat when the screen opened — and never one the sheet has moored.
+ *
+ * A hull the sheet does not hold is not a loss either: there is nothing to delete, and answering
+ * yes would let a stale id from another record name a hull of somebody else's fleet.
+ */
+export function seaMayTakeHull(fleet, shipId) {
+  if (typeof shipId !== "string" || shipId === "") return false;
+  if (!(fleet?.ships ?? []).some((entry) => entry && entry.id === shipId)) return false;
+  // A hull the sheet has tied up at a yard did not sail, so nothing the sea saw is about her.
+  return !isMoored(fleet, shipId);
+}
+
+/**
+ * S401: whether the boot may derive a hull's status from the sheet.
+ *
+ * `refreshStatus` is right for a hull that is IN the water: a wreck has to be drawn and paid, and
+ * a hull whose crew is below the surrender line has struck. It is wrong for a hull the sheet holds
+ * at a yard, because that hull is the shipyard's: opening the sea must not turn her `sunk`.
+ *
+ * What makes a hull the sea's is a record of this voyage's water for her — her own combat record in
+ * the sea save, which only a hull that sailed has. Without one the sheet is all there is, and the
+ * sheet's moored hull keeps her status (S205-A is preserved by this: a moored hull the save says
+ * fought still derives hers).
+ */
+export function derivesStatusAtBoot(fleet, shipId, savedCombat) {
+  if (savedCombat && typeof savedCombat === "object") return true;
+  return seaMayTakeHull(fleet, shipId);
+}
+
+/**
+ * S402: what this voyage took out of the fleet, spent by the write that applies it.
+ *
+ * `lostHullIds` was a module `Set` that was never cleared, and `writeFleetSave` handed it to
+ * `mergeSeaFleet` as `removed` on every autosave. A single loss therefore became a permanent
+ * deletion: any hull that came back to the sheet was erased again, forever, which is the second
+ * half of the defect the player described — a sheet deleted once and a page's snapshot that
+ * re-appended the hull in the next write.
+ *
+ * The register is a small object so the rule is testable without a browser (the screen exports
+ * nothing) and so the clear is in ONE place, next to the note that fills it.
+ */
+export function createLossRegister() {
+  const ids = new Set();
+  return {
+    /** Record a loss, ignoring anything that is not a hull id. */
+    note(shipId) {
+      if (typeof shipId === "string" && shipId !== "") ids.add(shipId);
+    },
+    /** The losses as the merge takes them, in the order they were suffered. */
+    ids() {
+      return [...ids];
+    },
+    /** Spend the register: the sheet now agrees with the sea about those hulls. */
+    clear() {
+      ids.clear();
+    },
+  };
 }

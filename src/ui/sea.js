@@ -103,7 +103,7 @@ import {
   sellAtYard,
 } from "../model/trade-mission.js";
 import { ownWreck } from "../model/sinking.js";
-import { lostHullIds as combatLostIds, purseAfterLoss, withoutLostHulls } from "../model/loss.js";
+import { lostHullIds as combatLostIds, createLossRegister, derivesStatusAtBoot, purseAfterLoss, seaMayTakeHull, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
 import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
@@ -462,12 +462,16 @@ function shipDays(shipId) {
  * everything else about a hull belongs to the yard. Neither set is ever inferred from a
  * diff, so the sea cannot claim a hold it did not touch.
  *
- * A lost hull stays listed for the whole voyage: she must not come back from the stored
- * sheet on the next autosave. A claimed hold is consumed by the write that publishes it —
- * once the sheet agrees with the sea, the claim has done its job, and keeping it would let
- * the sea overwrite a purchase made afterwards, which is the very bug this closes.
+ * A lost hull is written to the stored sheet by the very next autosave, and that write SPENDS the
+ * register (S402): a register that grew forever turned one deletion into a permanent one, and a
+ * hull the page still held in memory came back only to be deleted again by a loss long past. A
+ * claimed hold is consumed the same way — once the sheet agrees with the sea, the claim has done
+ * its job, and keeping it would let the sea overwrite a purchase made afterwards.
+ *
+ * A loss belongs to the squadron that suffered it (S400): `loseHull` only registers a hull that
+ * actually sailed, so the sheet's moored hulls of another captain are never deleted by our write.
  */
-const lostHullIds = new Set();
+const lostHullIds = createLossRegister();
 const seaHoldsChanged = new Set();
 
 /**
@@ -523,11 +527,13 @@ function writeFleetSave() {
       ]),
     ]);
     state.fleet = mergeSeaFleet(stored, live, {
-      removed: [...lostHullIds],
+      removed: lostHullIds.ids(),
       holdsChanged: [...seaHoldsChanged],
     });
     localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));
-    // The sheet now agrees with the sea about those holds, so the claim is spent.
+    // The sheet now agrees with the sea about those losses and those holds, so both are spent
+    // (S402): a later write cannot delete by an old loss.
+    lostHullIds.clear();
     seaHoldsChanged.clear();
   } catch {
     /* storage disabled: the change still lives in memory */
@@ -4770,11 +4776,16 @@ function pruneLostEscorts() {
  * leaves no wreck behind.
  */
 function loseHull(currentFleet, shipId, status) {
+  // S400: a loss belongs to the squadron that suffered it. The sheet holds the hulls of every
+  // captain, and the ones tied up at a yard never entered this voyage's water — their fate is the
+  // shipyard's, so neither a fight of ours nor opening the sea may delete them. Only a hull the
+  // sheet has afloat, which is the one this voyage sailed with, leaves the fleet here.
+  if (!seaMayTakeHull(currentFleet, shipId)) return currentFleet;
   const entry = (currentFleet?.ships ?? []).find((ship) => ship.id === shipId);
   if (entry && status === "sunk") leaveWreck(entry);
   // A hull that leaves the fleet for good is the voyage's own doing, so the merge is
-  // allowed to drop her from the stored sheet (S151).
-  lostHullIds.add(shipId);
+  // allowed to drop her from the stored sheet (S151). The register is spent by that write (S402).
+  lostHullIds.note(shipId);
   return removeShip(currentFleet, shipId);
 }
 
@@ -6139,7 +6150,10 @@ function boot() {
           combatant.crew = { ...combatant.crew, ...saved.crew };
           combatant.pieces = restorePieces(combatant.pieces, saved.pieces);
         }
-        refreshStatus(combatant);
+        // S401: her status is derived only when she is the sea's to derive. A hull the sheet has
+        // moored at a yard did not sail, and opening the water must not sink her (S400-S403): her
+        // fate is the shipyard's. A record of this voyage's water is what makes her the sea's.
+        if (derivesStatusAtBoot(state.fleet, squadron.id, saved)) refreshStatus(combatant);
         state.captainCombat.set(squadron.id, combatant);
       }
       return {
@@ -6164,7 +6178,13 @@ function boot() {
             // her crew below the surrender line is already lost. Refreshing only when the save
             // carried a record left a dead hull of a parked command `fighting` forever, so the
             // prune never saw her and she stayed on the fleet sheet as a ghost.
-            if (combatant) refreshStatus(combatant);
+            //
+            // S401 narrows it: this is the sea's hull to judge only when she actually sailed.
+            // The boot used to resolve every parked escort against the WHOLE sheet and derive her
+            // status from it, so a hull of the OTHER captain, tied up at a yard with a damaged
+            // sheet, came back `sunk` and was pruned on the first frame — the fleet that vanished
+            // (S400). Her own record in the sea save is the evidence she was in the water.
+            if (combatant && derivesStatusAtBoot(state.fleet, escort.id, stored)) refreshStatus(combatant);
             return { ...escort, name: hull?.name ?? escort.name ?? escort.id, combat: combatant };
           }),
         order: { throttle: Number(squadron.order?.throttle) || 0, turn: Number(squadron.order?.turn) || 0 },

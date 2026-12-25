@@ -24,6 +24,18 @@ function yardOf(ship) {
 }
 
 /**
+ * Whether the sheet holds this hull tied up at a yard (S400).
+ *
+ * A moored hull never entered the water of the voyage in progress, so her condition, her crew and
+ * her fate belong to the shipyard that holds her. The sea asks this before it takes a hull out of
+ * the sheet: a hull at a yard does not sink because a screen was opened.
+ */
+export function isMoored(fleet, shipId) {
+  const ship = (fleet?.ships ?? []).find((entry) => entry && entry.id === shipId);
+  return Boolean(ship) && yardOf(ship) !== null;
+}
+
+/**
  * The yard holding `position`, asked of the yards of THIS sea (S348).
  *
  * `shipyardAt` in the data module walks the authored table, whose coordinates predate the islands.
