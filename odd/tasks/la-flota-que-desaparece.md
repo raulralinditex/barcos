@@ -1,6 +1,6 @@
 # Juego de barcos — la flota que desaparece
 
-Estado: abierta. Reporte del jugador. Rama: `multimap`. Causa raíz localizada con evidencia `path:line`.
+Estado: cerrada S400-S403, sin pendientes. Rama: `multimap`. Commit: `43bf10d`.
 
 Dos capitanas, cada una con su escuadra. Al zarpar una, la otra desaparece de la hoja de flota del astillero. Y después, mientras se hunden los cascos de la que sí zarpó, van reapareciendo los de la desaparecida, uno a uno.
 
@@ -28,7 +28,7 @@ S403. **Un casco no cambia de escuadra por una pérdida ajena.** Derivado de S40
 
 ## Tasks
 
-- T153 — S400, S401, S402, S403: acotar `lostHullIds` a la escuadra del timón y vaciarlo tras aplicarlo, y no refrescar el estado de un casco amarrado al arrancar; tests de modelo para las tres reglas (rojo primero) y la reproducción del jugador como smoke con dos capitanas. Ruta: worker con contrato cerrado.
+- T153 — S400, S401, S402, S403: `isMoored` en `src/model/fleet.js`; `seaMayTakeHull`, `derivesStatusAtBoot` y `createLossRegister` en `src/model/loss.js`; el registro de bajas que se gasta al aplicarse, `loseHull` que rechaza un casco amarrado y el arranque que sólo deriva estado de un casco que zarpó, en `src/ui/sea.js`; `test/flota-que-desaparece.test.js` (4 tests) y `scripts/smoke-two-captains-fleet.mjs`. Ruta: worker con contrato cerrado. Hecho. Commit: `43bf10d`.
 
 ## Allowed edit surfaces
 src/ui/sea.js
@@ -42,3 +42,7 @@ scripts/smoke-two-captains-fleet.mjs
 L1 (reporte, verbatim): "otro bug he encontrado, cree dos capitanas con sus flotas, cuando le di a zarpar, desalarece una flota y cuando pierdo la otra van apareciendo los barcos de la flota desaparecida uno a uno segun me los van hundiendo, rarisimo"
 
 L2 (causa raíz, exploración read-only con evidencia). `lostHullIds` es un `Set` de módulo sin `clear` en todo `src/`, entregado como `removed` a `mergeSeaFleet`; se llena con las pérdidas de **todas** las escuadras (`pruneLostEscorts`, `src/ui/sea.js:4737-4751`); y al arrancar el mar se le llama `refreshStatus` a las escorts aparcadas resueltas contra la hoja entera (`src/ui/sea.js:6129-6164`), marcando `sunk` un casco que estaba amarrado. La reaparición es el espejo: `mergeSeaFleet` re-agrega desde la foto en memoria todo casco ausente de la hoja (`src/model/fleet.js:761-765`).
+
+L3 (cierre). Rojo medido con el smoke sobre el código base: la hoja quedaba en [capA, capB, escB] — el casco de la capitana amarrada desaparece. Verde tras el arreglo: la hoja conserva [capA, escA, capB, escB]. `npm test` **1875/1875** (1871 antes de T153; 4 nuevos). Smokes en verde: `smoke-two-captains-fleet` (nuevo), `smoke-two-captains`, `smoke-own-wreck`, `smoke-inactive-captain`, `smoke-fleet-squadrons`, `smoke-fleet-hold`, `smoke-quay-moored`, `smoke-repair-mooring`, `smoke-sea-fleet-yard`, `smoke-yard-mooring`.
+
+Nota del worker que vale registrar: el smoke pasaba sobre el código base con su primera semilla (la capitana A ausente del guardado del mar). Tuvo que resembrar con la escuadra de A todavía presente en `world.squadrons`, que es el estado donde el arranque resuelve sus escorts contra la hoja y las poda. El rojo de arriba es de esa semilla corregida: la primera no reproducía el defecto.
