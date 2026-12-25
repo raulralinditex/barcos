@@ -1,0 +1,21 @@
+src/model/fleet.js
+  s_cb5222bc1d3721::t_b47af6a14a8cca 26-37
+src/ui/sea.js
+  s_cb5222bc1d3721::t_0936f02a2c60d5 106,465-472,474,530,534-536,4779-4783,4787-4788,6153-6156,6181-6187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "43bf10ddd7aac21179e98584670032f3bc2a4d6a",
+  "prompts": {},
+  "sessions": {
+    "s_cb5222bc1d3721": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2aae5-7ed5-71f7-a11a-dbe2cac1b5b1",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
