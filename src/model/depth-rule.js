@@ -162,12 +162,19 @@ export function nearestWater(terrain, point, hull = null, { requireApproach = fa
 }
 
 /**
- * The gate itself: where a hull ends up, given where she was and where she was going (S339).
+ * The gate itself: where a hull ends up, given where she was and where she was going (S339, S397).
  *
- * A hull that cannot enter the water ahead keeps her position, her heading and her way through the
- * water: she is stopped by the shore, not turned by it. Keeping `currentSpeedKn` is deliberate — a
- * hull pinned against a shoal is still making way against it, and zeroing her speed would make the
- * shore read as a hand on the brake.
+ * A hull that cannot enter the water ahead SLIDES along the shore (S397): the part of her course that
+ * runs against the coast is taken away and the part that runs along it is kept, so she grazes the
+ * beach instead of stopping dead. The player reported the stop (verbatim): "los barcos se encallan en
+ * la playa y se quedan parados hasta que manualmente los saco, areglalo para que resvalen por la
+ * playa y no se queden parados".
+ *
+ * The slide is the component of the step PERPENDICULAR to the depth gradient: the gradient points at
+ * the open sea, so what is left of the step runs along the coast. The coast itself says which way she
+ * may go — there are no fixed angles and no per-island tables here. A slide that also runs aground, or
+ * that would take her deeper inland, is no slide at all: then the hull keeps her own position, exactly
+ * as she did before this rule.
  *
  * The draft is asked of `from`, the hull, and the depth of `to`, the point: the draft belongs to the
  * ship, not to the water. Asking the destination for a draft was the first defect of this rule — a
@@ -194,7 +201,61 @@ export function gateByDepth(terrain, from, to) {
   // land would leave the captain unable to move at all. Lifting her out is `strandedHull` s job, done
   // once when the world is taken in (S342); the gate only refuses her the water ahead.
   if (runsAgroundAt(terrain, from, from) && !goesDeeper(terrain, from, to)) return to;
+  // S397: a hull that is AFLOAT and was refused the water ahead slides along the shore instead of
+  // stopping. A hull already aground is not offered the slide: her escape is the rule above, and the
+  // way out of a shoal is a course back to the sea, not a course along the sand.
+  if (!runsAgroundAt(terrain, from, from)) {
+    const slide = slideAlongShore(terrain, from, to);
+    if (slide) return slide;
+  }
   return { ...to, x, y };
+}
+
+/**
+ * The step a hull actually takes when the shore refuses the one she wanted (S397).
+ *
+ * The depth field is a slope, and its gradient at `from` points at the DEEPEST way out — at the open
+ * sea. Taking away the part of the wanted step that runs up that gradient leaves the part that runs
+ * ACROSS it, and across a slope is along the shore: that is the whole of the rule. The gradient is a
+ * central difference, so the slide costs four depth questions and answers the same way on every
+ * client (S337).
+ *
+ * Returns `null` when there is nothing to slide on, which is the caller's cue to keep the hull where
+ * she is: no gradient to follow (flat water, or a sea with no terrain), a slide that runs aground too
+ * (a closed cala, a corner, a sandbar), or a slide that would take her deeper inland — sliding is not
+ * a permission to enter the land, and a hull never gains depth by sliding.
+ */
+function slideAlongShore(terrain, from, to) {
+  const x = Number(from?.x);
+  const y = Number(from?.y);
+  const tx = Number(to?.x);
+  const ty = Number(to?.y);
+  if (![x, y, tx, ty].every(Number.isFinite)) return null;
+  // A metre either side of her keel is enough to read a slope that spans hundreds of metres, and it
+  // is small enough that a narrow cala still reads as a cala instead of being averaged away.
+  const EPS = 1;
+  const gx = (depthAt(terrain, x + EPS, y) - depthAt(terrain, x - EPS, y)) / (2 * EPS);
+  const gy = (depthAt(terrain, x, y + EPS) - depthAt(terrain, x, y - EPS)) / (2 * EPS);
+  const slope = Math.hypot(gx, gy);
+  // No slope at all: there is no coast here to slide along, so the shore keeps her where she is.
+  if (!(slope > 0)) return null;
+
+  const wantedX = tx - x;
+  const wantedY = ty - y;
+  // How much of the wanted step runs up the slope (inland, toward the shallows). Taking it away is
+  // what turns a course at the beach into a course along it.
+  const inland = (wantedX * gx + wantedY * gy) / slope;
+  const alongX = wantedX - (inland * gx) / slope;
+  const alongY = wantedY - (inland * gy) / slope;
+  // A step with no part along the shore is a step straight at the sand: there is nothing to slide on,
+  // and answering with her own position keeps the old behaviour exactly.
+  if (!(Math.hypot(alongX, alongY) > 0)) return null;
+
+  const slide = { x: x + alongX, y: y + alongY };
+  // The slide has to be water she can float in, and it may never be deeper inland than where she is.
+  if (runsAgroundAt(terrain, from, slide)) return null;
+  if (goesDeeper(terrain, from, slide)) return null;
+  return { ...to, x: slide.x, y: slide.y };
 }
 
 /**

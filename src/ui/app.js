@@ -2200,10 +2200,22 @@ function missionCaptain() {
   return ships.find((ship) => ship.id === id) ?? captains(localFleet())[0] ?? ships[0] ?? null;
 }
 
-/** The yards a mission may work from this screen (S389): mine and the neutral ones. */
+/**
+ * The yards a mission may work from this screen (S389): mine and the neutral ones.
+ *
+ * The shipyard has no world of its own (S362): the map lives in the sea save, and this screen
+ * rebuilds it from that seed with `placedYards()`. Reading `state.world` here answered nothing —
+ * `state.world` is the SEA's field and the shipyard never sets it — so both pickers came up empty
+ * and a mission could not be given a route at all. The owners come from the same record, and a save
+ * with no map lists every yard, exactly as the title-bar selector does (S226).
+ */
 function missionYardOptions() {
-  const yards = state.world?.yards ?? null;
-  return tradeableYardIds(yards, state.world ?? null);
+  const owners = readYardOwners();
+  const yards = placedYards();
+  const map = owners ? { owners } : null;
+  // A sea with no map has no owners to filter by: every yard is a candidate, which is what the
+  // shipped mode has always meant.
+  return map ? tradeableYardIds(map, null) : yards.map((yard) => yard?.id).filter(Boolean);
 }
 
 function renderMission() {

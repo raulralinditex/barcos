@@ -6,6 +6,8 @@ import {
   DRAFT,
   draftForHull,
   draftOf,
+  gateByDepth,
+  runsAgroundAt,
   shoreDepthAt,
   shipyardsFor,
   strandedHull,
@@ -520,3 +522,129 @@ test("S342: a save opened inside an island does not sail across the land", () =>
   }
   assert.equal(onLand, 0, `the hull spent ${(onLand * 0.1).toFixed(1)} s sailing across the land`);
 });
+
+/* ------------------------------------------------------------ the hull slides along the beach (S397) */
+
+/**
+ * S397: a hull that reaches a beach SLIDES along it instead of stopping dead.
+ *
+ * The player reported (verbatim): "los barcos se encallan en la playa y se quedan parados hasta que
+ * manualmente los saco, areglalo para que resvalen por la playa y no se queden parados".
+ *
+ * The gate used to answer a refused step with the hull's own position, so a hull pressed on the sand
+ * made no distance at all. The rule now keeps the part of her course that runs ALONG the shore: the
+ * component of the step perpendicular to the depth gradient. The shore itself says which way she may
+ * slide — no fixed angles and no per-island tables — and the slide is never a permission to go inland.
+ *
+ * The fixtures below are measured from the geography, not typed by hand: seed 4 puts a beach at
+ * `(-1520.26, 104.50)`, where a 2.7 m hull floats in 3.2 m of water and the step straight at the
+ * island is refused. The pocket is a synthetic restinga whose shore has no water along it in either
+ * tangential direction, which is the case where the hull must still stay put.
+ */
+
+/** The hull of the S397 fixtures: her draft is the number the gate compares, nothing else. */
+const SLIDER = { draftM: 2.7 };
+
+/** The measured beach of seed 4: afloat here, aground 20 m straight at the island. */
+const BEACH = { from: { x: -1520.26, y: 104.5, draftM: 2.7 }, to: { x: -1540.26, y: 104.5 } };
+
+/**
+ * A synthetic sea with one restinga, so a pocket can be stated exactly.
+ *
+ * The real seas of this game have no pocket: measured over five seeds, every point afloat on a shore
+ * has water along the shore in at least one direction. The rule still owes an answer for the closed
+ * case (a cala, a corner, a sandbar), so the fixture builds the coast that has one.
+ */
+function restingaSea() {
+  return {
+    seed: 0,
+    islands: [{
+      id: "isla-restinga",
+      x: 0,
+      y: 0,
+      radiusM: 80,
+      shelfM: 200,
+      shape: { harmonics: [{ frequency: 3, phase: -Math.PI / 2, amplitude: 0.6 }] },
+    }],
+  };
+}
+
+test("S397: a hull driven at a beach slides along the shore instead of stopping dead", () => {
+  const terrain = createTerrain({ seed: 4 });
+  const { from, to } = BEACH;
+  // The fixture is what it claims: she floats where she is, and the step she wanted runs aground.
+  assert.equal(runsAgroundAt(terrain, SLIDER, from), false, "the fixture does not start afloat");
+  assert.equal(runsAgroundAt(terrain, SLIDER, to), true, "the fixture's step does not reach the sand");
+
+  const gated = gateByDepth(terrain, from, to);
+  const moved = Math.hypot(gated.x - from.x, gated.y - from.y);
+  const wanted = Math.hypot(to.x - from.x, to.y - from.y);
+
+  // She is NOT nailed down: the old answer was her own position, and that is the defect reported.
+  assert.ok(moved > 1, `the hull stayed put on the beach (moved ${moved.toFixed(2)} m)`);
+  // And what she kept is most of her way, because the slide is the step minus the part into the sand.
+  assert.ok(
+    moved > wanted * 0.5,
+    `the slide kept only ${moved.toFixed(2)} m of a ${wanted.toFixed(0)} m step: that is a stop, not a slide`,
+  );
+  // She slid ALONG the shore, so she is still in water she can float in: the slide is not a way in.
+  assert.equal(runsAgroundAt(terrain, SLIDER, gated), false, "the slide left her in water she cannot float in");
+  // Her x or her y changed, which is the player's own way of saying "she moved".
+  assert.ok(gated.x !== from.x || gated.y !== from.y, "the slide gave her back her own position");
+});
+
+test("S397: the slide never takes her deeper inland than where she was", () => {
+  const terrain = createTerrain({ seed: 4 });
+  const { from, to } = BEACH;
+  const depthBefore = depthAt(terrain, from.x, from.y);
+  const gated = gateByDepth(terrain, from, to);
+  const depthAfter = depthAt(terrain, gated.x, gated.y);
+  // The rule that already guarded the escape (S339) now guards the slide: sliding is not a way in.
+  assert.ok(
+    depthAfter >= depthBefore - 0.01,
+    `the slide took her from ${depthBefore.toFixed(2)} m to ${depthAfter.toFixed(2)} m: she gained depth inland`,
+  );
+
+  // The same promise from every direction at the same beach: whatever the wanted step, the answer is
+  // never deeper inland than where she floats.
+  for (const [dx, dy] of [[-20, 0], [-20, 14], [-20, -14], [-14, 20], [-14, -20], [-40, 0]]) {
+    const wanted = { x: from.x + dx, y: from.y + dy };
+    const answer = gateByDepth(terrain, from, wanted);
+    assert.ok(
+      depthAt(terrain, answer.x, answer.y) >= depthBefore - 0.01,
+      `a step of (${dx}, ${dy}) ended at ${depthAt(terrain, answer.x, answer.y).toFixed(2)} m, deeper than ${depthBefore.toFixed(2)} m`,
+    );
+  }
+});
+
+test("S397: a pocket with no water along the shore still leaves her where she is", () => {
+  // A closed cala: the wanted step runs aground AND the slide along the shore runs aground too, in
+  // every direction. Sliding is not a permission to enter the land, so the hull keeps her position.
+  const terrain = restingaSea();
+  const hull = { draftM: 1.6 };
+  const from = { x: 89.53, y: 79.91, draftM: 1.6 };
+  const bearing = Math.atan2(from.y, from.x);
+  const to = { x: from.x - Math.cos(bearing) * 25, y: from.y - Math.sin(bearing) * 25 };
+
+  assert.equal(runsAgroundAt(terrain, hull, from), false, "the fixture does not start afloat");
+  assert.equal(runsAgroundAt(terrain, hull, to), true, "the fixture's step does not reach the sand");
+
+  const gated = gateByDepth(terrain, from, to);
+  assert.equal(gated.x, from.x, "a pocket let her slide east");
+  assert.equal(gated.y, from.y, "a pocket let her slide north");
+  assert.equal(runsAgroundAt(terrain, hull, gated), false, "the pocket left her on the sand");
+});
+
+test("S397: a step that does not run aground is returned unchanged", () => {
+  // Open water costs the rule nothing: the slide is only asked for when the step is refused, so the
+  // open sea is answered with the very same object a caller handed in.
+  const terrain = createTerrain({ seed: 4 });
+  const from = { draftM: 2.7, x: 0, y: 0 };
+  const to = { x: 300, y: 200 };
+  assert.equal(runsAgroundAt(terrain, SLIDER, to), false, "the fixture's step runs aground after all");
+  const gated = gateByDepth(terrain, from, to);
+  assert.equal(gated, to, "an open-water step was copied instead of returned");
+  assert.deepEqual(gated, { x: 300, y: 200 });
+});
+
+

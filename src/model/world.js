@@ -651,11 +651,20 @@ export function stepHull(ship, input = {}, dt = 0) {
   // What she carries into the next tick is the speed she REALLY made. The share is measured on the
   // step she wanted and the step she got, so open water is untouched (a share of 1 costs nothing)
   // and a hull against the sand is stopped by her own physics instead of by a rule about beaches.
+  //
+  // S398: what the share was written for is a DEAD STOP, and since the gate slides (S397) that is no
+  // longer what a shortened step means. A hull arriving bow-on keeps only a small part of her step,
+  // and charging her that share compounded it tick after tick until she was stopped again against a
+  // shore the gate had just let her graze — the player's symptom survived the slide. So a hull that
+  // SLID, meaning the gate shortened her step but she still made way, keeps the speed she had, exactly
+  // as in open water; the beach is not a brake. A hull the gate truly stopped (it handed her back her
+  // own position, so she made no way at all) still pays the share S368 asks for.
   const reached = gateByDepth(input.terrain ?? null, ship, { x, y });
   const wantedM = Math.hypot(x - Number(ship.x), y - Number(ship.y));
   const madeM = Math.hypot(reached.x - Number(ship.x), reached.y - Number(ship.y));
   // A hull with no way on has nothing to lose, and a step that was not shortened costs nothing.
-  const stopped = wantedM > 1e-9 && madeM < wantedM - 1e-9;
+  const shortened = wantedM > 1e-9 && madeM < wantedM - 1e-9;
+  const stopped = shortened && madeM < 1e-9;
   const carriedKn = stopped ? currentSpeedKn * Math.max(0, madeM / wantedM) : currentSpeedKn;
 
   return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn: carriedKn };
