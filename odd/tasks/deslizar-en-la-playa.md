@@ -40,10 +40,14 @@ S404. **Un velamen que se rindió no se congela: el registro de deriva sobrevive
 - T150 — S397: verificación independiente (item 3: `gateByDepth` lo usan también las escoltas, los enemigos y los pecios, que el pedido no nombra), más `npm test` y los smokes del mar. Hecho: PASS, con un hueco de spec que abrió S398.
 - T151 — S398: el deslizamiento no cobra velocidad en `stepHull` (`src/model/world.js`), los tests de invariantes del verificador en `test/s397-invariants.test.js` y el test de S398 (rojo primero). Ruta: worker con contrato cerrado.
 - T152 — S399: reescribir R1 y R3 en `test/shoal.test.js` para medir la profundidad del refugio, con rojo/verde medido y `scripts/measure-shoal-refuge.mjs` como evidencia. Ruta: worker con contrato cerrado.
-- T154 — S404: encontrar dónde se pierde el registro de deriva del velamen que se rindió y hacer que `smoke-sea-drift` pase de verdad (rojo medido antes), con test de modelo si la causa está en el modelo. Ruta: worker con contrato cerrado.
+- T154 — S404: la deriva del velamen sin pelea. Causa: `ensureEnemyCombat` marcaba `engaged` aunque `createEnemyCombatant` devolviera null, así que el paso de deriva se apartaba para un AI inexistente y `stepHostileSails` sólo mueve velámenes con pelea. Arreglo en los dos lados: el modelo libera la marca obsoleta y la deja derivar; la pantalla deja de marcarla. `test/deriva-del-velamen.test.js` (4 tests) y el fixture del smoke corregido con su prueba. Hecho. Commit: `ea68b7a`.
 
 ## Log
 
 L1 (reporte, verbatim): "primer fallo, los barcos se encallan en la playa y se quedan parados hasta que manualmente los saco, areglalo para que resvalen por la playa y no se queden parados"
 
 L2 (decisión del jugador, verbatim): "Reescribir R1/R3 para medir la profundidad" — con la medición de `scripts/measure-shoal-refuge.mjs` a la vista. De ahí S399: los tests cambian, la regla no.
+
+L3 (S404, cierre). El fallo era previo a S397-S403 (verificado sobre el código base). Causa real: un velamen marcado `engaged` sin pelea que entregarle; el paso de deriva se apartaba para un AI de combate que no existía y el paso de combate sólo mueve los que tienen pelea, así que no la movía nadie. Medido headless, 600 ticks: antes 0,0 m; después 30,9 m y `engaged:false, wasEngaged:true`. Rojo del test de modelo: "she moved 0.0 m and is painted on the water". `npm test` **1879/1879**. `smoke-sea-drift` en verde.
+
+El fixture del smoke también estaba mal y el worker lo probó: sembraba un velamen `wasEngaged` a 90 m del casco, dentro de `COMBAT.engageRadiusM`, un estado que la regla de desenganche nunca puede escribir (exige más de `WORLD.disengageRadiusM`). Por eso fallaba en cualquier código: el enemigo se hundía al arrancar y no quedaba nada que medir. Corregido a 4.900 m, con todas las aserciones intactas.
