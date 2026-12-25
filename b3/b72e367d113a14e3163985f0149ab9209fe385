@@ -1,0 +1,21 @@
+odd/tasks/misiones-de-comercio.md
+  s_b388f3a005bbec::t_9b59b0dc0e7623 3,64-69,77
+test/orders-trade-yard.test.js
+  s_b388f3a005bbec::t_c37dd3be5c5779 1-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b3b72e367d113a14e3163985f0149ab9209fe385",
+  "prompts": {},
+  "sessions": {
+    "s_b388f3a005bbec": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a7f3-5ca3-708d-8c34-0da6f13913e9",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
