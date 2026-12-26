@@ -5877,8 +5877,14 @@ function reportFrameFailure(error) {
  */
 function moorSavedYard(fleet, position) {
   const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
+  // S407: the reconciled captain is the FLEET's own, and the saved position is the helm's. With one
+  // captain tied up and another one under way they are different hulls, so the saved position said
+  // nothing about the first one and this erased her mooring. The rule is a fact about the helm: she
+  // is the hull the position is about, and she is the one that comes in.
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId !== null) return reconciled;
+  const helm = captainAtHelm(reconciled, state.world?.activeId ?? null);
+  if (!helm || helm.id !== captain.id || helm.yardId !== null) return reconciled;
   const yard = position && Number.isFinite(position.x) && Number.isFinite(position.y)
     ? currentShipyard({ x: position.x, y: position.y }, state.world)
     : null;
@@ -5889,8 +5895,13 @@ function moorSavedYard(fleet, position) {
 function departSavedYard(fleet, position) {
   // An explicit `null` is the sea (S163-E); a missing or real yard is a quay she may be at.
   const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
+  // S407: same as `moorSavedYard`: only the captain the saved position is about is taken off her
+  // quay. Departing the fleet's own captain because the helm was another one is how a captain the
+  // player had just tied up came back to the water on her own.
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId === null) return reconciled;
+  const helm = captainAtHelm(reconciled, state.world?.activeId ?? null);
+  if (!helm || helm.id !== captain.id) return reconciled;
   const yardId = captainYardId(reconciled);
   if (!yardId) return reconciled;
   const departed = departYard(reconciled, yardId, captain.id);
@@ -6025,6 +6036,12 @@ function boot() {
   // fleet sheet knows who she is, and it is the authority for her hull and her crew.
   state.world = {
     ...state.world,
+    // S407: the helm the sea carries is the one the fleet says is sailing, not the name the old
+    // save held. A voyage written by the captain the player has since tied up at a yard still
+    // names HER, and the sea then kept a hull that is not on the water as its helm: the world's
+    // `activeId` stayed on a moored captain, `afloatSquadrons` listed her as the first command and
+    // the other captains were steered by nobody.
+    activeId: state.runtimeShip.id,
     ship: {
       ...state.world.ship,
       speedKn: state.runtimeShip.speedKn,

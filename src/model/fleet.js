@@ -282,7 +282,15 @@ export function captainAtHelm(fleet, activeId = null) {
     ? captains(fleet).find((captain) => captain.id === activeId) ?? null
     : null;
   if (named && yardOf(named) === null) return named;
-  return captainShip(fleet);
+  const own = captainShip(fleet);
+  if (own && yardOf(own) === null) return own;
+  // S407: a fleet whose own captain is tied up at a quay and whose OTHER captain is under way is
+  // being sailed. The player reported it (verbatim): "tengo varias capitanas en el mar, con la
+  // capitana seleccionada entro en un astillero, dejo la capitana en el astillero, y clico en ir al
+  // mar ... pero no puedo selleccionarlas". The fallback used to answer a hull at a quay, and the
+  // sea sailed a captain who was not on the water. The helm is the first captain who really is.
+  const afloat = captains(fleet).find((captain) => yardOf(captain) === null) ?? null;
+  return afloat ?? own;
 }
 
 /**
@@ -358,6 +366,12 @@ export function withHelmAfloat(world, captainId = null) {
  * a made-up hull is honest about being nobody's. `null` is never returned.
  */
 export function watcherStand(fleet, { hullFallback = null, activeId = null } = {}) {
+  // S407: the question is "is there a command to steer", and the fleet already answers it with
+  // `seaSquadrons`. Asking one hull instead — the one the save names, falling back to the fleet's
+  // own captain — turned a sea with a captain under way into a watch the moment the fleet's captain
+  // was tied up at a quay: the squadrons were drawn, and every click and every C was swallowed
+  // because a watcher has no helm to take (S207-D).
+  if (seaSquadrons(fleet).length > 0) return { watcher: false, ship: null };
   // The helm is the one the sea save names (S201-A), not the fleet's own captain: a fleet whose
   // captain is tied up but whose OTHER captain is afloat is being sailed, not watched.
   const helm = captainAtHelm(fleet, activeId);
