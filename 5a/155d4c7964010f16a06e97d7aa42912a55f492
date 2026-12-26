@@ -1,0 +1,27 @@
+odd/tasks/astillero-con-paneles.md
+  s_0eaa9bbe630beb::t_62c4a91d166e8f 13,24-25,107-110
+package.json
+  s_0eaa9bbe630beb::t_c4c7b00a0e420e 3
+src/build-info.js
+  s_0eaa9bbe630beb::t_56e11d5c5dd9f1 8-9
+src/ui/app.js
+  s_0eaa9bbe630beb::t_3d43b79871edb1 1063-1090
+src/ui/styles.css
+  s_0eaa9bbe630beb::t_93ef82a1873c02 2836-2871
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5a155d4c7964010f16a06e97d7aa42912a55f492",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
