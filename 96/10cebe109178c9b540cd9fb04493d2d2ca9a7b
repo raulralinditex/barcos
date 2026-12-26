@@ -1,0 +1,25 @@
+odd/tasks/dos-capitanas-en-el-mar.md
+  s_0eaa9bbe630beb::t_232effae1248a5 38-39,78-85
+package.json
+  s_0eaa9bbe630beb::t_22f273542cd8ee 3
+scripts/smoke-sea-watcher-afloat.mjs
+  s_0eaa9bbe630beb::t_1b482849e435e6 1-181
+src/build-info.js
+  s_0eaa9bbe630beb::t_0d35c6bd33cf69 8-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9610cebe109178c9b540cd9fb04493d2d2ca9a7b",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
