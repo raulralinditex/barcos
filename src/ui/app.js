@@ -1060,6 +1060,34 @@ function renderYardPicture() {
   }
 }
 
+/**
+ * S228-F: the port painting opens whole on a click and closes on another click, on Esc or on a
+ * click outside — exactly the rules of the hull picture (S34/S76).
+ *
+ * The player asked for it (verbatim): "la imagen de cada astillero en el bat de astillero de la
+ * pantalla de astillero, si le clecla el raton se hace grande". The zoom was wired to the hull's
+ * photo only, so the port's painting was the one picture of the screen that could not be opened.
+ *
+ * It is a separate listener rather than the hull's own: the two figures live in different panels
+ * (the hull's in "El buque", the port's in her detail panel), and the hull's handler closes on any
+ * click that is not on the hull photo, which would have closed the port's zoom on its first frame.
+ */
+if (els.fortPhoto && els.fortFigure) {
+  document.addEventListener("click", (event) => {
+    const zoomed = els.fortFigure.classList.contains("is-zoomed");
+    if (event.target !== els.fortPhoto) {
+      if (zoomed) els.fortFigure.classList.remove("is-zoomed");
+      return;
+    }
+    // S228-E: a port with no painting shows no frame, so there is nothing to open either.
+    if (els.fortFigure.classList.contains("is-hidden")) return;
+    els.fortFigure.classList.toggle("is-zoomed", !zoomed);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") els.fortFigure.classList.remove("is-zoomed");
+  });
+}
+
 function renderHullPicture(hull) {
   if (!els.shipPhoto || !els.shipFigure) return;
 
