@@ -95,6 +95,8 @@ import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { missionHud } from "../model/mission-hud.js";
+import { moorableSquadrons } from "../model/mission-mooring.js";
 import {
   TRADE_MISSION,
   buyAtYard,
@@ -323,6 +325,11 @@ const els = {
   ammo: $("#hud-ammo"),
   oarsRow: $("#hud-oars-row"),
   oars: $("#hud-oars"),
+  // S409: the name of the yard under the pointer.
+  yardLabel: $("#yard-label"),
+  // S408: the trade mission of the captain under the helm, in the ship panel.
+  missionRow: $("#hud-mission-row"),
+  mission: $("#hud-mission"),
   banner: $("#banner"),
   duelPanel: $("#duel-panel"),
   duelRoster: $("#duel-roster"),
@@ -1124,8 +1131,11 @@ function moorAtQuay() {
       escorts: squadron.escorts ?? [],
     })),
   ];
-  for (const line of lines) {
-    if (!line.captainId || !line.hull) continue;
+  // S410: a merchant on a trade mission is not tied up by the quay. Her order is the mission, and a
+  // moored hull waits for the player to tell her to sail: mooring her is what made the round depend
+  // on where the player was standing. The player asked for it (verbatim): "si yo estoy en un
+  // astillero, y el entra en el astillero, yo no tengo que decirle que zarpe".
+  for (const line of moorableSquadrons(lines, state.missions)) {
     const yard = currentShipyard({ x: line.hull.x, y: line.hull.y }, state.world);
     // An enemy yard she cannot enter is no quay: passing her ring must not tie her there.
     if (!yard || quayFor(state.yards, yard.id) === null) continue;
@@ -1463,6 +1473,29 @@ function yardAtHull(position) {
  * what the purse and the markets hold at this very moment. The mission itself is pure
  * (`trade-mission.js`): this only decides when to call it and what to do with the answer.
  */
+/**
+ * Take a merchant off the quay she is tied up at (S410).
+ *
+ * Mooring is what makes a hull wait for the player, and a merchant working a round has her order
+ * already. The departure is the model's own (`departYard`), the same one the shipyard's Zarpar uses,
+ * so the hull leaves with her escorts and with the anchor she has to appear at (S183-D).
+ *
+ * A hull whose yard is unknown is left alone: she is not tied up at a quay this sea can name.
+ */
+function sailMerchantIfMoored(captainId, position) {
+  const hull = (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null;
+  if (!hull) return false;
+  // An explicit null is the sea: she is already under way and there is nothing to do.
+  if (hull.yardId === null) return false;
+  const yardId = currentShipyard({ x: position.x, y: position.y }, state.world)?.id ?? null;
+  if (!yardId) return false;
+  const departed = departYard(state.fleet, yardId, captainId);
+  if (!departed.departure) return false;
+  state.fleet = departed;
+  writeFleetSave();
+  return true;
+}
+
 function workTradeMissions() {
   if (!state.world || state.gameOver || state.watcher) return;
   const markets = state.markets ?? {};
@@ -1474,6 +1507,11 @@ function workTradeMissions() {
     const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
     const position = atHelm ? state.world.ship : parked?.ship;
     if (!position) continue;
+    // S410: a merchant is never held by the quay. She may carry a mooring written by an older build,
+    // by the shipyard or by the boot; the mission is her order, so she puts to sea by herself the
+    // first frame she is working a round. The player asked for it (verbatim): "yo no tengo que
+    // decirle que zarpe, el zarpara sin que yo tenga que hacer nada".
+    sailMerchantIfMoored(captainId, position);
 
     // A mission with no pair in force chooses one (S390), at the yard she is at or on the water.
     let current = mission;
@@ -2635,12 +2673,46 @@ els.canvas?.addEventListener("mousemove", (event) => {
   const yard = yardAtPointer(event);
   hoveredYardId = yard?.id ?? null;
   els.canvas.style.cursor = yard ? "pointer" : "";
+  showYardLabel(yard, event);
 });
 
 els.canvas?.addEventListener("mouseleave", () => {
   hoveredYardId = null;
   if (els.canvas) els.canvas.style.cursor = "";
+  showYardLabel(null);
 });
+
+/**
+ * Say the name of the yard under the pointer (S409).
+ *
+ * The player asked for it (verbatim): "cuando pase el raton por un astillero me tiene que decir el
+ * nombre de ese astillero". The sea lit the anchor on hover and said nothing about WHICH harbour it
+ * was, so two yards side by side were the same ring.
+ *
+ * The label follows the pointer instead of the anchor because the pointer is where the player is
+ * looking, and it is a DOM element rather than canvas text so it can be read by a screen reader and
+ * measured by a test. A yard with no name to give hides the label instead of showing an empty plate.
+ */
+function showYardLabel(yard, event = null) {
+  const label = els.yardLabel;
+  if (!label) return;
+  const name = yard ? yardNameOfId(yard.id) : "";
+  if (!name) {
+    label.classList.add("is-hidden");
+    label.textContent = "";
+    return;
+  }
+  label.textContent = name;
+  label.classList.remove("is-hidden");
+  if (!event || !els.canvas) return;
+  // Placed above the pointer, and kept inside the window: a label half off the screen is a label
+  // the player cannot read.
+  const rect = els.canvas.getBoundingClientRect();
+  const x = Math.min(window.innerWidth - 16, Math.max(16, event.clientX - rect.left));
+  const y = Math.max(16, event.clientY - rect.top - 18);
+  label.style.left = `${x}px`;
+  label.style.top = `${y}px`;
+}
 
 els.canvas?.addEventListener("click", (event) => {
   // S378: a click that ended a drag is the end of a look, never an order. The player chose it
@@ -3111,8 +3183,7 @@ function drawYardFlag(ctx, yard) {
   ctx.restore();
 }
 
-function drawEnemySail(ctx, encounter) {
-  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
+function drawEnemySail(ctx, encounter) {  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
   // was a fixed polygon whatever she was, so a patache looked like a ship of the line.
   const { length: len, beam } = shipDrawSize(hullById(encounter.hullId));
   // The fixed polygon this replaces was 46 px forward, 46 aft and 20 px abeam; those shares
@@ -5612,6 +5683,24 @@ function updateHud() {
   if (els.name) els.name.classList.toggle("is-viewing-elsewhere", !isFollowingCaptain({ camera: state.camera }));
   const degrees = ((state.world.ship.heading * 180) / Math.PI + 360) % 360;
   els.heading.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
+
+  // S408: the mission the captain under the helm is on, in one row: the phase, the two ports and
+  // what the round has earned. A captain with no mission keeps the row hidden, exactly as the oars
+  // and the census do, so the panel never grows a line that says nothing.
+  if (els.missionRow && els.mission) {
+    const line = missionHud(missionOf(state.missions, state.runtimeShip?.id));
+    els.missionRow.classList.toggle("is-hidden", !line.visible);
+    if (line.visible) {
+      const from = line.fromYardId ? yardNameOfId(line.fromYardId) : t("sea.mission.noRoute");
+      const to = line.toYardId ? yardNameOfId(line.toYardId) : t("sea.mission.noRoute");
+      els.mission.textContent = t("sea.mission.line", {
+        phase: t(`market.mission.phase.${line.phase}`),
+        from,
+        to,
+        earned: fmtInt.format(line.earned),
+      });
+    }
+  }
 
   if (!state.playerCombat) return;
   const { condition } = state.playerCombat;
