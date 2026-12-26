@@ -221,9 +221,15 @@ export function withoutLostHulls(fleet, lostIds) {
  * A hull the sheet does not hold is not a loss either: there is nothing to delete, and answering
  * yes would let a stale id from another record name a hull of somebody else's fleet.
  */
-export function seaMayTakeHull(fleet, shipId) {
+export function seaMayTakeHull(fleet, shipId, { sailed = false } = {}) {
   if (typeof shipId !== "string" || shipId === "") return false;
   if (!(fleet?.ships ?? []).some((entry) => entry && entry.id === shipId)) return false;
+  // S412: a hull THIS voyage is sailing is the sea's to lose, whatever the sheet calls her. The
+  // sheet said "moored" for an escort that was under way because walking into a yard moors the
+  // captain and her escorts (`enterYard`), and refusing her loss left her in the yard's list with her
+  // hull at zero for ever: a ghost nobody can sink again or repair. The caller knows which hulls it
+  // holds — it is the only one that does — so it says so, and nothing is assumed from the sheet.
+  if (sailed) return true;
   // A hull the sheet has tied up at a yard did not sail, so nothing the sea saw is about her.
   return !isMoored(fleet, shipId);
 }

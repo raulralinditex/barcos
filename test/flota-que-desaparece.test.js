@@ -127,3 +127,34 @@ test("S402: the loss register is spent by the write that applies it", () => {
   const later = mergeSeaFleet(sheet(), live, { removed: register.ids() });
   assert.ok(ids(later).includes("b-escort"), "an old loss must not delete from a later sheet");
 });
+
+/**
+ * S412: a hull the SEA is sailing may be pruned even if the sheet calls her moored.
+ *
+ * The player's report (verbatim): "tengo varias capitanas en el mar...". The defect measured in
+ * `smoke-two-captains`: `enterYard` moors the captain AND her escorts when the player walks into a
+ * yard, so an escort that was really under way carries `yardId`. When she then goes down, the sea
+ * takes her out of the squadron but `seaMayTakeHull` refuses to delete her from the sheet, because
+ * the sheet says she is moored (S400). She is left in the yard's fleet list with her hull at zero,
+ * forever: a ghost the player can neither sink again nor repair.
+ *
+ * The rule of S400 protects a hull that did NOT sail — one of another captain, waiting at a quay.
+ * It must not protect a hull this voyage was actually sailing. The caller knows which is which: the
+ * sea holds her in its own squadron. That fact is what `sailed` says, and it is never assumed.
+ */
+test("S412: the sea may take out a hull it was sailing, even when the sheet calls her moored", () => {
+  const fleet = sheet();
+  // The moored escort of the OTHER captain is still untouchable: nothing about her sailed.
+  assert.equal(seaMayTakeHull(fleet, "a-escort"), false, "S400 is untouched: she never sailed");
+  // The same hull, when the sea is really sailing her, is the voyage's own loss.
+  assert.equal(
+    seaMayTakeHull(fleet, "a-escort", { sailed: true }),
+    true,
+    "a hull the sea holds in a squadron may be pruned whatever the sheet says",
+  );
+  // And the opt-in never invents a hull the sheet does not hold.
+  assert.equal(seaMayTakeHull(fleet, "nobody", { sailed: true }), false);
+  assert.equal(seaMayTakeHull(fleet, null, { sailed: true }), false);
+  // A hull afloat is unaffected by the flag: she was always the sea's.
+  assert.equal(seaMayTakeHull(fleet, "b-escort", { sailed: false }), true);
+});

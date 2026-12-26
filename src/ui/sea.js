@@ -1851,12 +1851,21 @@ function endPanelDrag() {
 /** Put every panel back to its corner, unfolded, and forget the saved layout (S272). */
 function resetSeaPanels() {
   seaPanels.layout = {};
+  // S272 + S327: ordering the panels is a decision of the player, and the player's choice wins over
+  // the rule that folds the duel when there is no fight (S326). Without this the reset unfolded the
+  // duel and the very next frame folded it again — `onDuelFight(false)` — and, worse, saved that
+  // fold over the layout the reset had just deleted, so the button did not even forget it.
+  seaPanels.duelByPlayer = true;
   try {
     localStorage.removeItem(LAYOUT_KEY);
   } catch {
     // Same as saving: a sea with no storage still sails.
   }
   applySeaPanels();
+  // The unfold has to outlive the frame: `applySeaPanels` paints, and the fold is decided by the
+  // duel panel's own update, which runs right after. Writing the layout now is what makes the
+  // player's order the record the next boot reads.
+  saveSeaPanels();
   showBanner(t("sea.panels.resetDone"), "info", 2400);
 }
 
@@ -4864,13 +4873,35 @@ function loseHull(currentFleet, shipId, status) {
   // captain, and the ones tied up at a yard never entered this voyage's water — their fate is the
   // shipyard's, so neither a fight of ours nor opening the sea may delete them. Only a hull the
   // sheet has afloat, which is the one this voyage sailed with, leaves the fleet here.
-  if (!seaMayTakeHull(currentFleet, shipId)) return currentFleet;
+  //
+  // S412: but the sea knows which hulls it is really sailing, and that is the authority. Walking into
+  // a yard moors the captain AND her escorts (`enterYard`), so an escort that was under way can carry
+  // a `yardId`; refusing her loss left her in the yard's list at hull zero for ever. A hull the sea
+  // holds in one of its squadrons sailed, whatever the sheet says.
+  const sailed = holdsHull(shipId);
+  if (!seaMayTakeHull(currentFleet, shipId, { sailed })) return currentFleet;
   const entry = (currentFleet?.ships ?? []).find((ship) => ship.id === shipId);
   if (entry && status === "sunk") leaveWreck(entry);
   // A hull that leaves the fleet for good is the voyage's own doing, so the merge is
   // allowed to drop her from the stored sheet (S151). The register is spent by that write (S402).
   lostHullIds.note(shipId);
   return removeShip(currentFleet, shipId);
+}
+
+/**
+ * Whether this sea is sailing that hull right now (S412).
+ *
+ * The helm's squadron and every parked one: the hulls the screen steps, draws and fights with. It is
+ * the only record of "she sailed", and it is what lets the sea prune a hull whose sheet still says
+ * she is tied up at a yard.
+ */
+function holdsHull(shipId) {
+  if (typeof shipId !== "string" || !shipId) return false;
+  if (state.runtimeShip?.id === shipId) return true;
+  if ((state.escorts ?? []).some((escort) => escort?.id === shipId)) return true;
+  return (state.squadrons ?? []).some(
+    (squadron) => squadron?.id === shipId || (squadron?.escorts ?? []).some((escort) => escort?.id === shipId),
+  );
 }
 
 /**

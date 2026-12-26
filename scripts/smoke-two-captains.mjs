@@ -157,15 +157,21 @@ check(
 // S205-A: a hull of a parked command that goes down leaves the fleet and a wreck.
 await patchWithSeaClosed(() => {
   const game = JSON.parse(localStorage.getItem("barcos:game:v1"));
-  game.combat = game.combat ?? {};
-  game.combat.squadrons = game.combat.squadrons ?? {};
+  // S314: the boot reads the fight from the WORLD's own block, keyed flat by hull id, and the sea
+  // rewrites that block on every save. Writing the legacy side-block (game.combat.squadrons) left
+  // the world's record untouched, so the boot read the live hull 25 and the prune never ran: the
+  // smoke was measuring its own stale seed. The world's block is the one that decides.
+  const world = JSON.parse(game.world);
+  world.combat = world.combat ?? {};
   // Her escort goes down. Her captain is another matter (a lost captain hands the helm over,
   // which is a different rule), so this measures the prune on the escort alone.
-  game.combat.squadrons.escorts = game.combat.squadrons.escorts ?? {};
-  game.combat.squadrons.escorts.escA = {
-    ...(game.combat.squadrons.escorts.escA ?? {}),
+  world.combat.escA = {
+    ...(world.combat.escA ?? {}),
     condition: { hull: 0, rigging: 0, crew: 0, morale: 0 },
+    crew: world.combat.escA?.crew ?? {},
+    pieces: world.combat.escA?.pieces ?? [],
   };
+  game.world = JSON.stringify(world);
   localStorage.setItem("barcos:game:v1", JSON.stringify(game));
 });
 await page.waitForTimeout(1500);

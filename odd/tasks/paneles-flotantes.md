@@ -23,6 +23,7 @@ se arrastra y se pliega igual, aunque no tenga título. Sigue siendo un canvas d
 
 S272 (= S152-E). **Un botón devuelve todo a su sitio.** «Ordenar paneles» borra el diseño guardado y
 devuelve cada panel a su esquina original, con todos desplegados.
+- **S272-A, y le gana al plegado automático del duelo.** «Ordenar paneles» es una decisión del jugador, y la elección del jugador manda (S327). El reset marca `duelByPlayer` antes de aplicar el diseño: sin eso el cuadro siguiente volvía a plegar el panel de combate (S326) y, peor, guardaba ese plegado encima del diseño que el botón acababa de borrar. El jugador eligió este reparto (verbatim de la opción): "Ordenar gana: el duelo queda desplegado".
 
 S273 (= S152-F). **No se toca nada de lo que los paneles dicen.** Los números, las barras, el roster
 del combate y el panel de puerto se pintan igual; esto sólo cambia dónde y con qué tamaño se ven. El
