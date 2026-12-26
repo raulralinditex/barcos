@@ -1,0 +1,29 @@
+odd/tasks/dos-capitanas-en-el-mar.md
+  s_0eaa9bbe630beb::t_8f434d87e84504 86-92
+odd/tasks/paneles-flotantes.md
+  s_0eaa9bbe630beb::t_5bf8d97e9bf70a 26
+package.json
+  s_0eaa9bbe630beb::t_88e16c67bcbb35 3
+scripts/smoke-two-captains.mjs
+  s_0eaa9bbe630beb::t_4aaedceb9e4dfe 160-165,168-169,171-172,174
+src/build-info.js
+  s_0eaa9bbe630beb::t_735b7cf4ea7578 8-9
+test/flota-que-desaparece.test.js
+  s_0eaa9bbe630beb::t_dc08c431e8a818 130-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "66efb18c7fef4e806600e89956a6b3e378276dc7",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
