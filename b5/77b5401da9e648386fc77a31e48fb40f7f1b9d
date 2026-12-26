@@ -1,0 +1,35 @@
+odd/tasks/del-mar-a-la-vista.md
+  s_0eaa9bbe630beb::t_2a3fb141ead433 1-54
+package.json
+  s_0eaa9bbe630beb::t_002485c4812d70 3
+src/build-info.js
+  s_0eaa9bbe630beb::t_a32ecebd240897 8-9
+src/i18n/en.js
+  s_0eaa9bbe630beb::t_bfdd67887580c8 240-242
+src/i18n/es.js
+  s_0eaa9bbe630beb::t_a8419936d6a128 237-239
+src/ui/duel-panel-view.js
+  s_0eaa9bbe630beb::t_858e75f6e709dc 19-27
+src/ui/styles.css
+  s_0eaa9bbe630beb::t_8ff8eca2de080a 3327-3345
+test/duel-panel-view.test.js
+  s_0eaa9bbe630beb::t_50768871ae530a 192-233
+test/mission-hud.test.js
+  s_0eaa9bbe630beb::t_597754398415f0 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b577b5401da9e648386fc77a31e48fb40f7f1b9d",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
