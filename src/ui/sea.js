@@ -1563,10 +1563,16 @@ function workTradeMissions() {
         // S414: with the switch on, the margin of the sale goes back to the common purse the moment
         // she sells. The mission's budget is untouched by the model in that mode, so the money is
         // credited here and nowhere else — cancelling still returns only the budget (S388).
+        //
+        // S418: the sea has no `savePurse` — the purse travels in the sea's own record and
+        // `saveGame` writes it, reconciling against the stored figure. Calling a function that does
+        // not exist here threw a ReferenceError on the first sale, inside the frame loop and outside
+        // the guard of `updateWorld`, which killed `requestAnimationFrame`: the sea froze and a
+        // reload brought it back. Setting `goldSynced` is what makes the next `saveGame` carry the
+        // difference instead of erasing it.
         if (sold.toPurse > 0) {
           state.gold = Math.max(0, state.gold + sold.toPurse);
           state.goldSynced = state.gold;
-          savePurse();
         }
         if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
@@ -5802,6 +5808,21 @@ let lastTime = performance.now();
 
 function frame(now) {
   if (!state.world) return;
+  // S418: the WHOLE frame runs under the net, not only `updateWorld`. The player reported (verbatim):
+  // "cuando hay misiones de comercio cada cierto tiempo se queda bloqueado el mapa y cuando se
+  // recarga la pagina vuelve a funcionar". A throw outside the step — the trade loop, the save, the
+  // panels — reached `requestAnimationFrame` and stopped it for good: the sea froze and a reload
+  // brought it back, because the reload discarded the state that threw. A frozen sea is never the
+  // right answer to a bad frame.
+  const drew = runGuarded(() => frameOnce(now), (error) => reportFrameFailure(error));
+  // The loop goes on even when the frame did not finish: the next one may be fine, and the player
+  // must not lose the voyage to a single bad tick. The only frame that ends the loop is the one
+  // that hands the player to a port (`frameOnce` answers `false`): the page is leaving.
+  if (!drew.ok || drew.value !== false) requestAnimationFrame(frame);
+}
+
+/** One frame of the sea (S418): the work `frame` guards, kept separate so the net is one call. */
+function frameOnce(now) {
   // `dt` is clamped at both ends: `requestAnimationFrame` hands a timestamp that can be
   // BEHIND `lastTime` (the module loads, the first frame fires with an earlier clock, a tab
   // comes back from the background), and a negative step ran the whole sea backwards. It
@@ -5965,10 +5986,11 @@ function frame(now) {
   updateHud();
   updateDuelPanel();
   updatePortPanel();
-  if (updatePortArrival()) return;
+  // Arriving at a port hands the player to the yard: that frame answers `false` so `frame` does not
+  // schedule another one (the behaviour the early `return` had before S418 moved the schedule).
+  if (updatePortArrival()) return false;
   hideBannerIfDue(now);
-
-  requestAnimationFrame(frame);
+  return true;
 }
 
 /**
