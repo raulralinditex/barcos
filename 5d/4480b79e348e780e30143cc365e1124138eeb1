@@ -1,0 +1,45 @@
+index.html
+  s_0eaa9bbe630beb::t_bd7b7255303217 69-72,312-318,351-361,363
+odd/tasks/comercio-tab-e-ingresos.md
+  s_0eaa9bbe630beb::t_bbfc70ba9db1ad 1-55
+package.json
+  s_0eaa9bbe630beb::t_581ef94e2967bd 3
+src/build-info.js
+  s_0eaa9bbe630beb::t_c4529f66c45458 8-9
+src/i18n/en.js
+  s_0eaa9bbe630beb::t_07b76019433abe 28,560,808-813
+src/i18n/es.js
+  s_0eaa9bbe630beb::t_6f45ab8225baab 26,557,805-810
+src/model/mission-store.js
+  s_0eaa9bbe630beb::t_0ef3a071eced93 12,59-87
+src/model/settings.js
+  s_0eaa9bbe630beb::t_b41ca0b8fe7417 188-192
+src/model/trade-mission.js
+  s_0eaa9bbe630beb::t_e15618b181a8ef 20,217-220,242,246-249,253,256-257
+src/ui/app.js
+  s_0eaa9bbe630beb::t_b382958513d099 47,301-304,1376-1377,1508-1513,2118,2120,2264-2267,2311-2313,2320-2386,2426,2430-2442,2444-2448,2451,2454-2455
+src/ui/sea.js
+  s_0eaa9bbe630beb::t_cb5918efbbc80e 97,1563-1570,5277-5291
+test/missions-across-levels.test.js
+  s_0eaa9bbe630beb::t_4e58e68dca94e8 1-51
+test/trade-income-purse.test.js
+  s_0eaa9bbe630beb::t_d96bc9840c880b 1-99
+test/trade-lists.test.js
+  s_0eaa9bbe630beb::t_51346d70ec7e38 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5d4480b79e348e780e30143cc365e1124138eeb1",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
