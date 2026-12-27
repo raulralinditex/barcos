@@ -123,7 +123,10 @@ test("S391: cuando el mercado da margen, vende todo y vuelve a comprar", () => {
   const { mission } = startMission({ gold: 30000, budget: 20000, mode: "free" });
   const planned = { ...mission, ...plan };
   const bought = buyAtYard({ mission: planned, yardId: plan.buyYardId, markets, capacityKg: 200000 });
-  const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
+  // S414: with the switch OFF the mission keeps her own books, which is the behaviour this test
+  // describes. With it ON (the shipped default) the same sale sends the margin to the common purse
+  // instead, and that half is measured in `trade-income-purse.test.js`.
+  const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets, returnToPurse: false });
   assert.ok(sold);
   assert.equal(sold.sold, true);
   assert.ok(sold.earned > bought.paid, "the route pays more than it cost");
@@ -133,6 +136,10 @@ test("S391: cuando el mercado da margen, vende todo y vuelve a comprar", () => {
   assert.equal(sold.mission.phase, TRADE_MISSION.phase.toBuy);
   assert.equal(sold.mission.budget, bought.mission.budget + sold.earned);
   assert.equal(sold.mission.earned, sold.earned - bought.paid, "and the gain, not the takings, is on the books");
+  // The default mode is the other half of the same rule, and it is what ships.
+  const shipped = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
+  assert.ok(shipped.toPurse > 0, "by default the margin goes back to the common purse (S414)");
+  assert.equal(shipped.mission.budget, bought.mission.budget, "and the mission does not keep it as well");
 });
 
 test("S390: en modo fijo la misión repite el par elegido", () => {

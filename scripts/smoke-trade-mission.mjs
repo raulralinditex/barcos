@@ -120,10 +120,16 @@ const fresh = { mode: "free", budget: 5000, phase: "toBuy", buyYardId: null, sel
 const bought = buyAtYard({ mission: { ...fresh, ...plan }, yardId: plan.buyYardId, markets, capacityKg: 200000 });
 check(Boolean(bought) && bought.units > 0, "S389: the merchant must buy a load");
 check(bought.mission.cargoKg > 0, "S389: the load must weigh");
+// S414: the default mode sends the margin to the COMMON PURSE, so the mission's own budget does not
+// grow with the round. The two halves are measured here: what the purse receives, and the older
+// behaviour (the mission keeps her books) when the switch is off.
 const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
 check(sold?.sold === true, "S389: a profitable port must take the load");
 check(sold.mission.phase === "toBuy", "S389: selling must start the next round");
-check(sold.mission.budget > 5000, "S389: the round must end with more in the purse than it started");
+check(sold.toPurse > 0, "S414: by default the round pays the common purse");
+check(sold.mission.budget === bought.mission.budget, "S414: and the mission does not also keep it");
+const kept = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets, returnToPurse: false });
+check(kept.mission.budget > 5000, "S389: with the switch off the round ends with more in her purse than it started");
 
 /* ------------------------------------------------- S396: the sea takes and returns her */
 

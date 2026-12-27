@@ -44,6 +44,7 @@ import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
 import { withShipSailing, withShipYard } from "../model/fleet.js";
 import { nextImageIndex, shipImagePaths } from "../model/ship-image.js";
+import { captainsToAssign, captainsTrading } from "../model/trade-lists.js";
 import {
   addCaptain,
   captainShip,
@@ -297,6 +298,10 @@ const els = {
   missionSellYard: $("#mission-sell-yard"),
   missionStart: $("#mission-start"),
   missionCancel: $("#mission-cancel"),
+  // S415: the missions in force, of every captain, wherever she is.
+  missionActive: $("#mission-active"),
+  missionActiveCount: $("#mission-active-count"),
+  missionActiveNotice: $("#mission-active-notice"),
   missionState: $("#mission-state"),
   missionDetail: $("#mission-detail"),
   missionNotice: $("#mission-notice"),
@@ -1368,7 +1373,8 @@ document.querySelectorAll(".tab").forEach((tab) => {
 /* ---------------------------------------------------------------- screen tabs (S97, S105) */
 
 /** The screen's four rooms. The ship+rig panels are one DOM (S99): re-parented, not cloned. */
-const SCREENS = ["flota", "comprar", "astillero", "mercado", "configuracion"];
+// S413: `comercio` is the tab of the trade missions, its own room beside the market.
+const SCREENS = ["flota", "comprar", "astillero", "mercado", "comercio", "configuracion"];
 
 /**
  * Read the hash the sea hands over when it enters a shipyard (S163-A).
@@ -1499,6 +1505,12 @@ function showScreen(next) {
   if (next === "astillero" || previousScreen === "astillero") render();
   // The market belongs to the yard she is moored at (S118), so it repaints on entry.
   if (next === "mercado") renderMarket();
+  // S413: the trade room repaints on entry: which captains are tied up here and which missions are
+  // in force both depend on the yard on screen and on what the sea wrote since the last look.
+  if (next === "comercio") {
+    renderMission();
+    renderMissionActive();
+  }
   if (next === "configuracion") repaintSettingsForLanguage();
 }
 
@@ -2103,8 +2115,9 @@ function renderMarket() {
     : t("market.noYard");
 
   renderMarketShipPicker(ship);
-  // S394: the mission panel lives with the board it works with, so it is redrawn with it.
+  // S394/S413: the mission panels are redrawn with the screen they belong to.
   renderMission();
+  renderMissionActive();
   const hold = ship ? shipHold(ship) : { manifest: [], cargoKg: 0 };
   els.marketHold.textContent = ship
     ? t("market.hold", { used: gold(hold.cargoKg), capacity: gold(ship.capacityKg ?? 0) })
@@ -2248,7 +2261,10 @@ function missionYardOptions() {
 
 function renderMission() {
   if (!els.missionCaptain) return;
-  const ships = captains(localFleet());
+  // S413: assigning is for the captains tied up at the yard on screen, and the player chose that
+  // scope (verbatim): "Asignar solo amarradas". A captain already trading is not offered a second
+  // mission: she has one.
+  const ships = captainsToAssign(localFleet(), screenShipyard()?.id ?? null, readMissions());
   els.missionCaptain.textContent = "";
   for (const ship of ships) {
     const option = document.createElement("option");
@@ -2292,11 +2308,79 @@ function renderMission() {
         })
       : t("market.mission.noneDetail");
   }
-  if (els.missionStart) els.missionStart.hidden = Boolean(mission);
-  if (els.missionCancel) els.missionCancel.hidden = !mission;
+  // S413: with no captain to assign there is nothing to press, and the panel says so instead of
+  // leaving a button that does nothing.
+  if (els.missionStart) els.missionStart.hidden = Boolean(mission) || ships.length === 0;
   if (els.missionBudget) {
     els.missionBudget.disabled = Boolean(mission);
     if (!els.missionBudget.value) els.missionBudget.value = String(Math.max(0, Math.floor(state.gold)));
+  }
+}
+
+/**
+ * S415: every captain with a mission in force, wherever she is, each with the way to end it.
+ *
+ * The player asked for it (verbatim): "otra una con todas las capitanas que tienen acciones de
+ * comercio, independientemente que este en el astillero o no, en esta parte, podemos acabar con la
+ * accion de comercio de cualquier capitana recuperando el dinero".
+ *
+ * The list is rebuilt only when its signature changes: a rebuild on every frame would throw away the
+ * button the player is about to press (the same rule the fleet list follows, S24).
+ */
+let missionActiveSignature = null;
+
+function renderMissionActive() {
+  const container = els.missionActive;
+  if (!container) return;
+  const missions = readMissions();
+  // S415: the whole fleet, not the hulls of the yard on screen. `localFleet` narrows to the quay
+  // being shown, and a merchant under way would never appear in the list that exists to cancel her.
+  const list = captainsTrading(fleet, missions);
+  if (els.missionActiveCount) {
+    els.missionActiveCount.textContent = list.length === 0
+      ? t("market.mission.activeNone")
+      : t(list.length === 1 ? "market.mission.activeOne" : "market.mission.activeMany", { count: list.length });
+  }
+  const signature = list
+    .map(({ captain, mission }) => `${captain.id}:${mission.phase}:${mission.budget}:${mission.earned}`)
+    .join("|");
+  if (signature === missionActiveSignature) return;
+  missionActiveSignature = signature;
+  container.textContent = "";
+  if (list.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "market-empty";
+    empty.textContent = t("market.mission.activeEmpty");
+    container.append(empty);
+    return;
+  }
+  for (const { captain, mission } of list) {
+    const row = document.createElement("li");
+    row.className = "market-row";
+    const head = document.createElement("div");
+    head.className = "market-row-head";
+    const name = document.createElement("span");
+    name.className = "market-row-name";
+    name.textContent = captain.name ?? captain.id;
+    const state = document.createElement("span");
+    state.className = "market-row-stock";
+    state.textContent = t(`market.mission.phase.${mission.phase}`);
+    head.append(name, state);
+    const detail = document.createElement("p");
+    detail.className = "market-row-note";
+    detail.textContent = t("market.mission.detail", {
+      budget: gold(mission.budget),
+      earned: gold(mission.earned),
+      kg: gold(mission.cargoKg),
+      route: missionRouteText(mission),
+    });
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "market-action";
+    cancel.dataset.cancelMission = captain.id;
+    cancel.textContent = t("market.mission.cancel");
+    row.append(head, detail, cancel);
+    container.append(row);
   }
 }
 
@@ -2339,22 +2423,36 @@ els.missionStart?.addEventListener("click", () => {
   writeMissions(missions);
   missionNotice("market.mission.started", { name: captain.name ?? captain.id });
   renderMission();
+  renderMissionActive();
   render();
 });
 
-els.missionCancel?.addEventListener("click", () => {
-  const captain = missionCaptain();
-  if (!captain) return;
+/**
+ * S415: end one captain's mission from the list of missions in force.
+ *
+ * The list is redrawn on every change, so the buttons are delegated (the same rule the market board
+ * follows, S118): a per-row listener would be thrown away with the row.
+ *
+ * S388: cancelling gives the budget and what she earned back to the purse, once — for any captain,
+ * whether she is tied up in this yard or under way on the other side of the sea.
+ */
+els.missionActive?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-cancel-mission]");
+  if (!button) return;
+  const captainId = button.dataset.cancelMission;
   const missions = readMissions();
-  const mission = missions[captain.id] ?? null;
-  if (!mission) return missionNotice("market.mission.noMission", null, true);
-  // S388: cancelling gives the budget and what she earned back to the purse, once.
+  const mission = missions[captainId] ?? null;
+  if (!mission) {
+    if (els.missionActiveNotice) els.missionActiveNotice.textContent = t("market.mission.noMission");
+    return;
+  }
   const { gold: returned } = cancelMission(mission);
   state.gold = normaliseGold(state.gold + returned);
-  delete missions[captain.id];
+  delete missions[captainId];
   writeMissions(missions);
   savePurse();
-  missionNotice("market.mission.cancelled", { gold: gold(returned) });
+  if (els.missionActiveNotice) els.missionActiveNotice.textContent = t("market.mission.cancelled", { gold: gold(returned) });
+  renderMissionActive();
   renderMission();
   render();
 });

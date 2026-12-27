@@ -185,6 +185,11 @@ export const SETTINGS_FIELDS = [
   // economy, so it is the first thing a player who finds the run too rich will move.
   { group: "commerce", key: "sunkCargoShare", label: "settings.commerce.sunkShare", scale: "percent", min: 0, max: 1, step: 0.05, target: "commerce", targetKey: "sunkCargoShare" },
   { group: "commerce", key: "enemyHoldKg", label: "settings.commerce.enemyHold", scale: "factor", min: 0, max: 60000, step: 500, target: "commerce", targetKey: "enemyHoldKg" },
+  // S414: whether what a trade mission earns goes back to the common purse as she sells. The player
+  // asked for the switch (verbatim): "vamos a hacer una variable configurable devolver los ingresos a
+  // la caja comun o no, por defecto devuelve los ingresos". It ships ON, which is the default she
+  // asked for, and OFF restores the older behaviour (the mission keeps her own money).
+  { group: "commerce", key: "returnToPurse", label: "settings.commerce.returnToPurse", scale: "factor", min: 0, max: 1, step: 1, control: "switch", target: "commerce", targetKey: "returnToPurse" },
   { group: "commerce", key: "buy-costera", label: "settings.commerce.buyCostera", scale: "percent", min: 0.1, max: 4, step: 0.05, target: "markets", targetKey: "costera", targetField: "buy" },
   { group: "commerce", key: "sell-costera", label: "settings.commerce.sellCostera", scale: "percent", min: 0.1, max: 8, step: 0.05, target: "markets", targetKey: "costera", targetField: "sell" },
   { group: "commerce", key: "buy-abierto", label: "settings.commerce.buyAbierto", scale: "percent", min: 0.1, max: 4, step: 0.05, target: "markets", targetKey: "abierto", targetField: "buy" },

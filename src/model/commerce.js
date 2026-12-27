@@ -40,6 +40,22 @@ export const COMMERCE = {
   sunkCargoShare: 1,
   /** Cap on the manifest a spawned enemy carries, in kg, before the zone factor (S115). */
   enemyHoldKg: 12000,
+  /**
+   * Whether a trade mission's margin goes back to the common purse as she sells (S414).
+   *
+   * The player asked for the switch (verbatim): "vamos a hacer una variable configurable devolver
+   * los ingresos a la caja comun o no, por defecto devuelve los ingresos". ON is the shipped answer,
+   * and it ships ON on purpose: it is the default she asked for, not a neutral guess.
+   *
+   * ON: the margin of a sale lands in the purse at the moment of selling, and the mission keeps her
+   * budget untouched, so cancelling gives the budget back and never pays the same money twice.
+   * OFF: the mission keeps her own money, exactly as she did before this rule, and it only reaches
+   * the purse when the mission is cancelled (S388).
+   *
+   * The value is 1/0 and not a boolean, like every other switch of the settings screen (S88): the
+   * screen dials numbers, so a switch is a 1 or a 0, and the rules read it as `Boolean(value)`.
+   */
+  returnToPurse: 1,
 };
 
 /** The market of a zone, falling back to coastal water for anything unknown. */

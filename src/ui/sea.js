@@ -94,7 +94,7 @@ import {
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
-import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import { missionHud } from "../model/mission-hud.js";
 import { moorableSquadrons } from "../model/mission-mooring.js";
 import {
@@ -1560,6 +1560,14 @@ function workTradeMissions() {
       if (sold) {
         state.missions = withMission(state.missions, captainId, sold.mission);
         applyMissionCargo(captainId, sold.mission);
+        // S414: with the switch on, the margin of the sale goes back to the common purse the moment
+        // she sells. The mission's budget is untouched by the model in that mode, so the money is
+        // credited here and nowhere else — cancelling still returns only the budget (S388).
+        if (sold.toPurse > 0) {
+          state.gold = Math.max(0, state.gold + sold.toPurse);
+          state.goldSynced = state.gold;
+          savePurse();
+        }
         if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
         else showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
@@ -5266,6 +5274,21 @@ els.victoryBack.addEventListener("click", () => {
     });
     state.fleet = next.fleet;
     state.world = next.world;
+    // S417: the missions of the voyage that just ended do not travel into the next one, and their
+    // budgets go back to the common purse as a cancellation does. `saveGame` writes the whole record,
+    // missions included (S395), so without this the finished sea wrote ITS missions into the record
+    // of the level just born: the player found missions for captains of a voyage that no longer
+    // existed. The player chose the outcome (verbatim): "Terminan y devuelven dinero".
+    const handover = missionsForNextVoyage(state.missions);
+    state.missions = handover.missions;
+    if (handover.gold > 0) {
+      // S417: the budget comes back to the purse. It is written into the record the sea saves, and
+      // `saveGame` reconciles the purse against the stored one — the difference is what this voyage
+      // earned on top of it — so the refund has to travel as that difference, not as a plain sum the
+      // reconciliation would overwrite.
+      state.goldSynced = state.gold;
+      state.gold = Math.max(0, state.gold + handover.gold);
+    }
     // S261-B: `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is
     // the only way the shipyard reads the new map instead of the one of the last autosave.
     localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));

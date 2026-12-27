@@ -17,6 +17,7 @@
 
 import { shipyardById } from "../data/naval-data.js";
 import {
+  COMMERCE,
   buyCargo,
   holdOf,
   marketBoardNow,
@@ -213,7 +214,10 @@ export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
  * Selling empties the holds and starts the next round: the purse keeps what the sale paid, the
  * books keep the gain, and the mission goes back to looking for a load.
  */
-export function sellAtYard({ mission, yardId, markets } = {}) {
+export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.returnToPurse } = {}) {
+  // S414: the switch is a 1/0 like every other one of the settings screen (S88), so the rule reads
+  // it as a truth value and a caller may pass either.
+  const toPurseOn = Boolean(returnToPurse);
   if (!mission || mission.phase !== TRADE_MISSION.phase.toSell) return null;
   if (mission.sellYardId !== yardId) return null;
   const held = holdOf(mission.manifest);
@@ -235,16 +239,22 @@ export function sellAtYard({ mission, yardId, markets } = {}) {
     return {
       sold: false,
       earned: 0,
+      toPurse: 0,
       mission: { ...mission, phase: TRADE_MISSION.phase.waiting, waitingReason: TRADE_MISSION.reason.noMargin },
     };
   }
+  // S414: the margin of this sale. With the switch on it leaves for the common purse and the mission
+  // keeps her budget whole, so cancelling still returns the budget and the same money is never paid
+  // twice. With it off the mission keeps it, exactly as before this rule.
+  const margin = sold.earned - cost;
   return {
     sold: true,
     earned: sold.earned,
+    toPurse: toPurseOn ? margin : 0,
     mission: {
       ...mission,
-      budget: sold.gold,
-      earned: (Number(mission.earned) || 0) + (sold.earned - cost),
+      budget: toPurseOn ? mission.budget : sold.gold,
+      earned: toPurseOn ? 0 : (Number(mission.earned) || 0) + margin,
       manifest: sold.hold.manifest,
       cargoKg: sold.hold.cargoKg,
       cost: 0,
