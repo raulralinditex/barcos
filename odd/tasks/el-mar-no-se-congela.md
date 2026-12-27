@@ -1,6 +1,6 @@
 # El mar no se congela
 
-Estado: cerrada (S418). Rama: `multimap`. Versión: **0.22.1**.
+Estado: cerrada (S418). Rama: `multimap`. Versión: **0.22.2**.
 
 Un tiro dentro de un frame mataba el `requestAnimationFrame`: el mapa se quedaba quieto y solo una
 recarga lo devolvía. Ahora un frame malo se reporta y el mar sigue navegando.
@@ -18,6 +18,7 @@ S418. **Un frame que falla no congela el mar.** Reporte del jugador (verbatim): 
 - T2 — S418: la venta de una misión de comercio deja de llamar a `savePurse` y sincroniza la bolsa con `goldSynced`, que es lo que `saveGame` reconcilia. Ruta: inline.
 - T3 — S418: `scripts/smoke-sea-frame-guard.mjs` (nuevo): cuenta frames con `requestAnimationFrame` envuelto antes de cargar la página, rompe un frame a propósito lanzando desde `clearRect` (dentro de `drawWindRose`, ya pasado el guard de `updateWorld`) y exige que el mar siga dibujando.
 - T4 — Verificación: `npm test`, el smoke nuevo, `smoke-sea`, `smoke-trade-mission`, `smoke-trade-tab`.
+- T5 — `scripts/smoke-trade-mission.mjs` vuelve a apuntar a la pestaña `comercio` y al botón de cancelar por capitana (roto por S413 en `5d4480b`). Ruta: inline, aprobado por el jugador.
 
 ## Log
 
@@ -36,3 +37,5 @@ Dos cosas que el trabajo dejó a la vista:
 2. La primera versión del arreglo resucitaba el `return` temprano de la llegada a puerto como "nada más que dibujar", lo que dejaba el bucle agendado y la página cambiando de pantalla. Ahora ese frame contesta `false` y `frame` no agenda otro.
 
 `npm test` **1915/1915**. Smokes en verde: `smoke-sea-frame-guard` (nuevo), `smoke-sea`, `smoke-trade-mission`, `smoke-trade-tab`.
+
+L3 (pedido del jugador, verbatim): "commitea" — sobre el arreglo de `smoke-trade-mission`, que quedaba fuera del commit anterior por ser un test existente. Va en su propio commit (versión **0.22.2**), sin tocar el arreglo de S418.

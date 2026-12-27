@@ -83,9 +83,9 @@ const savedMissions = async () => {
 
 /* ------------------------------------------- S394: the shipyard assigns the mission */
 
-await page.click('.screen-tab[data-screen="mercado"]');
+await page.click('.screen-tab[data-screen="comercio"]');
 await page.waitForTimeout(300);
-check(await page.locator("#mission-captain").isVisible(), "S394: the mission panel must be in the market tab");
+check(await page.locator("#mission-captain").isVisible(), "S394: the mission panel must be in the commerce tab");
 
 const before = await purse();
 await page.fill("#mission-budget", "5000");
@@ -102,7 +102,9 @@ check(mission?.mode === "free", "S394: the free mode must be stored");
 
 /* ------------------------------------- S394: cancelling gives the budget back, once */
 
-await page.click("#mission-cancel");
+// S415: cancelling lives in the second half of the tab now, the list of every captain in force, so
+// the button carries her id instead of being one fixed control of the assign panel.
+await page.click(`[data-cancel-mission="${captain.id}"]`);
 await page.waitForTimeout(300);
 const cancelled = await savedMissions();
 check(cancelled.gold === before, `S394: cancelling must return the budget (${before} vs ${cancelled.gold})`);
