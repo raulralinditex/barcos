@@ -1,0 +1,25 @@
+package.json
+  s_972c5eeb68d4bf::t_af89ae84a85b0b 3
+scripts/smoke-sea-frame-guard.mjs
+  s_972c5eeb68d4bf::t_39655cd9835094 1-112
+src/build-info.js
+  s_972c5eeb68d4bf::t_834c553438867b 8-9
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_3969fa8732e38c 1566-1572,5811-5825,5989-5991,5993
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3e5a87cc562e3297837a9d4d49c6ecceb8051e03",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
