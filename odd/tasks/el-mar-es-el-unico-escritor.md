@@ -225,3 +225,16 @@ La regla: **el agua bajo el cursor se queda bajo el cursor**. La matemática es 
 Una llamada rota (sin cámara, sin puntero, escala NaN) contesta una cámara y una escala usables en vez de lanzar: esto corre desde un `wheel`, que dispara antes de que el mundo exista en un arranque lento, y un throw ahí llegaría a la red del bucle del frame y llenaría la pantalla de avisos (S418).
 
 **Pendiente en el cableado** (`src/ui/sea.js`): `viewCenter()` → `{x, y, scale}`; `PX_PER_M` reemplazado por `view.scale` en los dos bloques de mundo (`:1990`, `:2119`) y en `toScreen`/`toWorld`; `dragCamera` con la escala; listener `wheel` con `{ passive: false }` + `preventDefault()`; ignorar el `wheel` mientras `chartPress` esté activo; guarda `if (!state.world || state.gameOver) return;`. Opcional barato: cajita de vista en el minimapa.
+
+### S430 — el zoom con la rueda: cableado hecho
+
+`viewCenter()` devuelve `{x, y, scale}` y los usos de `PX_PER_M` pasan a leer esa escala: los **dos** bloques de mundo (principal y escoltas), `toScreen`/`toWorld`, `drawTerrain`, el bajío, la estela y `drawFx`. El listener `wheel` va sobre el canvas con `{ passive: false }` + `preventDefault()`, y tres guardas: no actuar sin mundo (o lanza y cae en la red de S418), no actuar durante un arrastre (`chartPress` guarda una instantánea de la cámara y pelearían), y no scrollear la página.
+
+**Tres defectos propios que el smoke encontró, y ninguno era teoría**:
+1. `view.scale` leído en el bloque del bajío, que corre **antes** de que `view` esté declarado: `ReferenceError: Cannot access 'view' before initialization` dentro del frame. La red de S418 lo atrapó y el mar siguió vivo — funcionó exactamente como se diseñó. Se corrigió leyendo `viewScale()` directamente.
+2. El piso del modelo (`ZOOM.min = 0.5`) estaba **por encima** de la escala inicial (0.4), así que "alejar" hacía zoom **hacia adentro**. El piso pasó a 0.25, y la pantalla ahora **lee** `ZOOM` del modelo en vez de tener una segunda copia de los números — que es cómo apareció el error.
+3. La aserción de ida y vuelta exacta del smoke no era honesta: cuántos eventos de rueda entrega el navegador por cada `mouse.wheel` no lo controla el test. Se cambió por dirección + piso, que es lo que importa.
+
+**RED medido**: con `sea.js` y `sea-state.js` en su estado anterior, el smoke da `null -> null` en las tres aserciones (nadie publica la escala y no hay wheel). Verde ahora: `0.4 → 0.80` al acercar, `→ 0.25` al alejar, `scrollY` en 0.
+
+`npm test` **1967/1967**. Smokes verdes: `smoke-sea-zoom` (nuevo), `smoke-sea`, `smoke-sea-frame-guard`, `smoke-minimap-camera`, `smoke-quay-moored`, `smoke-yard-hover-label`.

@@ -128,8 +128,12 @@ function isPoint(value) {
  * where a click is a destination, is the difference between steering and fighting the camera.
  */
 export const ZOOM = {
-  /** How far out the player may pull: 2.5 m of sea per pixel, twice the default. */
-  min: 0.5,
+  /**
+   * How far out the player may pull: 0.25, which is a quarter of the shipped scale, so the player
+   * can pull back to see a wide stretch of sea. It must sit BELOW the default (0.4): a floor above
+   * it turns "zoom out" into "zoom in", which is exactly what the first smoke run measured.
+   */
+  min: 0.25,
   /** How far in: 0.4 m per pixel, so a hull reads at better than twice her default size. */
   max: 2.5,
   /** One wheel notch. Small enough that a single notch is a nudge and not a jump. */

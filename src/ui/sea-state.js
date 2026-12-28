@@ -59,6 +59,12 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
   return {
     /** The camera, or null before the first frame (S166). */
     camera: null,
+    /**
+     * How close the sea is drawn (S430), as pixels per metre. It starts undefined so the screen's
+     * own default applies; the wheel is the only thing that changes it, and it is not saved: a
+     * voyage reopens at the scale the game shipped with, which is the one the player learned.
+     */
+    zoomScale: null,
 
     /** The fleet sheet, reassigned whenever a hull's condition changes (S22, S23). */
     fleet,

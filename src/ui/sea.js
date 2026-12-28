@@ -214,7 +214,7 @@ import {
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
-import { cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain } from "../model/sea-camera.js";
+import { ZOOM, cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain, zoomCamera } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 import { nextConquestSea } from "../model/conquest-next.js";
 import { yardInPlay } from "../model/yards.js";
@@ -274,6 +274,11 @@ const playerCountry = (() => {
 })();
 
 const PX_PER_M = 0.4; // camera scale: 1 px on screen = 2.5 m of sea
+// S430: how far the wheel may take it. The model owns the rule (ZOOM in sea-camera.js) and this
+// reads it rather than keeping a second copy of the numbers, which is how the first attempt ended up
+// with a floor above the shipped scale.
+const ZOOM_MIN = Math.min(ZOOM.min, PX_PER_M);
+const ZOOM_MAX = Math.max(ZOOM.max, PX_PER_M);
 const MINIMAP_RADIUS = 85;
 
 /**
@@ -285,8 +290,23 @@ const MINIMAP_RADIUS = 85;
  */
 
 /** The point the sea is drawn around right now. */
+/**
+ * Where the sea is looking and how close (S430).
+ *
+ * The camera point is the same one S166 and S378 already shared; the scale is what the mouse wheel
+ * changes. Both travel together because every drawing and every hit test needs both, and a view that
+ * answered one without the other is how a zoom ends up applied to the picture but not to the click.
+ */
 function viewCenter() {
-  return cameraFor({ ship: state.world?.ship, camera: state.camera });
+  const point = cameraFor({ ship: state.world?.ship, camera: state.camera });
+  return { ...point, scale: viewScale() };
+}
+
+/** The camera scale, clamped, defaulting to the shipped one. */
+function viewScale() {
+  const raw = Number(state.zoomScale);
+  if (!Number.isFinite(raw) || raw <= 0) return PX_PER_M;
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, raw));
 }
 
 const ZONE_PAINT = {
@@ -1971,7 +1991,9 @@ function drawSea(ctx) {
   // setting and never adds or changes a boundary. It is painted in screen-space at 2x tile
   // scale so the foam remains a calm map texture at every camera zoom.
   const shoalPattern = visualPattern(ctx, "shallow", 2);
-  const shoalRadius = safeZoneRadiusM() * PX_PER_M;
+  // This block runs before `view` is declared below, so it asks for the scale directly: reading
+  // `view.scale` here was a ReferenceError inside the frame (S430, caught by smoke-sea-zoom).
+  const shoalRadius = safeZoneRadiusM() * viewScale();
   if (shoalPattern && shoalRadius > 0) {
     const center = toScreen(0, 0);
     ctx.save();
@@ -1987,7 +2009,7 @@ function drawSea(ctx) {
   ctx.save();
   const view = viewCenter();
   ctx.translate(width / 2, height / 2);
-  ctx.scale(PX_PER_M, PX_PER_M);
+  ctx.scale(view.scale, view.scale);
   ctx.translate(-view.x, -view.y);
 
   // zone boundary rings and the edge of the known world
@@ -2009,7 +2031,7 @@ function drawSea(ctx) {
   // S343, S344: the land, drawn from the model's geography and BEFORE the yards, so a shipyard sits
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
-  drawTerrain(ctx, terrainFor(), { pxPerM: PX_PER_M });
+  drawTerrain(ctx, terrainFor(), { pxPerM: view.scale });
 
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
@@ -2116,7 +2138,7 @@ function drawSea(ctx) {
   ctx.save();
   const viewEscorts = viewCenter();
   ctx.translate(width / 2, height / 2);
-  ctx.scale(PX_PER_M, PX_PER_M);
+  ctx.scale(viewEscorts.scale, viewEscorts.scale);
   ctx.translate(-viewEscorts.x, -viewEscorts.y);
   for (const escort of state.escorts) drawEscortShip(ctx, escort);
   for (const squadron of state.squadrons) {
@@ -2144,7 +2166,7 @@ function drawFog(ctx) {
   if (!layer.mask.n) return;
   const { mask, canvas } = layer;
   const origin = toScreen(mask.x0 * mask.cellM, mask.y0 * mask.cellM);
-  const side = mask.n * mask.cellM * PX_PER_M;
+  const side = mask.n * mask.cellM * view.scale;
   ctx.save();
   // One pixel of the layer is one cell of the grid, and stretching it with smoothing is what
   // turns the staircase of 200 m squares into a soft edge: the browser interpolates between
@@ -2474,8 +2496,8 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
 function toScreen(x, y) {
   const view = viewCenter();
   return {
-    x: window.innerWidth / 2 + (x - view.x) * PX_PER_M,
-    y: window.innerHeight / 2 + (y - view.y) * PX_PER_M,
+    x: window.innerWidth / 2 + (x - view.x) * view.scale,
+    y: window.innerHeight / 2 + (y - view.y) * view.scale,
   };
 }
 
@@ -2487,8 +2509,8 @@ function toScreen(x, y) {
 function toWorld(px, py) {
   const view = viewCenter();
   return {
-    x: view.x + (px - window.innerWidth / 2) / PX_PER_M,
-    y: view.y + (py - window.innerHeight / 2) / PX_PER_M,
+    x: view.x + (px - window.innerWidth / 2) / view.scale,
+    y: view.y + (py - window.innerHeight / 2) / view.scale,
   };
 }
 
@@ -2668,6 +2690,50 @@ els.canvas?.addEventListener("mousedown", (event) => {
     dragged: false,
   };
 });
+
+/**
+ * The wheel zooms the sea, toward the cursor (S430).
+ *
+ * The player asked for it (verbatim): "ademas estudiemos como con la rueda del raton poder hacer
+ * zoom". Three things this handler must not do, each learned the hard way in this screen:
+ *
+ *   - let the page scroll: the canvas is fixed, so the body is the scroller and a wheel that is not
+ *     prevented scrolls the document out from under the sea. `{ passive: false }` is what makes
+ *     `preventDefault` legal at all.
+ *   - move the sea during a drag: the press stored the camera it started from, so a wheel mid-drag
+ *     would fight the hand and the map would jump. The drag owns the camera until it ends.
+ *   - throw before the world exists: the wheel fires on a slow boot, and a throw here reaches the
+ *     frame loop's net and fills the screen with failure banners (S418).
+ */
+els.canvas?.addEventListener("wheel", (event) => {
+  if (!state.world || state.gameOver) return;
+  event.preventDefault();
+  if (chartPress) return;
+  const direction = event.deltaY < 0 ? "in" : "out";
+  const rect = els.canvas.getBoundingClientRect();
+  const next = zoomCamera(
+    { camera: viewCenter(), scale: viewScale() },
+    {
+      pointer: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      view: { width: rect.width, height: rect.height },
+      direction,
+      radiusM: WORLD.radiusM,
+    },
+  );
+  // The camera becomes explicit even when the view was following the captain: zooming is a look,
+  // and a look that is undone by the next frame (because `state.camera` was still null) is a zoom
+  // the player cannot keep.
+  state.zoomScale = next.scale;
+  state.camera = next.camera;
+  // S430: the scale is published for the browser smokes. A zoom is invisible to a pixel count (a
+  // hull is small on a big sea) and the distance between two points needs the camera, so the honest
+  // probe is the number itself. Read-only, and nothing in the game reads it back.
+  window.__seaZoom = viewScale();
+}, { passive: false });
+
+// S430: the scale is readable before the first wheel too, which is what makes "it started here" a
+// fact a smoke can assert instead of a guess.
+window.__seaZoom = viewScale();
 
 els.canvas?.addEventListener("mousemove", (event) => {
   if (!chartPress || !state.world || !els.canvas) return;
@@ -3277,7 +3343,9 @@ function drawWake(ctx) {
   // S240: one static atlas wake cap enriches the existing trail. It is read-only decoration on
   // the trail's last point; `state.ui.trail` and all movement/timing remain unchanged.
   const end = trail[trail.length - 1];
-  const size = 48 / PX_PER_M;
+  // Inside the world block, so a pixel size is metres: divide by the scale in force, or the cap
+  // grows and shrinks with the zoom (S430).
+  const size = 48 / viewScale();
   ctx.save();
   ctx.translate(end.x, end.y);
   ctx.rotate((state.world.ship.heading ?? 0) + Math.PI / 2);
@@ -5373,11 +5441,14 @@ els.gameoverBack.addEventListener("click", () => {
 });
 
 function drawFx(ctx) {
+  // Every sprite here is sized in PIXELS and drawn inside the metres block, so the scale in force is
+  // what keeps a splash the same size on screen at any zoom (S430).
+  const pxPerM = viewScale();
   for (const event of state.fx) {
     const life = Math.max(0, event.ttl / event.ttl0);
     if (event.type === "tracer") {
       const frame = Math.min(5, Math.floor((1 - life) * 6));
-      const flash = 18 / PX_PER_M;
+      const flash = 18 / pxPerM;
       ctx.save();
       ctx.globalAlpha *= life;
       drawVisualFrame(ctx, "effects", effectFrame("muzzle", frame), {
@@ -5388,7 +5459,7 @@ function drawFx(ctx) {
       });
       ctx.restore();
       ctx.strokeStyle = `rgba(224,168,21,${life})`;
-      ctx.lineWidth = 2 / PX_PER_M;
+      ctx.lineWidth = 2 / pxPerM;
       ctx.beginPath();
       ctx.moveTo(event.x, event.y);
       ctx.lineTo(event.x2, event.y2);
@@ -5397,7 +5468,7 @@ function drawFx(ctx) {
       const spriteKind = event.type === "splash" ? "splash" : "impact";
       const frame = Math.min(5, Math.floor((1 - life) * 6));
       const sizePx = event.type === "splash" ? 20 + (1 - life) * 42 : 18 + (1 - life) * 46;
-      const size = sizePx / PX_PER_M;
+      const size = sizePx / pxPerM;
       ctx.save();
       ctx.globalAlpha *= Math.max(0.15, life);
       const drawn = drawVisualFrame(ctx, "effects", effectFrame(spriteKind, frame), {
@@ -5412,7 +5483,7 @@ function drawFx(ctx) {
       // The sprite is optional: keep the original visual if the atlas did not load.
       if (event.type === "splash") {
         ctx.strokeStyle = `rgba(255,255,255,${life})`;
-        ctx.lineWidth = 3 / PX_PER_M;
+        ctx.lineWidth = 3 / pxPerM;
         ctx.beginPath();
         ctx.arc(event.x, event.y, 10 + (1 - life) * 50, 0, Math.PI * 2);
         ctx.stroke();
