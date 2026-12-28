@@ -1,0 +1,33 @@
+odd/tasks/el-astillero-no-desamarra.md
+  s_972c5eeb68d4bf::t_35d289f7dd1ca3 1-40
+package.json
+  s_972c5eeb68d4bf::t_a81c5d5ec82f7a 3
+scripts/smoke-moored-companion.mjs
+  s_972c5eeb68d4bf::t_93bc307abce633 1-155
+scripts/smoke-two-captains.mjs
+  s_972c5eeb68d4bf::t_6661cf915e3900 52-56
+src/build-info.js
+  s_972c5eeb68d4bf::t_5f47fced542ea8 8-9
+src/model/fleet.js
+  s_972c5eeb68d4bf::t_23749379219b82 111,113-125
+src/ui/app.js
+  s_972c5eeb68d4bf::t_902766989a4a10 1888-1890
+test/captain-mooring-helm.test.js
+  s_972c5eeb68d4bf::t_d01ceb2c61538f 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "70fe7199ded25ccd1e11cf87fc204331e573aa53",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
