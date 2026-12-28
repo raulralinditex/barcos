@@ -1,0 +1,23 @@
+test/sea-camera-zoom.test.js
+  s_972c5eeb68d4bf::t_adc9f86ccadc72 1-95
+src/model/sea-camera.js
+  s_972c5eeb68d4bf::t_01555855c32237 118-199
+odd/tasks/el-mar-es-el-unico-escritor.md
+  s_972c5eeb68d4bf::t_302a85d6d5eb86 131-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "54e29a69cba516ed111e59290e50343c44c18a60",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
