@@ -129,6 +129,91 @@ desactivar la rama de `helm` → 18/1; quitar la guarda `at &&` → 18/1; leer l
 **Queda para T2c/T3**: `moorSavedSquadron` y `reconcileSavedCaptain` (arranque), la recarga de
 `enterYard`, y el borrado de `syncSeaMooring` con su invariante S196.
 
+## T2c — hecho: los dos reconciliadores de arranque SE QUEDAN (S428)
+
+La pregunta era si `reconcileSavedCaptain` (`app.js:1871`) y `moorSavedSquadron` (`app.js:1927`) siguen
+siendo alcanzables ahora que el dueño escribe hoja+posición en una operación (T2b). **Los dos siguen
+vivos, y la evidencia no es de lectura: es un diferencial de 128 casos** (8 registros de flota × 4
+posiciones × 4 entradas: `index.html`, `#flota`, `#astillero:<id>`, `#comprar`), comparando los bytes
+de `barcos:fleet:v1` y `barcos:game:v1` contra `73f36f0`.
+
+- **`reconcileSavedCaptain`: SE QUEDA.** Desactivarlo (solo la llamada de arranque, dejando la de
+  `showScreen`) cambia **70 de 128 casos**. Es el que resuelve la posición del mar contra la hoja: la
+  hoja dice `puerto-casa` y el mar tiene la capitana en `ensenada-abierta` → sin él la hoja se queda
+  en `puerto-casa` y la posición del mar en `0,0`, es decir el jugador abre el astillero en el puerto
+  equivocado. El camino que lo necesita, medido: **una recarga directa a `index.html`** (sin hash, o
+  con `#flota`/`#comprar`) con una hoja escrita por una versión anterior, donde la posición del mar es
+  el registro más fresco. `showScreen` no lo sustituye: corre *después* del arranque, y el bloque de
+  `enterYard` (`app.js:3961`) corre *antes* de que `showScreen` se llame, así que sin la llamada de
+  arranque el `enterYard` decide sobre una hoja sin reconciliar.
+- **`moorSavedSquadron`: SE QUEDA.** Desactivarlo cambia **3 de 128 casos**, siempre el mismo: dos
+  capitanas, una amarrada y la otra con `yardId: null`, y el mar en agua abierta. Sin él `capB` se
+  queda en `capB@sea` en vez de amarrarse en el puerto donde su escuadrón está. El camino que lo
+  necesita: **una recarga directa a `index.html`** con una hoja escrita por una versión anterior, donde
+  la capitana ya está amarrada pero sus escoltas conservan `yardId: null` (el estado que dejaba el
+  `moorSquadron` viejo, que solo movía a la capitana). `reconcileCaptainPosition` no lo cubre: esa
+  regla mueve **solo a la capitana**, nunca a su escuadrón.
+
+Ninguno de los dos se borra, y no es tidiness: cada uno tiene un camino de recarga que lo necesita y una
+medida que lo demuestra. `enterYard` tampoco se toca: es la regla de S359 (entrar a puerto es amarrar) y
+corre antes que `showScreen`, así que no sustituye a ninguno de los dos.
+
+**Diferencial**: 128 casos, **0 diferencias de bytes** contra `73f36f0` en el árbol final de esta ficha.
+
+## T3 — borrados, uno por paso (S428)
+
+Cada uno con la condición enunciada, medida, y los pines corridos inmediatamente.
+
+### 1. `syncSeaMooring` — BORRADO
+
+**Condición**: que no tenga llamadores. **Medido**: su único llamador era `saveFleet`, y T2b se lo quitó
+(`git show f5b0ce2:src/ui/app.js` → `saveFleet` termina en `syncSeaMooring();`; en `73f36f0` no queda
+ninguna llamada). `grep` de `syncSeaMooring()` en `src/`: 0 llamadores, solo la definición. **Condición
+cumplida** → borrado de `app.js` junto con los imports que quedaron sin uso (`seaPositionFor`,
+`serializeWorld`).
+
+La regla que lo motivó (S196) **no se fue con él**: el test nuevo
+`test/records-writes.test.js` → `S428: the S196 mooring rule is kept by the owner, and \`syncSeaMooring\` is gone`
+la fija por el dueño (una reparación mueve la posición al ancla del astillero que la hoja nombra; un casco
+en el mar no toca la posición) y además prohíbe que `app.js` vuelva a definirlo o a escribir las claves
+compartidas. **Carga peso**: reintroducir un `syncSeaMooring` de mentira → 20/19 y 1 fallo. Restaurado: 20/20.
+
+`npm test` **1967/1967**, 0 fallos. Pines: `smoke-anchor-yard`, `smoke-repair-mooring`, `smoke-quay-moored`
+en verde. Diferencial contra `73f36f0`: **128 casos, 0 diferencias de bytes** — el borrado no cambia
+comportamiento observable, que es la prueba de que estaba muerto.
+
+### 2. `carryMarketMoves` + `marketsSynced` — SE QUEDAN
+
+**Condición**: que la escritura del mercado sea leer-modificar-escribir a través del dueño; si el mar
+sigue teniendo una copia vieja, se queda. **Medido**: con el mar abierto, el astillero compra (drena
+`sal` 60→30 y gasta 500 de oro) escribiendo el payload entero de `markets`; al autoguardar el mar, con
+`carryMarketMoves` la cifra del astillero **sobrevive** (30, más la recuperación del puerto), y con la
+línea sustituida por `state.markets = state.markets` la compra **se revierte a 60**. **La condición NO
+se cumple** → se queda, con su `marketsSynced` de base. Es exactamente S424 y S151 en la dirección que
+importa, y el dueño no la cubre: `records.js` no tiene ninguna intención de mercado.
+
+### 3. `settleSharedGameFigures` + `goldSynced` — SE QUEDA (por la bolsa)
+
+**Condición**: la misma para el oro. **Medido**: la bolsa del astillero (5000→4500) **sobrevive** al
+autoguardado del mar; sustituyendo la línea del oro por `state.gold = state.gold` la bolsa **se revierte
+a 5000**. La condición no se cumple → se queda. Ojo: la función se queda **entera**, porque es la que
+lleva el mercado del paso 2; borrar solo su mitad de oro dejaría `goldSynced` sin razón y `state.gold`
+sin reconciliar, y ese es un cambio de comportamiento, no un borrado.
+
+### 4. `mergeSeaFleet` — SE QUEDA
+
+**Condición**: que el mar deje de mantener una copia vieja de `state.fleet`. **Medido**: con el mar
+abierto, el astillero compra un casco (el dueño escribe la hoja con la entrada nueva); al autoguardar el
+mar, con `mergeSeaFleet` el casco comprado **sobrevive**, y sustituyéndolo por `state.fleet = live` el
+casco **desaparece de la hoja**. La condición no se cumple → se queda. Era el menos probable y es
+correctamente el que se queda: `state.fleet` en el mar sigue siendo una copia tomada al abrir.
+
+**Resultado de T3: 1 borrado (`syncSeaMooring`) y 3 reconciliadores que se quedan, cada uno con la
+medida que lo justifica.** Los tres que se quedan son los que el mar todavía necesita porque el mar
+sigue siendo un segundo lector con copia vieja de `state.fleet`, `state.gold` y `state.markets`; borrarlos
+hoy reabriría S151/S424, que es justo lo que S428 prohíbe.
+
+
 ## Anexo: el zoom con la rueda (S430, en curso)
 
 Decisión del jugador: opción A — la cámara lleva un `scale`, puro y testeable, igual que ya lleva el paneo.

@@ -104,9 +104,9 @@ export function withShipYard(fleet, shipId, yardId) {
  * The rule is ownership, the same one the sea's autosave uses (S151): the sea owns where she
  * floats, so the position settles the mooring. What it must not do is contradict the sheet, and
  * the shipyard is the other half of that rule — every write that moors or moves her also writes
- * the sea save's position (`syncSeaMooring` in `app.js`), so a repair or a promotion cannot leave
- * the two records disagreeing and the position teleport her back on the next screen change
- * (S196).
+ * the sea save's position (the `fleet` intent in `src/model/records.js`, which absorbed the old
+ * `syncSeaMooring`), so a repair or a promotion cannot leave the two records disagreeing and the
+ * position teleport her back on the next screen change (S196).
  */
 export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null, helmId = null } = {}) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return fleet;

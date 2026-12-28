@@ -470,3 +470,57 @@ test("S426: the combat slot a hull occupies is the same rule the sea reads", () 
   const patched = withCombatRecord(combat, "esc1", { condition: { hull: 50 } }, context);
   assert.deepEqual(combatRecordOf(patched, "esc1", context), { condition: { hull: 50 } });
 });
+
+/* ------------------------------------------------------------------ S428: the deleted reconcilers */
+
+/**
+ * S428: `syncSeaMooring` is GONE, and the rule it existed for (S196) is still kept.
+ *
+ * `syncSeaMooring` lived in `src/ui/app.js` and did exactly one thing: after `saveFleet` wrote the
+ * sheet, it patched `game.world.ship` to the anchor of the yard the sheet named. The player
+ * reported what happened without it (verbatim): "estando en el astillero 'ensenada abierta'
+ * despues de reparar el barco, este aparecio en otro astillero 'Puerto de casa'".
+ *
+ * Its reason to exist was that the sheet and the position were two writes with a gap between
+ * them. T2b made them ONE operation inside the owner, so the reconciler has nothing left to
+ * repair and was deleted in T3. What this test pins is that the RULE did not go with it: a
+ * repair, a promotion or a mooring still moves the position to the yard the sheet names, and a
+ * hull at sea still leaves the position alone.
+ *
+ * It reads the screen's own source as well, because the failure mode this guards against is the
+ * reconciler coming back as a second writer: `app.js` must not call it, and must not write either
+ * shared key itself.
+ */
+test("S428: the S196 mooring rule is kept by the owner, and `syncSeaMooring` is gone", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const app = await readFile(new URL("../src/ui/app.js", import.meta.url), "utf8");
+
+  assert.doesNotMatch(app, /function\s+syncSeaMooring/, "the reconciler is deleted, not left uncalled");
+  assert.doesNotMatch(app, /syncSeaMooring\s*\(/, "and nothing calls a function that no longer exists");
+  // S426: the screen asks the owner for a write; it never composes one of the shared keys.
+  assert.doesNotMatch(app, /setItem\s*\(\s*(GAME_KEY|FLEET_KEY)/, "app.js writes neither shared key");
+
+  // The rule itself, through the owner: a repair that leaves her moored still moves the position.
+  const storage = memoryStorage({ [GAME_KEY]: seaSave() });
+  const yards = yardsOf(7);
+  const anchor = yards.find((yard) => yard.id === "ensenada-abierta");
+  const repaired = applyIntent(storage, {
+    kind: INTENT.fleet,
+    fleet: { ships: [ship("capA", { yardId: "ensenada-abierta" })], captainId: "capA" },
+    yards,
+  });
+  assert.equal(repaired.written, true);
+  const placed = deserializeWorld(readGame(storage).world).ship;
+  assert.equal(placed.x, anchor.x, "S196: a repaired hull stays at the yard she was repaired in");
+  assert.equal(placed.y, anchor.y);
+
+  // And a hull at sea is not placed anywhere: the position the sea gave her is not overwritten.
+  const afloat = memoryStorage({ [GAME_KEY]: seaSave() });
+  const before = afloat.data.get(GAME_KEY);
+  applyIntent(afloat, {
+    kind: INTENT.fleet,
+    fleet: { ships: [ship("capA", { yardId: null, stationYardId: "ensenada-abierta" })], captainId: "capA" },
+    yards,
+  });
+  assert.equal(afloat.data.get(GAME_KEY), before, "S196: a hull under way keeps the sea's position");
+});

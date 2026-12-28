@@ -60,7 +60,6 @@ import {
   squadrons,
   tradingShip,
   handoverTargets,
-  seaPositionFor,
   demoteCaptain,
   withShipCommand,
 } from "../model/fleet.js";
@@ -105,7 +104,7 @@ import {
   startMission,
   tradeableYardIds,
 } from "../model/trade-mission.js";
-import { currentShipyard, deserializeWorld, serializeWorld, shipyardIn, shipyardsOf, shipyardZone, withPlacedYards } from "../model/world.js";
+import { currentShipyard, deserializeWorld, shipyardIn, shipyardsOf, shipyardZone, withPlacedYards } from "../model/world.js";
 // S171: the progress the shipyard shows is the mode's answer, not a rule of its own. The
 // saved record names its mode; a record with none plays the shipped one, as it always did.
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
@@ -2995,46 +2994,6 @@ function saveFleet({ helm = null } = {}) {
     yards: placedYards(),
     helm,
   });
-}
-
-/**
- * Keep the sea save's position agreeing with where the sheet says the captain is (S196).
- *
- * The two records answer the same question — where is she — and the sea's autosave is the
- * fresher one while a voyage is on, which is why `reconcileCaptainPosition` lets the position
- * settle her mooring. The shipyard then moors her, repairs her, refits her or promotes her and
- * writes only the sheet, so the position went on saying she was at the home port and the next
- * screen change teleported her back. The player reported exactly that (verbatim): "estando en
- * el astillero 'ensenada abierta' despues de reparar el barco, este aparecio en otro astillero
- * 'Puerto de casa'", and then "el mismo barco, cuando le hago capitana, vuelvee al astillero
- * origen".
- *
- * The fix is not to make the sheet win over the position: a captain who really sailed home has
- * a sheet that still says she is at the yard she left, and the position is what brings her in
- * (S163-E). The fix is that the two records never disagree, so every write of the sheet also
- * moves the position to the yard it names — and clears it when the sheet says she is at sea.
- *
- * Only the captain is placed, because the sea save holds one position for the fleet: her yard's
- * anchor is the water she is in. Nothing is written when there is no sea save at all (a player
- * who never sailed) or when the sheet has no captain.
- *
- * S426 (T2b): this rule now lives in `src/model/records.js`, inside the `fleet` intent, so the
- * sheet and the position are written by ONE operation and the screen no longer calls this. It is
- * kept, uncalled, on purpose: S428 deletes a reconciler only in its own commit with its invariant
- * test, never in the commit that moves the write. T3 removes it.
- */
-function syncSeaMooring() {
-  const at = seaPositionFor(fleet, { yards: placedYards() });
-  const record = readFortSave();
-  // A hull the sheet leaves at sea is not placed anywhere: her position is the sea's business.
-  if (!at || !record || typeof record !== "object") return;
-  const sea = record.world ? deserializeWorld(record.world) : null;
-  if (sea) {
-    const moved = { ...sea, ship: { ...sea.ship, ...at } };
-    writeFortSave({}, { world: serializeWorld(moved) });
-    return;
-  }
-  writeFortSave({}, { ship: { ...(record.ship ?? {}), ...at } });
 }
 
 /** Redraw the fleet strip: every owned hull, with the captain marked. */
