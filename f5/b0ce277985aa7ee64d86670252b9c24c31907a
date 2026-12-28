@@ -1,0 +1,33 @@
+odd/tasks/el-mar-es-el-unico-escritor.md
+  s_972c5eeb68d4bf::t_6b1c64af8c0a56 64-99
+src/model/records.js
+  s_972c5eeb68d4bf::t_c8d7b8e03d3f9f 1-311
+src/ui/app.js
+  s_2c016d718b69b9::t_8d6ea6c91e2cf6 81,99-101,412-416,701,2214,2217,2219,2554,2571-2573,2701,2707-2708,2711,2832-2836,2839,3336-3338,3668-3675,3677-3687
+test/records-writes.test.js
+  s_2c016d718b69b9::t_ee5b4397709628 1-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f5b0ce277985aa7ee64d86670252b9c24c31907a",
+  "prompts": {},
+  "sessions": {
+    "s_2c016d718b69b9": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2bd3f-0ea8-7529-ab08-92a46efa5627",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
