@@ -11,7 +11,8 @@ import {
   writeFleet,
   writeGame,
 } from "../src/model/records.js";
-import { deserializeWorld, serializeWorld, createWorld } from "../src/model/world.js";
+import { deserializeWorld, serializeWorld, createWorld, shipyardsOf, withPlacedYards } from "../src/model/world.js";
+import { departYard } from "../src/model/fleet.js";
 import { combatRecordOf, withCombatRecord } from "../src/model/sea-combat-record.js";
 
 /**
@@ -333,6 +334,130 @@ test("S426: a missions write is serialised the way the sea reads it", () => {
   const saved = readGame(storage);
   assert.deepEqual(Object.keys(saved.missions), ["capA"], "empty keys and empty missions are dropped");
   assert.equal(saved.missions.capA.budget, 200);
+});
+
+/* ------------------------------------------------------------------ the fleet sheet (T2b) */
+
+/**
+ * The fleet sheet and the sea's position are ONE operation (S426, T2b).
+ *
+ * `saveFleet` used to write the sheet and then call `syncSeaMooring`, which patched
+ * `game.world.ship` from `seaPositionFor`: two `setItem`s for one player action, with a window
+ * between them where the sheet named a yard the position did not. The owner now computes both
+ * payloads and writes them as one intent, and `writeFleetSave` is that intent.
+ *
+ * The yards are a function of the sea's seed, so the test hands in the same `placedYards()` the
+ * screen builds (`shipyardsOf(withPlacedYards({ seed }))`) instead of inventing positions.
+ */
+const yardsOf = (seed) => shipyardsOf(withPlacedYards({ seed }));
+
+/** A sea whose `ship` is already somewhere else, so a moved position is visible. */
+const seaSave = () =>
+  JSON.stringify({
+    gold: 100,
+    world: JSON.stringify({
+      ...JSON.parse(sea()),
+      // She is somewhere else, but she is still the same hull (S159): the position the owner
+      // writes merges onto her, it does not replace her identity.
+      ship: { ...JSON.parse(sea()).ship, x: 999, y: 999, heading: 1 },
+    }),
+  });
+
+test("S426: a fleet write moves the sheet and the sea's position in ONE operation", () => {
+  const storage = memoryStorage({ [GAME_KEY]: seaSave() });
+  const yards = yardsOf(7);
+  const moored = ship("capA", { yardId: "ensenada-abierta" });
+
+  const result = applyIntent(storage, {
+    kind: INTENT.fleet,
+    fleet: { ships: [moored], captainId: "capA" },
+    yards,
+  });
+  assert.equal(result.applied, true);
+  assert.equal(result.written, true);
+
+  assert.deepEqual(
+    storage.writes.map((entry) => entry.key).sort(),
+    [FLEET_KEY, GAME_KEY].sort(),
+    "one action writes the sheet and the record, and no third key",
+  );
+
+  // The sheet.
+  const saved = readFleet(storage);
+  assert.deepEqual(saved.ships.map((entry) => [entry.id, entry.yardId]), [["capA", "ensenada-abierta"]]);
+  assert.equal(saved.captainId, "capA");
+
+  // The position, from `seaPositionFor`: the anchor of the yard the sheet names.
+  const position = deserializeWorld(readGame(storage).world).ship;
+  const anchor = yards.find((yard) => yard.id === "ensenada-abierta");
+  assert.equal(position.x, anchor.x, "the sea's ship stands at the yard the sheet names");
+  assert.equal(position.y, anchor.y);
+  assert.equal(position.heading, 0);
+  assert.equal(position.id, "capA", "and she is still the same hull");
+});
+
+test("S426: a fleet write with no captain does not throw and still writes the sheet", () => {
+  const storage = memoryStorage({ [GAME_KEY]: seaSave() });
+  const before = storage.data.get(GAME_KEY);
+
+  // No captain at all: `seaPositionFor` answers null, so there is no position to write.
+  const empty = applyIntent(storage, {
+    kind: INTENT.fleet,
+    fleet: { ships: [], captainId: null },
+    yards: yardsOf(7),
+  });
+  assert.equal(empty.applied, true, "an empty fleet is a legal sheet, not an error");
+  assert.deepEqual(readFleet(storage), { ships: [], captainId: null });
+  assert.equal(storage.data.get(GAME_KEY), before, "and a position nobody can compute is not invented");
+
+  // A captain with no yard (at sea): nothing to place either.
+  const afloat = memoryStorage({ [GAME_KEY]: seaSave() });
+  const atSea = afloat.data.get(GAME_KEY);
+  const result = applyIntent(afloat, {
+    kind: INTENT.fleet,
+    fleet: { ships: [ship("capA", { yardId: null })], captainId: "capA" },
+    yards: yardsOf(7),
+  });
+  assert.equal(result.applied, true);
+  assert.equal(afloat.data.get(GAME_KEY), atSea, "a hull at sea keeps the position the sea gave her");
+  assert.equal(readFleet(afloat).captainId, "capA");
+});
+
+test("S426: the helm rides in the same operation as the departure", () => {
+  // A sea whose helm is another captain, so the departure's helm is a real change.
+  const other = JSON.parse(seaSave());
+  other.world = JSON.stringify({ ...JSON.parse(other.world), activeId: "capB" });
+  const storage = memoryStorage({ [GAME_KEY]: JSON.stringify(other) });
+  const fleet = { ships: [ship("capA", { yardId: "ensenada-abierta" })], captainId: "capA" };
+  const departed = departYard(fleet, "ensenada-abierta", "capA");
+
+  const result = applyIntent(storage, {
+    kind: INTENT.fleet,
+    fleet: departed,
+    yards: yardsOf(7),
+    helm: departed.departure?.captainId,
+  });
+  assert.equal(result.applied, true);
+  assert.equal(storage.writes.length, 2, "two keys, one operation: no third write for the helm");
+
+  const record = readGame(storage);
+  assert.equal(deserializeWorld(record.world).activeId, "capA", "the sea knows who is steering");
+  assert.equal(readFleet(storage).ships[0].yardId, null, "and the sheet says she sailed");
+  assert.equal(readFleet(storage).ships[0].stationYardId, "ensenada-abierta", "and where she sailed from");
+});
+
+test("S426: a corrupt stored fleet does not throw and is replaced by the sheet asked for", () => {
+  const storage = memoryStorage({ [GAME_KEY]: seaSave(), [FLEET_KEY]: "{ not json" });
+
+  const result = applyIntent(storage, {
+    kind: INTENT.fleet,
+    fleet: { ships: [ship("capA", { yardId: "puerto-casa" })], captainId: "capA" },
+    yards: yardsOf(7),
+  });
+  assert.equal(result.applied, true);
+  assert.equal(result.written, true);
+  assert.equal(readFleet(storage).captainId, "capA", "the sheet the screen asked for is what is stored");
+  assert.equal(deserializeWorld(readGame(storage).world).ship.x, 0, "and the position moved to her yard");
 });
 
 /* ------------------------------------------------------------------ the helper the module owns */

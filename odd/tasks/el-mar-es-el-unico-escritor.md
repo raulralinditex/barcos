@@ -97,3 +97,34 @@ vuelve a 8/1.
 **Queda para T2b**: `saveFleet`, `syncSeaMooring`, la clave `barcos:fleet:v1` y sus 16 llamadores. Y un
 detalle conocido: en `sailOut` el timón sigue siendo un `setItem` aparte (la hoja se escribe primero);
 unificarlo exige que la escritura de la hoja sea una intención del dueño, que es exactamente T2b.
+
+## T2b — hecho: la hoja de flota también tiene dueño
+
+`barcos:fleet:v1` tiene el mismo dueño único que `barcos:game:v1`. `records.js` ganó la intención
+`fleet`: **una sola operación** que compone la hoja y la posición del mar juntas (la lógica de
+`syncSeaMooring` mudada entera, vía `seaPositionFor`) y escribe las dos claves, con el registro del mar
+respaldado y restaurado si la hoja no llega a escribirse.
+
+`saveFleet` en `app.js` ya no escribe: pide al dueño (`applyIntent({kind: fleet, fleet, yards, helm})`).
+`loadFleetState` lee por `readFleet`, así que **`app.js` ya no parsea ninguna de las dos claves
+compartidas**. `grep` de `setItem(FLEET_KEY` / `setItem(GAME_KEY` en `app.js`: **0**.
+
+**El timón viaja en la misma operación**: `sailOut` llama `saveFleet({ helm })` en vez de `saveFleet()`
+más una escritura de timón aparte. Una salida es **una** intención y dos `setItem` en vez de tres.
+
+**`syncSeaMooring` quedó sin llamadores, pero NO se borró**: S428 dice que un reconciliador se borra en
+su propio commit (T3), nunca en el commit que mueve la escritura. Queda con un comentario que lo explica.
+
+**Evidencia**: 19 casos diferenciales contra `f5b0ce2`, **0 diferencias de bytes y 0 diferencias de número
+de escrituras**. 15 casos difieren solo en el ORDEN de los dos `setItem` (base: hoja→mar; dueño: mar→hoja,
+que es el orden que prescribe el contrato de T1).
+
+**Mutación** para probar que cada test nuevo carga peso: quitar el bloque de `seaPositionFor` → rojo;
+desactivar la rama de `helm` → 18/1; quitar la guarda `at &&` → 18/1; leer la hoja sin el helper guardado
+→ 18/1 con `SyntaxError`. Restaurado: 19/19.
+
+`npm test` **1961/1961**. Smokes en verde: `smoke-fleet`, `smoke-anchor-yard`, `smoke-repair-mooring`,
+`smoke-moored-companion`, `smoke-two-captains`, `smoke-quay-moored`. Los 7 del invariante intactos.
+
+**Queda para T2c/T3**: `moorSavedSquadron` y `reconcileSavedCaptain` (arranque), la recarga de
+`enterYard`, y el borrado de `syncSeaMooring` con su invariante S196.

@@ -50,13 +50,11 @@ import {
   captainShip,
   captainYardId,
   captains,
-  deserializeFleet,
   departYard,
   enterYard,
   isEmptyFleet,
   moorSquadron,
   reconcileCaptainPosition,
-  serializeFleet,
   shipsAtYard,
   setCaptain,
   squadrons,
@@ -98,7 +96,7 @@ import {
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
 import { normaliseMissions } from "../model/mission-store.js";
 // S426: the sea's record and the fleet sheet have ONE writer, and it is this module.
-import { GAME_KEY, INTENT, applyIntent, readGame } from "../model/records.js";
+import { FLEET_KEY, GAME_KEY, INTENT, applyIntent, readFleet, readGame } from "../model/records.js";
 import {
   TRADE_MISSION,
   cancelMission,
@@ -130,7 +128,6 @@ import { crewRolesForHull, withoutUnseatableRowers } from "../model/oars.js";
 
 const STORAGE_KEY = "barcos:config:v1";
 const SHIP_KEY = "barcos:current-ship:v1";
-const FLEET_KEY = "barcos:fleet:v1";
 const COUNTRY_KEY = "barcos:country:v1";
 /** The game picked at the restart button, for the voyage about to be born (S172/S173). */
 const MODE_KEY = "barcos:mode:v1";
@@ -2566,11 +2563,11 @@ function sailOut() {
   // own captain sails, which is the rule S182 wrote.
   const departed = departYard(fleet, screenShipyard()?.id, sailingCaptainId());
   fleet = departed.fleet ?? departed;
-  saveFleet();
-  saveConfig();
   // S331/S426: the sea's own record has to learn who is steering, or the boot puts the old captain
-  // back. It is one of the owner's kinds now, so the screen asks instead of writing the record.
-  applyIntent(localStorage, { kind: INTENT.helm, captainId: departed.departure?.captainId });
+  // back. The helm rides in the SAME operation as the sheet (T2b): one intent, no window between
+  // the departure and the record that names her at the helm.
+  saveFleet({ helm: departed.departure?.captainId });
+  saveConfig();
   window.location.href = "./sea.html";
   return true;
 }
@@ -2684,7 +2681,9 @@ function loadFleetState() {
   try {
     const legacy = JSON.parse(localStorage.getItem(SHIP_KEY) ?? "null");
     const legacyShip = legacy && Number.isFinite(legacy.speedKn) ? legacy : null;
-    return deserializeFleet(localStorage.getItem(FLEET_KEY), legacyShip);
+    // S426: the sheet is read through its owner, which already answers `{ships: [], captainId: null}`
+    // for a corrupt or missing save. The screen does not parse the shared keys itself.
+    return readFleet(localStorage, legacyShip);
   } catch {
     return { ships: [], captainId: null };
   }
@@ -2985,13 +2984,17 @@ function readLiveCombat(shipId) {
   return { pieces: saved.pieces };
 }
 
-function saveFleet() {
-  try {
-    localStorage.setItem(FLEET_KEY, serializeFleet(fleet));
-  } catch {
-    /* the fleet still exists for this session */
-  }
-  syncSeaMooring();
+function saveFleet({ helm = null } = {}) {
+  // S426 (T2b): the sheet and the sea's position are ONE operation, and it belongs to the owner.
+  // `saveFleet` used to compose the `barcos:fleet:v1` write and then call `syncSeaMooring`, which
+  // patched `game.world.ship` — two `setItem`s for one player action. That logic now lives in
+  // `records.js` as the `fleet` intent, so this screen asks for the write instead of composing it.
+  applyIntent(localStorage, {
+    kind: INTENT.fleet,
+    fleet,
+    yards: placedYards(),
+    helm,
+  });
 }
 
 /**
@@ -3014,6 +3017,11 @@ function saveFleet() {
  * Only the captain is placed, because the sea save holds one position for the fleet: her yard's
  * anchor is the water she is in. Nothing is written when there is no sea save at all (a player
  * who never sailed) or when the sheet has no captain.
+ *
+ * S426 (T2b): this rule now lives in `src/model/records.js`, inside the `fleet` intent, so the
+ * sheet and the position are written by ONE operation and the screen no longer calls this. It is
+ * kept, uncalled, on purpose: S428 deletes a reconciler only in its own commit with its invariant
+ * test, never in the commit that moves the write. T3 removes it.
  */
 function syncSeaMooring() {
   const at = seaPositionFor(fleet, { yards: placedYards() });

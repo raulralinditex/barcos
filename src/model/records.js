@@ -18,7 +18,7 @@
  */
 
 import { normaliseGold } from "./economy.js";
-import { deserializeFleet, serializeFleet, withHelmAfloat } from "./fleet.js";
+import { deserializeFleet, seaPositionFor, serializeFleet, withHelmAfloat } from "./fleet.js";
 import { serializeMissions } from "./mission-store.js";
 import { combatRecordOf, withCombatRecord } from "./sea-combat-record.js";
 import { reservesAfterRefit } from "./supply.js";
@@ -31,11 +31,12 @@ export const GAME_KEY = "barcos:game:v1";
 export const FLEET_KEY = "barcos:fleet:v1";
 
 /**
- * The kinds of intent this owner applies (T2a covers the game record).
+ * The kinds of intent this owner applies.
  *
  * `purse`, `fort`, `viewed-fort`, `missions` and `helm` are what the shipyard used to write by
  * hand through `savePurse`, `writeFortSave`, `writeViewedFort`, `writeMissions` and
- * `writeHelmAfloat`. The fleet sheet's intents are T2b.
+ * `writeHelmAfloat` (T2a). `fleet` is the fleet sheet plus the sea's position for its captain,
+ * which is what `saveFleet` used to write and `syncSeaMooring` used to keep in step (T2b).
  */
 export const INTENT = Object.freeze({
   purse: "purse",
@@ -43,6 +44,7 @@ export const INTENT = Object.freeze({
   viewedFort: "viewed-fort",
   missions: "missions",
   helm: "helm",
+  fleet: "fleet",
 });
 
 const refused = (reason) => ({ applied: false, written: false, reason });
@@ -118,13 +120,53 @@ export function writeGame(storage, record) {
   return writeRaw(storage, JSON.stringify(record ?? {}));
 }
 
-/** The only `setItem` for the fleet sheet. */
-export function writeFleet(storage, fleet) {
+/** The only `setItem` for the fleet sheet, from bytes this module composed. */
+function writeFleetRaw(storage, raw) {
   try {
-    storage.setItem(FLEET_KEY, serializeFleet(fleet));
+    storage.setItem(FLEET_KEY, raw);
     return true;
   } catch {
     return false;
+  }
+}
+
+/** The only `setItem` for the fleet sheet, from a fleet value. */
+export function writeFleet(storage, fleet) {
+  let raw = null;
+  try {
+    raw = serializeFleet(fleet);
+  } catch {
+    return false;
+  }
+  return writeFleetRaw(storage, raw);
+}
+
+/** What is stored under `key` right now, or null. Never throws. */
+function readRaw(storage, key) {
+  try {
+    const raw = storage?.getItem?.(key) ?? null;
+    return typeof raw === "string" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Put back what was stored before, after a write that half succeeded.
+ *
+ * The two keys are not written atomically, so the operation that writes both has to be able to
+ * undo the one it already wrote. A key that did not exist before is removed again, not filled
+ * with the string `"null"`.
+ */
+function restoreRaw(storage, key, raw) {
+  try {
+    if (raw === null) {
+      if (typeof storage.removeItem === "function") storage.removeItem(key);
+      return;
+    }
+    storage.setItem(key, raw);
+  } catch {
+    /* nothing else this module can do about a storage that refuses both writes */
   }
 }
 
@@ -261,6 +303,75 @@ function applyHelm(record, intent) {
   return { record: { ...base, world: serializeWorld(helmed) } };
 }
 
+/**
+ * The fleet sheet and the sea's position for its captain, in ONE operation (S426, T2b).
+ *
+ * This is `saveFleet` plus `syncSeaMooring`, moved here whole. Those two records answer the same
+ * question — where is she — so the sheet must never name a yard the position disagrees with. The
+ * player reported exactly that (verbatim): "estando en el astillero 'ensenada abierta' despues de
+ * reparar el barco, este aparecio en otro astillero 'Puerto de casa'".
+ *
+ * `syncSeaMooring`'s rules are kept exactly as they were:
+ *   - the position is `seaPositionFor(fleet, { yards })`, which answers null when the captain is
+ *     at sea or there is no captain at all, and then NOTHING is written to the record;
+ *   - a sea that exists gets the position inside `world.ship`; a save from before the map keeps
+ *     it on the top-level `ship`;
+ *   - the fort patch is empty and the top-level fields ride along, which is the shape
+ *     `writeFortSave({}, { world })` wrote — including the `fort: {}` it created when there was
+ *     none, so the bytes on disk do not move;
+ *   - a `helm` rides in the same write, so a departure does not need a second `setItem` for it.
+ *
+ * The two `setItem`s are not atomic and this does not pretend they are: the record is written
+ * first, and if the sheet then fails to land the record is put back from its snapshot, so the
+ * screen is never left with a position that no sheet explains.
+ */
+function applyFleetIntent(storage, intent) {
+  const fleet = intent.fleet;
+  if (!fleet || typeof fleet !== "object" || Array.isArray(fleet)) {
+    return refused("bad-fleet");
+  }
+  let fleetRaw = null;
+  try {
+    fleetRaw = serializeFleet(fleet);
+  } catch {
+    return refused("bad-fleet");
+  }
+  const stored = readStored(storage);
+  const previousFleetRaw = readRaw(storage, FLEET_KEY);
+  let record = stored.record;
+
+  const at = seaPositionFor(fleet, { yards: Array.isArray(intent.yards) ? intent.yards : null });
+  // A hull the sheet leaves at sea is not placed anywhere: her position is the sea's business.
+  // A player who never sailed has no record to place her in, and none is invented.
+  if (at && record && typeof record === "object") {
+    const sea = record.world ? deserializeWorld(record.world) : null;
+    const patch = sea
+      ? { world: serializeWorld({ ...sea, ship: { ...sea.ship, ...at } }) }
+      : { ship: { ...(record.ship ?? {}), ...at } };
+    const placed = applyFort(record, { patch: {}, recordPatch: patch });
+    if (placed && !placed.refused) record = placed.record;
+  }
+  // The helm rides with the position. A sea that does not exist yet is not a reason to lose the
+  // sheet that was just asked for, so a refused helm is skipped, not fatal (as in `applyIntent`).
+  if (typeof intent.helm === "string" && intent.helm) {
+    const helmed = applyHelm(record, { captainId: intent.helm });
+    if (!helmed.refused) record = helmed.record;
+  }
+
+  const gameRaw = record ? JSON.stringify(record) : null;
+  const gameChanged = gameRaw !== null && gameRaw !== stored.raw;
+  const fleetChanged = fleetRaw !== previousFleetRaw;
+  if (!gameChanged && !fleetChanged) {
+    return { applied: true, written: false, reason: "unchanged", record };
+  }
+  if (gameChanged && !writeRaw(storage, gameRaw)) return refused("storage-failed");
+  if (fleetChanged && !writeFleetRaw(storage, fleetRaw)) {
+    if (gameChanged) restoreRaw(storage, GAME_KEY, stored.raw);
+    return refused("storage-failed");
+  }
+  return { applied: true, written: true, record };
+}
+
 const HANDLERS = {
   [INTENT.purse]: applyPurse,
   [INTENT.fort]: applyFort,
@@ -291,6 +402,8 @@ const REFUSES_CORRUPT = new Set([INTENT.missions, INTENT.helm]);
  */
 export function applyIntent(storage, intent) {
   if (!intent || typeof intent !== "object") return refused("bad-intent");
+  // The fleet kind writes BOTH keys, so it is an operation and not a record patch (T2b).
+  if (intent.kind === INTENT.fleet) return applyFleetIntent(storage, intent);
   const handler = HANDLERS[intent.kind];
   if (!handler) return refused("unknown-kind");
   const stored = readStored(storage);
