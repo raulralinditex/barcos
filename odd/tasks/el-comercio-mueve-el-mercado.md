@@ -51,3 +51,15 @@ En base el mercado queda idéntico y el plan 2 repite la ida. Ahora A se vacía,
 `npm test` **1935/1935** (1926 previos + 9 nuevos). RED medido: 5 de los 9 tests nuevos fallan contra el árbol base por la razón buscada, incluido el de S425 con `actual 'cala-del-abismo' vs expected 'caleta-de-sal'`. El test del autoguardado nació RED por su cuenta (60 !== 0), probando el pisado del settle.
 
 Smokes en verde: `smoke-trade-mission`, `smoke-trade-tab`, `smoke-sea`.
+
+## S431 — el selector de capitana pierde la elección (arreglado)
+
+Reporte del jugador (verbatim): "si tengo varias capitanas y voy al tab de comercio, no puede elegir la que yo quiera".
+
+**Causa, medida en navegador**: elegir una capitana dispara `change` → el handler llamaba a `renderMission()` → esa función **vaciaba el `<select>` y lo reconstruía**. Un select reconstruido vuelve su valor a la **primera** opción, así que la elección se reemplazaba por la primera capitana de la lista en cada cambio, y la misión se asignaba a una capitana que el jugador no había elegido.
+
+**RED**: `scripts/smoke-mission-captain-pick.mjs` (nuevo) con dos capitanas amarradas — `selectOption("#mission-captain", "capB")` y el select lee `"capA"`; la misión va a `["capA"]`. Cuatro aserciones rojas.
+
+**Arreglo**: `renderMission()` lee el valor del select **antes** de reconstruirlo y lo repone después, si la lista todavía lo ofrece. Si ya no lo ofrece (la capitana empezó a comerciar, o dejó el astillero), la primera de la lista es la respuesta honesta. Es la misma regla que ya sigue la lista de misiones en curso (S24): un rebuild no tira lo que el jugador acaba de elegir.
+
+**Verde**: el pick queda en `capB` tras elegir y tras un re-render por cambio de modo, y la misión se registra bajo `capB`. `npm test` **1967/1967**; `smoke-trade-tab`, `smoke-trade-mission` y `smoke-missions-level-change` en verde.

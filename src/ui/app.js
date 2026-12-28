@@ -2246,6 +2246,18 @@ function renderMission() {
   // scope (verbatim): "Asignar solo amarradas". A captain already trading is not offered a second
   // mission: she has one.
   const ships = captainsToAssign(localFleet(), screenShipyard()?.id ?? null, readMissions());
+  // S431: the player's choice is read BEFORE the list is rebuilt, and put back after.
+  //
+  // The player reported it (verbatim): "si tengo varias capitanas y voy al tab de comercio, no puede
+  // elegir la que yo quiera". Choosing a captain fires `change`, the handler called this function,
+  // and this function emptied the `<select>` and rebuilt it: a rebuilt select puts its value back on
+  // the FIRST option, so every pick was replaced by the first captain of the list. The control looked
+  // stuck, and the mission was assigned to a captain the player had not chosen.
+  //
+  // The rule is the one the in-force list already follows (S24): a rebuild must not throw away what
+  // the player just picked. The previous value is kept when the list still offers it; when it does
+  // not — the captain started trading, or left the yard — the first of the list is the honest answer.
+  const previousCaptainId = els.missionCaptain.value || null;
   els.missionCaptain.textContent = "";
   for (const ship of ships) {
     const option = document.createElement("option");
@@ -2253,8 +2265,13 @@ function renderMission() {
     option.textContent = ship.name ?? ship.hullName ?? ship.id;
     els.missionCaptain.append(option);
   }
-  const captain = missionCaptain();
-  if (captain) els.missionCaptain.value = captain.id;
+  const kept = previousCaptainId && ships.some((ship) => ship.id === previousCaptainId)
+    ? previousCaptainId
+    : null;
+  if (kept) els.missionCaptain.value = kept;
+  const captain = kept
+    ? ships.find((ship) => ship.id === kept) ?? null
+    : missionCaptain();
 
   // The two port pickers offer the same yards: a mission that could buy where it cannot sell
   // is not a route the player can assign.
@@ -2380,6 +2397,9 @@ function missionNotice(key, params = null, isError = false) {
   els.missionNotice.classList.toggle("is-error", Boolean(isError));
 }
 
+// S431: a change of captain repaints the panel from the choice, and must not rebuild the picker
+// itself — that is what swallowed the pick. `renderMission` reads the value first, so this is safe
+// either way; keeping the handler explicit documents why it is called here at all.
 els.missionCaptain?.addEventListener("change", () => renderMission());
 els.missionMode?.addEventListener("change", () => renderMission());
 
