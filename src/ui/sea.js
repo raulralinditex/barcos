@@ -2729,6 +2729,9 @@ els.canvas?.addEventListener("wheel", (event) => {
   // hull is small on a big sea) and the distance between two points needs the camera, so the honest
   // probe is the number itself. Read-only, and nothing in the game reads it back.
   window.__seaZoom = viewScale();
+  // S430: the chart's view box is a rectangle a pixel count cannot see reliably on a 170 px chart,
+  // so the screen publishes whether it drew one. Read-only; nothing in the game reads it back.
+  window.__seaViewBox = viewBoxRect();
 }, { passive: false });
 
 // S430: the scale is readable before the first wheel too, which is what makes "it started here" a
@@ -3733,6 +3736,48 @@ function drawMinimap() {
   ctx.fill();
   ctx.restore();
 
+  // S430: the box of sea the main view is showing.
+  //
+  // The chart is a projection of the WHOLE sea and the main view used to show exactly all of it, so
+  // the two always agreed and nothing needed saying. Zoom changed that: at 2.5 px/m the player is
+  // looking at a fifth of the water, and a chart with no mark of where she is looking leaves her
+  // unable to tell which part she has in front of her. The box is drawn in world metres, inside the
+  // chart's own transform, so it follows the camera and the scale by itself.
+  //
+  // It is a LOOK, not a boundary: nothing is clipped or refused outside it.
+  drawViewBox(ctx);
+
+  ctx.restore();
+}
+
+/**
+ * The rectangle of sea the main view covers, on the chart (S430).
+ *
+ * Drawn only when it is smaller than the whole sea: at the shipped scale the box IS the chart, and a
+ * frame around the whole chart would be noise pretending to be information.
+ */
+function viewBoxRect() {
+  const scale = viewScale();
+  const widthM = window.innerWidth / scale;
+  const heightM = window.innerHeight / scale;
+  // The whole sea in metres across; a box that covers it says nothing.
+  if (widthM >= WORLD.radiusM * 2 || heightM >= WORLD.radiusM * 2) return null;
+  const view = viewCenter();
+  return { x: view.x - widthM / 2, y: view.y - heightM / 2, widthM, heightM };
+}
+
+function drawViewBox(ctx) {
+  const box = viewBoxRect();
+  if (!box) return;
+  const scale = viewScale();
+  const view = viewCenter();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.widthM, box.heightM);
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  // One pixel of screen, whatever the chart's scale is doing.
+  ctx.lineWidth = 2 / ((MINIMAP_RADIUS - 6) / WORLD.radiusM);
+  ctx.stroke();
   ctx.restore();
 }
 

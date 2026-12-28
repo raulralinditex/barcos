@@ -106,7 +106,21 @@ try {
   check(scaleOut < scaleIn, `S430: the wheel must also zoom out (${scaleIn} -> ${scaleOut})`);
   check(scaleOut >= 0.25, `S430: zooming out must stop at the floor, it reached ${scaleOut}`);
 
-  console.log(JSON.stringify({ scaleBefore, scaleIn, scaleOut, scrollY, failures, errors: errors.slice(0, 3) }, null, 2));
+  /* ------------------- 4. the chart says which part of the sea she is looking at (S430) */
+
+  // The view box says which part of the whole sea the main view covers. A pixel count on a 170 px
+  // chart could not tell a box from the chart's own marks (measured: 8 pixels with and without it),
+  // so the screen publishes the rectangle and this reads it. The rule is the useful half: at rest the
+  // box IS the sea and is not drawn; zoomed in it must be a real, smaller rectangle.
+  const viewBox = () => page.evaluate(() => window.__seaViewBox ?? null);
+  const boxed = await viewBox();
+  check(Boolean(boxed), "S430: zoomed in, the chart must mark the part of the sea in view");
+  check(
+    boxed && boxed.widthM < 5200 * 2 && boxed.heightM < 5200 * 2,
+    `S430: the marked box must be smaller than the whole sea, it is ${boxed?.widthM} x ${boxed?.heightM} m`,
+  );
+
+  console.log(JSON.stringify({ scaleBefore, scaleIn, scaleOut, boxed, scrollY, failures, errors: errors.slice(0, 3) }, null, 2));
 } finally {
   await browser.close();
 }

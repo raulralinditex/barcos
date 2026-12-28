@@ -252,3 +252,13 @@ El detalle que costó: el tab de mercado llama `ensureMarketSelection()` → `se
 **Evidencia**: `npm test` **1971/1971**; `smoke-shipyard-from-sea` en verde (era el criterio de aceptación); `smoke-moored-companion`, `smoke-two-captains`, `smoke-anchor-yard`, `smoke-repair-mooring`, `smoke-quay-moored`, `smoke-fleet`, `smoke-sea`, `smoke-sea-squadrons` en verde. Diferencial contra base en el escenario de `smoke-yard-captains`: hoja y `activeId` idénticos.
 
 **Una capa adicional, en commit aparte**: el dueño de los registros (`records.js`) ahora rechaza un timón que nombre un casco amarrado, en **las dos** puertas que lo escriben (`applyFleetIntent` y `applyIntent`). No es lo que arregla este bug — verificado revirtiéndola, el bug se arregla igual — pero es la regla en el lugar donde no puede eludirse.
+
+### S430 — la cajita de vista en el minimapa
+
+Complemento del zoom. La carta es una proyección del mar **entero** y la vista principal mostraba exactamente todo él, así que ambos coincidían y no hacía falta decir nada. El zoom rompió eso: a 2.5 px/m el jugador ve un quinto del agua, y una carta sin marca de dónde está mirando lo deja sin saber qué parte tiene delante.
+
+`viewBoxRect()` calcula el rectángulo en metros; `drawViewBox()` lo traza dentro del transform de la carta, así sigue a la cámara y a la escala por sí solo. **No se dibuja cuando cubre el mar entero**: a la escala de fábrica la cajita ES la carta, y un marco alrededor de toda la carta sería ruido haciéndose pasar por información. Es una mirada, no una frontera: nada se recorta ni se rechaza fuera de ella.
+
+**Un test mío que pasaba por casualidad**: el primer intento contaba píxeles claros en el canvas del minimapa y daba **8 con y sin la cajita**. Un conteo de píxeles en una carta de 170 px no distingue un marco de las marcas propias de la carta. Se reemplazó por una sonda directa sobre el rectángulo publicado, y se verificó **load-bearing** mutando: sin la cajita, dos aserciones rojas.
+
+`npm test` **1971/1971**. Smokes verdes: `smoke-sea-zoom`, `smoke-minimap-camera`, `smoke-sea`, `smoke-sea-frame-guard`.
