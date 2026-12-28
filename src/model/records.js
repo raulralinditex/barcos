@@ -18,7 +18,7 @@
  */
 
 import { normaliseGold } from "./economy.js";
-import { deserializeFleet, seaPositionFor, serializeFleet, withHelmAfloat } from "./fleet.js";
+import { deserializeFleet, isMoored, seaPositionFor, serializeFleet, withHelmAfloat } from "./fleet.js";
 import { serializeMissions } from "./mission-store.js";
 import { combatRecordOf, withCombatRecord } from "./sea-combat-record.js";
 import { reservesAfterRefit } from "./supply.js";
@@ -295,6 +295,9 @@ function applyMissions(record, intent) {
 function applyHelm(record, intent) {
   const captainId = intent.captainId;
   if (typeof captainId !== "string" || !captainId) return { refused: true, reason: "no-captain" };
+  // S432: the helm is who is steering the water, and a hull tied up at a quay is steering nothing.
+  // A refused helm here is not a failure: the write is skipped and the helm stays where it was.
+  if (intent.moored) return { refused: true, reason: "moored" };
   const base = record ?? {};
   const world = base.world ? deserializeWorld(base.world) : null;
   if (!world) return { refused: true, reason: "no-sea" };
@@ -340,7 +343,14 @@ function applyFleetIntent(storage, intent) {
   const previousFleetRaw = readRaw(storage, FLEET_KEY);
   let record = stored.record;
 
-  const at = seaPositionFor(fleet, { yards: Array.isArray(intent.yards) ? intent.yards : null });
+  // S432: the position describes the hull that is STEERING. `seaPositionFor` answers the fleet's own
+  // captain, and buying a hull at a yard can make that captain the moored one: the sea was then
+  // written with the yard's anchor and the captain who was really sailing appeared ashore. When a
+  // helm is named and she is afloat, she is the one the position is about, and the sea keeps hers.
+  const helmAfloat = typeof intent.helm === "string" && intent.helm && !isMoored(fleet, intent.helm);
+  const at = helmAfloat
+    ? null
+    : seaPositionFor(fleet, { yards: Array.isArray(intent.yards) ? intent.yards : null });
   // A hull the sheet leaves at sea is not placed anywhere: her position is the sea's business.
   // A player who never sailed has no record to place her in, and none is invented.
   if (at && record && typeof record === "object") {
@@ -353,8 +363,15 @@ function applyFleetIntent(storage, intent) {
   }
   // The helm rides with the position. A sea that does not exist yet is not a reason to lose the
   // sheet that was just asked for, so a refused helm is skipped, not fatal (as in `applyIntent`).
+  //
+  // S432: and the helm must name a hull that is A FLOAT. The player reported it through the smoke
+  // (verbatim): "S163-F: a visit must not move the captain". Visiting a yard and buying a hull there
+  // handed the helm of the sea to the new hull while she was still tied up at that yard; the sea then
+  // placed her at her berth, and the captain who was really sailing appeared at the anchor of a yard
+  // she had never been to. Buying a hull is not navigating.
   if (typeof intent.helm === "string" && intent.helm) {
-    const helmed = applyHelm(record, { captainId: intent.helm });
+    const moored = isMoored(fleet, intent.helm);
+    const helmed = applyHelm(record, { captainId: intent.helm, moored });
     if (!helmed.refused) record = helmed.record;
   }
 
@@ -414,7 +431,14 @@ export function applyIntent(storage, intent) {
   if (intent.helm !== undefined && intent.helm !== null) {
     // The helm rides with the figures. A sea that does not exist yet is not a reason to lose the
     // purse that was just written, so a refused helm is skipped, not fatal.
-    const helmed = applyHelm(record, { captainId: intent.helm });
+    //
+    // S432: and it must name a hull that is AFLOAT, here as well as in the fleet intent. This is the
+    // door the real bug came through: the shipyard promoted the hull it had just bought — still tied
+    // up at the yard it was bought at — and the sea then placed her at her berth, so the captain who
+    // was actually sailing appeared at the anchor of a yard she had never visited. A rule enforced on
+    // one of two doors is not a rule, which is exactly what the first attempt at this fix measured.
+    const moored = intent.fleet ? isMoored(intent.fleet, intent.helm) : false;
+    const helmed = applyHelm(record, { captainId: intent.helm, moored });
     if (!helmed.refused) record = helmed.record;
   }
   const raw = JSON.stringify(record);

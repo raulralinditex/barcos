@@ -13,6 +13,7 @@ import {
 } from "../src/model/records.js";
 import { deserializeWorld, serializeWorld, createWorld, shipyardsOf, withPlacedYards } from "../src/model/world.js";
 import { departYard } from "../src/model/fleet.js";
+import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 import { combatRecordOf, withCombatRecord } from "../src/model/sea-combat-record.js";
 
 /**
@@ -523,4 +524,73 @@ test("S428: the S196 mooring rule is kept by the owner, and `syncSeaMooring` is 
     yards,
   });
   assert.equal(afloat.data.get(GAME_KEY), before, "S196: a hull under way keeps the sea's position");
+});
+
+/* ---------------------------------------------------------------- S432: the helm is afloat */
+
+/** A real hull, because `deserializeWorld` rejects a record that is missing any of its fields. */
+const runtimeHull = (id) => ({
+  ...toRuntimeShip(
+    buildShip({
+      hullId: "galeon-pequeno",
+      batteries: [{ pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" }],
+      crew: { marino: 30, artillero: 6, soldado: 12 },
+      days: 45,
+      cargoKg: 0,
+      ballastKg: 3_000,
+      equipmentKg: 2_500,
+      reserveKg: 1_500,
+    }, 8000),
+    { name: id },
+  ),
+  id,
+  commandId: id,
+});
+
+/** A sea that a hand-written stub cannot fake: the deserialiser validates every field. */
+const seaFor = (captain, fleet, activeId) => {
+  const world = createWorld(4, captain, 0, fleet, "batalla-nivel");
+  return { ...world, activeId, ship: { ...world.ship, x: 1200, y: 300, heading: 0 }, encounters: [] };
+};
+
+/**
+ * S432: the helm never names a hull that is tied up at a quay.
+ *
+ * The player's bug, measured in the browser: visiting a yard and buying a hull there gave the new
+ * hull the helm of the SEA while it was still moored at that yard. The sea then placed her at her
+ * berth, so the captain who was actually sailing appeared at the anchor of a yard she had never
+ * been to — a visit moved her, which is exactly what S163-F forbids.
+ *
+ * The rule is one sentence: a helm is who is steering the water, and a hull tied up at a quay is not
+ * steering anything. The write is refused instead of applied, so the helm stays where it was.
+ */
+test("S432: a helm for a moored hull is refused, and the record is not written", () => {
+  const captain = { ...runtimeHull("capA"), yardId: null };
+  const bought = { ...runtimeHull("capB"), commandId: "capA", yardId: "cala-del-abismo" };
+  const fleet = { captainId: "capA", ships: [captain, bought] };
+  const storage = memoryStorage({ barcos: {} });
+  writeGame(storage, { gold: 40000, world: serializeWorld(seaFor(captain, fleet, "capA")) });
+
+  const applied = applyIntent(storage, { kind: INTENT.fleet, fleet, helm: "capB" });
+
+  const saved = JSON.parse(readGame(storage).world);
+  assert.equal(saved.activeId, "capA", "the helm must stay on the hull that is sailing");
+  assert.equal(saved.ship.x, 1200, "and the sea must not have been moved to the yard");
+  assert.equal(saved.ship.y, 300);
+  const sheet = readFleet(storage);
+  assert.ok(sheet.ships.some((entry) => entry.id === "capB"), "the purchased hull must still reach the sheet");
+  assert.ok(applied.applied, "the intent is not a failure: only the helm part is refused");
+});
+
+test("S432: a helm for a hull that IS afloat is applied", () => {
+  // The contrast that proves the rule is about being afloat and not about the name.
+  const first = { ...runtimeHull("capA"), yardId: null };
+  const second = { ...runtimeHull("capB"), yardId: null };
+  const fleet = { captainId: "capA", ships: [first, second] };
+  const storage = memoryStorage({ barcos: {} });
+  writeGame(storage, { gold: 40000, world: serializeWorld(seaFor(first, fleet, "capA")) });
+
+  applyIntent(storage, { kind: INTENT.fleet, fleet, helm: "capB" });
+  const saved = JSON.parse(readGame(storage).world);
+  assert.equal(saved.activeId, "capB", "a hull on the water may take the helm");
 });
