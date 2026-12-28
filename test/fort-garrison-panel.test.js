@@ -29,6 +29,7 @@ import { interpolate } from "../src/i18n/core.js";
 const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = source("../index.html");
 const app = source("../src/ui/app.js");
+const records = source("../src/model/records.js");
 
 /** The yard's own room, from her panel to the slot the builder panels hide in. */
 const fortRoom = () => {
@@ -97,7 +98,14 @@ test("garrison panel: the fort that was bought from is the fort written back", (
     /function writeViewedFort\(/,
     "the write-back must know whether the yard's fort lives in the map",
   );
-  assert.match(app, /withFort\(/, "a yard's fort in the map is written through withFort");
+  // S426: the yard's fort in the map is written through `withFort`, the one rule for it. This used
+  // to pin WHERE that call lived (inside app.js); the refactor that made one module the owner of the
+  // shared records moved the call to `records.js`, and an assertion about a location breaks every
+  // time a function moves house without saying anything about the rule. What the rule needs is that
+  // the owner calls `withFort`, and that no screen writes a yard's fort by hand.
+  assert.match(records, /import \{[^}]*withFort[^}]*\} from "\.\/yards\.js"/, "the owner must reach the one rule for a yard's fort");
+  assert.match(records, /withFort\(world\.yards/, "a yard's fort in the map is written through withFort");
+  assert.doesNotMatch(app, /world\.yards\.forts\s*\[[^\]]*\]\s*=/, "no screen may write a yard's fort by hand");
 });
 
 /* ---------------------------------------------------------------- the row's figures, from the model */

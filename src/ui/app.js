@@ -65,7 +65,6 @@ import {
   seaPositionFor,
   demoteCaptain,
   withShipCommand,
-  withHelmAfloat,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
@@ -79,7 +78,7 @@ import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js"
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, FORT_GARRISON_ROLES, buyFortCrew, buyFortGun, fortBoughtGuns, fortCrewHeadroom, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortGarrison, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
-import { withFort, yardEnterable, yardPortClosed } from "../model/yards.js";
+import { yardEnterable, yardPortClosed } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
@@ -97,7 +96,9 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
-import { normaliseMissions, serializeMissions } from "../model/mission-store.js";
+import { normaliseMissions } from "../model/mission-store.js";
+// S426: the sea's record and the fleet sheet have ONE writer, and it is this module.
+import { GAME_KEY, INTENT, applyIntent, readGame } from "../model/records.js";
 import {
   TRADE_MISSION,
   cancelMission,
@@ -124,12 +125,10 @@ import { REARM } from "../model/rearm.js";
 // S193: a hull the combat says went down is not in the fleet, whatever the sheet still holds.
 import { lostHullIds, withoutLostHulls } from "../model/loss.js";
 // S195-B: a refit that changes the days of provisions moves the sea's reserve with them.
-import { reservesAfterRefit } from "../model/supply.js";
 // S159-H: a hull with no banks of oars is offered no rowers at all.
 import { crewRolesForHull, withoutUnseatableRowers } from "../model/oars.js";
 
 const STORAGE_KEY = "barcos:config:v1";
-const GAME_KEY = "barcos:game:v1";
 const SHIP_KEY = "barcos:current-ship:v1";
 const FLEET_KEY = "barcos:fleet:v1";
 const COUNTRY_KEY = "barcos:country:v1";
@@ -410,13 +409,11 @@ function loadConfig() {
 
 /** The purse is shared with the sea screen: treasure earned out there buys here. */
 function loadGold() {
-  try {
-    const game = JSON.parse(localStorage.getItem(GAME_KEY));
-    // A corrupted or hand-edited save must not open the shop with a debt (S32).
-    if (game && game.gold !== undefined) state.gold = normaliseGold(game.gold);
-  } catch {
-    /* keep the starting purse */
-  }
+  // A corrupted or hand-edited save must not open the shop with a debt (S32): the owner already
+  // put the purse through `normaliseGold`, so this only has to keep the starting one when there
+  // is no purse at all.
+  const game = readGame(localStorage);
+  if (game && game.gold !== undefined) state.gold = game.gold;
 }
 
 /* ---------------------------------------------------------------- rendering */
@@ -701,13 +698,7 @@ function renderCrew() {
  * reserve for her yet (she has not sailed), so her purchase days stand.
  */
 function liveSupplyDays(shipId) {
-  let game = null;
-  try {
-    game = JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
-  } catch {
-    game = null;
-  }
-  const seconds = game?.supplyByHull?.[shipId];
+  const seconds = readGame(localStorage)?.supplyByHull?.[shipId];
   if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return null;
   return Math.ceil(daysOfSupply(Number(seconds)));
 }
@@ -2220,21 +2211,12 @@ els.marketBoard?.addEventListener("click", (event) => {
  * is the sea's, and this screen must not invent a second engine for it.
  */
 function readMissions() {
-  try {
-    const game = JSON.parse(localStorage.getItem(GAME_KEY));
-    return normaliseMissions(game?.missions);
-  } catch {
-    return {};
-  }
+  return normaliseMissions(readGame(localStorage)?.missions);
 }
 
+/** S426: the mission store is one of the sea record's kinds, so the owner writes it. */
 function writeMissions(missions) {
-  try {
-    const record = JSON.parse(localStorage.getItem(GAME_KEY)) ?? {};
-    localStorage.setItem(GAME_KEY, JSON.stringify({ ...record, missions: serializeMissions(missions) }));
-  } catch {
-    /* storage disabled: the mission lives in memory for this session */
-  }
+  applyIntent(localStorage, { kind: INTENT.missions, missions });
 }
 
 /** The captain the mission panel is about: the picked one, or the fleet's own. */
@@ -2547,32 +2529,6 @@ function captainIsUnderWay() {
   return captainYard() === null;
 }
 
-/**
- * Write the sea's helm into its own record (S331).
- *
- * `departYard` writes the fleet and `savePurse` writes the purse, but the sea's boot reads
- * `world.activeId` to decide who is steering (`captainAtHelm`). Nothing wrote that field, so a
- * captain the player had just launched — or just promoted with the ★ button — appeared with the
- * OTHER captain's helm selected. The player reported it (verbatim): "tengo una capitana en el mar,
- * voy a un astillero, creo otra capitana le doy a zarpar, y la que aparece seleccionada es la otra
- * capitana que estaba en el mar, no la que acabo de hacer zarpar".
- *
- * It writes nothing when there is no sea yet (a fleet that never sailed) or no name to write.
- */
-function writeHelmAfloat(captainId) {
-  if (typeof captainId !== "string" || !captainId) return;
-  try {
-    const record = JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
-    const world = record?.world ? deserializeWorld(record.world) : null;
-    if (!world) return;
-    const helmed = withHelmAfloat(world, captainId);
-    if (helmed === world) return;
-    localStorage.setItem(GAME_KEY, JSON.stringify({ ...record, world: serializeWorld(helmed) }));
-  } catch {
-    // A sea that cannot be read is a sea the boot rebuilds; the voyage is not lost by it.
-  }
-}
-
 function sailOut() {
   // The captain who sails is the one the player picked on this yard (S183-C). When she is
   // moored here she sails from here, even while the fleet's own captain is under way.
@@ -2595,14 +2551,7 @@ function sailOut() {
     els.purchaseNotice.textContent = t("fleet.yardEmpty");
     return false;
   }
-  const game = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
-    } catch {
-      return null;
-    }
-  })();
-  const fort = game?.fort;
+  const fort = readFortSave()?.fort;
   const heldByEnemy = Boolean(fort && (fort.status === "surrendered" || fort.status === "sunk"));
   if (heldByEnemy) {
     // Sailing is allowed; the notice is a warning, not a refusal (S91: it reads as an error).
@@ -2619,8 +2568,9 @@ function sailOut() {
   fleet = departed.fleet ?? departed;
   saveFleet();
   saveConfig();
-  // S331: the sea's own record has to learn who is steering, or the boot puts the old captain back.
-  writeHelmAfloat(departed.departure?.captainId);
+  // S331/S426: the sea's own record has to learn who is steering, or the boot puts the old captain
+  // back. It is one of the owner's kinds now, so the screen asks instead of writing the record.
+  applyIntent(localStorage, { kind: INTENT.helm, captainId: departed.departure?.captainId });
   window.location.href = "./sea.html";
   return true;
 }
@@ -2748,25 +2698,17 @@ let fleet = loadFleetState();
  * so there is one source of truth and it is the sea's.
  */
 function readFortSave() {
-  try {
-    return JSON.parse(localStorage.getItem(GAME_KEY) ?? "null") ?? null;
-  } catch {
-    return null;
-  }
+  return readGame(localStorage);
 }
 
 /**
  * Patch the fort save in `barcos:game:v1` (S100). The sea save is the fort's only record,
  * so a repair or a purchase must land there, or the next voyage would wash it away.
+ *
+ * S426: the record has one owner now. The screen says WHAT to patch and the owner writes it.
  */
 function writeFortSave(patch, recordPatch = {}) {
-  const record = readFortSave() ?? {};
-  const fort = record.fort && typeof record.fort === "object" ? record.fort : {};
-  try {
-    localStorage.setItem(GAME_KEY, JSON.stringify({ ...record, ...recordPatch, fort: { ...fort, ...patch } }));
-  } catch {
-    /* storage disabled: the change still lives in memory for this session */
-  }
+  applyIntent(localStorage, { kind: INTENT.fort, patch, recordPatch });
 }
 
 /**
@@ -2887,24 +2829,14 @@ function readViewedFort() {
  *
  * This is the half that `syncActiveFort` exists for: in the conquest mode a yard's fort lives in
  * the map (`world.yards.forts[yardId]`), so a purchase written into `game.fort` would vanish with
- * the next voyage — the yard would read the old garrison again. When the map holds that fort the
- * patch goes there through `withFort`, the one rule for writing a yard's fort; otherwise it is the
- * single fort of the shipped mode and `writeFortSave` is its home.
+ * the next voyage — the yard would read the old garrison again.
+ *
+ * S426: which of the two homes that fort has is a rule about the RECORD, not about the screen, so
+ * it moved into the owner with the write. The screen only says which yard the panel is showing and
+ * what changed; `withFort` is still the one rule for writing a yard's fort, and the module calls it.
  */
 function writeViewedFort(patch) {
-  const yard = screenShipyard();
-  const record = readFortSave();
-  // The same route `syncSeaMooring` takes: the map travels as a serialised world, so it is read
-  // back through `deserializeWorld` before it is patched and written again. Patching the raw
-  // record would leave every field that is not the map's outside the model's validation.
-  const world = record?.world ? deserializeWorld(record.world) : null;
-  const forts = world?.yards?.forts;
-  if (yard && forts && typeof forts === "object" && forts[yard.id] && typeof forts[yard.id] === "object") {
-    const patched = withFort(world.yards, yard.id, { ...forts[yard.id], ...patch });
-    writeFortSave({}, { world: serializeWorld({ ...world, yards: patched }) });
-    return;
-  }
-  writeFortSave(patch);
+  applyIntent(localStorage, { kind: INTENT.viewedFort, yardId: screenShipyard()?.id ?? null, patch });
 }
 
 /**
@@ -3023,19 +2955,6 @@ function writeRackedRounds(shipId, live) {
  * save is keyed by the second. The helm is read from the sea save itself: the shipyard may be
  * open while another captain is the one afloat, and `fleet.captainId` cannot answer that.
  */
-/**
- * The same sea save with one hull's saved guns gone (S50). A refit rebuilds her battery from
- * the fleet sheet, so the rounds the last fight spent must not come back with it.
- */
-function withoutCombatPieces(combat, shipId) {
-  const slot = combatRecordOf(combat, shipId, seaCombatContext());
-  if (!slot) return combat;
-  const next = withCombatRecord(combat, shipId, {}, seaCombatContext());
-  const record = combatRecordOf(next, shipId, seaCombatContext());
-  if (record) delete record.pieces;
-  return next;
-}
-
 function seaCombatContext() {
   let activeId = null;
   try {
@@ -3414,9 +3333,9 @@ els.fleetList.addEventListener("click", (event) => {
       fleet = withShipYard(fleet, previous.id, screenShipyard()?.id);
     }
     saveFleet();
-    savePurse(null, false, { promoteFrom: previousCaptainId, promoteTo: fleet.captainId });
-    // S331: promoting her with the ★ makes her the captain the sea must find at the helm.
-    writeHelmAfloat(fleet.captainId);
+    // S331: promoting her with the ★ makes her the captain the sea must find at the helm, and it
+    // rides in the SAME write as the purse (S426): one `setItem`, no window between the two.
+    savePurse(null, false, { promoteFrom: previousCaptainId, promoteTo: fleet.captainId, helm: fleet.captainId });
     renderFleet();
     return;
   }
@@ -3746,57 +3665,26 @@ function damageSummary(damaged) {
  * repaired here is patched in the sea save too (S23): the sea prefers that save to the
  * fleet sheet on boot, so the captain's part and each escort's part both have to move,
  * or the repair is undone the next time the player puts to sea.
+ *
+ * S426: the record has ONE writer and it is `src/model/records.js`. This function no longer
+ * composes a payload of its own: it says which figures moved, and the owner decides where in
+ * `combat` each hull's slot lives. The routing it used to do by hand (S202-B, S232, S50,
+ * S195-B, the promotion swap) lives in the module, intact and tested there.
+ *
+ * `helm` rides in the SAME write (S331): a promotion writes the purse and the sea's `activeId`
+ * in one `setItem`, which is what lets `writeHelmAfloat` disappear.
  */
-function savePurse(patchedShip = null, isCaptain = false, { refit = false, promoteFrom = null, promoteTo = null } = {}) {
-  let game = null;
-  try {
-    game = JSON.parse(localStorage.getItem(GAME_KEY) ?? "null");
-  } catch {
-    game = null;
-  }
-  const record = game && typeof game === "object" ? game : {};
-  const combat = record.combat;
-  const patch = patchedShip ? { condition: { ...patchedShip.condition }, crew: { ...patchedShip.crewAlive } } : null;
-  let patchedCombat = combat;
-  if (combat && promoteFrom && promoteTo && promoteFrom !== promoteTo) {
-    // `player` belongs to the old captain, not to whichever hull is captain now.
-    // Move both saved combatants before a refit or sea boot can read them by role.
-    const { player, ...rest } = combat;
-    const { [promoteTo]: nextPlayer, ...escorts } = combat.escorts ?? {};
-    if (player) escorts[promoteFrom] = player;
-    patchedCombat = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
-  } else if (patch && combat) {
-    // S202-B: the repaired hull's condition has to land in the slot the sea reads her from. The
-    // old rule knew `player` and `escorts` only, so a captain who was not the fleet's own was
-    // patched under an escort key nobody reads, and came back damaged on the next voyage.
-    // A repair keeps her guns; a refit replaces her crew and drops the spent ones (S50).
-    const slot = refit ? { crew: patch.crew } : patch;
-    // S232: the patch is written even when that slot is still empty. `withCombatRecord` creates a
-    // slot that does not exist yet — that is what it is for — and this guard used to throw the
-    // repair away instead: the yard showed the hull repaired from the sheet and the sea, which
-    // reads the combat record, still had her damaged.
-    patchedCombat = withCombatRecord(combat, patchedShip.id, slot, seaCombatContext());
-    if (refit) patchedCombat = withoutCombatPieces(patchedCombat, patchedShip.id);
-  }
-  // S195-B: a refit's days of provisions are the sea's new reserve for her. The reserve is the
-  // fresher record (S132) and wins over the sheet when the water opens, so without this the
-  // player bought 90 days, the sheet said 90, and the next boot gave her the old 10 back.
-  const reserves = refit && patchedShip
-    ? reservesAfterRefit({ byHull: record.supplyByHull }, patchedShip.id, patchedShip.days)
-    : null;
-  try {
-    localStorage.setItem(
-      GAME_KEY,
-      JSON.stringify({
-        ...record,
-        gold: state.gold,
-        ...(patchedCombat ? { combat: patchedCombat } : {}),
-        ...(reserves ? { supplyByHull: reserves } : {}),
-      }),
-    );
-  } catch {
-    /* the purse still lives in memory for this session */
-  }
+function savePurse(patchedShip = null, isCaptain = false, { refit = false, promoteFrom = null, promoteTo = null, helm = null } = {}) {
+  applyIntent(localStorage, {
+    kind: INTENT.purse,
+    gold: state.gold,
+    patchedShip,
+    refit,
+    promoteFrom,
+    promoteTo,
+    helm,
+    context: seaCombatContext(),
+  });
 }
 
 /** A refit picked from the fleet opens the builder inside the Flota tab (S98). */

@@ -61,3 +61,39 @@ L3 (investigación read-only, evidencia): el modal (opción a) no habría evitad
 5. T3: borrar reconciliadores uno por commit: `syncSeaMooring` → `writeHelmAfloat` → `carryMarketMoves`/`marketsSynced` → `settleSharedGameFigures`/`goldSynced` → `mergeSeaFleet` ÚLTIMO y solo si el mar deja de mantener una copia vieja de `state.fleet`.
 
 **Quedan como reglas, no como reconciliadores**: `recoverMarkets`, `withLiveCondition`, `reconcileCaptainPosition`, `purseAfterLoss`, `withoutLostHulls`, `dropLostHulls`.
+
+## T2a — hecho: el registro del mar tiene dueño
+
+`src/model/records.js` (nuevo, 311 líneas, sin DOM, storage inyectado) es el **único** lugar que llama
+`setItem` para `barcos:game:v1` y `barcos:fleet:v1`: `readGame`, `readFleet`, `writeGame`, `writeFleet`,
+`applyIntent` con `INTENT = { purse, fort, viewedFort, missions, helm }`.
+
+Los cinco escritores migrados: `savePurse` (el ruteo del slot de combate mudado **intacto**: el
+intercambio de promoción, la creación de slot de S202-B, el `withoutCombatPieces` de S50 y las reservas
+de S195-B), `writeFortSave`, `writeViewedFort`, `writeMissions`, y `writeHelmAfloat` **borrado** — sus
+dos llamadores llevan el timón dentro de la misma operación (la promoción viaja en el `setItem` de la
+bolsa; `sailOut` manda una intención de timón). `src/ui/app.js` ya no contiene **ni un** `setItem(GAME_KEY, ...)`.
+
+**Evidencia de que es refactor y no cambio de comportamiento**: 352 casos diferenciales contra el commit
+base (8 registros guardados × 4 cascos × 4 juegos de opciones × 2 bolsas para `savePurse`, más la matriz
+del fuerte y del fuerte visto): **0 diferencias de bytes**. Mismos bytes en storage para la misma acción.
+
+**RED del módulo nuevo**, por mutación en un checkout base (un módulo que no existe solo puede dar
+`ERR_MODULE_NOT_FOUND` en la primera corrida, así que se probó que cada aserción carga peso, una por vez):
+promoción desactivada → 14/1; rondas gastadas conservadas (S50) → 14/1; idempotencia quitada → 14/1;
+timón separado de las cifras → 14/1; guardado corrupto pisado por misiones → 14/1; tipo desconocido
+aceptado → 14/1. Restaurado: 15/15.
+
+**Un test existente tuvo que cambiar, con aprobación del jugador**: `test/fort-garrison-panel.test.js:100`
+afirmaba `assert.match(app, /withFort\(/)`, es decir **dónde** vivía la llamada, no que la regla existiera.
+La regla `withFort` sigue viva (`yards.js:191`) y el dueño la llama (`records.js:231`). Se reemplazó por
+dos asserts que preservan la intención de forma durable: el dueño importa y llama `withFort`, y **ningún
+screen** escribe `world.yards.forts[...]` a mano. Verificado load-bearing: rompiendo la llamada el test
+vuelve a 8/1.
+
+`npm test` **1957/1957**. Smokes en verde: `smoke-purse`, `smoke-anchor-yard`, `smoke-repair-mooring`,
+`smoke-fleet`, `smoke-fort-garrison`. Los 7 del invariante (S429) intactos.
+
+**Queda para T2b**: `saveFleet`, `syncSeaMooring`, la clave `barcos:fleet:v1` y sus 16 llamadores. Y un
+detalle conocido: en `sailOut` el timón sigue siendo un `setItem` aparte (la hoja se escribe primero);
+unificarlo exige que la escritura de la hoja sea una intención del dueño, que es exactamente T2b.
