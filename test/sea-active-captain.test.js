@@ -16,7 +16,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { captainAtHelm, captainShip, commandSailingWith, squadronOf } from "../src/model/fleet.js";
+import { captainAtHelm, captainShip, commandSailingWith, squadronOf, yardSailingCaptain } from "../src/model/fleet.js";
 
 const home = "puerto-casa";
 const away = "cala-del-abismo";
@@ -60,6 +60,51 @@ test("S201-A: a save written before several commands carries no activeId and kee
   assert.equal(captainAtHelm(fleet)?.id, "a");
   assert.equal(captainAtHelm(fleet, null)?.id, "a");
   assert.equal(captainAtHelm(fleet, 42)?.id, "a");
+});
+
+test("S432: a yard the fleet's captain is only visiting sails nobody, so a visit moves nothing", () => {
+  const fleet = {
+    captainId: "capA",
+    ships: [
+      ship("capA", { commandId: "capA", yardId: null }),
+      ship("capB", { commandId: "capB", yardId: away }),
+    ],
+  };
+  // Nothing picked: leaving the visit is not an order, and no commander is put to sea.
+  assert.equal(
+    yardSailingCaptain(fleet, away, { underWay: true }),
+    null,
+    "a visit must not sail the commander moored at the yard it is visiting",
+  );
+  // An id that names nobody moored here is no pick either.
+  assert.equal(yardSailingCaptain(fleet, away, { underWay: true, pickedId: "ghost" }), null);
+  // The pick still sails her: S192-C/S192-D make each commander's sail button her own.
+  assert.equal(
+    yardSailingCaptain(fleet, away, { underWay: true, pickedId: "capB" }),
+    "capB",
+    "a commander the player picked at that yard is hers to sail",
+  );
+});
+
+test("S192-C/D: a yard that is not a visit still sails the commander moored at her", () => {
+  const fleet = {
+    captainId: "capA",
+    ships: [
+      ship("capA", { commandId: "capA", yardId: home }),
+      ship("capB", { commandId: "capB", yardId: away }),
+      ship("capB-escort", { commandId: "capB", yardId: away }),
+    ],
+  };
+  // Not under way: the yard on screen answers with the commander the old fallback answered.
+  assert.equal(yardSailingCaptain(fleet, away, { underWay: false }), "capB");
+  assert.equal(yardSailingCaptain(fleet, home, { underWay: false }), "capA");
+  // A yard with nobody moored at her has nothing to sail (S192-C).
+  assert.equal(yardSailingCaptain(fleet, "ensenada-abierta", { underWay: false }), null);
+  // A hull that does not command herself is nobody's commander, and is never sailed.
+  assert.equal(
+    yardSailingCaptain({ captainId: "capA", ships: [ship("hull", { commandId: "capA", yardId: away })] }, away, {}),
+    null,
+  );
 });
 
 test("S201-B: the formation under the helm is her own command, afloat, without her", () => {

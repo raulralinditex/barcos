@@ -533,6 +533,45 @@ export function captainAt(fleet, yardId) {
 }
 
 /**
+ * The commander a yard puts to sea, or null when this yard sails nobody (S432).
+ *
+ * The shipyard's way out (its Sail button and Escape, which share `sailOut`) asks two things of
+ * this rule at once, and they were answered separately and wrongly: who the player means, and
+ * whether leaving the screen is an order at all.
+ *
+ * `pickedId` is the commander the player selected on that yard (S192-D gives each one her own
+ * button). A pick that does not command that yard is no pick.
+ *
+ * Without a pick the old fallback answered "the first commander moored here", and that is what
+ * turned a VISIT into a departure. The player's symptom, measured through the saves: `capA` is
+ * afloat with the helm and the sea save names her; the player visits `cala-del-abismo` and buys
+ * a hull, so `capB` is moored there; pressing Escape sailed `capB` out of a yard nobody had
+ * asked her to leave, wrote the helm to her, and the sea booted onto her berth — so the captain
+ * who was really sailing appeared at the anchor of a yard she had never been to, which is
+ * exactly what S163-F forbids.
+ *
+ * `underWay` is the fleet captain's own answer (`captainYardId === null`). When she is under
+ * way, the yard on screen is a visit, and a visit is not an order: nobody sails unless the
+ * player picked her. When she is moored, the yard on screen is where the fleet is, and the
+ * commander of that yard sails — the rule S182/S183-C wrote.
+ */
+export function yardSailingCaptain(fleet, yardId, { underWay = false, pickedId = null } = {}) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  if (!shipyardById(yardId)) return null;
+  // A commander commands herself, or she is the legacy captain of a save written before commands.
+  const commands = (ship) => Boolean(ship) &&
+    (ship.commandId === ship.id || (ship.commandId == null && ship.id === fleet?.captainId));
+  const atYard = (ship) => commands(ship) && yardOf(ship) === yardId;
+  const picked = typeof pickedId === "string" ? ships.find((ship) => ship?.id === pickedId) ?? null : null;
+  if (atYard(picked)) return picked.id;
+  // A visit with nothing picked is not a departure: leaving the screen moves nobody.
+  if (underWay) return null;
+  const own = ships.find((ship) => atYard(ship) && ship.id === fleet?.captainId);
+  if (own) return own.id;
+  return ships.find((ship) => atYard(ship))?.id ?? null;
+}
+
+/**
  * The captains a hull can be handed to, and only those (S178).
  *
  * The player reported that the "hand her to" control did nothing. The model was right to

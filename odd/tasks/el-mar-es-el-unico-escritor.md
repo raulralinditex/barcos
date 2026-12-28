@@ -238,3 +238,17 @@ Una llamada rota (sin cámara, sin puntero, escala NaN) contesta una cámara y u
 **RED medido**: con `sea.js` y `sea-state.js` en su estado anterior, el smoke da `null -> null` en las tres aserciones (nadie publica la escala y no hay wheel). Verde ahora: `0.4 → 0.80` al acercar, `→ 0.25` al alejar, `scrollY` en 0.
 
 `npm test` **1967/1967**. Smokes verdes: `smoke-sea-zoom` (nuevo), `smoke-sea`, `smoke-sea-frame-guard`, `smoke-minimap-camera`, `smoke-quay-moored`, `smoke-yard-hover-label`.
+
+### S432 — una visita no zarpa a nadie
+
+Reporte, medido en el smoke `smoke-shipyard-from-sea` (rojo desde antes de esta sesión): `S163-F: a visit must not move the captain, she was at (1200,300) and is at (-2634.59,2270.44)`. Esa coordenada es exactamente el ancla de `cala-del-abismo` para seed 4.
+
+**La causa real, y mi diagnóstico inicial estaba mal atribuido.** Yo sostuve que el boot del mar le robaba el timón a la capitana; el worker lo midió y el mar es inocente: el `activeId` ya estaba mal **antes** de que el mar arrancara. El culpable es la salida del astillero: `sailingCaptainId()` (`app.js`), llamada por `sailOut()` en el Escape, caía en "la primera comandante amarrada en este astillero" — el casco recién comprado en el astillero visitado. Como estaba amarrada **ahí**, `sailsFromHere` era verdadero, así que la guarda de "en el mar, Escape es solo la vuelta" nunca disparó. `departYard` la puso a flote, `saveFleet({helm})` la escribió como timonel, y recién entonces el mar abrió fielmente sobre el timón que el registro nombraba y la colocó en su amarradero.
+
+**La regla**: una visita no zarpa a nadie, salvo que el jugador haya elegido una comandante en la sala de flota. Vive en el modelo (`yardSailingCaptain` en `fleet.js`), no en la pantalla, para que la pantalla no pueda volver a desviarse.
+
+El detalle que costó: el tab de mercado llama `ensureMarketSelection()` → `selectRefitShip()`, que pone `refitId` al casco amarrado. Leer eso como "elección de zarpe" volvía a romper el smoke; la elección se lee **solo** con la pantalla de flota activa.
+
+**Evidencia**: `npm test` **1971/1971**; `smoke-shipyard-from-sea` en verde (era el criterio de aceptación); `smoke-moored-companion`, `smoke-two-captains`, `smoke-anchor-yard`, `smoke-repair-mooring`, `smoke-quay-moored`, `smoke-fleet`, `smoke-sea`, `smoke-sea-squadrons` en verde. Diferencial contra base en el escenario de `smoke-yard-captains`: hoja y `activeId` idénticos.
+
+**Una capa adicional, en commit aparte**: el dueño de los registros (`records.js`) ahora rechaza un timón que nombre un casco amarrado, en **las dos** puertas que lo escriben (`applyFleetIntent` y `applyIntent`). No es lo que arregla este bug — verificado revirtiéndola, el bug se arregla igual — pero es la regla en el lugar donde no puede eludirse.

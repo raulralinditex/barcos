@@ -62,6 +62,7 @@ import {
   handoverTargets,
   demoteCaptain,
   withShipCommand,
+  yardSailingCaptain,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
@@ -2602,22 +2603,23 @@ function sailOut() {
  * S192-D: a yard can hold more than one commander, and each one is hers to sail. The pick is
  * what tells them apart; without a pick the fleet's own commander sails when she is moored
  * here, and otherwise the first of this yard's, which is the only order the fleet has.
+ *
+ * S432: and a VISIT sails nobody. The rule is the model's (`yardSailingCaptain`), because the
+ * screen was answering "the first commander moored here" even when the fleet's captain was under
+ * way and the yard was only being looked at. That turned Escape into a departure: the hull bought
+ * at the visited yard was put to sea and took the helm, so the captain who was really sailing
+ * appeared at that yard's anchor, which is exactly what S163-F forbids.
  */
 function sailingCaptainId() {
-  const yard = screenShipyard()?.id ?? null;
-  const ships = localFleet().ships;
-  const commands = (ship) => Boolean(ship) && (ship.id === ship.commandId ||
-    (ship.commandId == null && ship.id === fleet.captainId));
-  const atYard = (ship) => Boolean(ship) && commands(ship) && (ship.yardId ?? null) === yard;
-  // The hull the player picked, when she commands this yard.
-  const picked = ships.find((ship) => ship.id === refitId);
-  if (atYard(picked)) return picked.id;
-  // Without a pick, the fleet's own commander sails when she is moored here, which is the rule
-  // S182 wrote; otherwise the commander of THIS yard sails (S183-C). Falling back to the first
-  // captain in fleet order sailed another yard's captain, because array order is not a rule.
-  const own = ships.find((ship) => atYard(ship) && ship.id === fleet.captainId);
-  if (own) return own.id;
-  return ships.find((ship) => atYard(ship))?.id ?? null;
+  return yardSailingCaptain(fleet, screenShipyard()?.id ?? null, {
+    underWay: captainIsUnderWay(),
+    // S432: the pick is the player choosing a hull to SAIL, which is a click on her row in the
+    // fleet room. `refitId` is also what the market board and the boot fill in so the rig panel
+    // has a hull to show, and reading those as a sail order is what turned a visit into a
+    // departure: the player opened the market of a yard she was only visiting, the board picked
+    // the hull tied up there, and Escape sailed her.
+    pickedId: activeScreen === "flota" ? refitId : null,
+  });
 }
 
 /**
@@ -3670,6 +3672,10 @@ function savePurse(patchedShip = null, isCaptain = false, { refit = false, promo
     promoteFrom,
     promoteTo,
     helm,
+    // S432: the fleet travels with the intent so the owner can tell a helm that is sailing from one
+    // that is tied up at a quay. Without it the rule has nothing to decide with, and a rule that
+    // cannot decide is not enforced.
+    fleet,
     context: seaCombatContext(),
   });
 }
