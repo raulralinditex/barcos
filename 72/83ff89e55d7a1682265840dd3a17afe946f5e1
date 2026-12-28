@@ -1,0 +1,47 @@
+odd/tasks/la-guarnicion-patrulla.md
+  s_972c5eeb68d4bf::t_cf40dcb39ecbbc 1-52
+package.json
+  s_972c5eeb68d4bf::t_e001479b133004 3
+src/build-info.js
+  s_972c5eeb68d4bf::t_a8ea76917ca70d 8-9
+src/i18n/en.js
+  s_972c5eeb68d4bf::t_1c622b1e10230f 546
+src/i18n/es.js
+  s_972c5eeb68d4bf::t_64cdbd1e2f4ac9 543
+src/model/depth-rule.js
+  s_972c5eeb68d4bf::t_bb2547e768d0bc 164-186
+src/model/settings.js
+  s_972c5eeb68d4bf::t_f3f14fb91075dd 66-68
+src/model/world.js
+  s_972c5eeb68d4bf::t_edec3c0f09c915 14,44-60,92-98,745-890,1314-1326,1328,1331-1337
+test/guarnicion-patrulla.test.js
+  s_fa7f31cc6a11f1::t_2fdb7c30853d28 18,73-145
+test/patrulla-guarnicion.test.js
+  s_fa7f31cc6a11f1::t_711aecaf21fd29 1-226
+test/varado-en-la-playa.test.js
+  s_fa7f31cc6a11f1::t_e77eb071c8fa36 18-19,90-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7283ff89e55d7a1682265840dd3a17afe946f5e1",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_fa7f31cc6a11f1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2bcad-833b-7376-9e53-4e979b714018",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
