@@ -1,0 +1,19 @@
+odd/tasks/el-mar-es-el-unico-escritor.md
+  s_972c5eeb68d4bf::t_b4ccc413ee1247 241-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ad8b90d78415a95128b4bf62c156af31f301fb62",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
