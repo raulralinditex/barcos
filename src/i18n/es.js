@@ -540,6 +540,7 @@ export const es = {
   "settings.world.despawn": "Radio de borrado de encuentros",
   "settings.world.disengage": "Radio de desenganche",
   "settings.world.disengagedDespawn": "Radio de borrado de un enemigo que se desenganchó",
+  "settings.world.garrisonLoiter": "Radio de patrulla de la guarnición",
   "settings.combat.arcHalf": "Arco de la andanada, por banda",
   "settings.combat.referenceArqueo": "Arqueo de referencia del daño",
   "settings.combat.casualtyPoints": "Daño de tripulación por baja",

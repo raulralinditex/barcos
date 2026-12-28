@@ -63,6 +63,9 @@ export const SETTINGS_FIELDS = [
   { group: "world", key: "despawnRadiusM", label: "settings.world.despawn", scale: "kilometres", min: 500, max: 12000, step: 100 },
   { group: "world", key: "disengageRadiusM", label: "settings.world.disengage", scale: "kilometres", min: 1000, max: 16000, step: 100 },
   { group: "world", key: "disengagedDespawnRadiusM", label: "settings.world.disengagedDespawn", scale: "kilometres", min: 2000, max: 20000, step: 100 },
+  // S422: how far from her yard a garrison sail loops when she has nobody to fight. Metres, not
+  // kilometres: the whole band lives inside the 1800 m leash, so a kilometre scale could not reach it.
+  { group: "world", key: "garrisonLoiterM", label: "settings.world.garrisonLoiter", scale: "metres", min: 100, max: 1800, step: 50 },
 
   { group: "combat", key: "openingDamage", label: "settings.combat.openingDamage", scale: "factor", min: 1, max: 3, step: 0.05, targetKey: "openingDamageBonus" },
   { group: "combat", key: "openingAccuracy", label: "settings.combat.openingAccuracy", scale: "factor", min: 1, max: 2, step: 0.05, targetKey: "openingAccuracyBonus" },

@@ -543,6 +543,7 @@ export const en = {
   "settings.world.despawn": "Encounter despawn radius",
   "settings.world.disengage": "Disengage radius",
   "settings.world.disengagedDespawn": "Despawn radius of an enemy that broke off",
+  "settings.world.garrisonLoiter": "Garrison patrol radius",
   "settings.combat.arcHalf": "Broadside arc, each way",
   "settings.combat.referenceArqueo": "Reference tonnage for damage",
   "settings.combat.casualtyPoints": "Crew damage per casualty",

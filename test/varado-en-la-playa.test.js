@@ -15,8 +15,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { gateByDepth, runsAgroundAt, terrainFor } from "../src/model/depth-rule.js";
-import { depthAt } from "../src/model/terrain.js";
+import { gateByDepth, runsAgroundAt, seawardBearing, terrainFor } from "../src/model/depth-rule.js";
+import { depthAt, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
 import { stepHull } from "../src/model/world.js";
 
 const terrain = terrainFor({ seed: 4 });
@@ -86,4 +86,93 @@ test("S368: open water is untouched", () => {
   const to = { x: 300, y: 200 };
   assert.deepEqual(gateByDepth(terrain, from, to), to, "open water is returned as it came");
   assert.deepEqual(gateByDepth(null, from, to), to, "and a sea with no terrain answers unchanged");
+});
+
+/* ------------------------------------------------------------ S421: a hull in the sand is not nailed (S421) */
+
+/**
+ * S421: a hull the shore has ALREADY got does not stay nailed to it.
+ *
+ * The player reported (verbatim): "ahora, todos los barcos enemigos estan varados en la costa". Measured
+ * on seed 42: a patache went aground on tick 504 in 2.59 m of water she needs 2.60 m of, and stayed
+ * there for the remaining 396 ticks of the run, making 0.52 m a tick along the shelf.
+ *
+ * The spec gives two routes and the game takes the second: "the same S397 slide a hull afloat gets, OR a
+ * forced outward heading". The gate keeps its documented rule — a hull already aground is offered the
+ * escape it always had, and NOT the slide, because the way out of a shoal is a course back to the sea
+ * and not a course along the sand (`test/s397-invariants.test.js` pins exactly that). What was missing
+ * is the HEADING: a caller that steers a hull had no way to ask which way is out, so a sail kept
+ * steering at the sand. `seawardBearing` is that question, and these tests pin it.
+ */
+const AGROUND_HULL = { hullId: "galeon-pequeno", draftM: 2.7 };
+
+/** A point on a shore where a 2.7 m hull is aground and the water deepens straight out from it. */
+function agroundFixture() {
+  for (const island of terrainIslands(terrain)) {
+    for (let index = 0; index < 288; index += 1) {
+      const bearing = (index / 288) * Math.PI * 2;
+      const shore = shoreRadiusAt(island, bearing);
+      for (let offset = 2; offset <= 120; offset += 1) {
+        const point = {
+          x: island.x + Math.cos(bearing) * (shore + offset),
+          y: island.y + Math.sin(bearing) * (shore + offset),
+        };
+        // Shallow enough to be aground, deep enough to be WATER: a hull on land is a different problem.
+        const depth = depthAt(terrain, point.x, point.y);
+        if (!(depth > 0 && depth < 3.0)) continue;
+        if (!runsAgroundAt(terrain, AGROUND_HULL, point)) continue;
+        // ... and the sea is reachable by sailing straight out.
+        const out = { x: island.x + Math.cos(bearing) * (shore + offset + 60), y: island.y + Math.sin(bearing) * (shore + offset + 60) };
+        if (runsAgroundAt(terrain, AGROUND_HULL, out)) continue;
+        return { from: { ...point, ...AGROUND_HULL }, bearing, island };
+      }
+    }
+  }
+  return null;
+}
+
+test("S421: a hull aground is pointed OUT, at the deepest water she can reach", () => {
+  // The question a caller could not ask before. The answer is the gradient of the depth field, which
+  // points at the open sea, and it is the one course a hull in the shallows is always allowed to take.
+  const fixture = agroundFixture();
+  assert.ok(fixture, "the fixture needs a shore with a hull aground in water");
+  const { from, bearing } = fixture;
+  assert.equal(runsAgroundAt(terrain, AGROUND_HULL, from), true, "the fixture does not start aground");
+  const out = seawardBearing(terrain, from);
+  assert.ok(Number.isFinite(out), "a hull aground was given no way out at all");
+  // The bearing it answers is a course out: sailing it makes the water deeper, not shallower.
+  const here = depthAt(terrain, from.x, from.y);
+  const ahead = depthAt(terrain, from.x + Math.cos(out) * 20, from.y + Math.sin(out) * 20);
+  assert.ok(ahead > here, `the way out points at ${ahead.toFixed(2)} m from ${here.toFixed(2)} m: that is inland`);
+  // The gradient is the SHAPE of the coast, not a ray from the island's middle: in a bay it points out
+  // of the bay, which is the deepest water, and that is the course a hull in the shallows wants. What
+  // the rule owes is water, and that is measured above: the step deepens, it never shallows.
+  // The same question has no answer on a sea with no coast: there is no "seaward" in open water.
+  assert.equal(seawardBearing(null, from), null, "a sea with no terrain answered a seaward bearing");
+});
+
+test("S421: five seconds of being pointed out takes a hull off the sand", () => {
+  // The player's symptom read from the outside, with the game's own physics: a hull that is aground and
+  // steered along the way out must actually leave. Before this rule no caller could ask, so the sail
+  // kept her own bearing at the sand and stayed there.
+  const fixture = agroundFixture();
+  assert.ok(fixture, "the fixture needs a shore with a hull aground in water");
+  const { from } = fixture;
+  const out = seawardBearing(terrain, from);
+  assert.ok(Number.isFinite(out));
+  let ship = { ...from, heading: out, currentSpeedKn: 5, speedKn: 5, turnFactor: 1 };
+  assert.equal(runsAgroundAt(terrain, AGROUND_HULL, ship), true, "the fixture does not start aground");
+  const startDepth = depthAt(terrain, ship.x, ship.y);
+  for (let tick = 0; tick < 50; tick += 1) {
+    ship = stepHull(ship, { throttle: 1, turn: 0, terrain }, 0.1);
+    assert.ok(
+      depthAt(terrain, ship.x, ship.y) >= startDepth - 0.01,
+      `tick ${tick}: the way out took her deeper inland`,
+    );
+  }
+  assert.equal(
+    runsAgroundAt(terrain, AGROUND_HULL, ship),
+    false,
+    "five seconds of being pointed out did not take her off the sand",
+  );
 });
