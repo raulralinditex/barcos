@@ -1,0 +1,21 @@
+src/model/records.js
+  s_972c5eeb68d4bf::t_17eddced484c9d 21,298-300,346-353,366-371,373-374,434-441
+test/records-writes.test.js
+  s_972c5eeb68d4bf::t_5ac24d6000ca73 16,528-596
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0eecd98fbd3a66229feba18c1f2081f278a0a57c",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
