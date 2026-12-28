@@ -1,0 +1,29 @@
+odd/tasks/el-comercio-mueve-el-mercado.md
+  s_972c5eeb68d4bf::t_9c461bb41afcb6 1-53
+package.json
+  s_972c5eeb68d4bf::t_70aea762cd01dd 3
+src/build-info.js
+  s_972c5eeb68d4bf::t_5cd6785425e385 8-9
+src/model/commerce.js
+  s_972c5eeb68d4bf::t_41912787539aeb 638-671
+src/model/trade-mission.js
+  s_972c5eeb68d4bf::t_9b73c27f1e8450 25,179-183,201-202,224-227,250-251,256,268-269
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_ac7a1467112233 96,563-567,571,1507-1510,1558-1561,1573-1575,6143-6145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cd98d9f0fb216e9b7272594e1fff60bcd2a833bb",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
