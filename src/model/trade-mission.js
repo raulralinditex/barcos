@@ -22,6 +22,7 @@ import {
   holdOf,
   marketBoardNow,
   sellCargo,
+  withStock,
 } from "./commerce.js";
 import { neutralYards, playerYards, yardInPlay } from "./yards.js";
 
@@ -175,6 +176,11 @@ function unitsAffordable({ mission, yardId, markets, capacityKg }) {
  *
  * `capacityKg` is the sum of the holds of every hull in the squadron (S387): the mission buys
  * for the fleet, not for the captain alone.
+ *
+ * S424: the yard is that many units poorer for having sold them, and the answer carries the
+ * moved market memory beside the mission. The memory belongs to the SEA — it travels in the game
+ * save with `markets` — never to the mission record, so it is answered and not stored: an
+ * operation whose memory is not persisted is an operation that moved nothing.
  */
 export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
   if (!mission || mission.phase !== TRADE_MISSION.phase.toBuy) return null;
@@ -192,6 +198,8 @@ export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
   return {
     units: bought.units,
     paid: bought.paid,
+    // S424: buying drains the port, exactly as the shipyard's manual trade does.
+    memory: withStock(markets?.[yardId] ?? {}, mission.commodityId, -bought.units),
     mission: {
       ...mission,
       budget: bought.gold,
@@ -213,6 +221,10 @@ export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
  *
  * Selling empties the holds and starts the next round: the purse keeps what the sale paid, the
  * books keep the gain, and the mission goes back to looking for a load.
+ *
+ * S424: the yard is that many units richer for having bought them, and the answer carries the
+ * moved market memory, again for the sea to persist. `sellCargo` walks the stock up unit by unit
+ * only to quote each unit's price; this walk is the one the memory keeps, applied once.
  */
 export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.returnToPurse } = {}) {
   // S414: the switch is a 1/0 like every other one of the settings screen (S88), so the rule reads
@@ -235,11 +247,13 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
 
   const cost = Number(mission.cost) || 0;
   if (!(sold.earned > cost)) {
-    // Not a bad trade, a bad moment: she holds the cargo and the market recovers (S391).
+    // Not a bad trade, a bad moment: she holds the cargo and the market recovers (S391). Nothing
+    // was bought from her, so the memory she answers is the one she was handed.
     return {
       sold: false,
       earned: 0,
       toPurse: 0,
+      memory: markets?.[yardId] ?? {},
       mission: { ...mission, phase: TRADE_MISSION.phase.waiting, waitingReason: TRADE_MISSION.reason.noMargin },
     };
   }
@@ -251,6 +265,8 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
     sold: true,
     earned: sold.earned,
     toPurse: toPurseOn ? margin : 0,
+    // S424: selling fills the port, exactly as the shipyard's manual trade does.
+    memory: withStock(markets?.[yardId] ?? {}, mission.commodityId, sold.units),
     mission: {
       ...mission,
       budget: toPurseOn ? mission.budget : sold.gold,

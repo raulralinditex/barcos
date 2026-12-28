@@ -93,7 +93,7 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
+import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import { missionHud } from "../model/mission-hud.js";
 import { moorableSquadrons } from "../model/mission-mooring.js";
@@ -560,10 +560,15 @@ function settleSharedGameFigures() {
   const stored = loadSavedGame();
   if (stored) {
     state.gold = Math.max(0, normaliseGold(stored.gold) + (state.gold - state.goldSynced));
-    state.markets = normaliseMarkets(stored.markets);
+    // S424: the ports follow the same rule as the purse. The missions moved them, and replacing the
+    // live markets with the stored record wholesale rolled those moves back on every autosave — the
+    // port a mission had just drained came back to her resting stock. What is carried is only the
+    // movement the sea itself made, on top of whatever the yard wrote.
+    state.markets = carryMarketMoves(normaliseMarkets(stored.markets), state.markets, state.marketsSynced);
   }
   state.markets = recoverMarkets(state.markets, state.marketElapsedS);
   state.marketElapsedS = 0;
+  state.marketsSynced = state.markets;
   state.goldSynced = state.gold;
 }
 
@@ -1498,8 +1503,11 @@ function sailMerchantIfMoored(captainId, position) {
 
 function workTradeMissions() {
   if (!state.world || state.gameOver || state.watcher) return;
-  const markets = state.markets ?? {};
   for (const captainId of Object.keys(state.missions ?? {})) {
+    // S424: the market is read per captain, not once per frame. A mission that traded this tick has
+    // moved the port, and the next merchant to be worked must see the port she left behind, or two
+    // sales in the same frame would both be priced against the stock the first one already took.
+    const markets = state.markets ?? {};
     const mission = missionOf(state.missions, captainId);
     if (!mission) continue;
     // The squadron of that captain: the one at the helm, or one of the parked ones.
@@ -1547,6 +1555,10 @@ function workTradeMissions() {
     if (phase === TRADE_MISSION.phase.toBuy && yardId && yardId === current.buyYardId) {
       const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: squadronCapacityKg(captainId) });
       if (bought) {
+        // S424: the port she bought from is that many units poorer, and the memory is the SEA's: it
+        // travels in `markets` with the rest of the save, so the next autosave carries the drained
+        // yard and the free mission can find the way back a better plan than the way out.
+        state.markets = { ...markets, [yardId]: bought.memory };
         state.missions = withMission(state.missions, captainId, bought.mission);
         applyMissionCargo(captainId, bought.mission);
         if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship, state.world) ?? clearOrder();
@@ -1558,6 +1570,9 @@ function workTradeMissions() {
     if (phase === TRADE_MISSION.phase.toSell && yardId && yardId === current.sellYardId) {
       const sold = sellAtYard({ mission: current, yardId, markets });
       if (sold) {
+        // S424: and the port she sold into is that many units fuller, persisted the same way. A sale
+        // that only waited for margin answers the memory she was handed, so this is a no-op then.
+        state.markets = { ...markets, [yardId]: sold.memory };
         state.missions = withMission(state.missions, captainId, sold.mission);
         applyMissionCargo(captainId, sold.mission);
         // S414: with the switch on, the margin of the sale goes back to the common purse the moment
@@ -6125,6 +6140,9 @@ function boot() {
 
   const savedGame = loadSavedGame();
   state.markets = normaliseMarkets(savedGame?.markets);
+  // S424: the market the sea last agreed with the record is the one it opened on, so the settle step
+  // can tell the moves the missions make from the stock the record already holds.
+  state.marketsSynced = state.markets;
   // S395: a save written before the trade missions has none, and opens with every squadron free.
   state.missions = normaliseMissions(savedGame?.missions);
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;

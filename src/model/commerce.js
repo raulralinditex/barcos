@@ -635,6 +635,40 @@ export function withStock(memory, commodityId, delta) {
   };
 }
 
+/**
+ * The stock the sea itself moved, carried onto the record as it stands now (S151, S424).
+ *
+ * The ports' stock lives in the same record the yard edits, and `base` is that record as it is at
+ * this moment — it may hold a purchase the yard made while the sea was alive, or a recovery the
+ * clock applied. The sea only ever moves a port by what it did, so what it applies here is the
+ * difference between the market it holds (`live`) and the one it last agreed with the record
+ * (`synced`), one yard and one commodity at a time, and never the figures it remembered.
+ *
+ * Without this the mission's own trades were rolled back on the next autosave: the settle step
+ * replaced the live markets with the stored ones wholesale, so the port a mission had just drained
+ * came back to its resting stock and the way back never became the better plan (S424-S425).
+ */
+export function carryMarketMoves(base, live, synced) {
+  const result = { ...(base && typeof base === "object" ? base : {}) };
+  if (!live || typeof live !== "object") return result;
+  // No baseline means nothing has been agreed yet, so nothing has moved: carrying the whole live
+  // stock onto the record would double it.
+  if (!synced || typeof synced !== "object") return result;
+  for (const [yardId, memory] of Object.entries(live)) {
+    // Both sides are read through `stockOf`, so a yard or a commodity the record never mentioned is
+    // her resting stock and not a hole: a drain from a market the record had no entry for is still
+    // a drain, and it has to survive the autosave.
+    const before = { stock: synced[yardId]?.stock ?? {} };
+    let carried = result[yardId] ?? { stock: {} };
+    for (const commodityId of Object.keys(memory?.stock ?? {})) {
+      const moved = stockOf(memory, commodityId) - stockOf(before, commodityId);
+      if (moved !== 0) carried = withStock(carried, commodityId, moved);
+    }
+    result[yardId] = carried;
+  }
+  return result;
+}
+
 /** Drop unknown yards and repair malformed saved stock without advancing the clock. */
 export function normaliseMarkets(memories) {
   const result = {};
