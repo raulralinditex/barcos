@@ -1,0 +1,63 @@
+# El mar es el único escritor
+
+Estado: abierta (S426-S429). Rama: `union`.
+
+Decisión del jugador (opción elegida): "vamos con la b primero" — mantener las dos páginas, pero
+que el **mar sea el único escritor** de los registros compartidos. El astillero pasa a ser una
+vista que lee y manda intenciones, en vez de un segundo escritor que después hay que reconciliar.
+
+Motivo: el costo de tener dos páginas no es "dos documentos", son **dos escritores** de
+`barcos:game:v1` y `barcos:fleet:v1`. Ahí están S419, S151 y S424. Los reconciliadores
+(`mergeSeaFleet`, `settleSharedGameFigures`, `carryMarketMoves`, `syncSeaMooring`,
+`writeHelmAfloat`, `moorSavedYard`/`departSavedYard`) existen solo para reparar ese desacuerdo.
+
+## Specs
+
+S426. **Una sola autoridad por registro compartido.** El registro del mar (`barcos:game:v1`) y la hoja de flota (`barcos:fleet:v1`) tienen un único escritor: el mar. El astillero no los escribe; aplica sus cambios pidiéndoselos al dueño.
+- La flota se escribe **solo** desde `writeFleetSave` (mar). `app.js` deja de tener `saveFleet` como escritor directo.
+- La bolsa, el mercado y el mundo se escriben **solo** desde `saveGame` (mar).
+- Toda acción del astillero que hoy escribe (comprar, reformar, reparar, cambiar de capitana, zarpar, amarrar) se expresa como una **intención** aplicada por el dueño, no como una escritura directa.
+
+S427. **Ninguna URL cambia.** Las dos páginas siguen siendo `index.html` y `sea.html`, con el mismo hash de entrada (`#astillero:<yardId>`, `#flota`, …). Los smokes que navegan siguen midiendo comportamiento real; no se reescribe ninguno por este cambio.
+
+S428. **Los reconciliadores se borran, no se dejan de usar.** `mergeSeaFleet`, `settleSharedGameFigures` con sus bases `goldSynced`/`marketsSynced`, `carryMarketMoves`, `syncSeaMooring` y `writeHelmAfloat` desaparecen **solo cuando** su razón de existir haya desaparecido. Un reconciliador que se borra mientras otro escritor sigue vivo reabre el bug que lo motivó.
+- El orden es: primero mover la escritura al dueño (T1-T2), después borrar el reconciliador (T3). Nunca al revés.
+- Si un reconciliador sigue siendo necesario después de T1-T2, se queda y se documenta por qué.
+
+S429. **El astillero no puede perder lo que compró el mar.** Un guardado escrito por el mar mientras el astillero está abierto no puede borrar una compra hecha en el astillero, ni al revés. Es la invariante que hoy sostienen los reconciliadores y que la nueva forma tiene que sostener por construcción.
+
+## Tasks
+
+- T1 — S426: inventario exacto de escrituras del astillero (qué clave, qué función, qué acción del jugador) y diseño del contrato de intenciones. Sin código de producción: solo el mapa y el contrato en esta ficha.
+- T2 — S426: el mar expone las operaciones de aplicación (comprar, reformar, reparar, capitana, zarpar, amarrar) y el astillero las usa en lugar de escribir.
+- T3 — S428: borrar los reconciliadores que quedaron sin razón, uno por commit, con su test de invariante (S429) antes de borrar.
+- T4 — Verificación: `npm test` y la batería de smokes de astillero y mar completos.
+
+## Log
+
+L1 (pedido original, verbatim): "ahora tenemos dos paginas diferentes, astillero y mar, lo que nos esta dando bastantes problemas, que pasaria si el astillero lo hacemos un panel modal dentro del mar, investiguemos pros y contras".
+
+L2 (decisión del jugador, verbo): "vamos con la b primero".
+
+L3 (investigación read-only, evidencia): el modal (opción a) no habría evitado S418 (alcance de módulo: `savePurse` existe solo en `app.js`) ni S424 (problema dentro del mar), y habría **agregado** una instancia nueva del pisado de S424 al dejar corriendo `setInterval(saveGame, 3000)` bajo las ediciones del astillero. Además: colisión real de `.yard-label` (`styles.css:88` vs `:3369`), `sea.js` captura WASD/flechas sin guarda de foco, CSS mitad y mitad sin `@media` scoped, y sin bundler habría que fusionar dos puntos de entrada con efectos secundarios. La opción (b) borra los mismos reconciliadores sin cambiar ninguna URL, así los 37 smokes de navegación siguen midiendo comportamiento real. La condición para que valga: **toda** acción del astillero tiene que ser una intención aplicada por el dueño; si alguna sigue escribiendo el registro compartido, el conflicto sobrevive.
+
+## T1 — Inventario y contrato (hecho)
+
+**El hallazgo que cambia la forma**: la (b) tal como la planteé — una cola de intenciones que el mar drena — **no funciona**, porque en el caso común el mar está CERRADO cuando el jugador está en el astillero. Una cola sin drenador no aplica nada, y si la drena el astillero, el astillero vuelve a ser escritor con pasos extra. La (a) (intención en el hash, ida y vuelta) tampoco: mata la compra sostenida (`HOLD_REPEAT_MS` 120 ms) y recarga el astillero por cada unidad.
+
+**La forma que sí cierra: un módulo dueño compartido.** `src/model/records.js` (sin DOM, storage inyectado, testeable) con `readGame`, `readFleet` y `applyIntent(intent)`. El astillero **sigue escribiendo**, pero deja de ser un *segundo escritor*: ya no compone parches (`savePurse`, `writeFortSave`, `writeViewedFort`, `writeMissions`, `writeHelmAfloat`, `syncSeaMooring`, `saveFleet` desaparecen de `app.js`) ni mantiene una copia propia de `fleet`/`state.gold` que pueda volcar entera. "Un solo escritor" pasa a ser "un solo módulo", que es lo que hace borrables los reconciliadores.
+
+**El límite honesto**: la ventana de desacuerdo residual es de un `setItem` de ancho. La atomicidad entre las dos claves no existe; se calculan los dos payloads, se escribe `game` y después `fleet`, y si el segundo lanza se restaura el primero desde la instantánea previa.
+
+**Lo que ya existe y hay que reutilizar**: la lógica de mutación ya es pura en `src/model/` (`applyRefit`, `repairFleetShip`, `seaworthyPlan`, `rearmShip`, `sellShip`, `addCaptain`/`setCaptain`/`departYard`/`enterYard`, `buyCargo`/`sellCargo`/`withStock`, `startMission`/`cancelMission`, `fortRepair`/`buyFortGun`/`buyFortCrew`). Lo que **no** es puro y constituye el segundo escritor real: el ruteo del slot de combate en `savePurse` (app.js:3750-3815), el parche de mapa de `syncSeaMooring` (3099), la composición de `saveFleet`, y del lado del mar `writeFleetSave`, `saveGame` y `settleSharedGameFigures`. Esos cinco son lo que el módulo tiene que absorber.
+
+**El conjunto compartido** (lo que el contrato tiene que cubrir): de `fleet:v1` → `condition`, `crewAlive`, `yardId`, `manifest`/`cargoKg`, `captainId`/`commandId`, `sails`/`stationYardId`. De `game:v1` → `gold`, `markets`, `missions`, `world.ship`, `world.activeId`, `world` (seed/owners/forts), `combat`, `supplyByHull`, `fort`. Fuera del contrato: `config`, `country`, `yard-names`, `mode`, settings/catalogue, `sea-layout`.
+
+**Orden de migración** (cada paso con su invariante S429 antes de borrar):
+1. Test de invariante primero: una compra del astillero sobrevive a un autoguardado del mar con copia vieja, y al revés.
+2. T2a: escrituras de `game` a `records.js` (`savePurse`, `writeFortSave`, `writeViewedFort`, `writeMissions`, `writeHelmAfloat`). Borrar `writeHelmAfloat` una vez que el timón se escriba en la misma operación que `captainId`.
+3. T2b: escrituras de `fleet` a `records.js` (`saveFleet` + sus 16 llamadores). Borrar `syncSeaMooring`, que existe justo para que hoja y posición se escriban juntas.
+4. T2c: reconciliadores de arranque (`moorSavedSquadron`, `reconcileSavedCaptain`) solo cuando el mar escriba el amarre al ocurrir y `enterYard` cubra la recarga a `index.html`.
+5. T3: borrar reconciliadores uno por commit: `syncSeaMooring` → `writeHelmAfloat` → `carryMarketMoves`/`marketsSynced` → `settleSharedGameFigures`/`goldSynced` → `mergeSeaFleet` ÚLTIMO y solo si el mar deja de mantener una copia vieja de `state.fleet`.
+
+**Quedan como reglas, no como reconciliadores**: `recoverMarkets`, `withLiveCondition`, `reconcileCaptainPosition`, `purseAfterLoss`, `withoutLostHulls`, `dropLostHulls`.
