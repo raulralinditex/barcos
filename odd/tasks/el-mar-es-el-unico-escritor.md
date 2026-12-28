@@ -128,3 +128,15 @@ desactivar la rama de `helm` → 18/1; quitar la guarda `at &&` → 18/1; leer l
 
 **Queda para T2c/T3**: `moorSavedSquadron` y `reconcileSavedCaptain` (arranque), la recarga de
 `enterYard`, y el borrado de `syncSeaMooring` con su invariante S196.
+
+## Anexo: el zoom con la rueda (S430, en curso)
+
+Decisión del jugador: opción A — la cámara lleva un `scale`, puro y testeable, igual que ya lleva el paneo.
+
+**Hecho en el modelo** (`src/model/sea-camera.js`): `ZOOM { min: 0.5, max: 2.5, step: 1.15 }`, `zoomScale(scale, direction)`, `worldUnderPointer(camera, scale, pointer, view)` y `zoomCamera({camera, scale}, {pointer, view, direction, radiusM})`.
+
+La regla: **el agua bajo el cursor se queda bajo el cursor**. La matemática es una línea una vez escrita: tomar el punto bajo el cursor con la escala vieja, y mover la cámara para que ESE punto caiga bajo el cursor con la escala nueva. El clamp se aplica **después** del ancla, así hacer zoom hacia afuera en el borde no deja la vista fuera del agua.
+
+Una llamada rota (sin cámara, sin puntero, escala NaN) contesta una cámara y una escala usables en vez de lanzar: esto corre desde un `wheel`, que dispara antes de que el mundo exista en un arranque lento, y un throw ahí llegaría a la red del bucle del frame y llenaría la pantalla de avisos (S418).
+
+**Pendiente en el cableado** (`src/ui/sea.js`): `viewCenter()` → `{x, y, scale}`; `PX_PER_M` reemplazado por `view.scale` en los dos bloques de mundo (`:1990`, `:2119`) y en `toScreen`/`toWorld`; `dragCamera` con la escala; listener `wheel` con `{ passive: false }` + `preventDefault()`; ignorar el `wheel` mientras `chartPress` esté activo; guarda `if (!state.world || state.gameOver) return;`. Opcional barato: cajita de vista en el minimapa.
