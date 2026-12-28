@@ -1,0 +1,27 @@
+odd/tasks/el-mar-es-el-unico-escritor.md
+  s_972c5eeb68d4bf::t_e3a5020b6966a9 228-240
+scripts/smoke-sea-zoom.mjs
+  s_972c5eeb68d4bf::t_d937e025c1c8db 1-115
+src/model/sea-camera.js
+  s_972c5eeb68d4bf::t_e2d142c12fc334 131-136
+src/ui/sea-state.js
+  s_972c5eeb68d4bf::t_8270068427e9f0 62-67
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_d0e3e6757dcb34 217,277-281,293-299,301-309,1994-1996,2012,2034,2141,2169,2499-2500,2512-2513,2694-2737,3346-3348,5444-5446,5451,5462,5471,5486
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d9070aeac3be516b0f09903fe741c7bc114a0d3f",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
