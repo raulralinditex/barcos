@@ -108,9 +108,21 @@ export function withShipYard(fleet, shipId, yardId) {
  * the two records disagreeing and the position teleport her back on the next screen change
  * (S196).
  */
-export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null } = {}) {
+export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null, helmId = null } = {}) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return fleet;
-  const captain = captainShip(fleet);
+  // S419: the position is the HELM's, and the helm is not always the fleet's own captain. With one
+  // captain tied up at a yard and another one sailing, settling `fleet.captainId` against the
+  // position of the one at sea took the captain who had stayed off her quay: she was then a hull
+  // with no yard and no place on the water, so she left the port list and the sea both. The player
+  // reported it (verbatim): "selecciono capitana en el astillero, le doy a zarpar, aparecen los
+  // barcos como amarrados y despues de un segundo desaparecen del mar, si vuelvo a entrar al
+  // astillero ahí estan". It is the same defect S407 fixed inside the sea; this is the shipyard
+  // half. A caller that does not name the helm keeps the old rule, because guessing is worse.
+  // A caller that names no helm keeps the rule exactly as it was. `captainAtHelm(fleet, null)`
+  // answers a different hull than `captainShip(fleet)` (it prefers a captain who is afloat), so
+  // falling back to it here silently changed every caller that never named one — the sea's own
+  // boot among them, which passes nothing because it reads `activeId` before the world exists.
+  const captain = typeof helmId === "string" && helmId ? (captainAtHelm(fleet, helmId) ?? captainShip(fleet)) : captainShip(fleet);
   if (!captain) return fleet;
   // A hull bought a moment ago is moored where she was bought (S163-D), whatever the sea
   // save says about the captain before her. Buying a hull makes her the fleet's captain

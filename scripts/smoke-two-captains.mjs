@@ -49,7 +49,11 @@ const fleet = { v: 1, captainId: "capA", ships: [A, A_ESCORT, B, B_ESCORT] };
 const world = createWorld(4242, B, 0, fleet, "batalla-nivel");
 // Two commands afloat: B holds the helm, A is parked far from her.
 world.activeId = "capB";
-world.ship = { ...world.ship, x: 0, y: 0, heading: 0, id: "capB" };
+// S419: the helm must not be seeded ON the home quay. Seed 4242 places `puerto-casa` at exactly
+// (0, 0) with a 110 m mooring ring, so a helm written there is a captain tied up, not a captain
+// under way: the shipyard moors her, the sea boots as a watcher and the fight this smoke measures
+// never runs. The comment above says A is parked far from B; this is where B has to be.
+world.ship = { ...world.ship, x: 0, y: 4000, heading: 0, id: "capB" };
 world.escorts = [{ ...world.ship, id: "escB", x: 120, y: 0 }];
 world.squadrons = [
   {

@@ -1885,6 +1885,9 @@ function reconcileSavedCaptain() {
   const next = reconcileCaptainPosition(fleet, savedCaptainPosition(), {
     freshlyBought: freshlyBoughtId,
     yards: placedYards(),
+    // S419: the position in the save is the helm's, so the rule has to settle THAT hull. Reading it
+    // as the fleet's own captain unmoorred the captain the player had left in the yard.
+    helmId: readWorldOfSave()?.activeId ?? null,
   });
   if (next === fleet) return false;
   fleet = next;
