@@ -1,0 +1,21 @@
+odd/tasks/el-mar-es-el-unico-escritor.md
+  s_972c5eeb68d4bf::t_3eb7a43b015610 265-278
+scripts/smoke-yard-captains.mjs
+  s_972c5eeb68d4bf::t_4c898bc78e879a 4,24-34,66,187,190-199,204,219-222,224-234,236-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "94c884eecb16a70a724c66f1fb01f34cd40b2ebc",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
