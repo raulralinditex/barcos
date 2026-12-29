@@ -5727,6 +5727,10 @@ els.victoryBack.addEventListener("click", () => {
     const next = nextConquestSea(state.world, {
       fleet: state.fleet,
       ship: state.runtimeShip,
+      // S458: the sea knows who was steering, and it is the only thing that does. Without this the
+      // new level brings the whole fleet home and a captain who was sailing reappears at a quay she
+      // never reached — the bug the player reported.
+      helmId: state.runtimeShip?.id ?? state.world?.activeId ?? null,
       seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
     });
     state.fleet = next.fleet;

@@ -63,3 +63,21 @@ Versión: comportamiento nuevo, sin romper saves.
 **RED**: `test/formation-defence.test.js` (nuevo, 15 tests). Primera corrida `ERR_MODULE_NOT_FOUND` para `escort-ai.js`; con un módulo vacío, 14/15 fallan (S454 la formación falta, el anillo no es anillo, la capitana navega; S455 ×4; S456 ×3; S457 el guardado). Dos fallos eran bugs de mis propios tests (el conteo del anillo sale de `extents.escorts`, y una tolerancia de 1e-6 sobre 18.000000000000004 m), corregidos en el test, no en el código.
 
 `npm test` **2070/2070**. Smokes verdes: `smoke-formation-defence` (nuevo), `smoke-sea`, `smoke-fleet-squadrons`, `smoke-sea-squadrons`.
+
+## S458 — al conquistar, la flota entera se amarraba en casa (defecto)
+
+Reporte del jugador (verbatim): "puedes ver como todavia las capitanas aparecen en el astillero que clikeo, aunque este muy lejos de el", confirmado después: **aparecieron tras conquistar**.
+
+**Medido**: cinco capitanas a **7039 m** de `rada-del-levante` (anillo de 130 m) aparecieron amarradas ahí. El log del navegador grabado mostró el salto exacto entre dos muestras, en el intervalo de la conquista.
+
+**La causa**: `returnHomeFleet` (`conquest-next.js`) amarra **toda** la flota en el puerto de casa al empezar un nivel nuevo. Eso se escribió por un reporte real de su momento — *"cuando le doy a volver al astillero para seguir en el nivel 2, mis barcos desaparecen"* — porque una flota en el mar dejaba el astillero vacío.
+
+**Las dos quejas son verdad a la vez**, y la regla que satisface a las dos es más estrecha: el astillero no está vacío porque **la capitana del timón** está en casa, y ninguna capitana se mueve del agua que está navegando de verdad.
+
+**La regla (decisión del jugador)**: solo vuelve la capitana del timón, con su propia escuadra. Las demás conservan su posición. Un casco en un astillero que ya no es suyo sigue volviendo a casa (ese caso no cambia).
+
+`returnHomeFleet(fleet, { helmId })` y `nextConquestSea(..., { helmId })`; el mar pasa `state.runtimeShip?.id ?? state.world?.activeId`. Sin nombre, la regla es la de antes — adivinar sería peor que el defecto.
+
+**RED**: `test/conquest-return-home.test.js` (nuevo, 3 tests). Dos de los tres fallan sin el arreglo; el tercero pinnea el comportamiento viejo sin `helmId`, que se conserva.
+
+`npm test` **2073/2073**. Smokes verdes: `smoke-victory`, `smoke-fleet`, `smoke-sea`. `smoke-levels` falla y **falla idéntico en base** (verificado con stash): preexistente.
