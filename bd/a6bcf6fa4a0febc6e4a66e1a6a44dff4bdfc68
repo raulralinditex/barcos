@@ -1,0 +1,14 @@
+odd/tasks/la-formacion-defensa.md
+  h_8b9b8fe190c867 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bda6bcf6fa4a0febc6e4a66e1a6a44dff4bdfc68",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
