@@ -215,6 +215,7 @@ export const en = {
   "sea.banner.yardClosed": "The shipyard is in enemy hands: break its garrison to get in",
   "sea.formation.navegacion": "Navigation",
   "sea.formation.combate": "Battle",
+  "sea.formation.defensa": "Defence",
   "sea.formation.title": "{name} formation (F to change)",
   "sea.banner.formation": "{name} formation",
   "sea.gold": "Doubloons",

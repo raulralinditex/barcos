@@ -43,3 +43,23 @@ S457. **Las otras dos formaciones no cambian.** La `defensa` es una tercera opci
 L1 (pedido, verbatim): "tenemos ahora dos formaciones de la flota, navegacion y combate, vamos a implementar otra formacion que sea defensa, en la cual, la capitana se queda en el centro de un circulo hecho por sus escoltas, cuando llega un barco enemigo, toda la escolta reaciona para hundirlo, la capitana no se mueve, pero luego la escolta vuelve a formar un circulo entorno a la capitana".
 
 L2 (el estado que se extiende): `FORMATIONS` (`formation.js:142`) tiene dos entradas, cada una con `id`, `nameKey`, `station(index, extents)` y `captainSpeedShare`. `formationOffset` (`:90`) reparte los escoltas detrás de la capitana en filas y columnas; `combate` invierte el signo de `x` para adelantarlos. `captainSpeedShare` es cuánto de su vela conserva la capitana (1 en navegación, 0.6 en combate).
+
+## Cierre
+
+Versión: comportamiento nuevo, sin romper saves.
+
+**La formación `defensa`** (`formation.js:233`): escoltas repartidos en un anillo alrededor de la capitana, radio desde el agua que ocupan los cascos (`ringRadius`: el claro capitana-escolta de S372 y la cuerda entre vecinos, el mayor de los dos), y `captainSpeedShare: 0` — **no navega**, es el centro fijo.
+
+**La reacción vive en `escort-ai.js`**, no en `formation.js`. Esa distinción importa: `formation.js` es un **dato** (id, nombre, estación, vela de la capitana); una decisión sobre blancos no es una estación, y meterla ahí convertiría la tabla en un motor de reglas. `escortOrders` es puro y devuelve una orden por escolta: `hunt` (con destino y blanco) o `station`. El blanco se busca dentro de `COMBAT.engageRadiusM` **medido desde la capitana** — el centro del anillo — que es lo que hace que reaccione **toda** la escuadra y no solo el que está cerca. Solo `defensa` reacciona: las otras dos reciben su estación, y eso es lo que mantiene S457 verdadero.
+
+**La vuelta no teletransporta**: la orden es un **destino**, no una colocación. `world.js` pasa ese destino al `stepEscort` que ya existía, que gira a la tasa del timón y acelera a la del casco. Nada escribe las coordenadas de un escolta. `world.formation` nunca se toca durante la reacción, así que el anillo es su destino y no un estado que pierde.
+
+**Medido en el navegador** (`smoke-formation-defence`): la capitana a **0 nudos** todo el tiempo; los escoltas salen a 152/583/586 m del centro y vuelven a 124/450/473; tras hundir al enemigo están a **446 m** y se asientan en **217/189/188/223**. Ningún casco se mueve más de 400 m en una muestra de 1,5 s.
+
+**S457 verificado con diferencial**: dos escuadrones en navegación y en combate, 150 ticks contra una copia de `HEAD` y contra este cambio — `x`, `y`, `heading`, `currentSpeedKn` idénticos a 6 decimales, y las claves del registro del escuadrón sin cambios.
+
+**Una aserción existente reescrita, con motivo**: `test/formation-modes.test.js` `S213-B` afirmaba el ciclo **literal** (`nextFormation("combate") → "navegacion"`), que con una tercera formación deja de ser verdad por necesidad. Ahora **camina `FORMATIONS`**: cada una pasa a la siguiente, la última da la vuelta, y un id desconocido arranca desde la primera. Afirma la regla —"la tecla recorre la lista y da la vuelta"— en vez de los tres nombres de hoy, así que una cuarta formación no vuelve a romperla. Se verificó que no había otra aserción de ciclo literal en el repo.
+
+**RED**: `test/formation-defence.test.js` (nuevo, 15 tests). Primera corrida `ERR_MODULE_NOT_FOUND` para `escort-ai.js`; con un módulo vacío, 14/15 fallan (S454 la formación falta, el anillo no es anillo, la capitana navega; S455 ×4; S456 ×3; S457 el guardado). Dos fallos eran bugs de mis propios tests (el conteo del anillo sale de `extents.escorts`, y una tolerancia de 1e-6 sobre 18.000000000000004 m), corregidos en el test, no en el código.
+
+`npm test` **2070/2070**. Smokes verdes: `smoke-formation-defence` (nuevo), `smoke-sea`, `smoke-fleet-squadrons`, `smoke-sea-squadrons`.

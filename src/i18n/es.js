@@ -212,6 +212,7 @@ export const es = {
   "sea.banner.yardClosed": "El astillero está en manos enemigas: batí su guarnición para entrar",
   "sea.formation.navegacion": "Navegación",
   "sea.formation.combate": "Combate",
+  "sea.formation.defensa": "Defensa",
   "sea.formation.title": "Formación {name} (F para cambiarla)",
   "sea.banner.formation": "Formación de {name}",
   "sea.gold": "Doblones",

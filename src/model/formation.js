@@ -123,6 +123,74 @@ export function stationSpacing(extents = null) {
 }
 
 /**
+ * S454: the ring the defence formation draws around the captain.
+ *
+ * `escorts` is the polygon a caller with no hull data gets: the shipped squadron size. A sea that
+ * knows her hulls always answers with the real count, because the ring is sized by them.
+ */
+export const FORMATION_RING = {
+  /** The polygon the ring uses when nobody said how many escorts sail in it. */
+  escorts: 5,
+};
+
+/**
+ * How many escorts the ring is divided into (S454).
+ *
+ * The count is the squadron's own, because the ring is the polygon those escorts allow: a circle
+ * cut in as many even slices as there are hulls on it. Without hull data the shipped polygon is the
+ * answer, and it only grows for an escort that is beyond it — a caller with no catalogue still gets
+ * a distinct station per index instead of two hulls sharing one.
+ */
+export function ringCount(extents = null, index = 0) {
+  const known = Array.isArray(extents?.escorts) ? extents.escorts.filter(Boolean).length : 0;
+  const at = Number.isFinite(index) && index > 0 ? Math.floor(index) : 0;
+  const count = known > 0 ? known : Math.max(FORMATION_RING.escorts, at + 1);
+  // A ring of one is not a ring: two hulls opposite each other is the smallest one there is.
+  return Math.max(2, count);
+}
+
+/**
+ * The radius of the ring, from the water the hulls occupy (S454, S372).
+ *
+ * Two distances have to be clear, and the ring takes the wider of them:
+ *
+ * - the captain, at the centre, has to clear every escort, which is the same `asternM` the other
+ *   two formations are built from — the captain's reach plus the escort's;
+ * - two neighbours on the ring have to clear each other, and the chord between them is
+ *   `2 * r * sin(PI / count)`. That is what makes a ring of eight wider than a ring of five.
+ *
+ * Without hull data it answers the shipped `asternM`, which is a ring the shipped hulls fit.
+ */
+export function ringRadius(extents = null, index = 0) {
+  const spacing = stationSpacing(extents);
+  const count = ringCount(extents, index);
+  const captain = extents?.captain ?? null;
+  const escorts = Array.isArray(extents?.escorts) ? extents.escorts.filter(Boolean) : [];
+  if (!captain || escorts.length === 0) return spacing.asternM;
+  // The widest hull of the ring is what a chord has to carry, and it is the captain too: she is the
+  // hull every station has to clear from the inside.
+  const widest = Math.max(captain.lengthM, ...escorts.map((extent) => extent.lengthM));
+  const chordM = widest * FORMATION_FIT;
+  const byChord = chordM / (2 * Math.sin(Math.PI / count));
+  return Math.max(spacing.asternM, byChord);
+}
+
+/**
+ * The station of escort `index` in the defence ring (S454): around the captain, evenly divided.
+ *
+ * The player asked for it (verbatim): "una formacion que sea defensa, en la cual, la capitana se
+ * queda en el centro de un circulo hecho por sus escoltas". The first station sits ahead of her and
+ * the rest go round, so the ring is a ring and not a line with a bend in it.
+ */
+export function ringStation(index, extents = null) {
+  const i = Number.isFinite(index) && index > 0 ? Math.floor(index) : 0;
+  const count = ringCount(extents, i);
+  const radius = ringRadius(extents, i);
+  const angle = (Math.PI * 2 * i) / count;
+  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+}
+
+/**
  * The formations a squadron can sail in (S213).
  *
  * The player asked for one (verbatim): "lo que quiero es una tecla que al apretar, la capitana
@@ -160,6 +228,16 @@ export const FORMATIONS = [
     // She shortens sail so the squadron can pass her. A captain at full speed could never be
     // overtaken, and the formation would be a drawing instead of an order.
     captainSpeedShare: 0.6,
+  },
+  {
+    id: "defensa",
+    nameKey: "sea.formation.defensa",
+    // S454: the escorts go round her, on the polygon their own number allows, on a radius sized by
+    // the water the hulls occupy. A ring that overlaps hulls is not a formation, it is a collision.
+    station: (index, extents) => ringStation(index, extents),
+    // S454: she does not sail. She is the fixed centre of the ring, so the helm's throttle reaches
+    // her as nothing at all. The reaction (S455) is the escorts' and lives in `escort-ai.js`.
+    captainSpeedShare: 0,
   },
 ];
 
