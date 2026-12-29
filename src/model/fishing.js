@@ -35,10 +35,12 @@ import { TERRAIN, depthAt, shoalWidthAt, shoreRadiusAt, terrainIslands } from ".
  */
 export const FISHING = {
   /**
-   * What comes out of the water. A coastal good, cheap where it is produced: the catch is meant to
-   * be carried to a market that lacks it (S113), which is what makes the activity worth the time.
+   * What comes out of the water (S441). A coastal good of her own, cheap where she is fished and
+   * dear away from the coast: the catch is meant to be carried to a market that lacks it (S113),
+   * which is what makes the activity worth the time. It is perecedero in the story and not in the
+   * mechanics: no freshness rule exists, and this module adds none.
    */
-  commodityId: "sal",
+  commodityId: "pescado",
   /** Game seconds a full ground needs to land one unit of the good. */
   secondsPerUnit: 10,
   /**

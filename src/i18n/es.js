@@ -871,6 +871,7 @@ export const es = {
   "commodity.maderas": "Maderas",
   "commodity.carbon": "Carbón",
   "commodity.sal": "Sal",
+  "commodity.pescado": "Pescado",
   "commodity.vino": "Vino",
   "commodity.hierro": "Hierro",
   "commodity.lana": "Lana",

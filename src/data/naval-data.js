@@ -908,6 +908,13 @@ export const COMMODITIES = [
     baseGold: 18,
   },
   {
+    id: "pescado",
+    nameKey: "commodity.pescado",
+    /** Kg one unit (a basket of fish) adds to the hold, and so to the draught. */
+    kgPerUnit: 200,
+    baseGold: 14,
+  },
+  {
     id: "vino",
     nameKey: "commodity.vino",
     kgPerUnit: 280,
@@ -1025,6 +1032,7 @@ export const SHIPYARDS = [
     home: true,
     market: {
       sal: { buy: 0.55, sell: 0.9 },
+      pescado: { buy: 0.5, sell: 0.72 },
       vino: { buy: 0.6, sell: 1.0 },
       tabaco: { buy: 0.95, sell: 1.5 },
       plata: { buy: 1.1, sell: 1.7 },
@@ -1091,6 +1099,7 @@ export const SHIPYARDS = [
     mooringM: 120,
     market: {
       sal: { buy: 0.5, sell: 0.85 },
+      pescado: { buy: 0.6, sell: 0.87 },
       maderas: { buy: 0.55, sell: 0.9 },
       carbon: { buy: 0.6, sell: 0.95 },
       hierro: { buy: 0.65, sell: 1.0 },
@@ -1147,6 +1156,7 @@ export const SHIPYARDS = [
     mooringM: 120,
     market: {
       sal: { buy: 0.58, sell: 0.92 },
+      pescado: { buy: 0.55, sell: 0.8 },
       maderas: { buy: 0.52, sell: 0.85 },
       carbon: { buy: 0.57, sell: 0.9 },
       vino: { buy: 0.68, sell: 1.05 },
@@ -1195,6 +1205,7 @@ export const SHIPYARDS = [
     mooringM: 120,
     market: {
       sal: { buy: 0.62, sell: 0.95 },
+      pescado: { buy: 0.8, sell: 1.16 },
       vino: { buy: 0.72, sell: 1.08 },
       hierro: { buy: 0.68, sell: 1.02 },
       lana: { buy: 0.65, sell: 1.0 },

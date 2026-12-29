@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { commodityById } from "../src/data/naval-data.js";
 import { createTerrain, depthAt, terrainIslands } from "../src/model/terrain.js";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
-import { canFish, fishableGrounds, freeRoomKg } from "../src/model/fishing.js";
+import { canFish, fishableGrounds, freeRoomKg, FISHING } from "../src/model/fishing.js";
 import { createWorld, serializeWorld } from "../src/model/world.js";
 
 /**
@@ -85,7 +85,7 @@ if (!verdictAt(start).ok) {
 }
 if (!verdictAt(ground).ok) throw new Error(`smoke setup failed: the marked ground is not fishable (${verdictAt(ground).reason})`);
 
-const unitKg = commodityById("sal").kgPerUnit;
+const unitKg = commodityById(FISHING.commodityId).kgPerUnit;
 const roomKg = freeRoomKg(captain, { manifest: [], cargoKg: 0 });
 
 /* ---------------------------------------------------------------- the browser */
@@ -233,11 +233,15 @@ try {
     afterFishing.cargoKg > beforeFishing.cargoKg,
     `S438: the catch must load the hold (${beforeFishing.cargoKg} -> ${afterFishing.cargoKg} kg)`,
   );
-  const sal = afterFishing.manifest.find((entry) => entry.commodityId === "sal") ?? null;
-  check(Boolean(sal), `S438: the catch must be a manifest line, the hold has ${JSON.stringify(afterFishing.manifest)}`);
+  const caught = afterFishing.manifest.find((entry) => entry.commodityId === FISHING.commodityId) ?? null;
+  check(Boolean(caught), `S438: the catch must be a manifest line, the hold has ${JSON.stringify(afterFishing.manifest)}`);
   check(
-    Boolean(sal) && afterFishing.cargoKg === sal.units * unitKg,
-    `S438: the hold's weight must be the manifest's own (${afterFishing.cargoKg} kg vs ${sal?.units} x ${unitKg})`,
+    afterFishing.manifest.length === 1,
+    `S438: the catch must be ONE commodity, the hold has ${JSON.stringify(afterFishing.manifest)}`,
+  );
+  check(
+    Boolean(caught) && afterFishing.cargoKg === caught.units * unitKg,
+    `S438: the hold's weight must be the manifest's own (${afterFishing.cargoKg} kg vs ${caught?.units} x ${unitKg})`,
   );
   check(
     afterFishing.cargoKg <= roomKg,
