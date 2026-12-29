@@ -1,0 +1,30 @@
+src/build-info.js
+  s_0eaa9bbe630beb::t_870e1d72a873d4 11
+  s_972c5eeb68d4bf::t_7cacd971366fc1 8-10
+package.json
+  s_972c5eeb68d4bf::t_817ac098400e96 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "89cf399cc9dd71cbc666bc615119ee76f4e070a9",
+  "prompts": {},
+  "sessions": {
+    "s_0eaa9bbe630beb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2af5a-81c7-71ab-89da-d91cd524cdeb",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
