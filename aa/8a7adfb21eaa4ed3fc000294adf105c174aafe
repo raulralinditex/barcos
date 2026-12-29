@@ -1,0 +1,21 @@
+odd/tasks/el-comercio-mueve-el-mercado.md
+  s_972c5eeb68d4bf::t_84f49d7bedd724 66-89
+test/trade-budget-loop.test.js
+  s_972c5eeb68d4bf::t_ee7b2fe1e79dde 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "aa8a7adfb21eaa4ed3fc000294adf105c174aafe",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
