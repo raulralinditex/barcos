@@ -87,3 +87,23 @@ Varía de puerto en puerto y el presupuesto se mantiene. Antes moría en la rond
 **Dos tests existentes actualizados, con aprobación explícita del jugador** ("Actualizar el test: capital vs ganancia"): `test/trade-income-purse.test.js` y `test/trade-mission.test.js`, más una aserción de `scripts/smoke-trade-mission.mjs`. Los tres comparaban el presupuesto contra "lo que la compra dejó"; ahora comparan contra "capital + lo que la compra gastó", que es lo que la regla dice. La intención original de S414 se mantiene intacta: **la ganancia no queda en el presupuesto**.
 
 `npm test` **1974/1974**. Smokes verdes: `smoke-trade-mission`, `smoke-trade-tab`, `smoke-missions-level-change`, `smoke-sea`.
+
+## S435 — el mercante encallado: la banda entre "llegué" y "el puerto me tiene"
+
+Reporte del jugador (verbatim): "los barcos mios todavia se encayan en la costa, las misiones de comercio terminan con un barco encayado en la playa sin continuar con su mision".
+
+**La causa, medida**: un astillero tiene `mooringM = 160` y la llegada de una orden de comercio usaba `ARRIVAL_RADIUS_M = 60`. Entre esos dos radios hay una **banda de cien metros** donde el puerto ya la considera amarrada (`currentShipyard` contesta el astillero, la lista del astillero la muestra, se la puede reparar) pero su orden **no** cuenta como llegada. El mercante entraba en esa banda, se detenía, el paso de la misión preguntaba al puerto por la fase y no obtenía nada — porque según la orden no había llegado — y se quedaba ahí para siempre. Es el barco encallado sin continuar que el jugador ve.
+
+**La regla (decisión del jugador, opción elegida)**: la llegada usa el radio de amarre **del astillero**. `tradeOrder` lleva `radiusM` desde el astillero que resolvió, y `arrivalAtYard` lo lee. Las dos distancias son la misma por construcción: si el puerto dice que está dentro, la orden dice que llegó.
+
+**Medido después**, caminando desde el ancla:
+```
+ 50m: arrived=true  yardSees=true
+100m: arrived=true  yardSees=true      ← la banda, ya no existe
+159m: arrived=true  yardSees=true
+161m: arrived=false yardSees=false     ← coinciden en el mismo metro
+```
+
+**RED**: `test/trade-arrival-band.test.js` (nuevo, 3 tests) — 3/3 rojos sin el arreglo, con el mensaje exacto: `at 100 m the port says true and the order says false: the two must agree`.
+
+`npm test` **1977/1977**. Smokes verdes: `smoke-trade-mission`, `smoke-trade-tab`, `smoke-sea`.
