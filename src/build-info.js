@@ -6,9 +6,9 @@
  */
 export const BUILD = Object.freeze({
   version: "0.25.1",
-  commit: "abf501d",
+  commit: "f08e271",
   branch: "pesca",
-  dirty: true,
+  dirty: false,
 });
 
 /**
