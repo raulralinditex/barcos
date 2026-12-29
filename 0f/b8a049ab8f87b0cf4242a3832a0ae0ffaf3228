@@ -1,0 +1,29 @@
+odd/tasks/la-formacion-defensa.md
+  s_972c5eeb68d4bf::t_44c6a6997aa5cc 46-65
+test/formation.test.js
+  s_e588158f77bc91::t_c8a14dab0a10f8 20,179-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0fb8a049ab8f87b0cf4242a3832a0ae0ffaf3228",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_e588158f77bc91": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c3a5-124f-76c8-8302-65d588cd9f63",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
