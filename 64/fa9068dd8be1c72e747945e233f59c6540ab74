@@ -1,0 +1,47 @@
+odd/tasks/misiones-con-una-tecla.md
+  s_972c5eeb68d4bf::t_670d9aa1b9fc1b 1-62
+scripts/smoke-mission-keys.mjs
+  s_972c5eeb68d4bf::t_5b2ed04c944f8b 1-278
+scripts/smoke-settings.mjs
+  s_972c5eeb68d4bf::t_426bc63366bc16 124-125,127
+src/i18n/en.js
+  s_972c5eeb68d4bf::t_623c5f46b0a6cd 312-319,587,848-854,857
+src/i18n/es.js
+  s_972c5eeb68d4bf::t_3d048799abb666 309-316,584,845-851,854
+src/model/commerce.js
+  s_972c5eeb68d4bf::t_f57ed5d20e3baa 59-71
+src/model/fishing-mission.js
+  s_972c5eeb68d4bf::t_70ef133d280485 1-247
+src/model/mission-mooring.js
+  s_972c5eeb68d4bf::t_e26c6d26bb68a3 16,34-35
+src/model/mission-store.js
+  s_972c5eeb68d4bf::t_63d8621a220263 12-107,149,178-180
+src/model/settings.js
+  s_972c5eeb68d4bf::t_c1b276f2a97153 200-203
+src/model/trade-lists.js
+  s_972c5eeb68d4bf::t_d7760c7089121d 21-52,60-61,77-79
+src/ui/app.js
+  s_972c5eeb68d4bf::t_8c9abc4d7f6619 97-98,2300-2305,2308,2316-2319,2347-2348,2350,2362,2372-2374,2378,2389-2413,2419-2426,2467-2472,2492,2497-2501
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_3fe9bc354bd3f1 97-105,147,154,1355-1357,1359,1393-1395,1397,1455-1546,1619-1804,1845-1848,6377-6379,6523-6526
+test/fishing-mission.test.js
+  s_972c5eeb68d4bf::t_4e929edf72e384 1-233
+test/mission-key.test.js
+  s_972c5eeb68d4bf::t_f9bc21a52bda51 1-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "64fa9068dd8be1c72e747945e233f59c6540ab74",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
