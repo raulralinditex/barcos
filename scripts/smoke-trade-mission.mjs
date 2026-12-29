@@ -129,7 +129,13 @@ const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, mark
 check(sold?.sold === true, "S389: a profitable port must take the load");
 check(sold.mission.phase === "toBuy", "S389: selling must start the next round");
 check(sold.toPurse > 0, "S414: by default the round pays the common purse");
-check(sold.mission.budget === bought.mission.budget, "S414: and the mission does not also keep it");
+// S433: the mission does not keep the MARGIN, but she does get her CAPITAL back — the money the
+// purchase took out of her purse. Without it she drains to zero in two rounds and stops finding any
+// route, which is the loop dying of an empty purse rather than of a bad sea.
+check(
+  sold.mission.budget === bought.mission.budget + bought.paid,
+  "S414/S433: and the mission does not keep the margin, only the capital she spent to buy",
+);
 const kept = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets, returnToPurse: false });
 check(kept.mission.budget > 5000, "S389: with the switch off the round ends with more in her purse than it started");
 

@@ -58,10 +58,20 @@ test("S414: ON, the margin leaves the mission for the purse as she sells", () =>
   const sold = sellAtYard({ mission: loaded(), yardId: SELL, markets, returnToPurse: true });
   assert.equal(sold?.sold, true, "a profitable port must take the load");
   assert.ok(sold.toPurse > 0, `the margin must leave for the purse, it is ${sold.toPurse}`);
-  // The budget is not credited with the sale: what she makes goes to the purse, so it is not also
-  // kept. It stays what the purchase left of it (she bought a load before this sale).
-  const afterBuy = loaded().budget;
-  assert.equal(sold.mission.budget, afterBuy, "the sale must not also fill her purse, or cancelling pays twice");
+  // The budget is not credited with the SALE: what she makes goes to the purse, so it is not also
+  // kept. What comes back is her CAPITAL — the money the purchase took out of her purse — which is
+  // S433: without it the mission drains to zero after two rounds and can never find a route again,
+  // no matter how good the sea is.
+  const before = loaded();
+  assert.equal(
+    sold.mission.budget,
+    before.budget + before.cost,
+    "the sale returns her capital, and not one coin of the margin",
+  );
+  assert.ok(
+    sold.mission.budget - (before.budget + before.cost) === 0,
+    "and nothing else is added to it",
+  );
   assert.equal(sold.mission.earned, 0, "the mission keeps no running total when the purse takes it");
 });
 

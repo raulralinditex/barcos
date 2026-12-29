@@ -63,3 +63,27 @@ Reporte del jugador (verbatim): "si tengo varias capitanas y voy al tab de comer
 **Arreglo**: `renderMission()` lee el valor del select **antes** de reconstruirlo y lo repone después, si la lista todavía lo ofrece. Si ya no lo ofrece (la capitana empezó a comerciar, o dejó el astillero), la primera de la lista es la respuesta honesta. Es la misma regla que ya sigue la lista de misiones en curso (S24): un rebuild no tira lo que el jugador acaba de elegir.
 
 **Verde**: el pick queda en `capB` tras elegir y tras un re-render por cambio de modo, y la misión se registra bajo `capB`. `npm test` **1967/1967**; `smoke-trade-tab`, `smoke-trade-mission` y `smoke-missions-level-change` en verde.
+
+## S433 — el capital de la misión vuelve al vender (defecto)
+
+Encontrado midiendo si el bucle de comercio puede seguir andando. **No podía, y la causa no era el mercado: era la bolsa.**
+
+**Medido**: una misión con 20000 compraba una carga, la vendía con la caja común encendida y salía con **288**. La ronda siguiente gastaba eso y quedaba en **0**. Desde ahí `planTrade` no devuelve ninguna ruta, porque una unidad cuesta más de lo que la misión puede pagar. El viaje terminaba no porque el mar se quedara sin comercio, sino porque la misión había perdido dinero **que ya había ganado**.
+
+**Y contradice el texto de S414**, que en palabras del jugador dice: *"El presupuesto de la misión no cambia y sigue siendo cancelable entero"*. Cambiaba: bajar al comprar está bien, pero vender no lo reponía.
+
+**La regla**: con la caja común encendida la misión conserva su **capital** entero; lo que **ganó** (el margen) se va a la caja. El capital vuelve al vender, el margen nunca entra al presupuesto, así que cancelar sigue devolviendo el presupuesto entero y el mismo oro no se paga dos veces.
+
+**El bucle, medido después del arreglo** (tres rondas, astilleros reales del juego):
+```
+r1 fondeadero-de-las-brumas -> ensenada-abierta  units=16 cost=19712 earned=45893 budget=20000
+r2 cala-profunda           -> ensenada-abierta  units=15 cost=19320 earned=36459 budget=20000
+r3 fondeadero-del-fin      -> cala-profunda      units=15 cost=19950 earned=35154 budget=20000
+```
+Varía de puerto en puerto y el presupuesto se mantiene. Antes moría en la ronda 3 con presupuesto 0.
+
+**RED**: `test/trade-budget-loop.test.js` (nuevo, 3 tests) — 3/3 rojos antes del arreglo, con el número exacto del defecto (`it went to 288` y `round 3: a mission with 0 must still find a route`).
+
+**Dos tests existentes actualizados, con aprobación explícita del jugador** ("Actualizar el test: capital vs ganancia"): `test/trade-income-purse.test.js` y `test/trade-mission.test.js`, más una aserción de `scripts/smoke-trade-mission.mjs`. Los tres comparaban el presupuesto contra "lo que la compra dejó"; ahora comparan contra "capital + lo que la compra gastó", que es lo que la regla dice. La intención original de S414 se mantiene intacta: **la ganancia no queda en el presupuesto**.
+
+`npm test` **1974/1974**. Smokes verdes: `smoke-trade-mission`, `smoke-trade-tab`, `smoke-missions-level-change`, `smoke-sea`.

@@ -261,6 +261,19 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
   // keeps her budget whole, so cancelling still returns the budget and the same money is never paid
   // twice. With it off the mission keeps it, exactly as before this rule.
   const margin = sold.earned - cost;
+  // S433: what the mission SPENT to buy comes back to her budget, and only what she EARNED leaves.
+  //
+  // Buying takes the load out of `mission.budget`; that money is capital, not profit, and S414 says in
+  // the player's own words that "el presupuesto de la misión no cambia y sigue siendo cancelable
+  // entero". Measured before this rule: a mission with 20000 bought a load, sold it with the common
+  // purse switch on, and came out with 288; the next round spent that and left 0, after which
+  // `planTrade` answers no route at all because a unit costs more than she can pay. The voyage ended
+  // not because the sea had no trade left, but because the mission had lost money she had earned.
+  //
+  // So the budget is restored to what it was before the purchase, and the margin — the profit — is
+  // what goes to the common purse. Cancelling still returns the budget whole, and the same gold is
+  // never paid twice because the profit never entered the budget in the first place.
+  const capital = Math.max(0, Number(mission.budget) || 0) + cost;
   return {
     sold: true,
     earned: sold.earned,
@@ -269,7 +282,7 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
     memory: withStock(markets?.[yardId] ?? {}, mission.commodityId, sold.units),
     mission: {
       ...mission,
-      budget: toPurseOn ? mission.budget : sold.gold,
+      budget: toPurseOn ? capital : sold.gold,
       earned: toPurseOn ? 0 : (Number(mission.earned) || 0) + margin,
       manifest: sold.hold.manifest,
       cargoKg: sold.hold.cargoKg,

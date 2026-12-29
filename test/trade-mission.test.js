@@ -139,7 +139,14 @@ test("S391: cuando el mercado da margen, vende todo y vuelve a comprar", () => {
   // The default mode is the other half of the same rule, and it is what ships.
   const shipped = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
   assert.ok(shipped.toPurse > 0, "by default the margin goes back to the common purse (S414)");
-  assert.equal(shipped.mission.budget, bought.mission.budget, "and the mission does not keep it as well");
+  // S433: the mission does not keep the margin — but she does get her CAPITAL back, which is the
+  // money the purchase took out of her purse. Without it she drains to zero in two rounds and can
+  // never find a route again, which is the loop dying of an empty purse rather than of a bad sea.
+  assert.equal(
+    shipped.mission.budget,
+    bought.mission.budget + bought.paid,
+    "and the mission does not keep the margin, only the capital she spent to buy",
+  );
 });
 
 test("S390: en modo fijo la misión repite el par elegido", () => {
