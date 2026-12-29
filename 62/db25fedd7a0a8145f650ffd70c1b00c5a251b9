@@ -1,0 +1,33 @@
+odd/tasks/la-pesca.md
+  s_972c5eeb68d4bf::t_3e77c4291c50bb 1-60
+scripts/smoke-fishing.mjs
+  s_972c5eeb68d4bf::t_d072e74f31225b 1-284
+src/model/fishing.js
+  s_2677bc2be67779::t_b778f75dd8d538 1-467
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_0af689b33ad70b 135-146,365-369,1381-1385,2057-2059,5921-5943,5984-6170,6223-6225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "62db25fedd7a0a8145f650ffd70c1b00c5a251b9",
+  "prompts": {},
+  "sessions": {
+    "s_2677bc2be67779": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c15e-1fb7-7751-885d-fc6151850143",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
