@@ -1,0 +1,27 @@
+odd/tasks/misiones-con-una-tecla.md
+  s_972c5eeb68d4bf::t_10042b39bb0adf 79-96
+scripts/trace-bug.mjs
+  s_972c5eeb68d4bf::t_b40c0a8164618c 72-80,86-90,92-98
+src/model/trade-mission.js
+  s_972c5eeb68d4bf::t_ae77545b48de45 330-338
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_f30c7a6e48963a 1178-1180,1182,1187
+test/trade-mission-stall.test.js
+  s_972c5eeb68d4bf::t_97e412a4146829 1-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "49611c816dceb76a2c7bb0afc4c006a5018e4e87",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
