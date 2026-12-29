@@ -132,6 +132,18 @@ import {
   lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+// S437-S440: la pesca. The shoal is a caladero, and the sea has to show it and let the captain work
+// it. The rule is the model's (`canFish`, `fishStep`); this file only paints it and reads the key.
+import {
+  FISHING,
+  canFish,
+  fishStep,
+  fishableGrounds,
+  fishingHud,
+  freeRoomKg,
+  normaliseFishing,
+  yieldPerSecond,
+} from "../model/fishing.js";
 import { createTerrain } from "../model/terrain.js";
 import { ammoGuidance } from "../model/ammo-guidance.js";
 import { strandedHull } from "../model/depth-rule.js";
@@ -350,6 +362,11 @@ const els = {
   // S408: the trade mission of the captain under the helm, in the ship panel.
   missionRow: $("#hud-mission-row"),
   mission: $("#hud-mission"),
+  // S440: the fishing line. It is built by `ensureFishingRow` instead of living in the markup, so a
+  // panel the player already has never grows a row that says nothing: the row exists exactly when
+  // there is a fishing to report (the same rule the oars and the census follow).
+  fishingRow: $("#hud-fishing-row"),
+  fishing: $("#hud-fishing"),
   banner: $("#banner"),
   duelPanel: $("#duel-panel"),
   duelRoster: $("#duel-roster"),
@@ -1361,6 +1378,11 @@ window.addEventListener("keydown", (event) => {
     // has aboard at that moment.
     event.preventDefault();
     if (!event.repeat) boardStruckYard();
+  } else if (key === "p") {
+    // S440: P is the whole control of the fishing. She has to be on a caladero to start, and the
+    // model's verdict is what says so; a refusal is said out loud with the model's own reason.
+    event.preventDefault();
+    if (!event.repeat) toggleFishing();
   }
   state.ui.keys.add(key);
 });
@@ -2032,6 +2054,9 @@ function drawSea(ctx) {
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
   drawTerrain(ctx, terrainFor(), { pxPerM: view.scale });
+  // S440: the caladero is marked on the water. The shoal is already painted (B6); what was missing
+  // is the signal that it can be FISHED, and without a signal the activity does not exist.
+  drawFishingGrounds(ctx, terrainFor());
 
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
@@ -5893,6 +5918,29 @@ function updateHud() {
     }
   }
 
+  // S440: what the fishing is doing, what she has aboard and what is left. The row is created the
+  // first time there is something to say, and hidden again for a captain who has never fished: the
+  // panel never grows a line that says nothing.
+  const fishingLine = fishingHud({
+    fishing: fishingOf(),
+    hold: captainHold(),
+    roomKg: freeRoomKg(state.runtimeShip ?? {}, captainHold()),
+    richness: fishingGround().richness ?? 0,
+  });
+  const row = ensureFishingRow();
+  if (row) {
+    row.row.classList.toggle("is-hidden", !fishingLine.visible);
+    if (fishingLine.visible) {
+      row.value.textContent = fishingLine.full
+        ? t("sea.fishing.full", { kg: fmtInt.format(fishingLine.kg) })
+        : t(fishingLine.active ? "sea.fishing.on" : "sea.fishing.off", {
+            kg: fmtInt.format(fishingLine.kg),
+            room: fmtInt.format(fishingLine.roomKg),
+          });
+      row.row.title = t("sea.fishing.ground", { width: fmtInt.format(Math.round(fishingGround().widthM ?? 0)) });
+    }
+  }
+
   if (!state.playerCombat) return;
   const { condition } = state.playerCombat;
   els.hull.textContent = `${fmtInt.format(condition.hull)} %`;
@@ -5931,6 +5979,193 @@ function roundsLeft(side) {
     (sum, piece) => (piece.side === side ? sum + piece.shotsLeft : sum),
     0,
   );
+}
+
+/* ---------------------------------------------------------------- la pesca (S437-S440) */
+
+/**
+ * The fishing record of the captain under the helm (S438).
+ *
+ * It lives here, beside the screen's own scratch state, and not in the save: the record is three
+ * numbers, and a reload puts her back on the water with a clean net — which is what a captain who is
+ * not fishing looks like. What the catch produced DOES travel, because it is the hold (S114), and the
+ * hold is written on the fleet sheet like every other load the sea moves.
+ */
+let fishingRecord = normaliseFishing(null);
+
+/** The fishing record of the captain under the helm, whatever shape it was left in. */
+function fishingOf() {
+  return normaliseFishing(fishingRecord);
+}
+
+/** Write the record back, so the next frame and the HUD read the same thing. */
+function setFishing(record) {
+  fishingRecord = normaliseFishing(record);
+}
+
+/** The hold of the captain under the helm, in the game's own shape (S114). */
+function captainHold() {
+  return shipHold(state.runtimeShip ?? {});
+}
+
+/**
+ * The fishing row of the ship panel (S440), created the first time it is needed.
+ *
+ * `sea.html` is not a file this feature may touch, and a row that is always in the markup would show
+ * an empty line on every voyage: so the row is built here, once, and then hidden or shown like the
+ * oars and the mission rows are. It carries the same class names the rest of the panel uses, so it
+ * looks like the panel and folds with it.
+ */
+function ensureFishingRow() {
+  if (els.fishingRow && els.fishing) return { row: els.fishingRow, value: els.fishing };
+  const grid = els.name?.parentElement?.querySelector(".hud-grid") ?? document.querySelector(".hud-ship .hud-grid");
+  if (!grid) return null;
+  const row = document.createElement("div");
+  row.id = "hud-fishing-row";
+  row.className = "is-hidden";
+  const label = document.createElement("dt");
+  label.textContent = t("sea.fishing");
+  const value = document.createElement("dd");
+  value.id = "hud-fishing";
+  value.textContent = "—";
+  row.append(label, value);
+  grid.append(row);
+  els.fishingRow = row;
+  els.fishing = value;
+  return { row, value };
+}
+
+/** The water she is on right now: the model's answer, with her hold in it (S437). */
+function fishingGround() {
+  if (!state.world || state.watcher) return { ok: false, reason: "no-place" };
+  return canFish({ world: state.world, hull: state.world.ship, hold: captainHold() });
+}
+
+/**
+ * P: start or stop fishing on the shoal (S440).
+ *
+ * The key is the whole control: the captain has to be on a caladero to start, and starting is the
+ * model's verdict — the screen never decides that she may fish. A refusal is said out loud with the
+ * reason the model gave, because a key that silently does nothing reads as a broken key.
+ */
+function toggleFishing() {
+  if (!state.world || state.watcher) return;
+  const record = fishingOf();
+  if (record.active) {
+    setFishing({ ...record, active: false, progress: 0 });
+    showBanner(t("sea.banner.fishingStop", { kg: fmtInt.format(captainHold().cargoKg) }), "info", 2400);
+    return;
+  }
+  const ground = fishingGround();
+  if (!ground.ok) {
+    showBanner(t(`sea.banner.fishingRefused.${ground.reason}`), "danger", 3200);
+    return;
+  }
+  setFishing({ ...record, active: true });
+  const seconds = yieldPerSecond(ground.richness) > 0 ? Math.round(1 / yieldPerSecond(ground.richness)) : 0;
+  showBanner(
+    t("sea.banner.fishingStart", { good: t(`commodity.${FISHING.commodityId}`), seconds }),
+    "good",
+    2800,
+  );
+}
+
+/**
+ * One tick of the fishing, in game seconds (S438).
+ *
+ * `dt` is the same game step the world was advanced by, so the catch follows the clock — and with it
+ * the time warp, exactly like the supplies and the reloads. What comes aboard is written on the
+ * captain's hold and on the fleet sheet, because the hold is the hull's and the shipyard has to see
+ * it (S114).
+ */
+function workFishing(dt) {
+  if (!state.world || state.watcher) return;
+  const record = fishingOf();
+  if (!record.active) return;
+  const hull = state.world.ship;
+  const step = fishStep({ world: state.world, hull, hold: captainHold(), fishing: record, dt });
+  setFishing(step.fishing);
+  if (!step.caught) {
+    // A refusal is the model's word: the net is in and the reason is said once, by the banner.
+    if (step.stopReason && step.stopReason !== "hold-full") {
+      showBanner(t(`sea.banner.fishingRefused.${step.stopReason}`), "danger", 3200);
+    } else if (step.stopReason === "hold-full") {
+      showBanner(t("sea.banner.fishingRefused.hold-full"), "info", 3200);
+    }
+    return;
+  }
+  // The catch goes aboard the captain, in the one place a hold lives (S382).
+  const store = hullByIdOf(state.runtimeShip?.id);
+  if (!store) return;
+  const loaded = { ...store.hull, manifest: step.hold.manifest, cargoKg: step.hold.cargoKg };
+  store.store(loaded);
+  seaHoldsChanged.add(loaded.id);
+  // The hull on the water carries the same load, or the next tick would read a stale hold and load it
+  // again: measured, that is how a hold ends up over its own capacity.
+  if (state.world?.ship?.id === loaded.id) {
+    state.world = { ...state.world, ship: { ...state.world.ship, manifest: loaded.manifest, cargoKg: loaded.cargoKg } };
+  }
+  showBanner(
+    t("sea.banner.fishingCaught", {
+      units: fmtInt.format(step.caught.units),
+      good: t(`commodity.${step.caught.commodityId}`),
+      kg: fmtInt.format(step.caught.kg),
+    }),
+    "gold",
+    2600,
+  );
+  if (step.stopReason === "hold-full") {
+    showBanner(t("sea.banner.fishingRefused.hold-full"), "info", 3400);
+  }
+}
+
+/**
+ * The caladero drawn on the water (S440).
+ *
+ * The marks come from the model (`fishableGrounds`), so the water the sea says can be fished is the
+ * water the rule accepts: one question, one answer, no second geography. Each mark is a small ring
+ * with a fish in it, and the ground the captain is on right now is lit brighter than the rest.
+ *
+ * The fog is respected: a ground in water the player has not lit is not painted, exactly like a yard
+ * she has not found (S167-E).
+ */
+function drawFishingGrounds(ctx, terrain) {
+  if (!terrain) return;
+  const grounds = fishableGrounds(terrain);
+  if (grounds.length === 0) return;
+  const known = state.world?.discovered;
+  const fogOn = fogEnabled();
+  const here = state.world?.ship ?? null;
+  const active = fishingOf().active;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 34px ui-sans-serif, system-ui, sans-serif";
+  for (const ground of grounds) {
+    if (fogOn && !isDiscovered(known, ground)) continue;
+    // The ground under her keel is the one she can work, so it is the one that reads brightest.
+    const near = here ? Math.hypot(here.x - ground.x, here.y - ground.y) < Math.max(60, ground.widthM * 0.5) : false;
+    const glow = near ? (active ? 0.85 : 0.6) : 0.32;
+    ctx.beginPath();
+    ctx.arc(ground.x, ground.y, 26, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(150,226,214,${glow})`;
+    ctx.lineWidth = near ? 4 : 3;
+    ctx.stroke();
+    ctx.fillStyle = `rgba(150,226,214,${glow * 0.35})`;
+    ctx.fill();
+    ctx.fillStyle = `rgba(226,248,240,${Math.min(1, glow + 0.25)})`;
+    // The mark is a fish: a body and a tail, drawn from the point so it reads at every zoom.
+    ctx.beginPath();
+    ctx.ellipse(ground.x - 3, ground.y, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ground.x + 7, ground.y);
+    ctx.lineTo(ground.x + 16, ground.y - 7);
+    ctx.lineTo(ground.x + 16, ground.y + 7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* ---------------------------------------------------------------- main loop */
@@ -5985,6 +6220,9 @@ function frameOnce(now) {
     // S389: every merchant afloat works her mission — she sails to the port of her phase, trades
     // there, and starts the next round. The mission is the model's; this only decides when.
     if (stepped.ok) workTradeMissions();
+    // S438: the fishing runs on the same game step the world was advanced by, so the catch follows
+    // the clock (and the time warp) and not the frame rate.
+    if (stepped.ok) workFishing(dt);
     // A level was cleared (S140-G): say which level the sea is on now, once. The banner is
     // queued instead of written here, so it never stomps a more specific message of the
     // same moment (a capture, a wreck): it waits for that banner to finish.
