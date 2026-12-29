@@ -262,3 +262,17 @@ Complemento del zoom. La carta es una proyección del mar **entero** y la vista 
 **Un test mío que pasaba por casualidad**: el primer intento contaba píxeles claros en el canvas del minimapa y daba **8 con y sin la cajita**. Un conteo de píxeles en una carta de 170 px no distingue un marco de las marcas propias de la carta. Se reemplazó por una sonda directa sobre el rectángulo publicado, y se verificó **load-bearing** mutando: sin la cajita, dos aserciones rojas.
 
 `npm test` **1971/1971**. Smokes verdes: `smoke-sea-zoom`, `smoke-minimap-camera`, `smoke-sea`, `smoke-sea-frame-guard`.
+
+### S436 — `smoke-yard-captains`: medía la semilla, no la travesía
+
+El smoke estaba rojo desde antes de esta sesión. La investigación dio tres cosas distintas, y ninguna era el juego:
+
+1. **Leía la tabla autoral de astilleros** (`SHIPYARDS`) en vez de los astilleros del mapa. Con seed 4242, `ensenada-abierta` está en `(-287, 3609)` en el agua y en `(2400, 0)` en la tabla: todas sus aserciones sobre "su ancla" medían una coordenada que el juego no usa. Es el mismo defecto S348 que ya se había arreglado en el código, vivo todavía en el test. Ahora lee los astilleros colocados.
+2. **Esperaba el nombre de la capitana, no su posición.** La semilla del smoke ya trae un mundo con `activeId: ship2`, así que el primer registro que coincidía era la semilla con la posición de la semilla — y el smoke medía `(3400,900)`, una coordenada que el mar nunca escribió. Ahora espera que esté **colocada en el ancla de su astillero**, que es lo que la regla afirma.
+3. **La aserción del capitán de la flota comparaba contra la coordenada de la semilla.** El mar la aparca cerca del agua del timón (`squadronStation`), que es un lugar real y no el número del fixture. Ahora afirma lo que importa: que **no** fue arrastrada al ancla del otro.
+
+**Verificado que el juego estaba bien**: sonda directa sobre el modelo (`withAfloatSquadrons` coloca `ship2` en `(-287,3609)`), y sonda de navegador por el flujo real (astillero → elegir → Zarpar → mar): el registro queda con `activeId: ship2` en `(-287,3609)` y `ship1` aparcada en `(3764,1110)`. El mar hacía lo correcto todo el tiempo.
+
+**RED del arreglo del smoke**: con la versión original, `TimeoutError`; con la corregida, verde. El juego no cambió.
+
+`npm test` **1977/1977**. `smoke-yard-captains` en verde.
