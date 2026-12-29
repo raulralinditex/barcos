@@ -60,3 +60,19 @@ Versión: comportamiento nuevo, sin romper saves.
 `npm test` **2032/2032** (2005 + 27 nuevos). Smokes verdes: `smoke-mission-keys` (nuevo), `smoke-fishing`, `smoke-trade-mission`, `smoke-trade-tab`, `smoke-missions-level-change`.
 
 **Una aserción existente actualizada, con motivo**: `scripts/smoke-settings.mjs` contaba 8 filas de comercio y ahora son 10, porque el campo nuevo agrega una. `smoke-settings` **sigue rojo** por otra aserción —el conteo de bloques (25 vs 28)— que **falla igual sin nuestros cambios**: es deuda preexistente de la rama.
+
+## S448 — la capitana que zarpaba volvía a aparecer amarrada (defecto)
+
+Reporte del jugador (verbatim): "otra vez el control de las capitanas en el mar y en los astilleros funciona mal, al ir a un astillero, aparecen capitanas que estaban en el mar alejadas de ese astillero, o no le das a una flota la orden de zarpar y solo zarpa la capitana".
+
+**Reproducido con un navegador instrumentado** (`scripts/trace-bug.mjs`): el jugador zarpó, la capitana navegó 300 m en el agua, y al volver al astillero apareció otra vez en el atraque. En una de las vueltas, **las ocho capitanas** que estaban en el mar aparecieron amarradas en `caleta-de-sal`.
+
+**La causa, aislada en el modelo**: `stationYardId` es el ancla desde la que zarpó, y solo se consume cuando vuelve. Mientras navega, nada lo consume salvo el autoguardado del mar; si el jugador abre el astillero en el medio, `enterYard` encuentra la estación vieja y la lee como llegada. El casco no se había movido: el registro era más viejo que el agua.
+
+**La regla**: el mar es la autoridad de quién está a flote. Si el casco que el mar está timoneando es el que tiene la estación de este astillero, entrar es una **visita** y ella se queda donde el mar la tiene. `enterYard` acepta `afloatId`, y el boot del astillero lo lee de `world.activeId`/`world.ship.id`. Sin nombre, la regla es la de antes — adivinar sería peor que el defecto.
+
+**Medido en las dos direcciones**: con `afloatId` = la capitana que navega, no se amarra (`capA@sea`); con `afloatId` = otra, la que tiene la estación sí vuelve a puerto y su estación se consume (`capA@caleta-de-sal`).
+
+**RED**: `test/yard-entry-afloat.test.js` (nuevo, 3 tests). Verificado load-bearing por mutación: desactivando la guarda, 2/3.
+
+`npm test` **2035/2035**. Smokes verdes: `smoke-yard-captains`, `smoke-moored-companion`, `smoke-two-captains`, `smoke-anchor-yard`, `smoke-shipyard-from-sea`, `smoke-repair-mooring`, `smoke-quay-moored`.

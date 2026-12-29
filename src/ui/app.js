@@ -4050,6 +4050,10 @@ if (enteredYard) {
     at: here,
     yard: shipyardsOf(sea && Number.isFinite(Number(sea.seed)) ? withPlacedYards({ seed: sea.seed }) : null)
       .find((yard) => yard.id === enteredYard) ?? null,
+    // S448: the hull the sea is steering right now. If that is her, she is on the water and walking
+    // into the yard is a visit, not an arrival — her sheet still naming this port is the stale
+    // record, which is how a captain who had just sailed reappeared tied up at the quay.
+    afloatId: sea?.activeId ?? sea?.ship?.id ?? null,
   });
   if (moored !== fleet) {
     fleet = moored;
