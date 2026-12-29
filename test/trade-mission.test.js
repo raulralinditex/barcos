@@ -68,10 +68,13 @@ test("S390: en modo libre elige el par con mejor margen entre mis astilleros y l
 });
 
 test("S389: un astillero enemigo no es destino de comercio, ni libre ni fijo", () => {
-  assert.equal(planTrade({ yards: ALL_ENEMY, markets, budget: 20000, mode: "free" }), null);
+  assert.equal(planTrade({ yards: ALL_ENEMY, markets, budget: 20000 }), null);
   assert.deepEqual(tradeableYardIds(ALL_ENEMY), []);
+  // S451/S453: the old "fixed pair" is now a LIST of yards (S452), so the same case is a mission
+  // marked at a player port and at the enemy's: the enemy one is not usable, one yard is left, and
+  // one yard is not a voyage.
   assert.equal(
-    planTrade({ yards, markets, budget: 20000, mode: "fixed", buyYardId: "puerto-casa", sellYardId: "ensenada-abierta" }),
+    planTrade({ yards, markets, budget: 20000, allowedYards: ["puerto-casa", "ensenada-abierta"] }),
     null,
     "ensenada-abierta is the enemy's",
   );
@@ -149,17 +152,22 @@ test("S391: cuando el mercado da margen, vende todo y vuelve a comprar", () => {
   );
 });
 
-test("S390: en modo fijo la misión repite el par elegido", () => {
-  const started = startMission({ gold: 30000, budget: 20000, mode: "fixed", buyYardId: "puerto-casa", sellYardId: "cala-del-abismo" });
-  const plan = planTrade({ yards, markets, budget: 20000, mode: "fixed", buyYardId: started.mission.buyYardId, sellYardId: started.mission.sellYardId });
+test("S390/S451: la misión repite el viaje dentro de la lista marcada, no un par fijo", () => {
+  // S451 replaces the old `fixed` pair: the player marks a LIST and the model chooses the pair in
+  // it. What survives of the old rule is that the mission stays inside what the player marked.
+  const allowedYards = ["puerto-casa", "cala-del-abismo"];
+  const started = startMission({ gold: 30000, budget: 20000, allowedYards });
+  assert.deepEqual(started.mission.allowedYards, allowedYards);
+  const plan = planTrade({ yards, markets, budget: 20000, allowedYards: started.mission.allowedYards });
   assert.ok(plan);
-  assert.equal(plan.buyYardId, "puerto-casa");
-  assert.equal(plan.sellYardId, "cala-del-abismo");
-  const bought = buyAtYard({ mission: { ...started.mission, ...plan }, yardId: "puerto-casa", markets, capacityKg: 200000 });
-  const sold = sellAtYard({ mission: bought.mission, yardId: "cala-del-abismo", markets });
+  for (const yardId of [plan.buyYardId, plan.sellYardId]) assert.ok(allowedYards.includes(yardId));
+  const bought = buyAtYard({ mission: { ...started.mission, ...plan }, yardId: plan.buyYardId, markets, capacityKg: 200000 });
+  const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
   assert.equal(sold.sold, true);
-  assert.equal(sold.mission.buyYardId, "puerto-casa", "the pair survives the round");
-  assert.equal(sold.mission.sellYardId, "cala-del-abismo");
+  // S452: the round's ports go with the round, and the list is what stays.
+  assert.equal(sold.mission.buyYardId, null, "no port is pinned: the next round chooses inside the list");
+  assert.equal(sold.mission.sellYardId, null);
+  assert.deepEqual(sold.mission.allowedYards, allowedYards, "the player's list survives the round");
 });
 
 test("S390: en modo libre, la misión vuelve a elegir ruta después de vender", () => {

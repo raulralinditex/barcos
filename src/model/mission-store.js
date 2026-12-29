@@ -11,7 +11,7 @@
 
 import { COMMERCE } from "./commerce.js";
 import { normaliseFishingMission, startFishingMission } from "./fishing-mission.js";
-import { TRADE_MISSION, cancelMission, normaliseMission, planTrade, startMission } from "./trade-mission.js";
+import { cancelMission, normaliseMission, planTrade, startMission } from "./trade-mission.js";
 
 /**
  * S447: what kind of mission a record is, or null when it is not a mission at all.
@@ -88,9 +88,10 @@ export function missionKeyPlan({ key, mission = null, gold = 0, yards = null, ma
     if (Math.floor(Number(gold) || 0) < budget) {
       return { action: MISSION_KEY.refuse, reason: MISSION_KEY.reason.noBudget, kind: null, budget };
     }
-    const plan = planTrade({ yards, markets, budget, mode: TRADE_MISSION.mode.free, world });
+    const plan = planTrade({ yards, markets, budget, allowedYards: [], world });
     if (!plan) return { action: MISSION_KEY.refuse, reason: MISSION_KEY.reason.noRoute, kind: null, budget };
-    const started = startMission({ gold, budget, mode: TRADE_MISSION.mode.free });
+    // S451: a mission started with the key marks no yard, which means every tradeable one.
+    const started = startMission({ gold, budget, allowedYards: [] });
     if (!started) return { action: MISSION_KEY.refuse, reason: MISSION_KEY.reason.noBudget, kind: null, budget };
     return { action: MISSION_KEY.create, kind: "trade", budget, plan, started };
   }

@@ -290,9 +290,9 @@ const els = {
   marketStatus: $("#market-status"),
   missionCaptain: $("#mission-captain"),
   missionBudget: $("#mission-budget"),
-  missionMode: $("#mission-mode"),
-  missionBuyYard: $("#mission-buy-yard"),
-  missionSellYard: $("#mission-sell-yard"),
+  // S451: one list of yards to mark, instead of a mode selector and two port pickers.
+  missionYards: $("#mission-yards"),
+  missionYardsCount: $("#mission-yards-count"),
   missionStart: $("#mission-start"),
   missionCancel: $("#mission-cancel"),
   // S415: the missions in force, of every captain, wherever she is.
@@ -2242,6 +2242,73 @@ function missionYardOptions() {
   return map ? tradeableYardIds(map, null) : yards.map((yard) => yard?.id).filter(Boolean);
 }
 
+/**
+ * S451: the yards the player has marked for the mission she is about to assign.
+ *
+ * It lives outside the DOM because the panel is redrawn on every change of captain, of fleet, of
+ * the yard on screen — and a rebuild that started from an empty list would silently erase what the
+ * player just ticked, which is exactly the defect S431 names. A `Set` and not an array: marking a
+ * yard is a yes/no, and the order she ticked them in is not a decision (S452: no port is "the buy
+ * port" because it came first).
+ */
+let pendingMissionYards = new Set();
+
+/**
+ * S451: the list of yards of the mission panel, one checkbox each, in place of the old mode
+ * selector and the two port pickers.
+ *
+ * Every marked yard is a port where this mission may BUY and SELL (S452), so the list says nothing
+ * about direction and nothing is disabled: the player marks a set of ports, the model picks the
+ * round inside it. The count under the list says what the empty list means, because "no yard
+ * marked" is not "no mission": it is every tradeable yard, which is what the old free mode was.
+ */
+function renderMissionYards(captain) {
+  const container = els.missionYards;
+  if (!container) return;
+  // A captain already under orders shows HER list, read-only: the mission in force is the sea's and
+  // this panel only assigns and cancels (S395).
+  const mission = captain ? readMissions()[captain.id] ?? null : null;
+  const assigned = missionKindOf(mission) === "trade" ? mission.allowedYards ?? [] : null;
+  const options = missionYardOptions();
+  // A yard that left the map (a conquest changed the sea) is no longer offered, and it must not stay
+  // marked either: a mark the player cannot see is a mark she cannot undo.
+  pendingMissionYards = new Set([...pendingMissionYards].filter((yardId) => options.includes(yardId)));
+  const marked = assigned === null ? pendingMissionYards : new Set(assigned);
+
+  container.textContent = "";
+  for (const yardId of options) {
+    const yard = shipyardById(yardId);
+    const row = document.createElement("li");
+    row.className = "market-row mission-yard-row";
+    const label = document.createElement("label");
+    label.className = "mission-yard";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = yardId;
+    box.dataset.missionYard = yardId;
+    box.checked = marked.has(yardId);
+    box.disabled = assigned !== null;
+    const name = document.createElement("span");
+    name.textContent = yard ? yardName(yard) : yardId;
+    label.append(box, name);
+    row.append(label);
+    container.append(row);
+  }
+  if (options.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "market-empty";
+    empty.textContent = t("market.mission.yardsEmpty");
+    container.append(empty);
+  }
+  if (els.missionYardsCount) {
+    els.missionYardsCount.textContent = assigned !== null
+      ? t("market.mission.yardsAssigned", { count: assigned.length })
+      : assigned === null && marked.size === 0
+        ? t("market.mission.yardsAll")
+        : t("market.mission.yardsCount", { count: marked.size });
+  }
+}
+
 function renderMission() {
   if (!els.missionCaptain) return;
   // S413: assigning is for the captains tied up at the yard on screen, and the player chose that
@@ -2275,26 +2342,9 @@ function renderMission() {
     ? ships.find((ship) => ship.id === kept) ?? null
     : missionCaptain();
 
-  // The two port pickers offer the same yards: a mission that could buy where it cannot sell
-  // is not a route the player can assign.
-  const options = missionYardOptions();
-  for (const select of [els.missionBuyYard, els.missionSellYard]) {
-    if (!select) continue;
-    const previous = select.value;
-    select.textContent = "";
-    for (const yardId of options) {
-      const yard = shipyardById(yardId);
-      const option = document.createElement("option");
-      option.value = yardId;
-      option.textContent = yard ? yardName(yard) : yardId;
-      select.append(option);
-    }
-    if (options.includes(previous)) select.value = previous;
-  }
-  const fixed = els.missionMode?.value === TRADE_MISSION.mode.fixed;
-  for (const select of [els.missionBuyYard, els.missionSellYard]) {
-    if (select) select.disabled = !fixed;
-  }
+  // S451: the list of yards the mission may work. A rebuild must not throw away the boxes the player
+  // just ticked (S431), so the marked set is read first and painted back after.
+  renderMissionYards(captain);
 
   const mission = captain ? readMissions()[captain.id] ?? null : null;
   const kind = missionKindOf(mission);
@@ -2424,7 +2474,14 @@ function missionRouteText(mission) {
       y: gold(Math.round(Number(ground.y) || 0)),
     }) + " → " + name(mission.sellYardId);
   }
-  return `${name(mission.buyYardId)} → ${name(mission.sellYardId)}`;
+  // S451/S452: the round in force names its two ports; between rounds the mission has a LIST, not a
+  // direction, so the line names the list instead of guessing which way she will sail next.
+  if (mission.buyYardId && mission.sellYardId) {
+    return `${name(mission.buyYardId)} → ${name(mission.sellYardId)}`;
+  }
+  const allowed = Array.isArray(mission.allowedYards) ? mission.allowedYards : [];
+  if (allowed.length > 0) return allowed.map(name).join(" · ");
+  return t("market.mission.anywhere");
 }
 
 function missionNotice(key, params = null, isError = false) {
@@ -2437,19 +2494,32 @@ function missionNotice(key, params = null, isError = false) {
 // itself — that is what swallowed the pick. `renderMission` reads the value first, so this is safe
 // either way; keeping the handler explicit documents why it is called here at all.
 els.missionCaptain?.addEventListener("change", () => renderMission());
-els.missionMode?.addEventListener("change", () => renderMission());
+
+// S451: ticking a yard only moves the count, so the list is not rebuilt under the player's finger:
+// the boxes ARE the state, and a re-render would throw away the focus and the box she just clicked.
+els.missionYards?.addEventListener("change", (event) => {
+  const box = event.target.closest("[data-mission-yard]");
+  if (!box) return;
+  const yardId = box.dataset.missionYard;
+  if (box.checked) pendingMissionYards.add(yardId);
+  else pendingMissionYards.delete(yardId);
+  if (els.missionYardsCount) {
+    els.missionYardsCount.textContent = pendingMissionYards.size === 0
+      ? t("market.mission.yardsAll")
+      : t("market.mission.yardsCount", { count: pendingMissionYards.size });
+  }
+});
 
 els.missionStart?.addEventListener("click", () => {
   const captain = missionCaptain();
   if (!captain) return missionNotice("market.mission.noCaptain", null, true);
   const budget = Math.floor(Number(els.missionBudget?.value) || 0);
-  const mode = els.missionMode?.value === TRADE_MISSION.mode.fixed ? TRADE_MISSION.mode.fixed : TRADE_MISSION.mode.free;
+  // S451: the marked yards are the whole decision. No marks is not "no route": it is every
+  // tradeable yard, which is the free mode the list replaced.
   const started = startMission({
     gold: state.gold,
     budget,
-    mode,
-    buyYardId: els.missionBuyYard?.value ?? null,
-    sellYardId: els.missionSellYard?.value ?? null,
+    allowedYards: [...pendingMissionYards],
   });
   if (!started) return missionNotice("market.mission.refused", null, true);
   // The budget leaves the purse in the same step (S388), and the record is the one the sea reads.
@@ -2458,6 +2528,8 @@ els.missionStart?.addEventListener("click", () => {
   const missions = readMissions();
   missions[captain.id] = started.mission;
   writeMissions(missions);
+  // The list belonged to the mission that was just given: the next one starts from scratch.
+  pendingMissionYards = new Set();
   missionNotice("market.mission.started", { name: captain.name ?? captain.id });
   renderMission();
   renderMissionActive();

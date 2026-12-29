@@ -1868,9 +1868,9 @@ function workTradeMissions() {
         yards: state.world.yards,
         markets,
         budget: mission.budget,
-        mode: mission.mode,
-        buyYardId: mission.buyYardId,
-        sellYardId: mission.sellYardId,
+        // S451/S452: the mission's LIST is the whole input to the choice. The pair she is working
+        // (`buyYardId`/`sellYardId`) is the round in force, not a restriction on the next one.
+        allowedYards: mission.allowedYards,
         world: state.world,
       });
       if (!plan) {

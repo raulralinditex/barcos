@@ -37,17 +37,55 @@ export const TRADE_MISSION = {
   dockSeconds: 6,
   /** The phases of a round (S389). */
   phase: { toBuy: "toBuy", toSell: "toSell", waiting: "waiting" },
-  /** The two ways of choosing a route (S390). */
+  /**
+   * The two ways a route USED to be chosen (S390), kept only to read an older save (S453).
+   *
+   * The player replaced them with a list of yards (verbatim): "en vez de tener dos opciones una
+   * automatica y otra manual de donde comprar y donde vender, vamos a hacer que se pueda elegir una
+   * lista de astilleros y que automaticamente en funcion de la ganancia elija automaticamente ir a
+   * un sitio u otro". So `mode` is no longer a decision the model takes: `allowedYardsOf` reads it
+   * and answers the list the mission really meant, and nothing else in this file consults it.
+   */
   mode: { free: "free", fixed: "fixed" },
   /** Why a mission is holding instead of trading (S391). */
   reason: { noMargin: "no-margin", noRoute: "no-route" },
 };
 
 const PHASES = Object.values(TRADE_MISSION.phase);
-const MODES = Object.values(TRADE_MISSION.mode);
 
 const isYard = (id) => typeof id === "string" && Boolean(shipyardById(id));
 const isGold = (value) => Number.isFinite(value) && value >= 0;
+
+/**
+ * S451: the yards a mission may work, read from either shape of the record (S453).
+ *
+ * The new shape is one flat list, and an EMPTY list means every tradeable yard — the free mode it
+ * replaced. The old shape is `mode` plus a pair: a `fixed` mission is read as the list of its two
+ * ports, which is exactly what it was, and a `free` one as the empty list. Nothing is rewritten and
+ * nothing is migrated: the list is additive and the old fields are interpreted.
+ *
+ * Answers `null` when the record cannot be read as a list at all, so the caller can drop it whole
+ * (S395). A listed yard that does not exist is not repaired into a shorter list: shrinking the list
+ * would widen the mission's freedom, which is the opposite of what the player asked for.
+ */
+export function allowedYardsOf(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  if (Array.isArray(record.allowedYards)) {
+    const list = [];
+    for (const id of record.allowedYards) {
+      if (!isYard(id)) return null;
+      // The player ticking the same yard twice is a slip, not a second port.
+      if (!list.includes(id)) list.push(id);
+    }
+    return list;
+  }
+  if (record.mode === TRADE_MISSION.mode.free) return [];
+  if (record.mode === TRADE_MISSION.mode.fixed) {
+    if (!isYard(record.buyYardId) || !isYard(record.sellYardId)) return null;
+    return record.buyYardId === record.sellYardId ? [record.buyYardId] : [record.buyYardId, record.sellYardId];
+  }
+  return null;
+}
 
 /**
  * The yards a mission may trade at (S389): the player's own and the neutral ones, never an
@@ -79,15 +117,25 @@ function boardOf(yardId, markets) {
  * A pair that pays nothing is not a route: the mission would sail to lose money, and the player
  * chose never to sell at a loss (S391).
  *
- * In fixed mode the pair is the player's and only the commodity is chosen; a fixed pair that
- * cannot be worked answers null, so the caller can tell "no route" from "sail there".
+ * S451/S452: the only input to the choice is the mission's list of yards. Every ordered pair of
+ * marked ports is a candidate — a yard is not the "buy port" or the "sell port", it is a port this
+ * mission may work, and the round decides which is which. The player said it in her own words
+ * (verbatim): "y que pueda comprar y vender en cualquier estillero de esa lista".
+ *
+ * An EMPTY list is every tradeable yard: own and neutral, never an enemy's (S389). That is the free
+ * mode the list replaced, and it is what a mission with no yards marked means.
+ *
+ * `buyYardId`/`sellYardId` are NOT read here. They are the round in force — what the mission is
+ * doing right now — and they are cleared when a round ends, so they can never pin the choice.
  */
-export function planTrade({ yards, markets, budget = 0, mode = TRADE_MISSION.mode.free, buyYardId = null, sellYardId = null, world = null } = {}) {
-  const free = mode !== TRADE_MISSION.mode.fixed;
+export function planTrade({ yards, markets, budget = 0, allowedYards = [], world = null } = {}) {
   const tradeable = tradeableYardIds(yards, world);
-  const origins = free ? tradeable : tradeable.filter((id) => id === buyYardId);
-  const destinations = free ? tradeable : tradeable.filter((id) => id === sellYardId);
-  if (origins.length === 0 || destinations.length === 0) return null;
+  // S451: a marked list narrows the sea; an empty one is the whole sea, as before.
+  const pool = Array.isArray(allowedYards) && allowedYards.length > 0
+    ? tradeable.filter((id) => allowedYards.includes(id))
+    : tradeable;
+  // S452: a voyage needs two different ports, so one usable yard has no route at all.
+  if (pool.length < 2) return null;
 
   const boards = new Map();
   const board = (id) => {
@@ -96,8 +144,8 @@ export function planTrade({ yards, markets, budget = 0, mode = TRADE_MISSION.mod
   };
 
   let best = null;
-  for (const from of origins) {
-    for (const to of destinations) {
+  for (const from of pool) {
+    for (const to of pool) {
       if (from === to) continue;
       const here = board(from);
       const there = board(to);
@@ -124,20 +172,31 @@ export function planTrade({ yards, markets, budget = 0, mode = TRADE_MISSION.mod
  * can never be spent twice, and a budget the purse cannot cover is refused whole: nothing is
  * taken and nothing is credited.
  */
-export function startMission({ gold, budget, mode = TRADE_MISSION.mode.free, buyYardId = null, sellYardId = null } = {}) {
+export function startMission({ gold, budget, allowedYards, mode = null, buyYardId = null, sellYardId = null } = {}) {
   const purse = Number(gold);
   const wanted = Math.floor(Number(budget) || 0);
   if (!isGold(purse) || wanted <= 0 || wanted > purse) return null;
-  if (!MODES.includes(mode)) return null;
-  if (mode === TRADE_MISSION.mode.fixed && !(isYard(buyYardId) && isYard(sellYardId))) return null;
+  // S453: the list is the decision, and the old pair is read into it, so a caller that still speaks
+  // `mode` + ports keeps working. A `fixed` mission asked for without a readable pair is refused
+  // instead of silently becoming "every yard": widening a mission is worse than not creating it.
+  const list = Array.isArray(allowedYards)
+    ? allowedYardsOf({ allowedYards })
+    : allowedYardsOf({ mode: mode ?? TRADE_MISSION.mode.free, buyYardId, sellYardId });
+  if (list === null) return null;
   return {
     gold: purse - wanted,
     mission: {
-      mode,
+      // S451: the player's list IS the mission's decision, stored whole and in her order.
+      allowedYards: list,
+      // S453: `mode` is no longer a decision, only the word an older build understands. It is DERIVED
+      // from the list — a mission pinned to a set of ports was `fixed`, one free of any list was
+      // `free` — so the record says the same thing to a reader of either shape.
+      mode: list.length === 0 ? TRADE_MISSION.mode.free : TRADE_MISSION.mode.fixed,
       budget: wanted,
       phase: TRADE_MISSION.phase.toBuy,
-      buyYardId: mode === TRADE_MISSION.mode.fixed ? buyYardId : null,
-      sellYardId: mode === TRADE_MISSION.mode.fixed ? sellYardId : null,
+      // The round's ports are chosen by `planTrade` and cleared when the round ends (S452).
+      buyYardId: null,
+      sellYardId: null,
       commodityId: null,
       manifest: [],
       cargoKg: 0,
@@ -289,8 +348,11 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
       cost: 0,
       phase: TRADE_MISSION.phase.toBuy,
       waitingReason: null,
-      // A free mission picks her next pair at the next port; a fixed one keeps the player's.
-      ...(mission.mode === TRADE_MISSION.mode.free ? { buyYardId: null, sellYardId: null, commodityId: null } : {}),
+      // S451/S452: the round is over, so the ports of the round go with it. The mission is not
+      // pinned to a direction: the next port is chosen inside the list, by what pays.
+      buyYardId: null,
+      sellYardId: null,
+      commodityId: null,
     },
   };
 }
@@ -301,7 +363,10 @@ export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.
  */
 export function normaliseMission(record) {
   if (!record || typeof record !== "object" || Array.isArray(record)) return null;
-  if (!MODES.includes(record.mode)) return null;
+  // S453: the list is the decision, so a record that carries neither a readable list nor a readable
+  // old `mode` is not a mission. A record that carries the new field needs no `mode` at all.
+  const allowedYards = allowedYardsOf(record);
+  if (allowedYards === null) return null;
   if (!isGold(record.budget) || record.budget <= 0) return null;
   if (!PHASES.includes(record.phase)) return null;
   const buyYardId = record.buyYardId === null || record.buyYardId === undefined ? null : record.buyYardId;
@@ -310,7 +375,13 @@ export function normaliseMission(record) {
   if (sellYardId !== null && !isYard(sellYardId)) return null;
   const hold = holdOf(Array.isArray(record.manifest) ? record.manifest : []);
   return {
-    mode: record.mode,
+    // S451: one flat list of yards. It is answered for every record, old or new, so the model never
+    // has to ask which shape it was handed.
+    allowedYards,
+    // S453: `mode` is a save-compatibility field and nothing more: it is DERIVED from the list, so an
+    // old record keeps reading as it did and a new one still answers a reader that only knows the old
+    // word. No rule in this file consults it — the list is the whole decision.
+    mode: allowedYards.length === 0 ? TRADE_MISSION.mode.free : TRADE_MISSION.mode.fixed,
     budget: record.budget,
     phase: record.phase,
     buyYardId,
