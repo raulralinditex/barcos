@@ -32,6 +32,18 @@ export function moorableSquadrons(lines, missions) {
     if (!line.hull) return false;
     const mission = missionOf(missions, line.captainId);
     // S447: either kind of mission is her order, so either kind keeps her off the quay's leash.
-    return normaliseAnyMission(mission) === null;
+    if (normaliseAnyMission(mission) !== null) return false;
+    // S450: and so does a live ORDER, which is the same rule one step down.
+    //
+    // The player reported it (verbatim): "cuando he conquistado caleta de mar, se ha roto todo, ha
+    // desaparecido la escolta de la capitana, cuando he entrado en caleta de mar, ha aparecido una
+    // capitana que estaba pescando". Measured in a traced browser: five captains who were sailing
+    // appeared moored at a yard the player had not entered, the moment a conquest changed the map.
+    //
+    // `moorAtQuay` ties up every squadron whose hull is inside a yard's ring, and this filter only
+    // knew about missions. A hull under a destination the player gave her is doing what she was
+    // told: the quay has no business ending that before she arrives.
+    if (line.order && typeof line.order === "object") return false;
+    return true;
   });
 }

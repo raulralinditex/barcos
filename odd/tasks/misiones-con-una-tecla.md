@@ -76,3 +76,21 @@ Reporte del jugador (verbatim): "otra vez el control de las capitanas en el mar 
 **RED**: `test/yard-entry-afloat.test.js` (nuevo, 3 tests). Verificado load-bearing por mutación: desactivando la guarda, 2/3.
 
 `npm test` **2035/2035**. Smokes verdes: `smoke-yard-captains`, `smoke-moored-companion`, `smoke-two-captains`, `smoke-anchor-yard`, `smoke-shipyard-from-sea`, `smoke-repair-mooring`, `smoke-quay-moored`.
+
+## S449 y S450 — el mercante que da vueltas, y el amarre que atrapa escuadras
+
+**S449** — reporte del jugador (verbatim): "he dado una mision a un barco, la ha hecho una vez, ida y vuelta, pero se ha quedado dando vueltas al astillero de origen sin seguir el ciclo".
+
+Causa: el bucle aparca la misión en `phase: waiting` cuando no hay ruta rentable, pero **nadie lee esa fase**. Tiene par, así que salta el bloque de replanificación; no es `toBuy` ni `toSell`, así que ninguna rama de comercio la toma; y cae al bloque de navegación, que le pregunta a `missionDestination` adónde ir — y para una misión que no está en `toSell` la respuesta es el puerto de **compra**, el que acaba de dejar. Navega, no compra, y vuelve a empezar.
+
+Arreglo: `missionDestination` devuelve `null` para una misión en `waiting`. Una misión esperando no está navegando.
+
+**S450** — reporte del jugador (verbatim): "cuando he conquistado caleta de mar, se ha roto todo, ha desaparecido la escolta de la capitana, cuando he entrado en caleta de mar, ha aparecido una capitana que estaba pescando".
+
+Medido en el navegador grabado: cinco capitanas que estaban navegando aparecieron amarradas en `rada-del-levante` — un astillero en el que el jugador **no había entrado** — en el momento en que una conquista cambió el mapa. Y una capitana que estaba pescando quedó amarrada, con su misión apuntando a un caladero del que ya no estaba.
+
+Causa: `moorAtQuay` amarra toda escuadra cuyo casco esté dentro del anillo de un astillero entrable, y `moorableSquadrons` solo filtraba **misiones**. Una escuadra bajo una **orden viva** (un destino que el jugador le dio) está haciendo lo que se le dijo.
+
+Arreglo: la línea lleva su orden, y una escuadra con orden no se amarra. La regla vive en `moorableSquadrons`, junto a la de misiones.
+
+`npm test` **2040/2040**. Smokes verdes: `smoke-two-captains`, `smoke-moored-companion`, `smoke-anchor-yard`, `smoke-quay-moored`, `smoke-trade-mission`, `smoke-fishing`.

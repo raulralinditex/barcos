@@ -1175,12 +1175,16 @@ function moorAtQuay() {
   // neither repaired nor sailed out again. The rule is a fact about each squadron: the hull
   // that is inside a yard's ring is the one that ties up, with her own escorts.
   const moored = [];
+  // S450: each line carries the order the squadron is under, because a hull doing what she was told
+  // is not a hull waiting to be tied up. The helm's order is the sea's own `activeOrder`; a parked
+  // squadron keeps hers in her record (S264-A).
   const lines = [
-    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts },
+    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts, order: state.activeOrder ?? null },
     ...state.squadrons.map((squadron) => ({
       captainId: squadron.id,
       hull: squadron.ship,
       escorts: squadron.escorts ?? [],
+      order: squadron.order?.destination ?? null,
     })),
   ];
   // S410: a merchant on a trade mission is not tied up by the quay. Her order is the mission, and a

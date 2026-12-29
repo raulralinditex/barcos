@@ -327,6 +327,15 @@ export function normaliseMission(record) {
 /** The yard a mission sails to next (S389), or null when she has no route in force. */
 export function missionDestination(mission) {
   if (!mission) return null;
+  // S449: a mission waiting for a route is not under way, so she has nowhere to be sent.
+  //
+  // The player reported it (verbatim): "he dado una mision a un barco, la ha hecho una vez, ida y
+  // vuelta, pero se ha quedado dando vueltas al astillero de origen sin seguir el ciclo". The loop
+  // parks her as `waiting` when no route pays, but nothing read that phase back: she kept her pair,
+  // so she skipped the re-planning block; she was not `toBuy` or `toSell`, so no trading branch
+  // took her; and the sailing branch asked this function where to go, which answered the BUY port —
+  // the yard she had just left. She sailed there, could not buy, and set off again. The circle.
+  if (mission.phase === TRADE_MISSION.phase.waiting) return null;
   const yardId = mission.phase === TRADE_MISSION.phase.toSell ? mission.sellYardId : mission.buyYardId;
   return isYard(yardId) ? yardId : null;
 }

@@ -69,12 +69,33 @@ const snapshot = () =>
         : null,
       squadrons: (world?.squadrons ?? []).map((s) => s.id),
       captainId: fleet?.captainId ?? null,
+      // What every captain is doing, which is where a mission that stops cycling shows up: the
+      // phase, the pair and the waiting reason. Without this the log cannot tell "sailing home" from
+      // "circling the yard for ever".
+      missions: Object.fromEntries(
+        Object.entries(game?.missions ?? {}).map(([id, m]) => [
+          id.slice(-6),
+          `${m?.kind ?? "trade"}:${m?.phase ?? "?"}:buy=${m?.buyYardId ?? "-"}:sell=${m?.sellYardId ?? "-"}:wait=${m?.waitingReason ?? "-"}:cargo=${m?.cargoKg ?? 0}`,
+        ]),
+      ),
       ships: (fleet?.ships ?? []).map(
         (s) => `${s.id}@${s.yardId === undefined ? "?" : s.yardId ?? "sea"}${s.stationYardId ? `|st:${s.stationYardId}` : ""}`,
       ),
       // What the yard on screen shows, and which row the player has picked.
       listed: [...document.querySelectorAll(".fleet-item")].map((n) => n.dataset.shipId),
+      // Which yard the SCREEN thinks it is showing: the list is filtered by it, so a hull moored at
+      // the yard in the URL and a list that is empty can only be explained by these two disagreeing.
+      yardOnScreen: document.querySelector("#yard-select")?.value ?? null,
+      brand: document.querySelector("#brand-yard")?.textContent?.trim() ?? null,
+      screen: document.querySelector(".screen-tab.is-active")?.dataset.screen ?? null,
       picked: document.querySelector(".fleet-item.is-refitting")?.dataset.shipId ?? null,
+      // S448/S449: the station is what "walking in is an arrival" reads, so a hull that keeps it
+      // while afloat is the whole bug. It has to be visible in the log, not inferred.
+      stations: Object.fromEntries(
+        (fleet?.ships ?? [])
+          .filter((s) => s.stationYardId)
+          .map((s) => [s.id.slice(-6), s.stationYardId]),
+      ),
       version: document.querySelector("#build-info")?.textContent?.trim() ?? null,
       events: (window.__trace ?? []).splice(0, 40),
     };
