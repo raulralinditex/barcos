@@ -1,0 +1,25 @@
+odd/tasks/misiones-con-una-tecla.md
+  s_972c5eeb68d4bf::t_20bbd9af2bc188 63-78
+src/model/fleet.js
+  s_972c5eeb68d4bf::t_bc94ae3c3962f9 981,991-1000
+src/ui/app.js
+  s_972c5eeb68d4bf::t_3ba03f103e897a 4053-4056
+test/yard-entry-afloat.test.js
+  s_972c5eeb68d4bf::t_cdc374865a5284 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "abf501db6e0a2ad22d6e1382501f30714e700267",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
