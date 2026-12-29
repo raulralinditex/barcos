@@ -197,6 +197,10 @@ export const SETTINGS_FIELDS = [
   // la caja comun o no, por defecto devuelve los ingresos". It ships ON, which is the default she
   // asked for, and OFF restores the older behaviour (the mission keeps her own money).
   { group: "commerce", key: "returnToPurse", label: "settings.commerce.returnToPurse", scale: "factor", min: 0, max: 1, step: 1, control: "switch", target: "commerce", targetKey: "returnToPurse" },
+  // S444: the saldo `m` gives a trade mission. It is GOLD in whole doblones: the floor is the
+  // cheapest hull's unit price (a load nobody can buy is not a mission), the ceiling is a purse's
+  // worth of starting gold, and the step is a round hundred so the dial is usable.
+  { group: "commerce", key: "missionBudget", label: "settings.commerce.missionBudget", scale: "gold", min: 100, max: 50000, step: 100, target: "commerce", targetKey: "missionBudget" },
   { group: "commerce", key: "buy-costera", label: "settings.commerce.buyCostera", scale: "percent", min: 0.1, max: 4, step: 0.05, target: "markets", targetKey: "costera", targetField: "buy" },
   { group: "commerce", key: "sell-costera", label: "settings.commerce.sellCostera", scale: "percent", min: 0.1, max: 8, step: 0.05, target: "markets", targetKey: "costera", targetField: "sell" },
   { group: "commerce", key: "buy-abierto", label: "settings.commerce.buyAbierto", scale: "percent", min: 0.1, max: 4, step: 0.05, target: "markets", targetKey: "abierto", targetField: "buy" },

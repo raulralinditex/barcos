@@ -94,7 +94,8 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
-import { normaliseMissions } from "../model/mission-store.js";
+import { missionBudgetGold, missionKindOf, normaliseMissions } from "../model/mission-store.js";
+import { cancelFishingMission } from "../model/fishing-mission.js";
 // S426: the sea's record and the fleet sheet have ONE writer, and it is this module.
 import { FLEET_KEY, GAME_KEY, INTENT, applyIntent, readFleet, readGame } from "../model/records.js";
 import {
@@ -2296,15 +2297,15 @@ function renderMission() {
   }
 
   const mission = captain ? readMissions()[captain.id] ?? null : null;
-  if (els.missionState) els.missionState.textContent = mission ? t(`market.mission.phase.${mission.phase}`) : t("market.mission.none");
+  const kind = missionKindOf(mission);
+  if (els.missionState) {
+    els.missionState.textContent = mission
+      ? t(kind === "fishing" ? `market.mission.fishingPhase.${mission.phase}` : `market.mission.phase.${mission.phase}`)
+      : t("market.mission.none");
+  }
   if (els.missionDetail) {
     els.missionDetail.textContent = mission
-      ? t("market.mission.detail", {
-          budget: gold(mission.budget),
-          earned: gold(mission.earned),
-          kg: gold(mission.cargoKg),
-          route: missionRouteText(mission),
-        })
+      ? missionDetailText(mission)
       : t("market.mission.noneDetail");
   }
   // S413: with no captain to assign there is nothing to press, and the panel says so instead of
@@ -2312,7 +2313,10 @@ function renderMission() {
   if (els.missionStart) els.missionStart.hidden = Boolean(mission) || ships.length === 0;
   if (els.missionBudget) {
     els.missionBudget.disabled = Boolean(mission);
-    if (!els.missionBudget.value) els.missionBudget.value = String(Math.max(0, Math.floor(state.gold)));
+    // S444: the box opens on the CONFIGURABLE budget, not on the whole purse. The key `m` and this
+    // box are the same number, so a mission the player assigns here and one she starts at sea are the
+    // same mission.
+    if (!els.missionBudget.value) els.missionBudget.value = String(Math.max(0, Math.floor(missionBudgetGold())));
   }
 }
 
@@ -2340,8 +2344,10 @@ function renderMissionActive() {
       ? t("market.mission.activeNone")
       : t(list.length === 1 ? "market.mission.activeOne" : "market.mission.activeMany", { count: list.length });
   }
+  // S447: the signature covers both kinds, or a fishing mission that fished one more basket would not
+  // repaint its row.
   const signature = list
-    .map(({ captain, mission }) => `${captain.id}:${mission.phase}:${mission.budget}:${mission.earned}`)
+    .map(({ captain, mission, kind }) => `${captain.id}:${kind}:${mission.phase}:${mission.budget ?? 0}:${mission.earned}:${mission.caughtUnits ?? 0}`)
     .join("|");
   if (signature === missionActiveSignature) return;
   missionActiveSignature = signature;
@@ -2353,7 +2359,7 @@ function renderMissionActive() {
     container.append(empty);
     return;
   }
-  for (const { captain, mission } of list) {
+  for (const { captain, mission, kind } of list) {
     const row = document.createElement("li");
     row.className = "market-row";
     const head = document.createElement("div");
@@ -2363,16 +2369,13 @@ function renderMissionActive() {
     name.textContent = captain.name ?? captain.id;
     const state = document.createElement("span");
     state.className = "market-row-stock";
-    state.textContent = t(`market.mission.phase.${mission.phase}`);
+    state.textContent = t(
+      kind === "fishing" ? `market.mission.fishingPhase.${mission.phase}` : `market.mission.phase.${mission.phase}`,
+    );
     head.append(name, state);
     const detail = document.createElement("p");
     detail.className = "market-row-note";
-    detail.textContent = t("market.mission.detail", {
-      budget: gold(mission.budget),
-      earned: gold(mission.earned),
-      kg: gold(mission.cargoKg),
-      route: missionRouteText(mission),
-    });
+    detail.textContent = missionDetailText(mission);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "market-action";
@@ -2383,12 +2386,44 @@ function renderMissionActive() {
   }
 }
 
-/** The two ports a mission works, named, or the word for a free route (S390). */
+/**
+ * The detail line of either kind of mission (S447).
+ *
+ * A trade mission owns a purse and two ports; a fishing mission owns a net, a ground and the port
+ * that buys the catch. One line each, painted from what the record really holds.
+ */
+function missionDetailText(mission) {
+  if (missionKindOf(mission) === "fishing") {
+    return t("market.mission.fishingDetail", {
+      units: gold(Number(mission.caughtUnits) || 0),
+      cap: gold(Number(mission.capUnits) || 0),
+      earned: gold(Number(mission.earned) || 0),
+      kg: gold(Number(mission.cargoKg) || 0),
+      route: missionRouteText(mission),
+    });
+  }
+  return t("market.mission.detail", {
+    budget: gold(Number(mission.budget) || 0),
+    earned: gold(Number(mission.earned) || 0),
+    kg: gold(Number(mission.cargoKg) || 0),
+    route: missionRouteText(mission),
+  });
+}
+
+/** The ports a mission works, named, or the word for a free route (S390, S446). */
 function missionRouteText(mission) {
   const name = (yardId) => {
     const yard = shipyardById(yardId);
     return yard ? yardName(yard) : t("market.mission.anywhere");
   };
+  // S446: a fishing mission's route is the ground she works and the port that buys her catch.
+  if (missionKindOf(mission) === "fishing") {
+    const ground = mission.ground ?? {};
+    return t("market.mission.ground", {
+      x: gold(Math.round(Number(ground.x) || 0)),
+      y: gold(Math.round(Number(ground.y) || 0)),
+    }) + " → " + name(mission.sellYardId);
+  }
   return `${name(mission.buyYardId)} → ${name(mission.sellYardId)}`;
 }
 
@@ -2429,6 +2464,12 @@ els.missionStart?.addEventListener("click", () => {
   render();
 });
 
+/** The name of a captain of the fleet, or her id: the notice names who she is talking about. */
+function captainNameOf(captainId) {
+  const ship = (fleet?.ships ?? []).find((entry) => entry.id === captainId) ?? null;
+  return ship?.name ?? captainId;
+}
+
 /**
  * S415: end one captain's mission from the list of missions in force.
  *
@@ -2448,12 +2489,16 @@ els.missionActive?.addEventListener("click", (event) => {
     if (els.missionActiveNotice) els.missionActiveNotice.textContent = t("market.mission.noMission");
     return;
   }
-  const { gold: returned } = cancelMission(mission);
+  const { gold: returned } = missionKindOf(mission) === "fishing" ? cancelFishingMission(mission) : cancelMission(mission);
   state.gold = normaliseGold(state.gold + returned);
   delete missions[captainId];
   writeMissions(missions);
   savePurse();
-  if (els.missionActiveNotice) els.missionActiveNotice.textContent = t("market.mission.cancelled", { gold: gold(returned) });
+  if (els.missionActiveNotice) {
+    els.missionActiveNotice.textContent = missionKindOf(mission) === "fishing"
+      ? t("market.mission.fishingCancelled", { name: captainNameOf(captainId) })
+      : t("market.mission.cancelled", { gold: gold(returned) });
+  }
   renderMissionActive();
   renderMission();
   render();

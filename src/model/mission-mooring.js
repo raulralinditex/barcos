@@ -13,8 +13,7 @@
  * this decides which of them the quay may tie up.
  */
 
-import { missionOf } from "./mission-store.js";
-import { normaliseMission } from "./trade-mission.js";
+import { missionOf, normaliseAnyMission } from "./mission-store.js";
 
 /**
  * The lines the quay may moor: the ones whose captain has no trade mission in force.
@@ -32,6 +31,7 @@ export function moorableSquadrons(lines, missions) {
     if (!line || typeof line.captainId !== "string" || !line.captainId) return false;
     if (!line.hull) return false;
     const mission = missionOf(missions, line.captainId);
-    return normaliseMission(mission) === null;
+    // S447: either kind of mission is her order, so either kind keeps her off the quay's leash.
+    return normaliseAnyMission(mission) === null;
   });
 }
