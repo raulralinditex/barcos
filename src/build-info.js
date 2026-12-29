@@ -5,10 +5,10 @@
  * sees has to be a file in the repo.
  */
 export const BUILD = Object.freeze({
-  version: "0.27.0",
-  commit: "83c5999",
+  version: "0.27.1",
+  commit: "b7ac49b",
   branch: "pesca",
-  dirty: false,
+  dirty: true,
 });
 
 /**
