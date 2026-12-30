@@ -562,7 +562,9 @@ function renderPieceSelect() {
     option.textContent = `${localisedPiece(piece, t).name} · ${fmtOne.format(piece.shotKg)} kg · ${piece.rangeM} m`;
     els.pieceSelect.appendChild(option);
   }
-  if (current && pieceById(current)) els.pieceSelect.value = current;
+  if (current && [...els.pieceSelect.options].some((option) => option.value === current)) {
+    els.pieceSelect.value = current;
+  }
 }
 
 function renderBatteries() {
@@ -1271,6 +1273,8 @@ function launch() {
     saveRefit({ leave: true });
     return;
   }
+  // The same live shelf that renders the picker decides whether this yard can sell it.
+  if (!countryHulls().some((hull) => hull.id === ship.hull.id)) return;
 
   const name = state.shipName.trim() || defaultShipName(ship.hull);
   const runtime = { ...toRuntimeShip(ship, { name }), yardId: screenShipyard()?.id ?? null };
@@ -1461,6 +1465,13 @@ function showScreen(next) {
   if (moved || moored) renderFleet();
   const previousScreen = activeScreen;
   activeScreen = next;
+  // Settings can edit the live catalogue, and a yard may have changed in another room.
+  // Refresh only the buy draft; an owned hull in the refit editor is not a purchase.
+  if (next === "comprar" && previousScreen !== "comprar" && !refitId) {
+    applyCountryToLoadout();
+    renderHulls();
+    renderPieceSelect();
+  }
   for (const tab of document.querySelectorAll(".screen-tab")) {
     const on = tab.dataset.screen === next;
     tab.classList.toggle("is-active", on);
@@ -1812,6 +1823,11 @@ if (els.yardSelect) {
       els.shipName.value = "";
       const first = countryHulls()[0];
       if (first) applyHullDefaults(first);
+    }
+    if (activeScreen === "comprar" && !refitId) {
+      applyCountryToLoadout();
+      renderHulls();
+      renderPieceSelect();
     }
     renderYardRooms();
   });
