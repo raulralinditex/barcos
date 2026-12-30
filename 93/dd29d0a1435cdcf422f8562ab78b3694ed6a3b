@@ -1,0 +1,31 @@
+src/model/commerce.js
+  s_4c4f706c567615::t_1e1e6c3718df48 595,601,608-609,613-616,627
+src/model/orders.js
+  s_4c4f706c567615::t_c6b07627e42f47 14,81,83-84,86
+src/model/sea-combat.js
+  s_c3cda415389ccd::t_100ced95da7d9d 287,294,342,374-376,378-379,474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "93dd29d0a1435cdcf422f8562ab78b3694ed6a3b",
+  "prompts": {},
+  "sessions": {
+    "s_4c4f706c567615": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c926-7c49-702d-95b5-eb95f13a7725",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_c3cda415389ccd": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c926-7b99-733a-b624-4877b478fd14",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
