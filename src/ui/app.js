@@ -67,6 +67,7 @@ import {
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
 import { buildShip, toRuntimeShip } from "../model/shipyard.js";
+import { escapeHtml } from "./escape.js";
 import { repaintSettingsForLanguage } from "./settings-tab.js";
 import { drawShip as drawShipCanvas } from "./ship-canvas.js";
 import { showsBuilderPanels } from "../model/fleet-panels.js";
@@ -538,8 +539,8 @@ function renderHulls() {
     card.dataset.hullId = hull.id;
     card.disabled = refitId !== null;
     card.innerHTML = `
-      <span class="hull-card-name">${localisedHull(hull, t).name}</span>
-      <span class="hull-card-meta">${t("shipyard.hullMeta", { country: localisedHull(hull, t).country, min: hull.arqueo[0], max: hull.arqueo[1] })}</span>
+      <span class="hull-card-name">${escapeHtml(localisedHull(hull, t).name)}</span>
+      <span class="hull-card-meta">${escapeHtml(t("shipyard.hullMeta", { country: localisedHull(hull, t).country, min: hull.arqueo[0], max: hull.arqueo[1] }))}</span>
       <span class="hull-card-price">${t("shipyard.hullPrice", { price: gold(min) })}</span>
     `;
     card.addEventListener("click", () => {
@@ -593,10 +594,10 @@ function renderBatteries() {
     card.innerHTML = `
       <div class="battery-top">
         <div>
-          <div class="battery-name">${pieceText.name}</div>
-          <div class="battery-family">${t("shipyard.battery.family", { family: familyLabel(piece.family, t), kg: fmtOne.format(piece.shotKg), reload: piece.reloadS })}</div>
+          <div class="battery-name">${escapeHtml(pieceText.name)}</div>
+          <div class="battery-family">${escapeHtml(t("shipyard.battery.family", { family: familyLabel(piece.family, t), kg: fmtOne.format(piece.shotKg), reload: piece.reloadS }))}</div>
         </div>
-        <button class="battery-remove" type="button" aria-label="${t("shipyard.battery.remove", { name: pieceText.name })}">×</button>
+        <button class="battery-remove" type="button" aria-label="${escapeHtml(t("shipyard.battery.remove", { name: pieceText.name }))}">×</button>
       </div>
       <div class="battery-fields">
         <label><span>${t("shipyard.battery.side")}</span>
@@ -605,24 +606,24 @@ function renderBatteries() {
           </select>
         </label>
         <label><span>${t("shipyard.battery.qty")}</span>
-          <input type="number" min="0" max="40" step="1" value="${entry.qty}" data-field="qty" />
+          <input type="number" min="0" max="40" step="1" value="${escapeHtml(entry.qty)}" data-field="qty" />
         </label>
         <label><span>${t("shipyard.battery.shots")}</span>
-          <input type="number" min="0" max="${REARM.maxRoundsPerGun}" step="5" value="${entry.shotsPerPiece}" data-field="shotsPerPiece" />
+          <input type="number" min="0" max="${REARM.maxRoundsPerGun}" step="5" value="${escapeHtml(entry.shotsPerPiece)}" data-field="shotsPerPiece" />
         </label>
         <label><span>${t("shipyard.battery.ammo")}</span>
           <select data-field="ammoId">
             ${piece.ammo
               .map(
                 (ammoId) =>
-                  `<option value="${ammoId}"${entry.ammoId === ammoId ? " selected" : ""}>${localisedAmmo(ammoId, t).name}</option>`,
+                  `<option value="${escapeHtml(ammoId)}"${entry.ammoId === ammoId ? " selected" : ""}>${escapeHtml(localisedAmmo(ammoId, t).name)}</option>`,
               )
               .join("")}
           </select>
         </label>
       </div>
       <div class="battery-meta">
-        <span>${t("shipyard.battery.meta", { source, range: piece.rangeM })}</span>
+        <span>${escapeHtml(t("shipyard.battery.meta", { source, range: piece.rangeM }))}</span>
         <span>${t("shipyard.battery.rounds", { value: fmtInt.format(entry.qty * entry.shotsPerPiece) })}</span>
       </div>
     `;
@@ -676,7 +677,7 @@ function renderCrew() {
       </div>
       <label>
         <span>${t("shipyard.battery.qty")}</span>
-        <input type="number" min="0" max="400" step="1" value="${qty}" data-role="${role.id}" />
+        <input type="number" min="0" max="400" step="1" value="${escapeHtml(qty)}" data-role="${role.id}" />
       </label>
     `;
     row.querySelector("input").addEventListener("change", (event) => {
@@ -760,7 +761,7 @@ function renderSupply(ship) {
     wrapper.innerHTML = `
       <div class="row">
         <strong>${field.label}</strong>
-        <input type="number" min="0" max="${field.max}" step="${field.step}" value="${field.value}" data-supply="${field.key}"${field.readOnly ? " disabled" : ""} />
+        <input type="number" min="0" max="${field.max}" step="${field.step}" value="${escapeHtml(field.value)}" data-supply="${field.key}"${field.readOnly ? " disabled" : ""} />
       </div>
       <small>${field.note}</small>
     `;
@@ -897,7 +898,7 @@ function renderVerdict(ship) {
     const text = refitId !== null && issue.code === "unaffordable"
       ? t("shipyard.refit.unaffordable", issue.params)
       : issue.message ?? issueMessage(issue, t);
-    row.innerHTML = `<span class="issue-mark">${mark}</span><span>${text}</span>`;
+    row.innerHTML = `<span class="issue-mark">${mark}</span><span>${escapeHtml(text)}</span>`;
     els.verdictIssues.appendChild(row);
   }
 }
@@ -3268,18 +3269,18 @@ function fleetRow(ship, captain, otherCaptains = []) {
   // her squadron over; the model still decides whether the move is legal.
   const canMove = targets.length > 0;
   const drop = canMove
-    ? ` draggable="true" data-handover="${ship.id}" title="${t("fleet.move", { name: ship.name })}"`
+    ? ` draggable="true" data-handover="${escapeHtml(ship.id)}" title="${escapeHtml(t("fleet.move", { name: ship.name }))}"`
     : "";
   return `
-        <li class="fleet-item${isCaptain ? " is-captain" : ""}${sails ? " is-sailing" : ""}${ship.id === refitId ? " is-refitting" : ""}${canMove ? " is-movable" : ""}" data-ship-id="${ship.id}"${drop}>
-          <input class="fleet-check" type="checkbox" data-sail="${ship.id}"
+        <li class="fleet-item${isCaptain ? " is-captain" : ""}${sails ? " is-sailing" : ""}${ship.id === refitId ? " is-refitting" : ""}${canMove ? " is-movable" : ""}" data-ship-id="${escapeHtml(ship.id)}"${drop}>
+          <input class="fleet-check" type="checkbox" data-sail="${escapeHtml(ship.id)}"
             ${sails ? "checked" : ""} ${isCaptain ? "disabled" : ""}
-            aria-label="${t("fleet.sails", { name: ship.name })}"
-            title="${isCaptain ? t("fleet.sailsCaptain") : t("fleet.sails", { name: ship.name })}" />
-          <button class="fleet-ship" type="button" data-refit="${ship.id}" title="${t("shipyard.refit.select")}">
-            <span class="fleet-name">${ship.name}</span>
+            aria-label="${escapeHtml(t("fleet.sails", { name: ship.name }))}"
+            title="${escapeHtml(isCaptain ? t("fleet.sailsCaptain") : t("fleet.sails", { name: ship.name }))}" />
+          <button class="fleet-ship" type="button" data-refit="${escapeHtml(ship.id)}" title="${t("shipyard.refit.select")}">
+            <span class="fleet-name">${escapeHtml(ship.name)}</span>
           </button>
-          ${isCaptain ? `<span class="fleet-tag" title="${t("fleet.isCaptain")}">${t("fleet.captain")}</span>` : `<button class="fleet-captain-button" type="button" data-captain="${ship.id}" title="${t("fleet.promote")}" aria-label="${t("fleet.promote")}">★</button>`}
+          ${isCaptain ? `<span class="fleet-tag" title="${t("fleet.isCaptain")}">${t("fleet.captain")}</span>` : `<button class="fleet-captain-button" type="button" data-captain="${escapeHtml(ship.id)}" title="${t("fleet.promote")}" aria-label="${t("fleet.promote")}">★</button>`}
         </li>`;
 }
 
@@ -3310,10 +3311,10 @@ function renderFleetByCaptain(local) {
         .map((ship) => fleetRow(ship, leading, here))
         .join("");
       return `
-        <li class="fleet-captain-block" data-captain-block="${squadron.captain.id}" data-drop-captain="${squadron.captain.id}">
+        <li class="fleet-captain-block" data-captain-block="${escapeHtml(squadron.captain.id)}" data-drop-captain="${escapeHtml(squadron.captain.id)}">
           <div class="fleet-captain-head">
             <span class="fleet-captain-mark">⚓</span>
-            <span class="fleet-captain-name">${squadron.captain.name}</span>
+            <span class="fleet-captain-name">${escapeHtml(squadron.captain.name)}</span>
             <span class="fleet-captain-count">${t("fleet.captain.hulls", { count: squadron.ships.length })}</span>
           </div>
           <ul class="fleet-captain-hulls">${rows}</ul>
