@@ -525,6 +525,10 @@ els.importFile?.addEventListener("change", async () => {
   applySettings(imported.settings);
   writePanelLayout(imported.layout);
   syncScreen(imported.settings);
+  const layout = readPanelLayout();
+  for (const box of els.groups.querySelectorAll("[data-panel-visibility]")) {
+    box.checked = !isPanelHidden(layout, box.dataset.panelVisibility);
+  }
   showStatus(t("settings.imported"), "ok");
   // The same file may be chosen again after an edit: a file input keeps its value otherwise.
   els.importFile.value = "";

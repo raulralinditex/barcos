@@ -1014,9 +1014,6 @@ if (els.shipPhoto && els.shipFigure) {
     const hull = lastShip?.hull;
     if (hull) renderHullPicture(hull);
   });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") setPictureZoom(false);
-  });
 }
 
 /** Which of a hull's pictures is on screen (S76). Reset when the hull changes. */
@@ -1088,9 +1085,6 @@ if (els.fortPhoto && els.fortFigure) {
     // S228-E: a port with no painting shows no frame, so there is nothing to open either.
     if (els.fortFigure.classList.contains("is-hidden")) return;
     els.fortFigure.classList.toggle("is-zoomed", !zoomed);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") els.fortFigure.classList.remove("is-zoomed");
   });
 }
 
@@ -1412,8 +1406,6 @@ function parseEntryHash(hash) {
   };
 }
 let activeScreen = "flota";
-/** Where the ship+rig column lives while nobody is building (user S105). */
-let builderScreen = "comprar";
 
 const $shipAndRig = () => [document.querySelector(".panel-ship"), document.querySelector(".panel-build")];
 
@@ -2204,11 +2196,6 @@ function renderMarket() {
   if (board.length === 0) els.marketBoard.innerHTML = `<li class="market-empty">${t("market.noYard")}</li>`;
 }
 
-/** Where the ship+rig column currently lives, for the boot decision and the tests. */
-function moveBuilder(toScreen) {
-  builderScreen = toScreen;
-}
-
 for (const tab of document.querySelectorAll(".screen-tab")) {
   tab.addEventListener("click", () => {
     const next = tab.dataset.screen;
@@ -2435,11 +2422,10 @@ function renderMissionActive() {
       ? t("market.mission.activeNone")
       : t(list.length === 1 ? "market.mission.activeOne" : "market.mission.activeMany", { count: list.length });
   }
-  // S447: the signature covers both kinds, or a fishing mission that fished one more basket would not
-  // repaint its row.
-  const signature = list
-    .map(({ captain, mission, kind }) => `${captain.id}:${kind}:${mission.phase}:${mission.budget ?? 0}:${mission.earned}:${mission.caughtUnits ?? 0}`)
-    .join("|");
+  // Sign what the row actually displays, including the translated detail and route for both kinds.
+  const signature = JSON.stringify([translator.language, list.map(({ captain, mission, kind }) => [
+    captain.id, captain.name ?? captain.id, kind, mission.phase, missionDetailText(mission),
+  ])]);
   if (signature === missionActiveSignature) return;
   missionActiveSignature = signature;
   container.textContent = "";
@@ -2840,6 +2826,13 @@ els.goToSeaBtn?.addEventListener("click", () => {
  */
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  // Closing either enlarged picture consumes this press before any sailing decision.
+  if (els.shipFigure?.classList.contains("is-zoomed") || els.fortFigure?.classList.contains("is-zoomed")) {
+    setPictureZoom(false);
+    els.fortFigure?.classList.remove("is-zoomed");
+    event.preventDefault();
+    return;
+  }
   if (event.defaultPrevented) return;
   // A field being typed in owns the key: Escape there is the field's, not the screen's.
   const active = document.activeElement;
@@ -2847,8 +2840,6 @@ document.addEventListener("keydown", (event) => {
   // A dialog on top is dismissed by Escape, and dismissing it is not sailing.
   if (els.eraseDialog?.open) return;
   if (els.dockDialog && !els.dockDialog.classList.contains("is-hidden")) return;
-  // The zoomed picture is closed by its own handler, which runs before this one.
-  if (els.shipFigure?.classList.contains("is-zoomed")) return;
   if (!canSailOut()) return;
   sailOut();
 });
@@ -3843,14 +3834,6 @@ function savePurse(patchedShip = null, isCaptain = false, { refit = false, promo
     context: seaCombatContext(),
   });
 }
-
-/** A refit picked from the fleet opens the builder inside the Flota tab (S98). */
-document.addEventListener("click", (event) => {
-  const select = event.target.closest("[data-refit]");
-  if (!select || !event.target.closest("#fleet-list")) return;
-  moveBuilder("flota");
-  showScreen("flota");
-});
 
 let dockSignature = null;
 
