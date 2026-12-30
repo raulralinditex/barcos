@@ -1,0 +1,18 @@
+src/model/commerce.js
+  h_8b9b8fe190c867 214-225
+src/ui/app.js
+  h_8b9b8fe190c867 87,2646,2651,2653-2658,2668
+test/review-batch-e-t3.test.js
+  h_8b9b8fe190c867 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a0d07fc24cab344fe09f7a9195a904047bd77cbf",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
