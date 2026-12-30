@@ -1,0 +1,27 @@
+src/model/combat.js
+  s_04af37bc1076da::t_7f76107618c271 347,353,378-379,381,386-392,394-396,741-742
+src/model/fleet.js
+  s_04af37bc1076da::t_244a22a9a8d957 1040,1042
+src/model/fort.js
+  s_04af37bc1076da::t_582663aac74fad 138-142,145,644-647
+src/model/orders.js
+  s_04af37bc1076da::t_8a6e8a27c659fa 411
+src/model/world.js
+  s_04af37bc1076da::t_9361831666d7ab 362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "26feef472cdf1bd20cee213ed202b13b6b0659e9",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
