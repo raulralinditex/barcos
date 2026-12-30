@@ -1660,6 +1660,14 @@ function writeCaptainHold(captainId, hold) {
   if (state.world?.ship?.id === captainId) {
     state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
   }
+  if ((state.world?.squadrons ?? []).some((squadron) => squadron.ship?.id === captainId)) {
+    state.world = {
+      ...state.world,
+      squadrons: state.world.squadrons.map((squadron) => squadron.ship?.id === captainId
+        ? { ...squadron, ship: { ...squadron.ship, manifest: next.manifest, cargoKg: next.cargoKg } }
+        : squadron),
+    };
+  }
 }
 
 /**
@@ -5033,7 +5041,9 @@ function updateFortCombat(dt) {
     yards: state.yards,
     activeYardId: state.activeYardId,
     ownerOf,
-    enemies: state.world.encounters,
+    position: activeFortPosition(),
+    // Neutral ports are markets, not either side's battery (S255).
+    enemies: state.yards && ownerOf(state.yards, state.activeYardId) === "neutral" ? [] : state.world.encounters,
     rnd: combatRnd,
     damageScale: COMBAT.damageScale,
   });
@@ -5126,6 +5136,7 @@ function occupiedFortFire(dt) {
   // ticked fort back so the caller keeps the clock.
   const { events, fort } = fireOccupiersAtCaptain({
     fort: state.fortCombat,
+    position: activeFortPosition(),
     ship: state.world.ship,
     combatant: state.playerCombat,
     dt,
@@ -5140,7 +5151,8 @@ function occupiedFortFire(dt) {
       continue;
     }
     if (event.combatant) state.playerCombat = event.combatant;
-    pushFx("tracer", 0, 0, event.at.x, event.at.y, 0.3);
+    const origin = activeFortPosition();
+    pushFx("tracer", origin.x, origin.y, event.at.x, event.at.y, 0.3);
     pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
   }
 }
@@ -5589,14 +5601,14 @@ function resolveDefeatedEnemies() {
 function salvageCargo(picked) {
   if (!picked || !(picked.cargoKg > 0)) return;
   const finder = hullByIdOf(picked.hullId);
-  if (!finder) return;
-  // What actually went aboard is what the hold gained, not the difference of the reported total: a
-  // wreck drawn before the rule carries a cargoKg that does not match its own manifest, and reading
-  // the total reported 1000 kg for a hold that loaded 2800 (measured in the browser).
-  const hadKg = shipHold(finder.hull).cargoKg;
-  const awarded = awardHold(finder.hull, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
-  finder.store(awarded.ship);
-  seaHoldsChanged.add(awarded.ship.id);
+  const hull = (state.fleet?.ships ?? []).find((ship) => ship.id === picked.hullId);
+  if (!finder || !hull) return;
+  // The moving hull can be a position-only world record. The fleet sheet owns its real hold and
+  // capacity, including merchandise already aboard, so award against that record instead.
+  const hadKg = shipHold(hull).cargoKg;
+  const awarded = awardHold(hull, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
+  writeCaptainHold(hull.id, shipHold(awarded.ship));
+  finder.store({ ...finder.hull, manifest: awarded.ship.manifest, cargoKg: awarded.ship.cargoKg });
   saveFleetState();
   const aboard = shipHold(awarded.ship).cargoKg - hadKg;
   if (aboard > 0) {
@@ -5750,7 +5762,7 @@ function burnVoyageSupply(dt) {
  */
 function recallToOwnYard() {
   if (!state.world) return;
-  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder);
+  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder, state.world);
   if (!order) return;
   state.activeOrder = order;
   // The helm is handed the order the same way a double click hands it one.
