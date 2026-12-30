@@ -1,0 +1,14 @@
+src/ui/sea.js
+  h_8b9b8fe190c867 1663-1670,5044-5046,5139,5154-5155,5604-5611,5765
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a0ff051e20a603e86583795189bab4a91056c618",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
