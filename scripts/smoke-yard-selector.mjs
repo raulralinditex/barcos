@@ -69,8 +69,6 @@ await page.addInitScript(
     localStorage.setItem("barcos:lang:v1", "es");
     localStorage.setItem("barcos:fleet:v1", fleetJson);
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold, ship: { x: 0, y: 0, heading: 0 } }));
-    // S137: the voyage button ships hidden, so this smoke turns it on before offering it.
-    localStorage.setItem("barcos:settings:v1", JSON.stringify({ "voyage.showTravelButton": 1 }));
   },
   [JSON.stringify(fleet), GOLD],
 );

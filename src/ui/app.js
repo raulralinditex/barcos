@@ -114,7 +114,7 @@ import { currentShipyard, deserializeWorld, shipyardIn, shipyardsOf, shipyardZon
 import { allModes, DEFAULT_MODE_ID, modeById } from "../model/modes/index.js";
 import { COMMODITIES, SHIPYARDS, shipyardById } from "../data/naval-data.js";
 import { conquestLevelOf } from "../model/modes/conquest.js";
-// S133: the yard selector of the title bar, the editable names and the automatic voyage.
+// S133: the yard selector of the title bar and the editable names.
 import {
   parseYardNames,
   serialiseYardNames,

@@ -20,7 +20,6 @@ import { COMMERCE, MARKETS, YARD_MARKETS } from "./commerce.js";
 import { GAME_TIME } from "./game-time.js";
 import { FISHING } from "./fishing.js";
 import { FORT, FORT_GARRISON, FORT_UPGRADE } from "./fort.js";
-import { VOYAGE } from "./voyage.js";
 import { WIND } from "./wind.js";
 import { WORLD } from "./world.js";
 import { TURNING } from "./turning.js";
@@ -170,10 +169,6 @@ export const SETTINGS_FIELDS = [
   // button back. A switch, like the fog and the danger ones.
   { group: "refit", key: "autoSave", label: "settings.refit.autoSave", scale: "factor", min: 0, max: 1, step: 1, control: "switch", target: "refit", targetKey: "autoSave" },
 
-  // S137: whether the shipyard offers the automatic voyage to another yard. Off ships it
-  // hidden; the voyage itself is unchanged, so this is a visibility switch.
-  { group: "voyage", key: "showTravelButton", label: "settings.voyage.showTravelButton", scale: "factor", min: 0, max: 1, step: 1, control: "switch", target: "voyage", targetKey: "showTravelButton" },
-
   // The fog of war (S167): whether it is on, how much sea a hull lights, and which of the
   // two visibility rules is in force. Both rules were asked for by the player, "elegibles en
   // la configuracion", and the radius "configurable, con un valor de partida".
@@ -313,7 +308,7 @@ export function enemyFiresAtYard() {
 // adds — one more enemy yard, one more sail per enemy yard and one more loose sail.
 const CONQUEST = { yards: 6, neutralYards: 2, ships: 3, delayS: 90, corsairs: 4, levelYards: 1, levelShips: 1, levelCorsairs: 1 };
 
-export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fishing: FISHING, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, voyage: VOYAGE, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST, collision: COLLISION };
+export const SETTINGS_BLOCKS = { visual: VISUAL, oars: OARS, wind: WIND, world: WORLD, combat: COMBAT, repair: REPAIR, prices: PRICES, gunnery: GUNNERY, gunners: GUNNERY.gunnersPerGun, zones: ZONE_DAMAGE, loot: LOOT, sales: SALES, time: GAME_TIME, fishing: FISHING, fort: FORT, fortGarrison: FORT_GARRISON, fortUpgrade: FORT_UPGRADE, start: START, turning: TURNING, escort: ESCORT, trail: TRAIL, bars: BAR_SCALE, autofire: AUTOFIRE, yardFire: YARD_FIRE, refit: REFIT, fog: FOG, commerce: COMMERCE, markets: MARKETS, yardMarkets: YARD_MARKETS, levels: LEVELS, danger: DANGER, conquest: CONQUEST, collision: COLLISION };
 
 // S220: the conquest block is declared here, not imported from the mode: importing it would make
 // settings depend on the mode registry, which depends on the world, which depends on settings.

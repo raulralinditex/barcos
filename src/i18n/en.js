@@ -491,8 +491,6 @@ export const en = {
   "settings.group.refit": "Refit",
   "settings.group.yardMarkets": "Each yard's market",
   "settings.yardMarkets.row": "{yard} · {good} ({side})",
-  "settings.group.voyage": "Voyage",
-  "settings.voyage.showTravelButton": "Show the \u201cSail to another shipyard\u201d button",
   "settings.group.fog": "Fog",
   "settings.group.visual": "Graphics",
   "settings.visual.pack": "Graphics set",
