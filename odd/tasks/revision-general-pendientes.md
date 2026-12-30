@@ -50,13 +50,23 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
 
 ## Tasks
 
-- T1 (S1-S8) estado por capitán y arranque en sea.js — route: worker — commit: —
-- T2 (S9-S16) modelo: fuertes, combate, escuadras, astilleros — route: worker — commit: —
+- T1 (S1-S8) estado por capitán y arranque en sea.js — route: worker — commit: c71c36a
+- T2 (S9-S16) modelo: fuertes, combate, escuadras, astilleros — route: worker — commit: 93dd29d (modelo) + a0ff051 (UI del mar)
 - T3 (S17-S18) render del terreno — route: worker, DESPUÉS de T1 (comparte sea.js) — commit: —
-- T4 (S19-S24) UI de astillero y catálogo — route: worker — commit: —
-- T5 (S25-S29) smokes, fixtures, i18n — route: worker — commit: —
+- T4 (S19-S24) UI de astillero y catálogo — route: worker — commit: c604a99
+- T5 (S25-S29) smokes, fixtures, i18n — route: worker — commit: a1ace1e
 - T6 (S30) refactors grandes — route: workers por unidad, DESPUÉS de T1-T5 — commit: —
 - T7 verificación independiente final (gentle-ai-verify) de T1 y T2 (guardado y fuertes) — commit: —
+
+### Estado por spec
+
+- Cerradas: S1-S7 (T1), S9-S13 (T2), S19-S21, S24 (T4), S25-S27 (T5).
+- PARCIALES, no cerrar sin revisar:
+  - **S8** (capacidad de comercio): el diff de T1 sembró las reservas de todas las hulls a flote, pero `squadronCapacityKg` (`sea.js` ~1602-1610) y la colocación de carga en el capitán (~1966-1975) siguen sin tocar. Esfuerzo L: decidir si se parte o se deja.
+  - **S14**: los dos radios de despawn siguen en `src/model/settings.js:64-66` y la rama consumidora no se retiró.
+  - **S15**: `MARKET_MEMORY.elasticity` NO aparece en `src/model/commerce.js`. El diagnóstico original era falso o ya se retiró: confirmar con `git log -S elasticity` antes de tocar nada.
+  - **S16**: `fortFire`/`occupierFire` YA comparten `fireYardBattery` con distinto `readyGuns` (hecho). `priceStanding`/`sellStanding` (`commerce.js:613`, `:626`) siguen separados.
+  - **S28**: `scripts/lib/` no existe. Sólo se extrajo `test/helpers/fleet-fixtures.js`; el arranque común de los smokes no se extrajo.
 
 ## Log
 
