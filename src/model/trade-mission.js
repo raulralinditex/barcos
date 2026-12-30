@@ -15,13 +15,14 @@
  * weight, exactly as the manual trade does.
  */
 
-import { shipyardById } from "../data/naval-data.js";
+import { commodityById, shipyardById } from "../data/naval-data.js";
 import {
   COMMERCE,
   buyCargo,
   holdOf,
   marketBoardNow,
   sellCargo,
+  shipHold,
   withStock,
 } from "./commerce.js";
 import { neutralYards, playerYards, yardInPlay } from "./yards.js";
@@ -214,8 +215,46 @@ export function cancelMission(mission) {
 }
 
 /**
- * The units a mission can buy at one yard: what the purse pays for, what the squadron's holds
- * take, and what the yard actually has (S119: a yard does not sell what she lacks).
+ * Capacity to pass to buyAtYard, whose contract subtracts mission.cargoKg itself.
+ * Only the captain's actual free room is offered; escort capacity remains unused pending S8b.
+ * A hull's cargoKg includes generic cargo as well as the manifest (withHold's mass rule).
+ */
+export function missionPurchaseCapacityKg(ship, mission) {
+  const missionKg = Math.max(0, Number(mission?.cargoKg) || 0);
+  const unitKg = Number(commodityById(mission?.commodityId)?.kgPerUnit);
+  const capacityKg = Number(ship?.capacityKg);
+  if (!Number.isFinite(capacityKg) || capacityKg <= 0 || !Number.isFinite(unitKg) || unitKg <= 0) return missionKg;
+  const carriedKg = Math.max(0, Number(ship?.cargoKg) || 0, shipHold(ship).cargoKg);
+  const freeUnits = Math.floor(Math.max(0, capacityKg - carriedKg) / unitKg);
+  return missionKg + freeUnits * unitKg;
+}
+
+/** Apply only the mission's manifest delta, leaving every other unit aboard. */
+export function mergeMissionHold(hold, previous, next) {
+  const before = holdOf(previous?.manifest);
+  const after = holdOf(next?.manifest);
+  const changes = new Map();
+  for (const entry of before.manifest) changes.set(entry.commodityId, (changes.get(entry.commodityId) ?? 0) - entry.units);
+  for (const entry of after.manifest) changes.set(entry.commodityId, (changes.get(entry.commodityId) ?? 0) + entry.units);
+  const manifest = holdOf(hold?.manifest).manifest.map((entry) => {
+    const change = changes.get(entry.commodityId) ?? 0;
+    if (change >= 0) return entry;
+    const removed = Math.min(entry.units, -change);
+    changes.set(entry.commodityId, change + removed);
+    return { ...entry, units: entry.units - removed };
+  });
+  for (const [commodityId, units] of changes) {
+    if (units <= 0) continue;
+    const index = manifest.findIndex((entry) => entry.commodityId === commodityId);
+    if (index < 0) manifest.push({ commodityId, units });
+    else manifest[index] = { ...manifest[index], units: manifest[index].units + units };
+  }
+  return holdOf(manifest);
+}
+
+/**
+ * The units a mission can buy at one yard: what the purse pays for, what the offered capacity
+ * takes, and what the yard actually has (S119: a yard does not sell what she lacks).
  */
 function unitsAffordable({ mission, yardId, markets, capacityKg }) {
   const board = boardOf(yardId, markets).find((row) => row.id === mission.commodityId);
@@ -233,8 +272,8 @@ function unitsAffordable({ mission, yardId, markets, capacityKg }) {
  * the port of her phase, when the squadron cannot carry it, or when the yard has nothing: a
  * refused purchase pays nothing and loads nothing.
  *
- * `capacityKg` is the sum of the holds of every hull in the squadron (S387): the mission buys
- * for the fleet, not for the captain alone.
+ * `capacityKg` is the caller's offered capacity, including the mission cargo already aboard;
+ * the sea currently offers only the captain's free room (S8a).
  *
  * S424: the yard is that many units poorer for having sold them, and the answer carries the
  * moved market memory beside the mission. The memory belongs to the SEA — it travels in the game

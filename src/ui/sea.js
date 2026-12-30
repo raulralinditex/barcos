@@ -109,7 +109,9 @@ import { moorableSquadrons } from "../model/mission-mooring.js";
 import {
   TRADE_MISSION,
   buyAtYard,
+  mergeMissionHold,
   missionDestination,
+  missionPurchaseCapacityKg,
   planTrade,
   sellAtYard,
 } from "../model/trade-mission.js";
@@ -1605,22 +1607,6 @@ function withSquadronDestination(world, captainId, destination) {
 }
 
 /**
- * How much a squadron can carry, as the sum of the holds of every hull under her (S387).
- *
- * The mission buys for the fleet and not for the captain alone: the player's request was that
- * the commerce belongs to "la flota entera comandada por la capitana". A hull with no declared
- * capacity adds nothing, which is the honest answer for a sheet that never filled one in.
- */
-function squadronCapacityKg(captainId) {
-  const ships = state.fleet?.ships ?? [];
-  const captain = ships.find((ship) => ship.id === captainId) ?? state.runtimeShip ?? null;
-  const escorts = (state.escorts ?? []).filter((escort) => (escort.commandId ?? captainId) === captainId);
-  return [captain, ...escorts]
-    .filter(Boolean)
-    .reduce((sum, hull) => sum + Math.max(0, Number(hull.capacityKg) || 0), 0);
-}
-
-/**
  * The yard a hull is tied up at right now, or null in open water (S112).
  *
  * The mission reads the WATER and not the order: a merchant that arrived, traded and is waiting
@@ -1921,14 +1907,15 @@ function workTradeMissions() {
 
     // Buying: only at the port of the phase, and only when she is really there.
     if (phase === TRADE_MISSION.phase.toBuy && yardId && yardId === current.buyYardId) {
-      const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: squadronCapacityKg(captainId) });
+      const captain = (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null;
+      const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: missionPurchaseCapacityKg(captain, current) });
       if (bought) {
         // S424: the port she bought from is that many units poorer, and the memory is the SEA's: it
         // travels in `markets` with the rest of the save, so the next autosave carries the drained
         // yard and the free mission can find the way back a better plan than the way out.
         state.markets = { ...markets, [yardId]: bought.memory };
         state.missions = withMission(state.missions, captainId, bought.mission);
-        applyMissionCargo(captainId, bought.mission);
+        applyMissionCargo(captainId, current, bought.mission);
         if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship, state.world) ?? clearOrder();
         continue;
       }
@@ -1944,7 +1931,7 @@ function workTradeMissions() {
         // that only waited for margin answers the memory she was handed, so this is a no-op then.
         state.markets = { ...markets, [yardId]: sold.memory };
         state.missions = withMission(state.missions, captainId, sold.mission);
-        applyMissionCargo(captainId, sold.mission);
+        applyMissionCargo(captainId, current, sold.mission);
         // S414: with the switch on, the margin of the sale goes back to the common purse the moment
         // she sells. The mission's budget is untouched by the model in that mode, so the money is
         // credited here and nowhere else — cancelling still returns only the budget (S388).
@@ -1984,15 +1971,9 @@ function workTradeMissions() {
   }
 }
 
-/**
- * Put the mission's manifest on the hulls of the squadron (S387).
- *
- * The load is the captain's hold (S114): the mission is hers, and every hull of the squadron
- * that is not the captain is an escort whose own hold the shipyard owns. Writing it on the
- * captain keeps the rule that a sinking costs what she carried (S116).
- */
-function applyMissionCargo(captainId, mission) {
-  writeCaptainHold(captainId, { manifest: mission.manifest });
+/** Apply only the mission's cargo change to the captain's own hold (S114, S8a). */
+function applyMissionCargo(captainId, previous, next) {
+  writeCaptainHold(captainId, mergeMissionHold(holdOfCaptain(captainId), previous, next));
 }
 
 /* ---------------------------------------------------------------- banner */
