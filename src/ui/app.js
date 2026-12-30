@@ -68,6 +68,7 @@ import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip,
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
 import { buildShip, toRuntimeShip } from "../model/shipyard.js";
 import { escapeHtml } from "./escape.js";
+import { fmtInt, fmtOne, fmtTwo } from "./format.js";
 import { repaintSettingsForLanguage } from "./settings-tab.js";
 import { drawShip as drawShipCanvas } from "./ship-canvas.js";
 import { showsBuilderPanels } from "../model/fleet-panels.js";
@@ -77,7 +78,7 @@ import { combatRecordOf, withCombatRecord } from "../model/sea-combat-record.js"
 import { canSellShip, salePrice, sellShip } from "../model/sale.js";
 import { FORT, FORT_GARRISON_ROLES, buyFortCrew, buyFortGun, fortBoughtGuns, fortCrewHeadroom, fortGunCost, fortGunHeadroom, fortGunsPerSide, fortGarrison, fortRepair, fortRepairQuote } from "../model/fort.js";
 import { ARRIVAL_NOTICE_KEY, parseArrivalNotice } from "../model/arrival-notice.js";
-import { yardEnterable, yardPortClosed } from "../model/yards.js";
+import { yardEnterable } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
@@ -336,10 +337,6 @@ const els = {
   dockLater: $("#dock-later"),
   gunsSwivel: $("#guns-swivel"),
 };
-
-const fmtInt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
-const fmtOne = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const fmtTwo = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 
 const kg = (value) => `${fmtInt.format(Math.round(value))} kg`;
 const gold = (value) => `${fmtInt.format(Math.round(value))}`;
@@ -2908,22 +2905,6 @@ function fortOfViewedYard() {
   return fort && typeof fort === "object" ? fort : null;
 }
 
-/**
- * Whether the yard on screen is in enemy hands (S230-B), read from her fort.
- *
- * The owner of the map is not the question. The player reported (verbatim): "si el astillero es
- * del enemigo, no deberia poder entrar en el hasta haberlo recuperado" — and the owner record
- * can disagree with the fort that is actually holding the yard, because a fort can strike in an
- * assault the map never saw. The fort is what the sea fights, so the fort is what closes the
- * door: a yard whose garrison is still hers is not a port, whatever the map says.
- */
-function yardHeldByEnemy() {
-  // The rule is the model's (S230-B), so the two screens cannot drift apart: the shipyard reads
-  // the same record the sea writes, through the same function.
-  const world = readWorldOfSave();
-  return yardPortClosed(world?.yards, screenShipyard()?.id ?? null);
-}
-
 /** The world the sea save carries, parsed. Null when there is none. */
 function readWorldOfSave() {
   let world = readFortSave()?.world;
@@ -3957,21 +3938,6 @@ function closeDockDialog() {
   if (!els.dockDialog) return;
   if (els.dockDialog.open) els.dockDialog.close();
   els.dockDialog.classList.add("is-hidden");
-}
-
-/** Ask on opening the screen when the fleet has something to repair (S25). */
-function openDockDialog() {
-  if (!els.dockDialog) return;
-  if (damagedShips(localFleet()).length === 0) return;
-  dockSignature = null;
-  renderDockList();
-  updateDockNote();
-  els.dockDialog.classList.remove("is-hidden");
-  // Opened non-modally on purpose: it asks, it does not trap. The port panel and
-  // the S24 buttons behind it must keep taking clicks (S25: they coexist).
-  if (typeof els.dockDialog.show === "function" && !els.dockDialog.open) {
-    els.dockDialog.show();
-  }
 }
 
 /**

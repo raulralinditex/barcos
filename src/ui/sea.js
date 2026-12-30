@@ -94,7 +94,7 @@ import {
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { carryPurse, creditPurse } from "../model/purse.js";
-import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
+import { awardHold, bindGameTime, carryMarketMoves, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import {
   FISHING_MISSION,
@@ -141,6 +141,7 @@ import {
   lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+import { fmtInt, fmtOne, fmtTwo as fmtUpkeep } from "./format.js";
 // S437-S440: la pesca. The shoal is a caladero, and the sea has to show it and let the captain work
 // it. The rule is the model's (`canFish`, `fishStep`); this file only paints it and reads the key.
 import {
@@ -398,10 +399,6 @@ const els = {
   victoryBack: $("#victory-back"),
   victoryAgain: $("#victory-again"),
 };
-
-const fmtInt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
-const fmtOne = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const fmtUpkeep = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 
 /* ---------------------------------------------------------------- i18n (S11-S13) */
 
@@ -5694,14 +5691,6 @@ function takeTheCargo(event) {
 }
 
 /**
- * Take what a defeated enemy was carrying (S115).
- *
- * The hold goes into the captain's hold, which is the same hold that weighs her down and
- * is sold in a yard (S114): the loot is cargo, not gold, so the player has to carry it
- * home and find a market for it. Whatever does not fit stays in the water and the crew is
- * told, because silently dropping it would read as the game eating the prize.
- */
-/**
  * Say it out loud when the captain's guns run dry (S121). Before this the ship simply
  * went silent, which the player read as a broken game rather than as an empty rack: the
  * warning names the cause and where to fix it.
@@ -5711,37 +5700,6 @@ function warnIfDry() {
   if (!isOutOfAmmo(state.playerCombat)) return;
   state.dryWarned = true;
   showBanner(t("sea.banner.dry", { name: state.runtimeShip.name }), "danger", 5000);
-}
-
-function collectCargoFrom(encounter, status) {
-  const carried = enemyHoldFor(encounter);
-  const spoils = defeatedHold(carried, status);
-  if (!spoils || spoils.cargoKg <= 0) return;
-
-  const awarded = awardHold(state.runtimeShip, spoils);
-  state.runtimeShip = awarded.ship;
-  // The hull the player sails is a fleet entry too, so her hold is written where the
-  // market will read it (S118). The voyage loaded this hold itself, so it is one of the
-  // two things the merge is allowed to write over the yard's sheet (S151): a prize taken
-  // aboard is a real change of the voyage, and a hold bought in port is not.
-  seaHoldsChanged.add(state.runtimeShip.id);
-  state.fleet = {
-    ...state.fleet,
-    ships: state.fleet.ships.map((ship) =>
-      ship.id === state.runtimeShip.id ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg } : ship,
-    ),
-  };
-  saveFleetState();
-  showBanner(
-    t(status === "sunk" ? "sea.banner.cargoSalvaged" : "sea.banner.cargoTaken", {
-      kg: fmtInt.format(spoils.cargoKg - awarded.leftKg),
-    }),
-    "gold",
-    3500,
-  );
-  if (awarded.leftKg > 0) {
-    showBanner(t("sea.banner.cargoLeft", { kg: fmtInt.format(awarded.leftKg) }), "info", 3500);
-  }
 }
 
 /**

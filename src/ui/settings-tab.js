@@ -26,6 +26,7 @@ import { SETTINGS_BRANCHES, resolveSelection, selectionKey } from "../model/sett
 import { LAYOUT_KEY, SEA_PANELS, hidePanel, isPanelHidden } from "../model/sea-panels.js";
 import { exportSettings, importSettings } from "../model/settings-io.js";
 import { createCatalogueEditor } from "./catalogue-editor.js";
+import { fmtOne, fmtTwo } from "./format.js";
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -80,9 +81,6 @@ function writeNav(next) {
     // A storage failure keeps the choice for this session, like every other setting.
   }
 }
-
-const fmtOne = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const fmtTwo = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 
 /** The unit shown next to the input, per field scale. */
 function unitLabel(field) {
