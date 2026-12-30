@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { SETTINGS_FIELDS } from "../src/model/settings.js";
 
 /**
  * S97-S101: the four rooms of the yard, walked in order. Buying a hull, refitting her,
@@ -73,11 +74,24 @@ check(String(await page.$eval("#purchase-notice", (n) => n.textContent)).include
 
 // --- Configuración: the settings screen is in the room --------------------------------
 await page.click('.screen-tab[data-screen="configuracion"]');
-// 26: the groups the screen mounts today. S142 added the danger block ("Peligro"), S160/S161 the oars block ("Remos"), S167 the fog
-// block ("Niebla") and S220 the conquest block ("Conquista"), which the fixed number here had not
-// caught up with each time. S169 removed the sinking block with the rule it tuned. S240 adds the
-// graphics block ("Gráficos"), which carries the pack selector.
-check((await page.locator(".settings-card").count()) === 26, `the settings tab mounts every block, got ${await page.locator(".settings-card").count()}`);
+// S463: the rule is "one card per declared group", not a number.
+//
+// The comment here used to list every ticket that had added a block and every time this number had
+// not caught up — which is the definition of a test that pins a list instead of a rule. The screen
+// mounts one card per group of SETTINGS_FIELDS, plus the panel card ("Paneles del mapa"), which
+// writes the sea's own layout record rather than a numeric setting and so is not in that list.
+const mountedGroups = await page.locator(".settings-card").evaluateAll((cards) => cards.map((card) => card.dataset.group));
+const declaredGroups = [...new Set(SETTINGS_FIELDS.map((field) => field.group))];
+const missing = declaredGroups.filter((group) => !mountedGroups.includes(group));
+check(
+  missing.length === 0,
+  `the settings tab must mount every declared group, these are missing: ${JSON.stringify(missing)}`,
+);
+check(
+  mountedGroups.length === declaredGroups.length + 1,
+  `the screen mounts one card per group plus the panel card: ${mountedGroups.length} vs ${declaredGroups.length} + 1`,
+);
+check(mountedGroups.includes("sea"), "the panel card (Paneles del mapa) must be mounted too");
 await page.fill("#field-wind\\.maxSpeedBonus", "500");
 await page.click("#settings-apply");
 await page.waitForTimeout(200);

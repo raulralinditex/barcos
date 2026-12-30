@@ -100,11 +100,17 @@ check(/Puerto de casa/i.test(yardName), `S118: the yard should be the home port,
 /* ------------------------------------------------- S113: the board is the model's board */
 
 const board = marketBoard("puerto-casa");
-const rows = await page.locator(".market-row").count();
+// S463: count the rows of the MARKET, inside its own board.
+//
+// The Comercio tab draws the assignable shipyards with the same `market-row` class (plus
+// `mission-yard-row`), so a bare `.market-row` counted both lists: 13 goods + 12 yards = 25. The
+// board and the yard list live in different containers (`#market-board` and `#mission-yards`), so
+// the selector says which one it means instead of trusting a shared class name.
+const rows = await page.locator("#market-board .market-row").count();
 check(rows === board.length, `S113: the board should list ${board.length} goods, it lists ${rows}`);
 
 const first = COMMODITIES[0];
-const rowText = await page.locator(`.market-row[data-commodity="${first.id}"]`).textContent();
+const rowText = await page.locator(`#market-board .market-row[data-commodity="${first.id}"]`).textContent();
 check(
   rowText.includes(String(buyPrice(first.id, "puerto-casa"))),
   `S113: the buy price of ${first.id} should read ${buyPrice(first.id, "puerto-casa")}: "${rowText}"`,
@@ -284,7 +290,7 @@ for (const [x, zone] of [[0, "puerto-casa"], [2400, "ensenada-abierta"], [4600, 
   // Each yard lists only the goods she trades, so a missing good has no row at all.
   const listed = marketBoard(zone).length;
   check(listed < COMMODITIES.length, `${zone} must trade fewer goods than the whole catalogue`);
-  check((await legacy.locator(".market-row").count()) === listed, `${zone} must list exactly her ${listed} goods`);
+  check((await legacy.locator("#market-board .market-row").count()) === listed, `${zone} must list exactly her ${listed} goods`);
   for (const row of marketBoard(zone)) {
     const element = legacy.locator(`.market-row[data-commodity="${row.id}"]`);
     check((await element.locator(".market-yard-stock").textContent()).includes("60"), `S119: legacy ${zone}/${row.id} stock is at rest`);

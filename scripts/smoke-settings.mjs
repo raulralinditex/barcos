@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 import { windAt } from "../src/model/wind.js";
+import { SETTINGS_FIELDS } from "../src/model/settings.js";
 
 /**
  * Browser smoke for the settings screen (S33), driven through the UI only.
@@ -99,7 +100,16 @@ check(shown.rows >= 20, `the screen shows only ${shown.rows} values`);
 // block with the rule it tuned, so the count is one lower than it was. The conquest mode
 // adds hers ("Conquista") and the danger number adds the last one ("Peligro"): twenty-five
 // blocks, which is what the screen has today.
-check(shown.groups.length === 25, `expected twenty-five blocks, got ${shown.groups.join(", ")}`);
+// S463: the rule is "every declared group is on screen", not a number.
+//
+// The comment above this line used to name every ticket that had added a block and every time the
+// count had fallen behind — a test pinning a list rather than a rule. What the screen owes the
+// player is that no block is silently missing, so the check walks the declared groups.
+const declared = [...new Set(SETTINGS_FIELDS.map((field) => field.group))];
+const shownGroups = await screen.locator(".settings-card").evaluateAll((cards) => cards.map((card) => card.dataset.group));
+const missing = declared.filter((group) => !shownGroups.includes(group));
+check(missing.length === 0, `these declared blocks are not on screen: ${JSON.stringify(missing)}`);
+check(shown.groups.length >= declared.length, `expected at least ${declared.length} blocks, got ${shown.groups.length}`);
 check(
   shown.groups.some((name) => /Comercio/i.test(name)),
   `the trade block must be on screen, got ${shown.groups.join(", ")}`,
