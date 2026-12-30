@@ -1,0 +1,14 @@
+odd/tasks/revision-general-pendientes.md
+  h_8b9b8fe190c867 53-54,56-57,61-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "650a2f29525c3942a13f75fb6fd194dfb93f354c",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
