@@ -1,0 +1,37 @@
+scripts/smoke-buy-hull.mjs
+  s_8d3044a4296658::t_377579e8ef7baf 20,77,79,131
+scripts/smoke-sea.mjs
+  s_8d3044a4296658::t_ee46c17bf59512 1,72,84,97-109
+test/defence-captain-holds.test.js
+  s_04af37bc1076da::t_e8b023e634861b 4,23
+test/fleet-berths.test.js
+  s_04af37bc1076da::t_dd32d6de25f1ac 7
+test/fleet-mooring.test.js
+  s_04af37bc1076da::t_dad06f989bf75e 4
+test/trade-arrival-band.test.js
+  s_04af37bc1076da::t_39afaca088cbb2 5,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a1ace1e136b2a41071ad0beabe0680f5a5fd5e01",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_8d3044a4296658": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c926-7a98-72ee-b00a-f90bfb60ba23",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
