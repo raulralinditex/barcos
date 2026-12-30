@@ -1,0 +1,20 @@
+src/ui/app.js
+  h_8b9b8fe190c867 2425-2428,2829-2835
+src/ui/duel-panel-view.js
+  h_8b9b8fe190c867 3-10,101
+src/ui/settings-tab.js
+  h_8b9b8fe190c867 528-531
+test/review-batch-e-t1.test.js
+  h_8b9b8fe190c867 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3c4a6bb72b2aa865579d1c3a3e2c762a95fd48c3",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
