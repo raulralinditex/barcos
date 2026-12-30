@@ -1,0 +1,19 @@
+test/math.test.js
+  s_47eed89518fb11::t_5068e816f3cfd4 1-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f460bb30240e46a5d860e1a228628cdc2e7d774d",
+  "prompts": {},
+  "sessions": {
+    "s_47eed89518fb11": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c8b9-1870-72b9-a833-d1802261915b",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
