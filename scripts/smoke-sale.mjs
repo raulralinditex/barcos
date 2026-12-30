@@ -129,6 +129,12 @@ const prize = {
 // frame the sea draws resolves her. That keeps the smoke about the capture, not about
 // whether a scripted pilot can make a galleon strike.
 const struck = createEnemyCombatant({ id: 901, hullId: "galeon-guerra" }, { id: "costera" }, 7);
+// S465: a struck hull is one with nobody left to defend her, and the people are `crew`.
+//
+// `condition.crew` is a PERCENTAGE derived from `crew`, not the count: emptying the percentage
+// left 140 live men aboard, the boarding was refused as "outnumbered", and the prize never joined
+// the fleet. The fixture has to strike the hull the way the fight does — by emptying the crew.
+struck.crew = { marino: 0, artillero: 0, soldado: 0, remero: 0 };
 struck.condition.crew = 0;
 struck.status = "surrendered";
 prize.combat = struck;
