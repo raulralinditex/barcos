@@ -1,0 +1,19 @@
+src/i18n/terms.js
+  s_750187b7bc819d::t_7704f9b700abfb 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bfe96f4716076e32e355b26eaf2b19c307254451",
+  "prompts": {},
+  "sessions": {
+    "s_750187b7bc819d": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c8b9-186c-7519-aaa5-12a472a1a2e8",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
