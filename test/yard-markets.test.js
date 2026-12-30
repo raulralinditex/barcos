@@ -30,7 +30,12 @@ test("every good is traded in at least two yards, so a cargo always has somewher
   }
 });
 
-test("a yard pays less than she asks, so one yard alone is never a money machine", () => {
+// The title used to say the opposite ("a yard pays less than she asks, so one yard alone is never a
+// money machine") while the assertion has always pinned this: in every yard the price a unit PAYS to
+// sell is above the price it COSTS to buy (the data multipliers are `buy` < `sell`). That is the
+// current rule. It also means buying and selling in the same yard can gain gold; the owner decided
+// to leave the data as it is (review of the whole project, market item), so it is a known loop.
+test("in every yard the sell price is above the buy price (known same-yard gain)", () => {
   for (const yard of SHIPYARDS) {
     for (const id of goodsOf(yard)) {
       assert.ok(sellPrice(id, yard.id) > buyPrice(id, yard.id), `${yard.id}/${id}`);
