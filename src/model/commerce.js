@@ -211,6 +211,18 @@ export function holdBuyTotal(input) {
   return HOLD_BUY.firstUnits + Math.max(0, batches) * HOLD_BUY.repeatUnits;
 }
 
+/** Whether a repeat can buy its whole batch from the ship's current state (S7). */
+export function holdRepeatAllowed(ship, commodityId, yardId, quote) {
+  const commodity = commodityById(commodityId);
+  if (!commodity || !Number.isFinite(commodity.kgPerUnit) || commodity.kgPerUnit <= 0) return false;
+  if (!Number.isFinite(ship?.capacityKg) || ship.capacityKg <= 0 ||
+      !Number.isFinite(ship?.cargoKg) || ship.cargoKg < 0 ||
+      !Number.isFinite(ship?.gold) || ship.gold <= 0 ||
+      !Number.isFinite(quote?.unitPrice) || quote.unitPrice <= 0 ||
+      !Number.isFinite(quote?.availableStock) || quote.availableStock < 0) return false;
+  return affordableUnits(ship, commodityId, yardId, quote) >= holdBuyUnits(1);
+}
+
 /* -------------------------------------------------------------- buying and selling */
 
 /**

@@ -83,8 +83,8 @@ import {
   affordableUnits,
   bindGameTime,
   buyCargo,
-  holdBuyTotal,
   holdBuyUnits,
+  holdRepeatAllowed,
   marketBoardNow,
   priceStanding,
   sellStanding,
@@ -2643,19 +2643,19 @@ function stopHolding() {
   holdRepeats = 0;
 }
 
-/** How many units the next repeat may buy, given what the yard and the purse allow now. */
+/** Whether a whole repeat fits in the current purse, hold and yard stock. */
 function holdBatch(commodityId) {
   const ship = marketShip();
   const yard = screenShipyard();
   const quote = yard?.id === quotedYardId ? marketQuotes.get(commodityId) : null;
-  if (!ship || !yard || !quote) return 0;
+  if (!ship || !yard || !quote) return false;
   const hold = shipHold(ship);
-  return holdBuyTotal({
-    unitPrice: quote.buy,
-    gold: state.gold,
-    room: (Number(ship.capacityKg) || 0) - (Number(hold.cargoKg) || 0),
-    stock: quote.stock,
-  });
+  return holdRepeatAllowed(
+    { capacityKg: ship.capacityKg, cargoKg: Number(ship.cargoKg) || hold.cargoKg, gold: state.gold },
+    commodityId,
+    yard.id,
+    { unitPrice: quote.buy, availableStock: quote.stock },
+  );
 }
 
 function startHolding(commodityId) {
@@ -2665,8 +2665,7 @@ function startHolding(commodityId) {
     if (!holdCommodityId) return stopHolding();
     holdRepeats += 1;
     const units = holdBuyUnits(holdRepeats);
-    const allowed = holdBatch(holdCommodityId);
-    if (allowed <= 0 || units > allowed) {
+    if (!holdBatch(holdCommodityId)) {
       // Nothing more fits or nothing more is affordable: the hold ends on its own.
       stopHolding();
       return;
