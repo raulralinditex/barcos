@@ -1,0 +1,66 @@
+# Juego de barcos — revisión general, pendientes (lotes F1-F5 y D)
+
+Estado: en curso. Sigue a los lotes A, B, C, E y a las decisiones de mercado, fuertes y viaje (commits 26feef4..4c9df4e en `pesca`). Sin commitear.
+
+## Specs
+
+Todos los diagnósticos vienen de una revisión estática (sin ejecutar). Cada worker DEBE reproducir el síntoma antes de arreglar; si no se reproduce, parar sin tocar y reportar (el lote A descartó así el ítem de la formación por escuadra, y el de la dureza de fuertes quedó como decisión: NO tocar `yards.js` toughness).
+
+### F1 — `src/ui/sea.js`: estado por capitán, restauración y arranque
+S1. La pesca es de la pantalla, no del capitán: un único `fishingRecord` sirve a todos los timones (`sea.js` ~6391-6400, ~1675-1683); cambiar de timón no lo mueve (~4836-4900) y al recargar no se restaura aunque la misión guardada esté en fase de pesca. Arreglo: progreso de pesca por capitán, restaurado y reconciliado con la fase de la misión.
+S2. Una única `parkedTradeOrder` (~1424-1428, ~1944-1948) suprime la orden del capitán que esté al timón y no cambia al cambiar de capitán (~4836-4900). Arreglo: clave por capitán.
+S3. Las demás escuadras pierden la contabilidad de provisiones: el arranque construye reservas sólo para el capitán activo y `state.escorts` (~7164-7172) aunque construye las otras escuadras (~7104-7157); `buildReserves` (`src/model/supply.js` ~37-45) sólo incluye las hulls que recibe. Arreglo: sembrar toda hull a flote desde el mapa guardado.
+S4. Las órdenes del timón guardadas no se restauran: `saveGame` escribe destino y acelerador (~659-669) pero el arranque (~6906-7262) nunca los reasigna a `state.activeOrder` / `state.ui.throttle`.
+S5. Misiones de comercio en `waiting` no se recuperan: una misión sin ruta queda `waiting` (~1879-1884) y cuando la planificación luego funciona la fase sigue `waiting` (~1886); una venta sin margen también entra en `waiting` (`src/model/trade-mission.js` ~306-316) pero la UI sólo reintenta ventas en `toSell` (~1910).
+S6. Un paso de mundo fallido sigue avanzando combate y provisiones (`sea.js` ~6609-6629 protege `updateWorld`, pero ~6664-6685 quema reservas y combate con `dt`).
+S7. Un `localStorage` bloqueado puede dejar el mar en blanco: `wireSeaPanels()` llama `applySeaPanels()` antes de `boot()` (~7269-7270) y éste lee `localStorage.getItem` directo (~2065-2071) sin la guarda de las escrituras. Arreglo: proteger la lectura y caer al layout por defecto.
+S8. Capacidad de comercio: `squadronCapacityKg` usa los escoltas activos para cada capitán (~1602-1610), y los escoltas de ejecución (~7046-7072) no llevan `capacityKg` (`src/model/formation.js` ~318-340); la carga se coloca sólo en el capitán (~1966-1975). Arreglo: resolver la escuadra correcta y colocar la carga de forma consistente con la capacidad ofrecida (esfuerzo L: puede dividirse; reportar si se deja parte).
+
+### F2 — modelo: fuertes, combate, escuadras remotas, astilleros colocados
+S9. El fuego de los fuertes se mide desde (0,0): `src/model/sea-combat.js` ~294, ~376, ~471 (fuego de ocupantes, del fuerte y asaltos), a diferencia de `fireFortAtSquadrons` que acepta la posición del astillero (~231-248). Arreglo: pasar la posición del astillero activo por los tres caminos.
+S10. Los fuertes enemigos pueden disparar a velas enemigas: `src/ui/sea.js` ~5010-5019 pasa todos los encuentros a `tickFortCombat` (`sea-combat.js` ~374-381) sin comprobar lealtad. Arreglo: filtrar objetivos por alianza antes de disparar (el cambio puede estar en `sea.js`: permitido SÓLO la llamada a `tickFortCombat`, nada más en ese archivo).
+S11. Otras escuadras no recogen salvamento: `src/model/world.js` ~1404-1425 comprueba sólo el barco activo y escoltas, aunque las demás escuadras se avanzan en ~1270-1275 (la UI sólo avanza recogidas de la activa, `sea.js` ~6638-6644: no tocar `sea.js` aquí; si hace falta cambiar la UI, reportar).
+S12. Una pelea remota se desengancha por distancia al timón: `world.js` ~1431-1435 compara cada enemigo sólo con `ship`. Arreglo: comparar con el objetivo relevante o con todas las hulls a flote.
+S13. La recogida de pertrechos apunta a astilleros de catálogo y no a los colocados: `src/model/yards.js` ~120-133 elige el más cercano con `shipyardById`; `src/model/orders.js` ~81-90 apunta a esas coordenadas. Arreglo: resolver selección y destino desde la misma lista de astilleros del mundo (como ya hace el comercio, `orders.js` ~183-186, ~206-208).
+S14. Dos radios de despawn de `src/model/settings.js` ~64-66 no pueden afectar al juego (`world.js` ~1459-1468 tiene la única rama consumidora inalcanzable por la regla de no-despawn): retirar los controles y la rama muerta conservando la regla.
+S15. `MARKET_MEMORY.elasticity` (`src/model/commerce.js` ~517-518, ~539-545) se describe como ajustable pero no se lee: retirarlo (o cablearlo SÓLO si un test existente ya lo espera; si no, retirar).
+S16. Bucles duplicados: `priceStanding`/`sellStanding` (`commerce.js` ~592-637) y `fortFire`/`occupierFire` (`fort.js` ~390-410, ~669-689): extraer helpers compartidos con política explícita, sin cambiar resultados (probar con los tests existentes + test de equivalencia).
+
+### F3 — render del mar (`src/ui/sea-terrain.js`, parte de dibujo de `src/ui/sea.js`)
+S17. Los bajíos se pintan encima de la isla: `sea-terrain.js` ~121-146 rellena arena y tierra y luego cinco polígonos exteriores cerrados (no anillos), cada relleno translúcido cubre el interior. Arreglo: dibujar los bajíos antes de la tierra o con caminos anulares reales; test del orden de pintura.
+S18. El terreno estático se reconstruye dos veces por frame (mar y minimapa: `sea.js` ~2354, ~4072, ~6756-6759; `sea-terrain.js` ~76-85, ~121-151, incluidas islas fuera de pantalla). Arreglo: caché de caminos/capas por semilla de terreno y recorte en la vista principal.
+
+### F4 — `src/ui/app.js`, `settings-tab.js`, `catalogue-editor.js`, `catalogue-storage.js`
+S19. Las ediciones del catálogo histórico se pierden al recargar: el editor las aplica (`catalogue-editor.js` ~169-188), Configuración dice "guardado" (`settings-tab.js` ~544-552) pero el almacenamiento sólo conserva registros marcados `nueva` (`src/model/catalogue-storage.js` ~26-30). Arreglo: persistir los overrides históricos aparte de los registros de fábrica y restaurarlos en el arranque.
+S20. Los borradores de Configuración se descartan: entrar a Configuración llama `repaintSettingsForLanguage()` (`app.js` ~1535) y reconstruye desde los valores aplicados (`settings-tab.js` ~536-540); cambiar de idioma hace lo mismo (`app.js` ~4127-4132). Decisión tomada por mí (reversible): CONSERVAR el borrador en esos repintados, no avisar.
+S21. El botón de zarpar se habilita con `selectedCaptainId` (`app.js` ~3204-3205) pero la salida usa `refitId` sólo en Flota (~2773-2782); tras comprar, `selectedCaptainId` se fija aparte (~1337-1341) y con una capitana ya en el mar el modelo no devuelve salida si no se pasa selección (`fleet.js` ~558-568). Arreglo: pasar la selección explícita del botón; mantener la semántica de Escape/visita.
+S22. El refit manual muestra días de suministro viejos tras editar: el input escribe `state.days` (~767-771) pero cada repintado prefiere el valor guardado del mar (~712-717). Arreglo: inicializar el borrador desde el suministro vivo una vez y mostrar el borrador hasta guardar/descartar.
+S23. Rearm oculta un servicio que puede hacer: el handler puede contratar artilleros que faltan (~3549-3555) pero el botón se oculta si no faltan proyectiles (~3384-3388); el aviso informa lo planeado aunque la bolsa no alcance (~3551, ~3573-3577). Arreglo: cotizar y habilitar ambos servicios, informar sólo lo comprado.
+S24. Créditos opcionales bloquean el arranque: el boot espera `loadCredits()` (~4149) y una respuesta no-OK de créditos de barcos corta antes de pedir los de astilleros (~969-985). Arreglo: pedirlos de forma independiente, sin bloquear el arranque, y repintar las imágenes al llegar.
+
+### F5 — scripts, tests de apoyo e i18n
+S25. `scripts/smoke-buy-hull.mjs` falla ya en HEAD (TimeoutError ~línea 98: supone que la app abre en Comprar, pero con flota guardada abre en Flota, `app.js` ~4241). Arreglo: corregir el smoke (no la regla de entrada).
+S26. `scripts/smoke-yard-selector.mjs` falla ya en HEAD con "element is not enabled": diagnosticar y corregir el smoke o, si es un defecto real del producto, reportarlo sin tocar `src/`.
+S27. `scripts/smoke-sea.mjs` (~32-36, ~75-99) recoge errores y snapshots pero no afirma nada ni falla; `scripts/smoke-supply-recall.mjs` (~19, ~107-145) dice probar persistencia tras recarga pero nunca recarga, y su comprobación del puerto más cercano acepta destinos incorrectos; `scripts/smoke-sea-frame-guard.mjs` (~17, ~101-110) dice avanzar el reloj del mundo pero sólo cuenta frames y no falla ante errores (permitir su único error inyectado esperado). Arreglo: afirmaciones reales y salida distinta de cero.
+S28. Duplicación de arranque/fixtures en los 141 smokes (navegador, recolección de errores, nave de ejemplo `smoke-fort*.mjs`, limpieza) y en tests (`test/trade-arrival-band.test.js` ~23-37 y `test/defence-captain-holds.test.js` ~23-37; `test/fleet-mooring.test.js` ~7 y `test/fleet-berths.test.js` ~14). Arreglo: extraer `scripts/lib/` y un helper de fixtures de test SÓLO aplicándolo a los archivos nombrados aquí (no tocar los otros ~130 smokes; sin cambiar su comportamiento); no editar tests existentes salvo estos cuatro y sólo para importar el helper.
+S29. `test/i18n-catalogue.test.js` ~113-158 acepta prefijos enteros (`catalogue.`, `sea.`) como "usados": endurecer la comprobación con referencias literales más familias dinámicas enumeradas, sin dejar claves realmente huérfanas pasar (si aparecen claves huérfanas reales, listarlas y eliminarlas de es/en).
+
+### D — refactors grandes (solo tras F1-F5)
+S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `frameOnce` (188) de `src/ui/sea.js` y `updateWorld` (576) de `src/model/world.js`; unificar la serialización de combatientes y la restauración de racks (`sea.js` ~628-640, ~4718-4734, ~7048-7064, ~7194-7210 contra `world.js` ~2187-2199); romper ciclos `world ↔ formation ↔ orders ↔ yards ↔ fort ↔ combat` moviendo constantes/física a módulos de bajo nivel. Sin cambio de comportamiento; orden de fases de `updateWorld` intacto.
+
+## Tasks
+
+- T1 (S1-S8) estado por capitán y arranque en sea.js — route: worker — commit: —
+- T2 (S9-S16) modelo: fuertes, combate, escuadras, astilleros — route: worker — commit: —
+- T3 (S17-S18) render del terreno — route: worker, DESPUÉS de T1 (comparte sea.js) — commit: —
+- T4 (S19-S24) UI de astillero y catálogo — route: worker — commit: —
+- T5 (S25-S29) smokes, fixtures, i18n — route: worker — commit: —
+- T6 (S30) refactors grandes — route: workers por unidad, DESPUÉS de T1-T5 — commit: —
+- T7 verificación independiente final (gentle-ai-verify) de T1 y T2 (guardado y fuertes) — commit: —
+
+## Log
+
+L1. Usuario (inicio de la revisión): "en el proyecto de los barcos, es hora de hacer una revision general del codigo, como mejorarlo, codigo muerto, codigo repetido que se podria reusar, etc, etc"
+L2. Usuario tras los lotes A-E, decisiones de mercado/fuertes/viaje: "esplicame lo del ajuste voyage.showTravelButton" → "el 1" → "con todo" (= hacer todo lo que quedaba pendiente de la lista anterior: bugs de sea.js, combate y fuertes, UI de app.js que quedó fuera, los dos smokes que fallan y el Lote D).
+L3. Decisiones ya tomadas por el usuario que NO se reabren: la dureza de los fuertes de conquista se queda en 1 (documentado en `yards.js`); el test de mercado sólo cambió de título (el bucle de oro del mismo puerto queda como conocido); `voyage.showTravelButton` y el modelo de viaje se eliminaron.
+L4. El usuario confirmó que se pueden modificar tests/smokes afectados por las eliminaciones, y el repaso pide arreglar smokes defectuosos (S25-S27). Un test EXISTENTE de `test/` que falle por un cambio nuevo: parar y reportar (regla global de AGENTS.md), no editarlo.
