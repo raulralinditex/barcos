@@ -193,9 +193,12 @@ check(
 
 await page.selectOption("#yard-select", ABYSS);
 await page.waitForTimeout(300);
+// Sailing is a fleet action: explicitly pick the local commander, not the market's hull.
+await page.click('.screen-tab[data-screen="flota"]');
+await page.locator('.fleet-item[data-ship-id="spare"] [data-refit]').click();
 check(
   await page.locator("#set-sail-btn").isEnabled(),
-  "S192-C: a yard holding a commander must be able to put to sea",
+  "S192-C: the picked commander at this yard must be able to put to sea",
 );
 await page.click("#set-sail-btn");
 await page.waitForTimeout(700);

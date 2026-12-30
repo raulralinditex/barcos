@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { updateWorld, createWorld, withPlacedYards } from "../src/model/world.js";
-import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { captainFixture } from "./helpers/fleet-fixtures.js";
 
 /**
  * S468: in the defence formation the captain holds the centre, and she holds it NOW.
@@ -20,21 +20,7 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  * instead of sailing on.
  */
 
-const design = buildShip(
-  {
-    hullId: "galeon-pequeno",
-    batteries: [{ pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" }],
-    crew: { marino: 30, artillero: 6, soldado: 12 },
-    days: 45,
-    cargoKg: 0,
-    ballastKg: 3_000,
-    equipmentKg: 2_500,
-    reserveKg: 1_500,
-  },
-  8_000,
-);
-const captain = { ...toRuntimeShip(design, { name: "Alfa" }), id: "capA", commandId: "capA", yardId: null };
-const fleet = { v: 1, captainId: "capA", ships: [captain] };
+const { captain, fleet } = captainFixture();
 
 /** A sea in the defence formation, with the captain where and how the test wants her. */
 const seaIn = (fields = {}) => {

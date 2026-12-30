@@ -71,12 +71,18 @@ try {
 
   /** Frames the sea has run, counted by wrapping `requestAnimationFrame` before the page loads. */
   const frames = () => page.evaluate(() => window.__seaFrames);
+  const worldTime = () => page.evaluate(() => {
+    window.dispatchEvent(new Event("beforeunload"));
+    const record = JSON.parse(localStorage.getItem("barcos:game:v1"));
+    return JSON.parse(record.world).timeS;
+  });
 
   /* ----------- 1. the sea is alive before the injection, so the test has a baseline */
 
   const before = await frames();
   await page.waitForTimeout(800);
   const idle = await frames();
+  const timeBefore = await worldTime();
   check(idle > before, `S418: the sea must be drawing before the injection (${before} -> ${idle})`);
 
   /* --------- 2. break one frame on purpose, inside the frame body, and see it survive */
@@ -101,12 +107,18 @@ try {
   const afterThrow = await frames();
   await page.waitForTimeout(1200);
   const later = await frames();
+  const timeAfter = await worldTime();
+  check(Number.isFinite(timeBefore) && timeAfter > timeBefore, `S418: world time must advance after the exception (${timeBefore} -> ${timeAfter})`);
   check((await page.evaluate(() => window.__seaFrameThrew)) === 1, "S418: the smoke must have thrown inside a frame");
   check(later > afterThrow + 5, `S418: the sea must keep drawing after a frame threw (${afterThrow} -> ${later})`);
 } finally {
   await browser.close();
 }
 
-console.log(JSON.stringify({ failures, errors: errors.slice(0, 5) }, null, 2));
+const expected = errors.filter((error) => /^sea: a frame step failed and was skipped ReferenceError: savePurse is not defined(?:\n|$)/.test(error));
+const unexpected = errors.filter((error) => !expected.includes(error));
+check(expected.length === 1, `S418: expected exactly one injected frame error, got ${expected.length}`);
+check(unexpected.length === 0, `S418: unexpected browser errors: ${unexpected.join(" | ")}`);
+console.log(JSON.stringify({ failures, errors }, null, 2));
 if (failures.length > 0) process.exitCode = 1;
 else console.log("smoke-sea-frame-guard: all checks passed");

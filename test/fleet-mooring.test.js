@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fleetModel from "../src/model/fleet.js";
+import { ship } from "./helpers/fleet-fixtures.js";
 
 const home = "puerto-casa";
 const away = "cala-del-abismo";
-const ship = (id, fields = {}) => ({ id, name: id, speedKn: 5, ...fields });
 const ids = (ships) => ships.map((entry) => entry.id);
 
 test("S130 A: yard locations are pure, reject a captain ashore and resolve old or unknown yards home", () => {
