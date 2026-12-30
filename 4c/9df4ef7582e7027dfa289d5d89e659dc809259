@@ -1,0 +1,25 @@
+scripts/smoke-settings-menu.mjs
+  s_04af37bc1076da::t_5e3af7fcba2be6 88,193-194,196
+src/model/settings-branches.js
+  s_04af37bc1076da::t_6b8212db44b956 27
+src/model/settings.js
+  s_04af37bc1076da::t_193e38ee779244 311
+src/ui/app.js
+  s_04af37bc1076da::t_330f208054924c 117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4c9df4ef7582e7027dfa289d5d89e659dc809259",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
