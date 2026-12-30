@@ -81,3 +81,21 @@ Reporte del jugador (verbatim): "puedes ver como todavia las capitanas aparecen 
 **RED**: `test/conquest-return-home.test.js` (nuevo, 3 tests). Dos de los tres fallan sin el arreglo; el tercero pinnea el comportamiento viejo sin `helmId`, que se conserva.
 
 `npm test` **2073/2073**. Smokes verdes: `smoke-victory`, `smoke-fleet`, `smoke-sea`. `smoke-levels` falla y **falla idéntico en base** (verificado con stash): preexistente.
+
+## S460 y S461 — el botón Zarpar sin capitana elegida
+
+**S460 (investigado, no cambiado)** — reporte del jugador (verbatim): "cuando no tienes ninguna capitana seleccionada en el astillero y le das a zarpar, no zarpa ninguna de las capitanas y te enseña una capitana que este en el mar sin tener nada que ver con el astillero".
+
+**Reproducido en el modelo**: con dos capitanas amarradas en el astillero y la capitana de la flota navegando, `yardSailingCaptain` devuelve `null`. Entonces `sailOut` cae en su rama de "ya estás en el mar" y te lleva al agua con la capitana que navegaba.
+
+**Por qué NO se cambió**: la misma llamada sirve a dos intenciones opuestas — *"entré de visita y salir no debe mover a nadie"* (S432) y *"estoy en este astillero y quiero zarpar"*. El modelo no puede distinguirlas porque `underWay` significa "la capitana de la flota navega", no "esto es una visita". Cambiar la regla rompía S432.
+
+**S461 — la decisión del jugador** (verbatim): "lo dejamos como esta, pero si no hay ninguna capitana seleccionada el boton zarpar esta desactivado".
+
+`canSailOutOf(fleet, yardId, { pickedId })` en el modelo: la regla es **la elección y solo la elección**. Sin capitana elegida en ese astillero, no hay salida. La capitana elegida tiene que mandar y estar amarrada **en ese** astillero; un id desconocido o un casco de otro puerto no habilita nada.
+
+El botón la usa (`renderFleet`), y **Escape conserva su propia regla** (`canSailOut`): salir de una visita sigue sin mover a nadie, que es una pregunta distinta de pulsar un botón.
+
+**Medido en el navegador**: sin selección el botón está **desactivado**; tras elegir `capB` en `ensenada-abierta`, **habilitado**.
+
+`npm test` **2077/2077**.
