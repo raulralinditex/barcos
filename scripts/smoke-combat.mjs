@@ -135,13 +135,26 @@ let hullAfter = hullBefore;
 // defeated corsair leaves in the saved world. The player holds station so the
 // check is about gunnery, not about whether a scripted pilot can out-sail the AI.
 let wreck = null;
+// S464: the loop records the LOWEST hull it saw, and a dead enemy counts as the lowest there is.
+//
+// The old loop updated `hullAfter` only while the target panel was still on screen, and it broke out
+// as soon as a wreck appeared. Killing the enemy is exactly when the panel disappears — so the
+// reading stayed at 100 and the assertion "the enemy hull never dropped" fired PRECISELY when the
+// gunnery had worked. Measured: the run that failed had `wreck: {gold: 182}` in the save, i.e. the
+// corsair had been sunk.
+let hullLow = hullBefore;
 for (let i = 0; i < 150 && !wreck; i += 1) {
   await page.keyboard.press("e");
   await page.waitForTimeout(900);
-  if (await targetPanel()) hullAfter = await targetHull();
+  if (await targetPanel()) hullLow = Math.min(hullLow, await targetHull());
   const found = (await savedEncounters()).find((e) => e.type === "wreck");
-  if (found) wreck = found;
+  if (found) {
+    wreck = found;
+    // A sunk hull is the proof the hull came down; the panel is gone, so there is nothing to read.
+    hullLow = 0;
+  }
 }
+hullAfter = hullLow;
 const roundsAfter = await playerRounds();
 
 await page.screenshot({ path: "/tmp/combat.png" });
