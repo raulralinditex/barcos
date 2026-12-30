@@ -1,0 +1,29 @@
+scripts/smoke-steer-mouse.mjs
+  s_972c5eeb68d4bf::t_e4050b920bfa48 1-120
+src/model/sea-camera.js
+  s_972c5eeb68d4bf::t_4fa8acb7e6f1c9 204-250
+src/ui/app.js
+  s_972c5eeb68d4bf::t_02c0921cef8bde 936-949,3201,4158-4169
+src/ui/sea-state.js
+  s_972c5eeb68d4bf::t_2dd260ea64dbf0 62-68
+src/ui/sea.js
+  s_972c5eeb68d4bf::t_ca7a8602a14ce3 239,2629-2634,3010-3015,3032-3098
+test/steer-with-mouse.test.js
+  s_972c5eeb68d4bf::t_1090373543e914 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d9e24dfa04210e65a88751db859b020b79166b0d",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
