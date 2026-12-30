@@ -120,3 +120,37 @@ test("S450: a captain on a mission is still never moored", () => {
   const missions = { merchant: { mode: "free", phase: "toBuy", budget: 1000, buyYardId: null, sellYardId: null, commodityId: null, manifest: [], cargoKg: 0, cost: 0, earned: 0, waitingReason: null } };
   assert.deepEqual(moorableSquadrons(lines, missions), []);
 });
+
+/* ------------------------------------------------- S459: the shipyard boot and missions */
+
+/**
+ * S459: the shipyard does not tie up a captain who has a mission.
+ *
+ * The player reported it (verbatim): "un barco que se le ha asignado una mision, se ha quedado
+ * bloqueado en la playa". Measured in the traced browser: three captains with missions were moored
+ * at a shipyard — one trade mission waiting for margin with 4160 kg aboard, two fishing missions
+ * still in `toGround` — and a moored hull waits for the player to tell her to sail. Their orders
+ * could never run.
+ *
+ * The rule "a captain with a mission is not tied up by the quay" already existed (S410/S447) and
+ * `moorableSquadrons` implements it — but only the AUTOMATIC mooring (`moorAtQuay`) asked it. The
+ * shipyard's own boot (`moorSavedSquadron`) moored without consulting the missions at all, so a
+ * captain under orders was tied up the moment the player opened a port.
+ */
+test("S459: a captain with a mission is not moored by the shipyard boot", () => {
+  const lines = [
+    { captainId: "merchant", hull: { id: "merchant", x: 0, y: 0 }, escorts: [] },
+    { captainId: "fisher", hull: { id: "fisher", x: 0, y: 0 }, escorts: [] },
+    { captainId: "idle", hull: { id: "idle", x: 0, y: 0 }, escorts: [] },
+  ];
+  const missions = {
+    merchant: { mode: "fixed", phase: "waiting", budget: 5000, allowedYards: ["cala-del-abismo", "puerto-casa"], buyYardId: "cala-del-abismo", sellYardId: "puerto-casa", commodityId: "plata", manifest: [], cargoKg: 4160, cost: 100, earned: 0, waitingReason: "no-margin" },
+    fisher: { kind: "fishing", phase: "toGround", ground: { x: 1, y: 2 }, sellYardId: null, capUnits: 10, caughtUnits: 0, seconds: 0, progress: 0, earned: 0 },
+  };
+  const moorable = moorableSquadrons(lines, missions);
+  assert.deepEqual(
+    moorable.map((line) => line.captainId),
+    ["idle"],
+    "only the captain with nothing to do is tied up; the ones under orders keep the water",
+  );
+});
