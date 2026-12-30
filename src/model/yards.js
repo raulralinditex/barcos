@@ -117,14 +117,14 @@ export function enemyYards(yards) {
  * somebody else's water. The distance is to the yard's own anchor, which is what the helm sails
  * to. A map with no yard of hers, or a broken point, has no answer instead of a guess.
  */
-export function nearestOwnYard(yards, point) {
+export function nearestOwnYard(yards, point, positions = SHIPYARDS) {
   const x = Number(point?.x);
   const y = Number(point?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   let best = null;
   let bestDistance = Infinity;
   for (const yardId of playerYards(yards)) {
-    const yard = shipyardById(yardId);
+    const yard = positions.find((entry) => entry?.id === yardId);
     if (!yard) continue;
     const distance = Math.hypot(yard.x - x, yard.y - y);
     if (distance < bestDistance) {

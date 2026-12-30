@@ -390,9 +390,9 @@ export function fortReadyGuns(fort, side) {
   return fort.pieces.filter((p) => available.has(p) && (p.side === side || p.side === "swivel") && p.reloadTimer <= 0 && p.shotsLeft > 0);
 }
 
-/** One gun's worth of fire from the yard at a ship `distanceM` away (S74). */
-export function fortFire(fort, side, distanceM, rnd) {
-  const guns = fortReadyGuns(fort, side).filter((p) => {
+/** Fire the ready battery chosen by the garrison or occupation policy. */
+function fireYardBattery(fort, side, distanceM, rnd, readyGuns) {
+  const guns = readyGuns(fort, side).filter((p) => {
     const piece = pieceById(p.pieceId);
     return piece && piece.rangeM >= distanceM;
   });
@@ -409,6 +409,11 @@ export function fortFire(fort, side, distanceM, rnd) {
     volley.push({ pieceId: p.pieceId, side, ammoId: p.ammoId, hit, distanceM });
   }
   return { fort, volley };
+}
+
+/** One gun's worth of fire from the yard at a ship `distanceM` away (S74). */
+export function fortFire(fort, side, distanceM, rnd) {
+  return fireYardBattery(fort, side, distanceM, rnd, fortReadyGuns);
 }
 
 /**
@@ -673,22 +678,7 @@ export function occupierReadyGuns(fort, side) {
 
 /** One volley from the men holding the yard, at a ship `distanceM` away (S93). */
 export function occupierFire(fort, side, distanceM, rnd) {
-  const guns = occupierReadyGuns(fort, side).filter((p) => {
-    const piece = pieceById(p.pieceId);
-    return piece && piece.rangeM >= distanceM;
-  });
-  const volley = [];
-  if (guns.length === 0) return { fort, volley };
-
-  for (const p of guns) {
-    const piece = pieceById(p.pieceId);
-    p.reloadTimer = piece.reloadS / COMBAT.timeScale;
-    p.shotsLeft -= 1;
-    const x = distanceM / piece.rangeM;
-    const chance = COMBAT.baseAccuracy * (1 - Math.pow(x, 1.6));
-    volley.push({ pieceId: p.pieceId, side, ammoId: p.ammoId, hit: rnd() < chance, distanceM });
-  }
-  return { fort, volley };
+  return fireYardBattery(fort, side, distanceM, rnd, occupierReadyGuns);
 }
 
 /** What a yard is worth to a boarding party: her guns and her stores (S74). */

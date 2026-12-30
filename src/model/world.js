@@ -17,7 +17,7 @@ import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
 import { escortOrders } from "./escort-ai.js";
-import { sailFor } from "./orders.js";
+import { orderProgress, sailFor } from "./orders.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
 import * as garrisonModule from "./garrison.js";
@@ -1238,7 +1238,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // The squadrons that are not holding the helm still sail (S155-D): each one obeys the
   // standing order she was last given, with her own helm and her own formation. Without
   // this a second captain would be a drawing on the water instead of a command.
-  const squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
+  let squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
     .filter(isSquadron)
     // S455: her escorts react to the same hostiles the helm's do, so the encounters travel with her.
     .map((squadron) => stepSquadron({ ...squadron, encounters: world.encounters }, wind, dt, oars, terrain));
@@ -1365,7 +1365,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // (verbatim): "toda la mercancia va para la capitana, la mercancia se queda en la nave que
   // descubre el pecio". So the event names the picker: the sea knows who was on top of the wreck,
   // and loading the captain's hold with it was the defect she reported.
-  const pickers = [ship, ...escorts];
+  const pickers = [ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...squadron.escorts])];
   const salvaged = [];
   encounters = encounters.filter((encounter) => {
     if (encounter.type !== "treasure" && encounter.type !== "wreck") return true;
@@ -1387,6 +1387,15 @@ export function updateWorld(world, input = {}, dt = 0) {
     }
     return false;
   });
+  squadrons = squadrons.map((squadron) => {
+    const destination = squadron.order?.destination;
+    if (destination?.kind !== "pickUp") return squadron;
+    const next = orderProgress(squadron.ship, destination, encounters);
+    return {
+      ...squadron,
+      order: { ...squadron.order, destination: next, ...(next ? {} : { throttle: 0, turn: 0, graceLeftS: 0 }) },
+    };
+  });
 
   // An enemy in combat is not forgotten for being far: it is the one hunting you, and
   // erasing it mid-fight reads as the sea losing its memory (S58). Past the disengage
@@ -1394,8 +1403,8 @@ export function updateWorld(world, input = {}, dt = 0) {
   // so it stays on the sea as a sail that lost you.
   encounters = encounters.map((encounter) => {
     if (encounter.type !== "enemy" || !encounter.engaged) return encounter;
-    const distance = Math.hypot(encounter.x - ship.x, encounter.y - ship.y);
-    if (distance <= WORLD.disengageRadiusM) return encounter;
+    const nearFleet = pickers.some((hull) => Math.hypot(encounter.x - hull.x, encounter.y - hull.y) <= WORLD.disengageRadiusM);
+    if (nearFleet) return encounter;
     const { combat, ...rest } = encounter;
     return {
       ...rest,
