@@ -1,0 +1,23 @@
+scripts/smoke-sale.mjs
+  s_972c5eeb68d4bf::t_6544dec74aabb7 132-137
+src/model/boarding.js
+  s_972c5eeb68d4bf::t_cf1eb02105f29c 148-155,158
+test/boarding-party-array.test.js
+  s_972c5eeb68d4bf::t_e5f4e091e63d48 1-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3472c1937fe782c71b599dbf4097af8a17a125c7",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
