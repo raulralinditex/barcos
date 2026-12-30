@@ -11,8 +11,8 @@
  * canvas, no state and no document, so it can be tested without a browser. The geography itself is
  * `src/model/terrain.js`.
  *
- * The sea is drawn by painting depth, not shapes: each island is filled as a set of rings, from the
- * sand outward through the shoal, so the colours come from the same `depthAt` the rule uses. Two
+ * The sea is drawn by painting depth, not shapes: each island is filled with shoal bands before
+ * the beach and land, so the colours come from the same `depthAt` the rule uses. Two
  * clients with one seed paint the same coast because they ask the same function.
  */
 
@@ -44,12 +44,70 @@ const SHOAL_BANDS = 5;
  */
 const BEACH_FRACTION = 0.12;
 
+// The model's terrain is static for a seed. Weak keys let old seas be collected on a seed change.
+const terrainLayers = new WeakMap();
+
+// Record once for contexts without Path2D (including test doubles), and compile the same commands
+// into native paths for the browser. Base and relief are separate so the minimap shares the coast.
+function recordLayer(draw) {
+  const commands = [];
+  const recorder = new Proxy({}, {
+    get: (_target, name) => (...args) => commands.push({ name, args }),
+    set: (_target, name, value) => { commands.push({ name, value }); return true; },
+  });
+  draw(recorder);
+  return { commands, native: null };
+}
+
+function paintLayer(ctx, layer) {
+  const nativeContext = typeof Path2D === "function" &&
+    typeof CanvasRenderingContext2D === "function" && ctx instanceof CanvasRenderingContext2D;
+  if (!nativeContext) {
+    for (const command of layer.commands) {
+      if (command.args) ctx[command.name](...command.args);
+      else ctx[command.name] = command.value;
+    }
+    return;
+  }
+  if (!layer.native) {
+    const operations = [];
+    let path;
+    for (const command of layer.commands) {
+      if (command.name === "beginPath") path = new Path2D();
+      else if (["moveTo", "lineTo", "quadraticCurveTo", "arc", "closePath"].includes(command.name)) {
+        path[command.name](...command.args);
+      } else if (command.name === "fill" || command.name === "stroke") {
+        operations.push({ name: command.name, path });
+      } else operations.push(command);
+    }
+    layer.native = operations;
+  }
+  for (const operation of layer.native) {
+    if (operation.path) ctx[operation.name](operation.path);
+    else ctx[operation.name] = operation.value;
+  }
+}
+
+// Use a conservative bound before constructing paths, including shelf, relief and foam. Bounds are
+// in world metres; absent or invalid bounds deliberately disable culling (the whole minimap).
+function outsideView(island, camera) {
+  const bounds = camera?.bounds;
+  if (!bounds || ![bounds.minX, bounds.minY, bounds.maxX, bounds.maxY].every(Number.isFinite) ||
+      bounds.minX > bounds.maxX || bounds.minY > bounds.maxY) return false;
+  const x = Number(island.x);
+  const y = Number(island.y);
+  const radius = Number(island.radiusM);
+  const shelf = Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
+  if (![x, y, radius, shelf].every(Number.isFinite) || radius <= 0 || shelf < 0) return false;
+  const shore = radius * (1 + Math.max(0, TERRAIN.shapeAmount));
+  const reach = 2 * shore + shelf + Math.max(1.5, shelf * 0.03) + 4 / Math.max(Number(camera.pxPerM) || 1, 0.0001);
+  return x + reach < bounds.minX || x - reach > bounds.maxX ||
+    y + reach < bounds.minY || y - reach > bounds.maxY;
+}
+
 /**
- * Draw the whole coast of a sea.
- *
- * `camera` is `{ pxPerM }` and the context is expected to already be in world metres (the sea's
- * drawing code scales it before calling). An island is painted sand first, then the shoal rings
- * outward, then its relief on top, so nothing ever paints over the beach.
+ * Draw the whole coast of a sea. The context is in world metres; optional camera bounds cull
+ * off-screen islands, while the minimap omits bounds and paints every island.
  */
 export function drawTerrain(ctx, terrain, camera = {}) {
   if (!ctx || typeof ctx.beginPath !== "function") return;
@@ -60,9 +118,33 @@ export function drawTerrain(ctx, terrain, camera = {}) {
   // Below this the coast is a couple of pixels: not worth the rings, and the relief would be noise.
   const detailed = !Number.isFinite(pxPerM) || pxPerM > 0.08;
 
+  let cache = terrainLayers.get(terrain);
+  if (!cache || cache.seed !== terrain.seed) {
+    cache = { seed: terrain.seed, islands: new WeakMap() };
+    terrainLayers.set(terrain, cache);
+  }
+  const visible = [];
   for (const island of islands) {
-    if (!island || !Number.isFinite(Number(island.radiusM))) continue;
-    drawIsland(ctx, terrain, island, { detailed });
+    if (!island || typeof island !== "object" || !Number.isFinite(Number(island.radiusM)) || outsideView(island, camera)) continue;
+    let layers = cache.islands.get(island);
+    if (!layers) {
+      layers = {
+        shoal: recordLayer((recorder) => drawShoal(recorder, island)),
+        land: recordLayer((recorder) => drawIsland(recorder, island)),
+        relief: null,
+      };
+      cache.islands.set(island, layers);
+    }
+    visible.push({ island, layers });
+    paintLayer(ctx, layers.shoal);
+  }
+  // Islands can overlap: all shoals must be below all land, not only their own island's land.
+  for (const { island, layers } of visible) {
+    paintLayer(ctx, layers.land);
+    if (detailed) {
+      if (!layers.relief) layers.relief = recordLayer((recorder) => drawRelief(recorder, terrain, island, Number(island.radiusM)));
+      paintLayer(ctx, layers.relief);
+    }
   }
 }
 
@@ -111,26 +193,10 @@ function tracePolygon(ctx, outline) {
   return true;
 }
 
-/** One island: the sand, the shoal falling away, then the woods and the peaks. */
-function drawIsland(ctx, terrain, island, { detailed }) {
-  const radiusM = Number(island.radiusM);
-  const shelfM = Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
-
-  // The sand: everything the waterline covers, plus a margin so the beach is a beach and not a
-  // hairline. `isLand` is `depthAt <= 0`, so this is exactly the shoreline the rule uses.
-  const sandScale = 1 + (shelfM * 0.06) / radiusM;
-  tracePolygon(ctx, islandOutline(island, { scale: sandScale }));
-  ctx.fillStyle = COAST_PAINT.sand;
-  ctx.fill();
-
-  // The land inside the beach (S344): the sand is a rim and the interior is land, so the woods and
-  // the peaks stand on ground instead of on a beach that covers the whole island.
-  tracePolygon(ctx, islandOutline(island, { scale: sandScale - BEACH_FRACTION }));
-  ctx.fillStyle = COAST_PAINT.land;
-  ctx.fill();
-
-  // The shoal, outward: each ring is a depth band, so the colour the player sees IS the depth the
-  // hull will find. Drawn from the sand out, so a later band never covers an earlier one.
+/** One island's shoal, painted before any island's land. */
+function drawShoal(ctx, island) {
+  // Draw the outer bands first: these are filled polygons, not hollow rings, so the beach and
+  // land must be painted over them rather than tinted by them.
   //
   // B6: the rings follow the shoal s REAL width at each bearing, not a uniform shelf. A ring at
   // `radiusM + shelfM * t` painted shallow water where there was none and hid the passage at a
@@ -146,14 +212,26 @@ function drawIsland(ctx, terrain, island, { detailed }) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+/** One island's opaque beach and land, followed by its foam line. */
+function drawIsland(ctx, island) {
+  const radiusM = Number(island.radiusM);
+  const shelfM = Number.isFinite(Number(island.shelfM)) ? Number(island.shelfM) : TERRAIN.shelfM;
+  const sandScale = 1 + (shelfM * 0.06) / radiusM;
+  // Sand covers the waterline; the interior land leaves a beach rim.
+  tracePolygon(ctx, islandOutline(island, { scale: sandScale }));
+  ctx.fillStyle = COAST_PAINT.sand;
+  ctx.fill();
+  tracePolygon(ctx, islandOutline(island, { scale: sandScale - BEACH_FRACTION }));
+  ctx.fillStyle = COAST_PAINT.land;
+  ctx.fill();
 
   // The foam line: the waterline itself, where the sand and the water meet.
   tracePolygon(ctx, islandOutline(island, { scale: sandScale }));
   ctx.strokeStyle = COAST_PAINT.foam;
   ctx.lineWidth = Math.max(1.5, shelfM * 0.03);
   ctx.stroke();
-
-  if (detailed) drawRelief(ctx, terrain, island, radiusM);
 }
 
 /**

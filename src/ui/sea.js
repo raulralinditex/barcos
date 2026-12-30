@@ -2375,7 +2375,13 @@ function drawSea(ctx) {
   // S343, S344: the land, drawn from the model's geography and BEFORE the yards, so a shipyard sits
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
-  drawTerrain(ctx, terrainFor(), { pxPerM: view.scale });
+  drawTerrain(ctx, terrainFor(), {
+    pxPerM: view.scale,
+    bounds: {
+      minX: view.x - width / (2 * view.scale), maxX: view.x + width / (2 * view.scale),
+      minY: view.y - height / (2 * view.scale), maxY: view.y + height / (2 * view.scale),
+    },
+  });
   // S440: the caladero is marked on the water. The shoal is already painted (B6); what was missing
   // is the signal that it can be FISHED, and without a signal the activity does not exist.
   drawFishingGrounds(ctx, terrainFor());
