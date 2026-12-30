@@ -933,6 +933,20 @@ let lastAddedName = null;
 let lastNoticeKey = "shipyard.added";
 let arrivalNotice = null;
 let refitId = null;
+
+/**
+ * The captain the player can SAIL from the yard on screen (S467).
+ *
+ * It is not `refitId`: that one is the REFIT editor's switch, and having it set puts the hull cards
+ * in "Save refit" mode (S129) so the buying screen cannot be used. The two answer different
+ * questions — "which hull am I editing" and "which captain would sail" — and they were the same
+ * variable, which is why keeping a captain selected broke the shop.
+ *
+ * The player's rule (verbatim): "si una capitana entra en el astillero, queda seleccionada por
+ * defecto, si la creo, queda seleccionada por defecto". It is set on entry and after a launch, and
+ * the sail button reads it.
+ */
+let selectedCaptainId = null;
 /** The entry draft is the captain's copy until the player changes it (S129): her id, or null. */
 let draftOfCaptainId = null;
 
@@ -3184,7 +3198,7 @@ function renderFleet() {
   // room that picks without the player asking, so it is the one room that must not count: everywhere
   // else the highlight is the player's own click. Without this, buying a hull left a captain
   // highlighted and the sail button dead, which is half of what S467 asks for.
-  const pickedHere = activeScreen === "mercado" ? null : refitId;
+  const pickedHere = activeScreen === "mercado" ? null : selectedCaptainId;
   els.setSailBtn.disabled = !canSailOutOf(fleet, screenShipyard()?.id ?? null, { pickedId: pickedHere });
   els.setSailBtn.title = "";
   renderFort();
@@ -4141,6 +4155,18 @@ const captain = captainShip(fleet);
 // and turns the button into "Save refit": the player could not choose a hull at all and
 // the click silently refitted the captain, which reads as "it always buys the same ship".
 if (captain) selectRefitShip(captain, { openRoom: false });
+// S467: the captain of the yard is the SELECTED captain, and "selected" must stop meaning "in the
+// refit editor".
+//
+// The player's rule (verbatim): "si una capitana entra en el astillero, queda seleccionada por
+// defecto, si la creo, queda seleccionada por defecto". `refitId` is doing two jobs at once here:
+// it is the pick the sail button reads (S461) and the switch that puts the hull cards in "Save
+// refit" mode (S129, line 539: `card.disabled = refitId !== null`). Clearing it kept the buying
+// screen usable and left nothing selected, which is half of what the player asked for.
+//
+// So the two are separated: `refitId` stays the REFIT editor's switch and is cleared here as S129
+// demands, and the pick the player can sail is its own thing.
+selectedCaptainId = captain?.id ?? null;
 refitId = null;
 draftOfCaptainId = captain?.id ?? null;
 // The entered yard is on screen before the first draw (S183-A). The assignment lives here

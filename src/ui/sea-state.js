@@ -60,6 +60,13 @@ export function createSeaState({ fleet = { ships: [], captainId: null }, runtime
     /** The camera, or null before the first frame (S166). */
     camera: null,
     /**
+     * Whether the hand is steering the captain right now (S469/S471).
+     *
+     * The destination mark is not painted while this is true: the pointer already says where the
+     * destination is, and a mark chasing it under the cursor is noise on top of the answer.
+     */
+    steering: false,
+    /**
      * How close the sea is drawn (S430), as pixels per metre. It starts undefined so the screen's
      * own default applies; the wheel is the only thing that changes it, and it is not saved: a
      * voyage reopens at the scale the game shipped with, which is the one the player learned.
