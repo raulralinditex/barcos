@@ -1,0 +1,23 @@
+src/ui/sea-terrain.js
+  s_0408fa2b987c01::t_47a1384b349cf3 14-15,47-107,109-110,121-126,128-147,196-199,215-228
+src/ui/sea.js
+  s_0408fa2b987c01::t_a73b64bbf4cffe 2378-2384
+test/review-t3.test.js
+  s_0408fa2b987c01::t_0038a610043c76 1-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cbf6f627435a928a64fd39b881d23c57aaa005ee",
+  "prompts": {},
+  "sessions": {
+    "s_0408fa2b987c01": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c943-196e-75c4-9c0f-e114b4b3e75b",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
