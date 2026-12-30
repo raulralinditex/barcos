@@ -1,0 +1,23 @@
+scripts/smoke-launch-selects.mjs
+  s_972c5eeb68d4bf::t_4c76e4d9b14ab0 1-109
+src/ui/app.js
+  s_972c5eeb68d4bf::t_7521e18806365c 1307-1316,1320-1325,3180-3187
+test/launch-selects-captain.test.js
+  s_972c5eeb68d4bf::t_f2632e2c72aa68 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "65d7eb6693a7caa1ce5167cfd21e11126e6adbbd",
+  "prompts": {},
+  "sessions": {
+    "s_972c5eeb68d4bf": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b9b4-2807-7113-8051-139d44d4e197",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
