@@ -1209,9 +1209,24 @@ export function updateWorld(world, input = {}, dt = 0) {
   // S213-D: the formation decides how much sail the captain keeps. In battle she shortens it so
   // the squadron can pass her; in navigation she leads at whatever the helm asks for.
   const formation = formationById(world.formation);
-  const helm = formation.captainSpeedShare < 1
-    ? { ...input, throttle: clamp01(Number(input.throttle) || 0) * formation.captainSpeedShare }
-    : input;
+  // S468: a formation that leaves her no sail leaves her the helm too, and takes her way.
+  //
+  // The player reported it (verbatim): "en la formacion de defensa la capitana se puede mover
+  // manualmente". Scaling the throttle alone was half a rule: the RUDDER still turned her, so the
+  // centre of the ring spun, and a hull that was already under way kept her way — measured, 92 m of
+  // coasting carried the centre away from the water she was defending, and the escorts' stations went
+  // with it.
+  //
+  // A hull with no sail does not sail, so her helm input is nothing at all, and a hull that arrives
+  // with way sheds it where she is instead of crossing the water. `captainSpeedShare: 0` is what
+  // says "she is the fixed centre" (S454); this is what makes that true.
+  const frozen = formation.captainSpeedShare <= 0;
+  const helm = frozen
+    ? { ...input, throttle: 0, turn: 0 }
+    : formation.captainSpeedShare < 1
+      ? { ...input, throttle: clamp01(Number(input.throttle) || 0) * formation.captainSpeedShare }
+      : input;
+  if (frozen && world.ship) world = { ...world, ship: { ...world.ship, currentSpeedKn: 0 } };
   const ship = stepShip(
     withDraft(world.ship),
     {
