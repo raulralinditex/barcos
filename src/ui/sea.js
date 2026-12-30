@@ -3711,6 +3711,10 @@ function drawYardFlag(ctx, yard) {
 function drawEnemySail(ctx, encounter) {  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
   // was a fixed polygon whatever she was, so a patache looked like a ship of the line.
   const { length: len, beam } = shipDrawSize(hullById(encounter.hullId));
+  // S186: published for the browser smoke — the size the sea actually hands to the painter for
+  // this enemy. A pixel count cannot answer "is she drawn to her own size?" because the sea
+  // animates: a canvas diff between two shots measures the waves, not the hull. Read-only.
+  window.__seaEnemyDraw = { hullId: encounter.hullId, length: len, beam };
   // The fixed polygon this replaces was 46 px forward, 46 aft and 20 px abeam; those shares
   // of the old 70 x 26 reference keep the silhouette the player already knows.
   const bow = len * 0.657;
