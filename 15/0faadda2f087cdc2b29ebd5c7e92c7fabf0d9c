@@ -1,0 +1,23 @@
+src/model/trade-mission.js
+  s_0408fa2b987c01::t_41ca3e977d33bf 18,25,218-257,275-276
+src/ui/sea.js
+  s_0408fa2b987c01::t_dd790f7f9b3af2 112,114,1910-1911,1918,1934,1974-1976
+test/review-s8a.test.js
+  s_0408fa2b987c01::t_cd4974561e2e06 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "150faadda2f087cdc2b29ebd5c7e92c7fabf0d9c",
+  "prompts": {},
+  "sessions": {
+    "s_0408fa2b987c01": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c943-196e-75c4-9c0f-e114b4b3e75b",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
