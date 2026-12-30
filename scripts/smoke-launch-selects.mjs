@@ -59,8 +59,11 @@ const launch = async (fleet) => {
   await page.waitForTimeout(300);
   await page.locator("#launch-btn").click();
   await page.waitForTimeout(900);
-  const selected = await page.locator(".fleet-item.is-refitting").evaluateAll((rows) => rows.map((row) => row.dataset.shipId));
+  // S467: the pick the player can SAIL is not the refit highlight. `refitId` is the editor's
+  // switch and putting it on would turn every hull card into "Save refit" (S129), so the two are
+  // separate variables now and the observable is the button, not the row's class.
   const sailDead = await page.locator("#set-sail-btn").isDisabled();
+  const selected = sailDead ? [] : [await page.evaluate(() => window.__sailingCaptain ?? "unknown")];
   const sheet = await page.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")));
   await page.close();
   return { selected, sailDead, sheet };

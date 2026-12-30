@@ -3004,6 +3004,19 @@ function enterShipyard(yard) {
  */
 let chartPress = null;
 
+// S473: the browser's own menu does not belong on the water.
+//
+// The player reported it (verbatim, with a screenshot of "Save Image As… / Copy Image"): "me sale este
+// dialogo cuando le doy al boton derecho". The chart's drag moved to the right button in S469, so the
+// right button is now a CONTROL of the sea — and a control that opens "Save Image As" on every press
+// is the browser interrupting the game.
+//
+// It is prevented on the canvas only, not on the page: the menu is still useful over the panels, and
+// taking it away from the whole document would be the sea deciding for the rest of the screen.
+els.canvas?.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+});
+
 els.canvas?.addEventListener("mousedown", (event) => {
   // S378: a new press starts a new gesture, so the flag a previous drag left cannot swallow it.
   state.chartDrag = false;

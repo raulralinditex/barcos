@@ -1335,7 +1335,10 @@ function launch() {
   // `renderFleet` decides whether the sail button is usable from the pick. Selecting first left the
   // captain highlighted but the button dead, which is half of what the player asked for.
   const commanderHere = captains(fleet).find((captain) => (captain.yardId ?? null) === (screenShipyard()?.id ?? null)) ?? null;
-  if (commanderHere) selectRefitShip(commanderHere, { openRoom: false });
+  // S467: the captain of this yard is the one the player can sail, so the sail button is usable the
+  // moment the purchase lands. Without it the row was highlighted and the button dead, which is half
+  // of what the player asked for — and the second half is the one she needs to put to sea.
+  if (commanderHere) selectedCaptainId = commanderHere.id;
   renderFleet();
   arrivalNotice = null;
   lastAddedName = name;
@@ -3200,6 +3203,10 @@ function renderFleet() {
   // highlighted and the sail button dead, which is half of what S467 asks for.
   const pickedHere = activeScreen === "mercado" ? null : selectedCaptainId;
   els.setSailBtn.disabled = !canSailOutOf(fleet, screenShipyard()?.id ?? null, { pickedId: pickedHere });
+  // S467: published for the browser smoke, the way the zoom and the steering flag already are. A
+  // "selected" row is a CSS class the shop also uses, so the honest probe is the captain the button
+  // would sail. Read-only; nothing in the game reads it back.
+  window.__sailingCaptain = pickedHere;
   els.setSailBtn.title = "";
   renderFort();
   // Country remains locked by the whole fleet, not just this yard.
@@ -3505,6 +3512,10 @@ els.fleetList.addEventListener("click", (event) => {
   const select = event.target.closest("[data-refit]");
   const ship = localFleet().ships.find((entry) => entry.id === select?.dataset.refit);
   if (!ship) return;
+  // S467: clicking a row is the player CHOOSING a hull, and choosing is also how she picks the
+  // captain to sail. `selectedCaptainId` and `refitId` are separate variables now (the second one
+  // turns the shop into "Save refit"), so the click has to set both or the sail button never wakes.
+  selectedCaptainId = ship.id;
   selectRefitShip(ship);
   renderFleet();
   render();
