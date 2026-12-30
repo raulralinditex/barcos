@@ -93,6 +93,7 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
+import { carryPurse, creditPurse } from "../model/purse.js";
 import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import {
@@ -606,7 +607,7 @@ function writeFleetSave() {
 function settleSharedGameFigures() {
   const stored = loadSavedGame();
   if (stored) {
-    state.gold = Math.max(0, normaliseGold(stored.gold) + (state.gold - state.goldSynced));
+    state.gold = carryPurse(state, normaliseGold(stored.gold)).gold;
     // S424: the ports follow the same rule as the purse. The missions moved them, and replacing the
     // live markets with the stored record wholesale rolled those moves back on every autosave — the
     // port a mission had just drained came back to her resting stock. What is carried is only the
@@ -648,6 +649,14 @@ function saveGame() {
   // `state.gameOver` is set the moment nothing is left to sail, and the unload handler runs right
   // after the player leaves, which is exactly the write that used to resurrect her.
   if (state.gameOver) return;
+  const sharedFigures = {
+    gold: state.gold,
+    goldSynced: state.goldSynced,
+    markets: state.markets,
+    marketsSynced: state.marketsSynced,
+    marketElapsedS: state.marketElapsedS,
+  };
+  let written = false;
   try {
     settleSharedGameFigures();
     // S216: the map travels INSIDE the world, which is what `deserializeWorld` reads. Writing it
@@ -745,6 +754,7 @@ function saveGame() {
     }),
     };
     localStorage.setItem(GAME_KEY, JSON.stringify(payload));
+    written = true;
     // S207-G: a watched sea never writes the fleet sheet. Watching cannot move a hull, moor her
     // or kill her, and the sheet has to come out byte-identical to what the shipyard wrote. The
     // sea's own save above is the sea's business and is still written.
@@ -757,6 +767,8 @@ function saveGame() {
       writeFleetSave();
     }
   } catch {
+    // A failed game write must not consume the purse and market movements before a retry.
+    if (!written) Object.assign(state, sharedFigures);
     /* storage disabled: the voyage continues in memory */
   }
 }
@@ -1639,6 +1651,10 @@ function writeCaptainHold(captainId, hold) {
   const ship = ships.find((entry) => entry.id === captainId) ?? null;
   if (!ship) return;
   const next = withHold(ship, { manifest: hold.manifest });
+  // Only a hold the sea really CHANGED is the sea's to write: a mission that merely waits re-applies
+  // the manifest it already has every frame, and claiming that would let a stale hold overwrite
+  // cargo the yard bought in the meantime.
+  if (JSON.stringify(next.manifest) !== JSON.stringify(shipHold(ship).manifest)) seaHoldsChanged.add(captainId);
   state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
   if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
   if (state.world?.ship?.id === captainId) {
@@ -1734,6 +1750,7 @@ function workFishingMission(captainId, mission, position, atHelm) {
     }
     // S424: the port she sold into is that many units fuller, and the memory is the sea's.
     state.markets = { ...markets, [yardId]: sale.memory };
+    state.gold = creditPurse(state, sale.earned).gold;
     writeCaptainHold(captainId, sale.hold);
     state.missions = withMission(state.missions, captainId, sale.mission);
     showBanner(
@@ -1923,11 +1940,10 @@ function workTradeMissions() {
         // `saveGame` writes it, reconciling against the stored figure. Calling a function that does
         // not exist here threw a ReferenceError on the first sale, inside the frame loop and outside
         // the guard of `updateWorld`, which killed `requestAnimationFrame`: the sea froze and a
-        // reload brought it back. Setting `goldSynced` is what makes the next `saveGame` carry the
-        // difference instead of erasing it.
+        // reload brought it back. Leaving `goldSynced` untouched lets the next `saveGame` carry
+        // the difference instead of erasing it.
         if (sold.toPurse > 0) {
-          state.gold = Math.max(0, state.gold + sold.toPurse);
-          state.goldSynced = state.gold;
+          state.gold = creditPurse(state, sold.toPurse).gold;
         }
         if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
@@ -1964,14 +1980,7 @@ function workTradeMissions() {
  * captain keeps the rule that a sinking costs what she carried (S116).
  */
 function applyMissionCargo(captainId, mission) {
-  const ships = state.fleet?.ships ?? [];
-  const ship = ships.find((entry) => entry.id === captainId) ?? null;
-  if (!ship) return;
-  const next = withHold(ship, { manifest: mission.manifest });
-  state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
-  if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
-  // The hull afloat carries the same load: the sea reads the captain's manifest from the water.
-  if (state.world?.ship?.id === captainId) state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
+  writeCaptainHold(captainId, { manifest: mission.manifest });
 }
 
 /* ---------------------------------------------------------------- banner */
@@ -5844,10 +5853,9 @@ els.victoryBack.addEventListener("click", () => {
     if (handover.gold > 0) {
       // S417: the budget comes back to the purse. It is written into the record the sea saves, and
       // `saveGame` reconciles the purse against the stored one — the difference is what this voyage
-      // earned on top of it — so the refund has to travel as that difference, not as a plain sum the
-      // reconciliation would overwrite.
-      state.goldSynced = state.gold;
-      state.gold = Math.max(0, state.gold + handover.gold);
+      // earned on top of it — so the refund and earlier unsaved movements must both remain in that
+      // difference, without advancing `goldSynced`.
+      state.gold = creditPurse(state, handover.gold).gold;
     }
     // S261-B: `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is
     // the only way the shipyard reads the new map instead of the one of the last autosave.
