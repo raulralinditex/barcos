@@ -1,0 +1,21 @@
+README.md
+  s_04af37bc1076da::t_e3ba45520fec4a 1-33
+scripts/serve.mjs
+  s_04af37bc1076da::t_148b0ce9efeb2c 8-11,16,20-29,47-56,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0dc9c7151ff0b24a04bc67649715c65285927b09",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
