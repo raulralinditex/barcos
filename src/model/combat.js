@@ -344,13 +344,13 @@ function pieceCarries(pieceId, ammoId) {
  * Returns what happened, so the HUD can say it: how many guns took the round and how
  * many kept theirs.
  */
-export function setSideAmmo(combatant, side, ammoId) {
+export function setSideAmmo(combatant, side, ammoId, { swivels = true } = {}) {
   const result = { ammoId, switched: 0, kept: 0 };
   if (!combatant || !Array.isArray(combatant.pieces)) return result;
   if (!ammoById(ammoId)) return result;
 
   for (const p of combatant.pieces) {
-    if (p.side !== side && p.side !== "swivel") continue;
+    if (p.side !== side && !(swivels && p.side === "swivel")) continue;
     if (pieceCarries(p.pieceId, ammoId)) {
       if (p.ammoId !== ammoId) {
         result.switched += 1;
@@ -375,21 +375,25 @@ export function setBroadsideAmmo(combatant, ammoId) {
   const result = { ammoId, switched: 0, kept: 0 };
   if (!combatant || !Array.isArray(combatant.pieces)) return result;
   if (!ammoById(ammoId)) return result;
+  // Each beam on its own, then the swivels ONCE: a swivel answers for either beam, so asking both
+  // would count the one that cannot take the round twice.
   for (const side of ["babor", "estribor"]) {
-    const one = setSideAmmo(combatant, side, ammoId);
+    const one = setSideAmmo(combatant, side, ammoId, { swivels: false });
     result.switched += one.switched;
     result.kept += one.kept;
   }
   // A hull with swivels only would otherwise never see them switched.
-  const swivels = combatant.pieces.filter((p) => p.side === "swivel");
-  if (swivels.length && !combatant.pieces.some((p) => p.side === "babor" || p.side === "estribor")) {
-    for (const p of swivels) {
-      if (pieceCarries(p.pieceId, ammoId)) {
-        if (p.ammoId !== ammoId) result.switched += 1;
-        p.ammoId = ammoId;
-      } else {
-        result.kept += 1;
+  for (const p of combatant.pieces.filter((piece) => piece.side === "swivel")) {
+    if (pieceCarries(p.pieceId, ammoId)) {
+      if (p.ammoId !== ammoId) {
+        result.switched += 1;
+        // Changing the round costs reload time on this gun until it fires again (S70).
+        const cost = Number(COMBAT.ammoReloadPenalty);
+        p.ammoPenalty = Number.isFinite(cost) && cost > 0 ? cost : 0;
       }
+      p.ammoId = ammoId;
+    } else {
+      result.kept += 1;
     }
   }
   return result;
@@ -734,7 +738,8 @@ function applyCasualties(combatant, count) {
     if (remaining <= 0) break;
     const inRole = combatant.crew[role] ?? 0;
     if (inRole <= 0) continue;
-    const share = Math.min(inRole, Math.max(1, Math.round((count * inRole) / alive0)));
+    // Never more than the casualties still owed: rounding up per role must not add men to the toll.
+    const share = Math.min(inRole, remaining, Math.max(1, Math.round((count * inRole) / alive0)));
     combatant.crew[role] = inRole - share;
     remaining -= share;
   }

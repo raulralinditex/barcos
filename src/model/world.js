@@ -359,6 +359,7 @@ function normaliseDestination(value) {
     x: value.x,
     y: value.y,
     ...(kind === "trade" && typeof value.yardId === "string" ? { yardId: value.yardId } : {}),
+    ...(kind === "trade" && Number.isFinite(value.radiusM) && value.radiusM > 0 ? { radiusM: value.radiusM } : {}),
     ...(Number.isFinite(value.targetId) ? { targetId: value.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };

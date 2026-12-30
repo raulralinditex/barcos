@@ -408,6 +408,7 @@ export function destinationOf(order) {
     x: order.x,
     y: order.y,
     ...(kind === ORDER.trade && typeof order.yardId === "string" ? { yardId: order.yardId } : {}),
+    ...(kind === ORDER.trade && Number.isFinite(order.radiusM) && order.radiusM > 0 ? { radiusM: order.radiusM } : {}),
     ...(Number.isFinite(order.targetId) ? { targetId: order.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };

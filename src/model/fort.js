@@ -135,10 +135,14 @@ export function fortGunCost() {
  * Pure and UI-free: the same ordnance in, the same crew out.
  */
 export function fortGunners({ victories = 0, boughtGuns = 0 } = {}) {
-  const perSide = fortGunsPerSide({ victories, boughtGuns });
+  return gunnersForGuns(fortGunsPerSide({ victories, boughtGuns }) * 2);
+}
+
+/** The men it takes to serve `guns` guns, whatever beam they stand on (S335). */
+function gunnersForGuns(guns) {
   const rate = Number(FORT.gunnersPerGun);
   const perGun = Number.isFinite(rate) && rate > 0 ? rate : 2;
-  return Math.max(0, Math.round(perSide * 2 * perGun));
+  return Math.max(0, Math.round(guns * perGun));
 }
 
 /** What the fort's repair costs right now (S100/S102): a quote, nothing is changed. */
@@ -637,8 +641,10 @@ export function damageOccupiedFort(fort, damage) {
     fort.status = "fighting";
     fort.condition.hull = Math.max(1, fort.condition.hull);
     fort.condition.crew = Math.max(OCCUPATION.recoveredGarrisonPct, fort.condition.crew);
-    fort.crew = { marino: 0, artillero: FORT.gunners, soldado: Math.round(FORT.soldiers * (OCCUPATION.recoveredGarrisonPct / 100)) };
-    fort.initialCrew = Math.max(1, FORT.gunners + FORT.soldiers);
+    // The gunners serve the battery that is mounted, exactly as `createFortCombatant` mans it (S335).
+    const gunners = gunnersForGuns((fort.pieces ?? []).length);
+    fort.crew = { marino: 0, artillero: gunners, soldado: Math.round(FORT.soldiers * (OCCUPATION.recoveredGarrisonPct / 100)) };
+    fort.initialCrew = Math.max(1, gunners + FORT.soldiers);
     fort.crewDamagePool = 0;
     // Her guns come back with her, reloaded, with the rounds a yard keeps in her magazine.
     for (const piece of fort.pieces ?? []) {
