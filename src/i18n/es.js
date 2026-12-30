@@ -649,7 +649,6 @@ export const es = {
   "catalogue.beam": "Manga",
   "catalogue.draft": "Calado de referencia",
   "catalogue.piecesPerSide": "Piezas por banda",
-  "catalogue.pieces": "Piezas por banda",
   "catalogue.crew": "Dotación mínima",
   "catalogue.price": "Precio",
   "catalogue.displacement": "Desplazamiento",

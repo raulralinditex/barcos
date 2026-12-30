@@ -25,7 +25,7 @@ const HULL_NUMBERS = [
   { key: "lengthM", label: "catalogue.length", scale: "metres", min: 1, max: 200, step: 0.5 },
   { key: "beamM", label: "catalogue.beam", scale: "metres", min: 1, max: 60, step: 0.1 },
   { key: "draftRefM", label: "catalogue.draft", scale: "metres", min: 0.5, max: 20, step: 0.1 },
-  { key: "maxPiecesPerSide", label: "catalogue.pieces", scale: "count", min: 0, max: 60, step: 1 },
+  { key: "maxPiecesPerSide", label: "catalogue.piecesPerSide", scale: "count", min: 0, max: 60, step: 1 },
   { key: "crewMin", label: "catalogue.crew", scale: "count", min: 0, max: 400, step: 1 },
   { key: "priceGold", label: "catalogue.price", scale: "gold", min: 0, max: 200000, step: 50 },
 ];
@@ -255,7 +255,7 @@ export function createCatalogueEditor({ t, catalogue, onChange, formatNumber }) 
       { key: "lengthM", label: "catalogue.length", type: "number", value: 20 },
       { key: "beamM", label: "catalogue.beam", type: "number", value: 6 },
       { key: "draftRefM", label: "catalogue.draft", type: "number", value: 2.4 },
-      { key: "maxPiecesPerSide", label: "catalogue.pieces", type: "number", value: 8 },
+      { key: "maxPiecesPerSide", label: "catalogue.piecesPerSide", type: "number", value: 8 },
       { key: "crewMin", label: "catalogue.crew", type: "number", value: 12 },
       { key: "priceGold", label: "catalogue.price", type: "number", value: 1000 },
     ];

@@ -652,7 +652,6 @@ export const en = {
   "catalogue.beam": "Beam",
   "catalogue.draft": "Reference draft",
   "catalogue.piecesPerSide": "Pieces per side",
-  "catalogue.pieces": "Pieces per side",
   "catalogue.crew": "Minimum crew",
   "catalogue.price": "Price",
   "catalogue.displacement": "Displacement",
