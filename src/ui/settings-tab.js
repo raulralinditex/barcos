@@ -534,8 +534,22 @@ els.importFile?.addEventListener("change", async () => {
   els.importFile.value = "";
 });
 
+/** Apply catalogue edits for this session and report a failed persistent write. */
+function commitCatalogue(next) {
+  applyCatalogue(next);
+  if (saveStoredCatalogue(next)) showStatus(t("catalogue.saved"), "ok");
+  else showStatus(window.__barcosTranslator?.language === "en"
+    ? "The catalogue could not be saved."
+    : "No se pudo guardar el catálogo.", "bad");
+}
+
 /** Repaint everything after a language change (S13): fields, catalogue and status. */
 export function repaintSettingsForLanguage() {
+  // Preserve the actual controls, including unfinished or out-of-range values; clamping
+  // belongs to Guardar, not to a language change or a visit to another room.
+  const controls = [...els.groups.querySelectorAll("[data-field-id]"),
+    ...(els.catalogue?.querySelectorAll("input[id], select[id]") ?? [])];
+  const draft = controls.map((input) => ({ id: input.id, value: input.value, checked: input.checked, type: input.type }));
   for (const node of document.querySelectorAll('.screen-panel[data-screen-panel="configuracion"] [data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
   }
@@ -547,13 +561,15 @@ export function repaintSettingsForLanguage() {
       t,
       catalogue: loadStoredCatalogue(),
       formatNumber: (value) => fmtOne.format(value),
-      onChange: (next) => {
-        applyCatalogue(next);
-        saveStoredCatalogue(next);
-        showStatus(t("catalogue.saved"), "ok");
-      },
+      onChange: commitCatalogue,
     });
     els.catalogue.append(editor.root);
+  }
+  for (const saved of draft) {
+    const input = document.getElementById(saved.id);
+    if (!input) continue;
+    if (saved.type === "checkbox") input.checked = saved.checked;
+    else input.value = saved.value;
   }
   showStatus(t("settings.reloaded"), "ok");
 }
@@ -582,11 +598,7 @@ if (els.catalogue) {
     t,
     catalogue,
     formatNumber: (value) => fmtOne.format(value),
-    onChange: (next) => {
-      applyCatalogue(next);
-      saveStoredCatalogue(next);
-      showStatus(t("catalogue.saved"), "ok");
-    },
+    onChange: commitCatalogue,
   });
   els.catalogue.append(editor.root);
 }

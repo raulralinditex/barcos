@@ -714,7 +714,7 @@ function renderSupply(ship) {
     {
       key: "days",
       label: t("shipyard.days"),
-      value: afloat ?? state.days,
+      value: refitSupplyDraft?.id === refitId ? refitSupplyDraft.days : state.days,
       step: 5,
       max: 180,
       note: afloat === null ? t("supply.daysNote", { kg: fmtOne.format(4.5) }) : t("supply.daysAfloatNote"),
@@ -768,6 +768,7 @@ function renderSupply(ship) {
       const value = Math.max(0, Math.floor(Number(event.target.value) || 0));
       event.target.value = String(value);
       state[field.key] = value;
+      if (field.key === "days" && refitSupplyDraft?.id === refitId) refitSupplyDraft.days = value;
       render();
     });
     els.supplyList.appendChild(wrapper);
@@ -933,6 +934,8 @@ let lastAddedName = null;
 let lastNoticeKey = "shipyard.added";
 let arrivalNotice = null;
 let refitId = null;
+/** Days shown in the current refit, seeded once from the sea reserve. */
+let refitSupplyDraft = null;
 
 /**
  * The captain the player can SAIL from the yard on screen (S467).
@@ -966,26 +969,27 @@ function renderArrivalNotice() {
  */
 let credits = null;
 
-async function loadCredits() {
-  // The pictures are an optional extra: no bundle means no pictures, silently, because
-  // a missing optional asset is not an error the player should see (S34).
-  try {
-    const response = await fetch("./assets/ships/credits.json", { cache: "no-cache" });
-    if (!response.ok) return;
-    const parsed = await response.json();
-    credits = parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    credits = null;
-  }
-  // S229-B: the port paintings carry their own credits, loaded the same optional way.
-  try {
-    const response = await fetch("./assets/yards/credits.json", { cache: "no-cache" });
-    if (!response.ok) return;
-    const parsed = await response.json();
-    credits = { ...(credits ?? {}), yards: parsed && typeof parsed === "object" ? parsed : null };
-  } catch {
-    /* no port credits: the pictures still show, without a line of text */
-  }
+function loadCredits() {
+  // Neither optional bundle should hold up the screen or the other bundle.
+  const load = async (url, apply) => {
+    try {
+      const response = await fetch(url, { cache: "no-cache" });
+      if (!response.ok) return;
+      const parsed = await response.json();
+      if (!parsed || typeof parsed !== "object") return;
+      apply(parsed);
+      if (activeScreen === "astillero") renderYardPicture();
+      else if (lastShip?.hull) renderHullPicture(lastShip.hull);
+    } catch {
+      /* Optional images and credits may be unavailable. */
+    }
+  };
+  void load("./assets/ships/credits.json", (parsed) => {
+    credits = { ...parsed, ...(credits?.yards ? { yards: credits.yards } : {}) };
+  });
+  void load("./assets/yards/credits.json", (parsed) => {
+    credits = { ...(credits ?? {}), yards: parsed };
+  });
 }
 
 /**
@@ -1097,6 +1101,7 @@ function renderHullPicture(hull) {
     setPictureZoom(false);
     els.shipFigure.classList.add("is-hidden");
     els.shipPhoto.removeAttribute("src");
+    delete els.shipPhoto.dataset.pictureKey;
   };
 
   const pictures = shipImagePaths(credits, hull?.id);
@@ -1138,7 +1143,7 @@ function renderHullPicture(hull) {
 function render() {
   autoSaveRefit();
   const refitShip = fleet.ships.find((entry) => entry.id === refitId);
-  const quote = refitShip ? quoteRefit(refitShip, currentConfig(), state.gold) : null;
+  const quote = refitShip ? quoteRefit(refitBaseline(refitShip), currentConfig(), state.gold) : null;
   const ship = quote
     ? { ...quote.built, issues: quote.issues, errors: quote.errors, warnings: quote.warnings, feasible: quote.feasible }
     : buildShip(currentConfig(), state.gold);
@@ -1181,6 +1186,11 @@ function render() {
 
 /* ---------------------------------------------------------------- launch */
 
+/** Price the draft against the supplies actually on board when editing began. */
+function refitBaseline(ship) {
+  return refitSupplyDraft?.id === ship.id ? { ...ship, days: refitSupplyDraft.startDays } : ship;
+}
+
 /**
  * Save the refit editor into the selected hull. The button saves and leaves the mode
  * (`leave`); the automatic refit saves in place and keeps her selected, so the next
@@ -1190,9 +1200,10 @@ function saveRefit({ leave }) {
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return false;
   const name = state.shipName.trim() || target.name;
-  const result = applyRefit(target, { ...currentConfig(), name }, state.gold);
+  const result = applyRefit(refitBaseline(target), { ...currentConfig(), name }, state.gold);
   if (!result.applied) return false;
   fleet = { ...fleet, ships: fleet.ships.map((entry) => entry.id === target.id ? result.ship : entry) };
+  if (refitSupplyDraft?.id === target.id) refitSupplyDraft.startDays = result.ship.days;
   state.gold = result.gold;
   saveFleet();
   savePurse(result.ship, target.id === fleet.captainId, { refit: true });
@@ -1231,8 +1242,9 @@ function autoSaveRefit() {
   if (!(REFIT.autoSave > 0) || !refitId) return false;
   const target = localFleet().ships.find((entry) => entry.id === refitId);
   if (!target) return false;
-  const quote = quoteRefit(target, currentConfig(), state.gold);
-  const before = buildShip(configFromShip(target))?.config;
+  const baseline = refitBaseline(target);
+  const quote = quoteRefit(baseline, currentConfig(), state.gold);
+  const before = buildShip(configFromShip(baseline))?.config;
   if (!quote?.feasible || !before) {
     // An infeasible loadout is not saved, but the name is not part of the loadout: it is
     // saved on its own, so a new name never disappears with a loadout that cannot sail.
@@ -2705,10 +2717,10 @@ function captainIsUnderWay() {
   return captainYard() === null;
 }
 
-function sailOut() {
+function sailOut({ pickedId } = {}) {
   // The captain who sails is the one the player picked on this yard (S183-C). When she is
   // moored here she sails from here, even while the fleet's own captain is under way.
-  const sailingId = sailingCaptainId();
+  const sailingId = sailingCaptainId({ pickedId });
   const sailing = fleet.ships.find((ship) => ship.id === sailingId) ?? null;
   const sailsFromHere = Boolean(sailing) && (sailing.yardId ?? null) === (screenShipyard()?.id ?? null);
   // Under way, Escape is simply the way back to the sea (S163-F): the player entered a
@@ -2740,7 +2752,7 @@ function sailOut() {
   // The captain of the yard on screen is the one who sails (S183-C): the player picked her
   // hull, so the departure is her command's business. Without a pick of this yard the fleet's
   // own captain sails, which is the rule S182 wrote.
-  const departed = departYard(fleet, screenShipyard()?.id, sailingCaptainId());
+  const departed = departYard(fleet, screenShipyard()?.id, sailingId);
   fleet = departed.fleet ?? departed;
   // S331/S426: the sea's own record has to learn who is steering, or the boot puts the old captain
   // back. The helm rides in the SAME operation as the sheet (T2b): one intent, no window between
@@ -2769,7 +2781,7 @@ function sailOut() {
  * at the visited yard was put to sea and took the helm, so the captain who was really sailing
  * appeared at that yard's anchor, which is exactly what S163-F forbids.
  */
-function sailingCaptainId() {
+function sailingCaptainId({ pickedId = activeScreen === "flota" ? refitId : null } = {}) {
   return yardSailingCaptain(fleet, screenShipyard()?.id ?? null, {
     underWay: captainIsUnderWay(),
     // S432: the pick is the player choosing a hull to SAIL, which is a click on her row in the
@@ -2777,7 +2789,7 @@ function sailingCaptainId() {
     // has a hull to show, and reading those as a sail order is what turned a visit into a
     // departure: the player opened the market of a yard she was only visiting, the board picked
     // the hull tied up there, and Escape sailed her.
-    pickedId: activeScreen === "flota" ? refitId : null,
+    pickedId,
   });
 }
 
@@ -2802,7 +2814,7 @@ function canSailOut() {
 }
 
 els.setSailBtn.addEventListener("click", () => {
-  sailOut();
+  sailOut({ pickedId: selectedCaptainId });
 });
 
 /**
@@ -3371,11 +3383,15 @@ function renderFleetDetail() {
   // sea save says how much she actually spent.
   const liveCombat = readLiveCombat(ship.id);
   const rearm = rearmQuote(ship, liveCombat);
+  const gunners = gunnerPlan(ship);
+  const hasService = rearm.rearmable || gunners.count > 0;
   if (els.fleetRearmBtn) {
-    els.fleetRearmBtn.hidden = !rearm.rearmable;
-    els.fleetRearmBtn.disabled = !rearm.rearmable || state.gold < rearm.cost;
-    els.fleetRearmBtn.textContent = rearm.rearmable
-      ? t("fleet.rearm", { gold: gold(priceWithPurse(rearm.cost, state.gold)), rounds: fmtInt.format(rearm.rounds) })
+    els.fleetRearmBtn.hidden = !hasService;
+    els.fleetRearmBtn.disabled = !(rearm.rearmable && state.gold >= rearm.cost) &&
+      !(gunners.count > 0 && state.gold >= gunners.cost);
+    els.fleetRearmBtn.textContent = hasService
+      ? t("fleet.rearm", { gold: gold(rearm.cost + gunners.cost), rounds: fmtInt.format(rearm.rounds) }) +
+        (gunners.count > 0 ? ` · ${fmtInt.format(gunners.count)} ${t("crew.artillero.name")}` : "")
       : "";
     els.fleetRearmBtn.title = rearm.rearmable
       ? t("fleet.rearmTitle", { name: ship.name, rounds: fmtInt.format(rearm.rounds) })
@@ -3462,6 +3478,8 @@ function selectRefitShip(ship, { openRoom = true } = {}) {
   for (const key of ["hullId", "batteries", "crew", "days", "cargoKg", "ballastKg", "equipmentKg", "reserveKg"]) {
     state[key] = config[key];
   }
+  state.days = liveSupplyDays(ship.id) ?? state.days;
+  refitSupplyDraft = { id: ship.id, days: state.days, startDays: state.days };
   state.shipName = config.name ?? "";
   els.shipName.value = state.shipName;
   // The refit editor is the Flota tab's business (S98, S105): the ship+rig panels move
@@ -3536,11 +3554,13 @@ els.fleetRearmBtn?.addEventListener("click", () => {
 
   const hull = fleet.ships.find((entry) => entry.id === target.id) ?? null;
   const gunners = hull ? gunnerPlan(hull) : null;
+  let hired = 0;
   if (hull && gunners && gunners.count > 0 && state.gold >= gunners.cost) {
     const manned = applyGunners(hull, gunners);
     fleet = { ...fleet, ships: fleet.ships.map((entry) => (entry.id === hull.id ? manned : entry)) };
     state.gold -= gunners.cost;
     spent += gunners.cost;
+    hired = gunners.count;
     done = true;
   }
 
@@ -3555,10 +3575,9 @@ els.fleetRearmBtn?.addEventListener("click", () => {
   // The rounds live in the sea save's racks, so the rearm is written there too (S121). It goes
   // AFTER the refit save above: that save drops a hull's saved guns on purpose (S50), so writing
   // the racks first would let the rearm erase the very rounds it just sold.
-  writeRackedRounds(target.id, result?.live);
+  writeRackedRounds(target.id, result?.live ?? live);
   writeFortSave({}, { gold: state.gold });
   els.goldValue.textContent = gold(state.gold);
-  const hired = gunners?.count ?? 0;
   els.purchaseNotice.textContent = hired > 0
     ? t("fleet.rearmedCrew", {
       name: target.name,
@@ -4110,8 +4129,6 @@ bootCatalogue();
 // settings were applied, so it is set again here; `loadGold` then replaces it with the
 // saved purse, which is what a game in progress must keep.
 state.gold = normaliseGold(START.gold);
-// The hull pictures' credits are fetched once; the pictures themselves load lazily.
-await loadCredits();
 applyStaticTranslations();
 if (els.langSelect) els.langSelect.value = translator.language;
 loadConfig();
@@ -4227,6 +4244,8 @@ try {
   /* storage disabled: the shipyard still opens */
 }
 renderArrivalNotice();
+// Fetch optional picture credits only after the initial screen is ready.
+loadCredits();
 // Repairing is the player's decision (S86): the shipyard no longer opens the repair
 // dialog on its own. The button on each fleet entry is the way in, and the dialog stays
 // reachable from there for the fleet-wide view.
