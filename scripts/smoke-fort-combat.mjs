@@ -1,5 +1,4 @@
-import { chromium } from "playwright";
-import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { launchSmoke, fortShip, fleetOf } from "./lib/smoke.mjs";
 import { createFortCombatant } from "../src/model/fort.js";
 import { createEnemyCombatant } from "../src/model/combat.js";
 
@@ -11,15 +10,7 @@ import { createEnemyCombatant } from "../src/model/combat.js";
  * the port closes — through the sea screen, not only in the model.
  */
 
-const runtime = toRuntimeShip(buildShip({
-  hullId: "galeon-pequeno",
-  batteries: [
-    { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-    { pieceId: "minion", qty: 2, side: "estribor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-  ],
-  crew: { marino: 34, artillero: 10, soldado: 26 },
-  days: 45, cargoKg: 6000, ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500,
-}, 12000), { name: "Golden Hind" });
+const runtime = fortShip();
 
 // An abyss squadron sitting on the yard, already fighting.
 const squadron = {
@@ -54,14 +45,10 @@ const world = {
 // is the squadron's fire. A pre-thinned yard would strike on her own and prove nothing.
 const yard = createFortCombatant();
 
-const browser = await chromium.launch();
-const errors = [];
-const failures = [];
-const check = (ok, message) => { if (!ok) failures.push(message); };
+const { browser, errors, failures, check, attach } = await launchSmoke();
 
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: "es-AR" });
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+attach(page);
 
 await page.addInitScript(([fleetJson, worldJson, fort]) => {
   localStorage.setItem("barcos:lang:v1", "es");
@@ -75,7 +62,7 @@ await page.addInitScript(([fleetJson, worldJson, fort]) => {
     fort: { condition: fort.condition, crew: fort.crew, status: fort.status },
     victories: 0,
   }));
-}, [JSON.stringify({ v: 1, captainId: runtime.id, ships: [{ ...runtime, yardId: null }] }), JSON.stringify(world), yard]);
+}, [JSON.stringify(fleetOf({ ...runtime, yardId: null })), JSON.stringify(world), yard]);
 
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(1500);
