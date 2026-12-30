@@ -1304,10 +1304,25 @@ function launch() {
     /* the ship still exists in memory for this session */
   }
 
+  // S467: the purchase leaves a CAPTAIN of this yard selected, so the player can sail.
+  //
+  // The player's rule (verbatim): "cuando se crea un barco y hay una capitana, se asigna a esa y si
+  // no la hay se hace ella capitana, en los dos casos queda una capitana seleccionada para poder
+  // zarpar". The first two halves are `addCaptain`'s and already held; the third is this screen's
+  // and it was missing: after a launch nothing was selected and the sail button was dead (S461
+  // disables it without a pick), so the player had to go and click a row before she could put to sea.
+  //
+  // It is the yard's commander — the one the new hull answers to, or the new hull herself when the
+  // yard had none — read from the fleet as it now stands rather than assumed.
   // The buy screen reads like the old one (S105): the purchase answers in her notice
   // and the player stays where she was building.
-  renderFleet();
   showScreen("comprar");
+  // S467: the pick is made AFTER the room is settled, because `showScreen` re-lays the panels and
+  // `renderFleet` decides whether the sail button is usable from the pick. Selecting first left the
+  // captain highlighted but the button dead, which is half of what the player asked for.
+  const commanderHere = captains(fleet).find((captain) => (captain.yardId ?? null) === (screenShipyard()?.id ?? null)) ?? null;
+  if (commanderHere) selectRefitShip(commanderHere, { openRoom: false });
+  renderFleet();
   arrivalNotice = null;
   lastAddedName = name;
   lastNoticeKey = "shipyard.added";
@@ -3162,7 +3177,14 @@ function renderFleet() {
   //
   // Escape keeps its own rule (`canSailOut`): leaving a visit moves nobody, which is a different
   // question from pressing a button.
-  const pickedHere = activeScreen === "flota" ? refitId : null;
+  // S467: the pick counts on the rooms where the player chooses a hull, not only in the fleet room.
+  //
+  // It used to be `activeScreen === "flota"` because S432 found the MARKET selecting a hull on its
+  // own (`ensureMarketSelection`) and that selection sailing her on Escape. The market is the one
+  // room that picks without the player asking, so it is the one room that must not count: everywhere
+  // else the highlight is the player's own click. Without this, buying a hull left a captain
+  // highlighted and the sail button dead, which is half of what S467 asks for.
+  const pickedHere = activeScreen === "mercado" ? null : refitId;
   els.setSailBtn.disabled = !canSailOutOf(fleet, screenShipyard()?.id ?? null, { pickedId: pickedHere });
   els.setSailBtn.title = "";
   renderFort();
