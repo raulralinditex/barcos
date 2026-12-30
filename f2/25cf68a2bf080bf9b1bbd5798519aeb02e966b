@@ -1,0 +1,22 @@
+scripts/lib/smoke.mjs
+  h_8b9b8fe190c867 1-33
+scripts/smoke-fishing.mjs
+  h_8b9b8fe190c867 1,44,93,100
+scripts/smoke-fort-combat.mjs
+  h_8b9b8fe190c867 1,13,48,51,65
+scripts/smoke-fort.mjs
+  h_8b9b8fe190c867 1,18,20-21,23,26,29,59,73
+scripts/smoke-settings.mjs
+  h_8b9b8fe190c867 1,58,200,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f225cf68a2bf080bf9b1bbd5798519aeb02e966b",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
