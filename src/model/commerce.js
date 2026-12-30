@@ -11,6 +11,7 @@
  */
 
 import { COMMODITIES, SHIPYARDS, commodityById, hullById, shipyardById } from "../data/naval-data.js";
+import { mulberry32 } from "./spread.js";
 
 /**
  * The market of each zone (S113): how a commodity's base price is scaled when the yard
@@ -319,14 +320,6 @@ export function affordableUnits({ capacityKg, cargoKg, gold }, commodityId, zone
 }
 
 /* ------------------------------------------------- what a defeated hull carried (S115) */
-
-/** Deterministic RNG, the same one the sea uses: same sail, same hold. */
-function mulberry32(state) {
-  let t = (state + 0x6d2b79f5) | 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, state: t };
-}
 
 /**
  * How much a hold of a zone is worth as a multiplier on the declared prize value (S177).

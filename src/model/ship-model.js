@@ -20,13 +20,6 @@ import { gunnersRequired } from "./gunnery.js";
 import { TURNING, lightLoadTurnFactor } from "./turning.js";
 import { hasOarBanks } from "./oars.js";
 
-/** Shot mass in kg carried by one piece of a battery entry. */
-function shotMassKg(pieceId, shotsPerPiece) {
-  const piece = pieceById(pieceId);
-  if (!piece) return 0;
-  return piece.shotKg * shotsPerPiece;
-}
-
 /** Mass of one gun with its carried powder and wads, in kg. */
 export function pieceMassKg(pieceId, shotsPerPiece) {
   const piece = pieceById(pieceId);

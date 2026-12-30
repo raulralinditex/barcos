@@ -266,9 +266,6 @@ export function newPiece(input, taken = new Set()) {
   };
 }
 
-/** The shipped ids, so a stored record can be told apart from a new one. */
-const shippedIds = (list) => new Set(list.map((entry) => entry.id));
-
 /**
  * Merge a catalogue read from storage into the shipped one (S83).
  *

@@ -15,6 +15,8 @@
  * left in the crew. The sea screen is the only thing that moves a hull.
  */
 
+import { clamp } from "./math.js";
+
 export const OARS = {
   /**
    * Seconds of game time a full sprint lasts before the effort halves. The player accepted
@@ -54,8 +56,6 @@ export const OARS = {
    */
   soldierShareOfRower: 0.3,
 };
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Whether a hull declares banks of oars. A missing, zero or broken value means none. */
 export function hasOarBanks(hull) {
@@ -232,10 +232,4 @@ export function oarTurnFactor(record = {}) {
   const tiredness = Number.isFinite(effort) ? clamp(effort, 0, 1) : 0;
   if (tiredness <= 0) return 1;
   return 1 + OARS.turnBonus * tiredness;
-}
-
-/** The same, tolerating a missing or broken record instead of throwing. */
-function oarTurnFactorOf(record) {
-  if (!record || typeof record !== "object") return 1;
-  return oarTurnFactor(record);
 }

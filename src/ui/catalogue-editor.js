@@ -12,6 +12,7 @@
  */
 
 import { COUNTRIES } from "../data/naval-data.js";
+import { clamp } from "../model/math.js";
 import {
   CONVENTION_MARGIN,
   historicalMargin,
@@ -46,8 +47,6 @@ const HULL_DERIVED_SHOWN = [
   { key: "lightMassKg", label: "catalogue.lightMass", scale: "kg" },
   { key: "waterplaneM2", label: "catalogue.waterplane", scale: "area" },
 ];
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /**
  * Build the catalogue section. `t` is the translator, `catalogue` the live pair of

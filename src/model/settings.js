@@ -10,6 +10,7 @@
  */
 
 import { COMBAT, LOOT, ZONE_DAMAGE } from "./combat.js";
+import { clamp } from "./math.js";
 import { COMMODITIES, PIECES, PRICES, SHIPYARDS, START } from "../data/naval-data.js";
 import { GUNNERY } from "./gunnery.js";
 import { REPAIR } from "./repair.js";
@@ -371,8 +372,6 @@ const writeOf = (field, value) => {
 
 /** Field ids, stable across releases: what the stored settings are keyed by. */
 export const fieldId = (field) => `${field.group}.${field.key}`;
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /**
  * One field's shipped value, read from the live defaults. Captured once so

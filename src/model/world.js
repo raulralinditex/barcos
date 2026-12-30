@@ -11,6 +11,7 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
+import { clamp, normalizeSignedAngle as normalizeAngle } from "./math.js";
 import { gateByDepth, nearestWater, runsAgroundAt, seawardBearing, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
@@ -193,15 +194,6 @@ export const ENEMY_POOLS = {
  * defining them in this module, and `world.js` uses all three of them itself.
  */
 export { advanceRng, mulberry32, spreadRng } from "./spread.js";
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-const normalizeAngle = (angle) => {
-  let a = angle % (Math.PI * 2);
-  if (a > Math.PI) a -= Math.PI * 2;
-  if (a < -Math.PI) a += Math.PI * 2;
-  return a;
-};
 
 const moveToward = (current, target, maxDelta) => {
   if (Math.abs(target - current) <= maxDelta) return target;
@@ -442,29 +434,6 @@ export function nearestShipyard(point, radiusM = WORLD.pickupRadiusM, world = nu
 }
 
 /**
- * Distance from `point` to the closest hull of any squadron afloat (S155-C). The enemies
- * use it to decide what is near them: with several commands on the water, a hostile is
- * not forgotten because the squadron she is chasing is not the one holding the helm.
- */
-function distanceToFleet(world, point) {
-  const x = Number(point?.x);
-  const y = Number(point?.y);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return Infinity;
-  let best = Infinity;
-  for (const squadron of afloatSquadrons(world)) {
-    for (const hull of [squadron.ship, ...squadron.escorts]) {
-      best = Math.min(best, Math.hypot(hull.x - x, hull.y - y));
-    }
-  }
-  return best;
-}
-
-/** The shipyard the captain's hull is moored at right now, or null at sea (S112). */
-function shipyardOfCaptain(world) {
-  return currentShipyard(world?.ship ?? null);
-}
-
-/**
  * The yard with this id, as THIS sea places her (S348).
  *
  * `shipyardById` in the data module answers the authored catalogue, which is the right answer for
@@ -475,12 +444,6 @@ function shipyardOfCaptain(world) {
 export function shipyardIn(world, yardId) {
   if (yardId === null || yardId === undefined) return null;
   return shipyardsOf(world).find((yard) => yard.id === yardId) ?? null;
-}
-
-/** The yard a voyage starts from, so the builder screen knows where it opens (S112). */
-function homeShipyard(world = null) {
-  const yards = shipyardsOf(world);
-  return yards.find((yard) => yard.home) ?? yards[0] ?? null;
 }
 
 /**

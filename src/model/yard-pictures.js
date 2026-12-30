@@ -33,8 +33,3 @@ export function yardPicture(yardId, yardIds = null) {
   if (YARD_PICTURES.length === 0) return null;
   return YARD_PICTURES[index % YARD_PICTURES.length] ?? null;
 }
-
-/** The file of a yard's painting, or null when she has none. */
-export function yardPicturePath(yardId, yardIds = null) {
-  return yardPicture(yardId, yardIds)?.file ?? null;
-}

@@ -11,6 +11,7 @@
  */
 
 import { hullById } from "../data/naval-data.js";
+import { clamp } from "./math.js";
 import { crewHirePrice, normaliseGold } from "./economy.js";
 import { gunnersRequired } from "./gunnery.js";
 import { withShipCondition } from "./fleet.js";
@@ -38,7 +39,6 @@ export const REPAIR = {
 };
 
 const SEGMENTS = ["hull", "rigging", "crew", "morale"];
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Condition of a ship, tolerating a save written before it lived on the hull. */
 export function conditionOf(ship) {
@@ -322,9 +322,4 @@ export function repairFleetShip(fleet, shipId, gold, { allowCaptain = false } = 
     spent: result.spent,
     ...(result.partial ? { partial: true, fraction: result.fraction, missing: result.missing, cost: result.cost } : {}),
   };
-}
-
-/** The share of a hull's value a full repair costs; used by the HUD hint (S40). */
-function repairShareOfPrice() {
-  return REPAIR.shareOfPrice;
 }

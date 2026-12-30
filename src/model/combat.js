@@ -18,8 +18,11 @@
 
 import { ammoById, hullById, pieceById } from "../data/naval-data.js";
 import { referenceSpeedKn } from "./ship-model.js";
+import { clamp, angleDiff } from "./math.js";
+export { angleDiff } from "./math.js";
 import { garrisonSurrenderPct } from "./boarding.js";
-import { mulberry32, stepHull } from "./world.js";
+import { stepHull } from "./world.js";
+import { mulberry32 } from "./spread.js";
 import { LEVELS } from "./levels.js";
 import { hullTurnFactor } from "./turning.js";
 import { crewedPieces, reloadBonus } from "./gunnery.js";
@@ -102,16 +105,6 @@ export function damageFactorOf(combatant) {
   if (!combatant || !combatant.zoneId) return 1;
   return zoneDamageFactor(combatant.zoneId);
 }
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const normalizeAngle = (a) => {
-  let angle = a % (Math.PI * 2);
-  if (angle > Math.PI) angle -= Math.PI * 2;
-  if (angle < -Math.PI) angle += Math.PI * 2;
-  return angle;
-};
-/** Signed smallest rotation from `from` to `to`. */
-export const angleDiff = (to, from) => normalizeAngle(to - from);
 
 export const CREW_ROLES_COMBAT = ["marino", "artillero", "soldado", "remero"];
 
