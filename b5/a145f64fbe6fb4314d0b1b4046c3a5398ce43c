@@ -1,0 +1,29 @@
+scripts/smoke-rigging-speed.mjs
+  s_258beb3dd6e3eb::t_694cb70ffae1a9 54,79-80,83
+test/review-rigging-double.test.js
+  s_04af37bc1076da::t_1a3b18a0bd5ac9 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b5a145f64fbe6fb4314d0b1b4046c3a5398ce43c",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_258beb3dd6e3eb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc05-705f-734b-a652-7e92d476342f",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
