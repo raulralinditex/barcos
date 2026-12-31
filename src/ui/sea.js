@@ -153,7 +153,7 @@ import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { yardOwnerColour, yardWaterRingColour } from "../model/yard-colour.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
-import { restoredCombat } from "../model/sea-combat-record.js";
+import { restoredCombat, savedCombatFor } from "../model/sea-combat-record.js";
 import { effectFrame, hullFrame } from "../model/visual-atlas.js";
 import { createDuelPanel } from "./duel-panel-view.js";
 import { applyVisualIcon, drawVisualFrame, preloadVisualAssets, visualImage, visualPattern } from "./visual-assets.js";
@@ -6833,7 +6833,7 @@ function boot() {
   // S206: a save can carry `player: null` — the shipyard writes the combat record by slot, and a
   // helm with no combatant leaves that field empty. Reading it as an object threw on the first
   // `savedCombat.condition` and took the whole sea down with it.
-  const savedCombat = savedWorld?.combat?.[state.runtimeShip?.id] ?? savedGame?.combat?.player;
+  const savedCombat = savedCombatFor({ savedWorld, savedGame, shipId: state.runtimeShip?.id, fleet: state.fleet });
   // S237: the merge lives in the model and never writes onto a null combatant. A watched sea has
   // none on purpose (S207), and a save from an earlier SAILING voyage still carries one — writing
   // it here threw before the canvas was painted, which was the blank sea with no way back.
