@@ -1,0 +1,19 @@
+scripts/smoke-two-hulls.mjs
+  s_0f78c1edaad9b8::t_d4aa1be8300116 148-150,211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e070cc6e740e556e2d26ff3a6d8f0dfbe73a408c",
+  "prompts": {},
+  "sessions": {
+    "s_0f78c1edaad9b8": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc28-8d86-7510-a783-b6c8b24fea8d",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
