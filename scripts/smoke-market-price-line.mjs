@@ -9,7 +9,8 @@ try {
   await page.addInitScript(() => localStorage.setItem("barcos:lang:v1", "es"));
   await page.goto("http://localhost:8765/index.html", { waitUntil: "networkidle" });
   await page.click('.screen-tab[data-screen="mercado"]');
-  const rows = page.locator(".market-row");
+  // Other market rows (such as destinations) do not represent goods or have prices.
+  const rows = page.locator(".market-row:has(.market-price)");
   assert.ok(await rows.count() > 0, "the market must show goods");
   for (const width of [1500, 900, 320]) {
     await page.setViewportSize({ width, height: 950 });

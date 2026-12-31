@@ -3,11 +3,11 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 
 /**
  * Browser smoke: the Carga of a ship already in the fleet shows what she has left at sea,
- * the same number the sea shows, and cannot be edited there (needs the local server on 8765).
+ * the same number the sea shows, and can be edited there (needs the local server on 8765).
  *
  * User report (verbatim, Spanish): "sobre el valor de suministros, debe de ser el mismo que
  * vemos en el mar". The captain bought with 45 days has burned down to 30 at sea; the
- * shipyard must show 30, read-only, because restocking is the Repair button's job.
+ * shipyard must show 30, editable under S195-A (odd/tasks/visita-con-acciones.md).
  */
 
 const captain = toRuntimeShip(
@@ -62,9 +62,10 @@ await page.waitForTimeout(150);
 const days = await page.$eval("#supply-list input[data-supply=days]", (el) => ({
   value: el.value,
   disabled: el.disabled,
+  readOnly: el.readOnly,
 }));
 check(days.value === "30", `the shipyard should show the sea's 30 days, shows ${days.value}`);
-check(days.disabled === true, "a ship already in the fleet must not edit her days at the shipyard");
+check(!days.disabled && !days.readOnly, "a ship already in the fleet must be able to edit her days at the shipyard (S195-A)");
 
 await browser.close();
 
@@ -73,4 +74,4 @@ if (failures.length) {
   for (const message of failures) console.error(`- ${message}`);
   process.exit(1);
 }
-console.log(`SMOKE OK: the shipyard shows the sea's ${days.value} days, read-only for a ship in the fleet`);
+console.log(`SMOKE OK: the shipyard shows the sea's ${days.value} days, editable for a ship in the fleet`);
