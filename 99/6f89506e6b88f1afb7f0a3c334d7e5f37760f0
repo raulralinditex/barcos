@@ -1,0 +1,14 @@
+scripts/smoke-sale.mjs
+  h_8b9b8fe190c867 128-129,131-132,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "996f89506e6b88f1afb7f0a3c334d7e5f37760f0",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
