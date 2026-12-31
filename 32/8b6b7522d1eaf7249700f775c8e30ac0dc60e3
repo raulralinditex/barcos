@@ -1,0 +1,20 @@
+src/model/world.js
+  h_8b9b8fe190c867 2020
+src/ui/sea-combat-record.js
+  h_8b9b8fe190c867 1-18
+src/ui/sea.js
+  h_8b9b8fe190c867 233,244,2275,2323-2332,6169-6237,6280,6308,6551,6645-6646,6648,6673-6704,6851-6977,7161,7183
+test/review-t6b.test.js
+  h_8b9b8fe190c867 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "328b6b7522d1eaf7249700f775c8e30ac0dc60e3",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
