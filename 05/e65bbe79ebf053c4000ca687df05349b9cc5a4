@@ -1,0 +1,25 @@
+src/model/modes/by-level.js
+  s_04af37bc1076da::t_8e5498f672f895 44,60
+src/model/modes/index.js
+  s_04af37bc1076da::t_cb19e362910bef 17-18
+src/model/world.js
+  s_04af37bc1076da::t_94436d0b2dc2db 872,1471
+test/modes-no-world-cycle.test.js
+  s_04af37bc1076da::t_21c2d46913c2f0 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "05e65bbe79ebf053c4000ca687df05349b9cc5a4",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
