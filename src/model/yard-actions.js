@@ -1,10 +1,11 @@
 /** Decisions for the yard. Callers supply snapshots and perform all I/O. */
 import { normaliseGold } from "./economy.js";
 import { addCaptain, captainShip, captainYardId, captains, departYard, moorSquadron, reconcileCaptainPosition, shipsAtYard, tradingShip, withShipYard, yardSailingCaptain } from "./fleet.js";
-import { buyCargo, sellCargo, shipHold, withHold, withStock } from "./commerce.js";
+import { buyCargo, marketBoardNow, sellCargo, shipHold, withHold, withStock } from "./commerce.js";
+import { FISHING } from "./fishing.js";
 import { configFromShip } from "./refit.js";
 import { lostHullIds, withoutLostHulls } from "./loss.js";
-import { missionOf } from "./mission-store.js";
+import { missionKindOf, missionOf } from "./mission-store.js";
 
 export function localYardFleet(fleet, yardId) {
   return yardId ? { ...fleet, ships: shipsAtYard(fleet, yardId) } : fleet;
@@ -75,6 +76,35 @@ export function trade({ side, fleet, refitId, yardId, quote, gold, markets, comm
     gold: normaliseGold(result.gold), markets: { ...markets, [yardId]: withStock(markets[yardId], commodityId, side === "buy" ? -result.units : result.units) },
     shipId: ship.id, units: result.units, paid: result.paid, earned: result.earned,
   };
+}
+
+/** Sell the selected hull's unreserved goods by the same decisions as individual sales. */
+export function sellAll({ fleet, refitId, yardId, gold, markets, missions = {} }) {
+  const ship = tradingShip(localYardFleet(fleet, yardId), refitId);
+  const unchanged = { ok: false, status: "missing", earned: 0, sold: [], skipped: [], fleet, markets, gold };
+  if (!ship || !yardId) return unchanged;
+
+  const mission = missionOf(missions, ship.id);
+  const reserved = new Set(shipHold(mission).manifest.map((entry) => entry.commodityId));
+  if (missionKindOf(mission) === "fishing") reserved.add(FISHING.commodityId);
+  const ids = [...new Set(shipHold(ship).manifest.map((entry) => entry.commodityId))];
+  let current = { fleet, markets, gold };
+  const sold = [], skipped = [];
+  for (const commodityId of ids) {
+    const quote = marketBoardNow(yardId, current.markets[yardId]).find((row) => row.id === commodityId);
+    if (reserved.has(commodityId) || !quote) {
+      skipped.push(commodityId);
+      continue;
+    }
+    const result = trade({ ...current, side: "sell", refitId: ship.id, yardId, commodityId, quote });
+    if (result.status !== "traded") {
+      skipped.push(commodityId);
+      continue;
+    }
+    sold.push({ commodityId, units: result.units, earned: result.earned });
+    current = { fleet: result.fleet, markets: result.markets, gold: result.gold };
+  }
+  return { ok: sold.length > 0, status: sold.length ? "traded" : "nothing", earned: sold.reduce((sum, item) => sum + item.earned, 0), sold, skipped, ...current, shipId: ship.id };
 }
 
 export function selectSailingCaptain({ fleet, yardId, pickedId = null, underWay = captainYardId(fleet) === null }) {

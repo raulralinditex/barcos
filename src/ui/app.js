@@ -116,7 +116,7 @@ import { REARM } from "../model/rearm.js";
 // S195-B: a refit that changes the days of provisions moves the sea's reserve with them.
 // S159-H: a hull with no banks of oars is offered no rowers at all.
 import { crewRolesForHull, withoutUnseatableRowers } from "../model/oars.js";
-import { purchase, purchaseCommander, refit, refitBaselineFor, prepareRefit, selectRefit, trade, selectSailingCaptain, departure, reconcileSaved, dropLost, moorSaved, localYardFleet } from "../model/yard-actions.js";
+import { purchase, purchaseCommander, refit, refitBaselineFor, prepareRefit, selectRefit, trade, sellAll, selectSailingCaptain, departure, reconcileSaved, dropLost, moorSaved, localYardFleet } from "../model/yard-actions.js";
 
 const STORAGE_KEY = "barcos:config:v1";
 const SHIP_KEY = "barcos:current-ship:v1";
@@ -278,6 +278,7 @@ const els = {
   marketHold: $("#market-hold"),
   marketShip: $("#market-ship"),
   marketBoard: $("#market-board"),
+  marketSellAll: $("#market-sell-all"),
   marketStatus: $("#market-status"),
   missionCaptain: $("#mission-captain"),
   missionBudget: $("#mission-budget"),
@@ -1989,6 +1990,20 @@ function marketSell(commodityId) {
   });
 }
 
+/** Sell everything eligible in one decision and one fleet-then-game write. */
+function marketSellAll() {
+  const yard = screenShipyard();
+  const result = sellAll({ fleet, refitId, yardId: yard?.id, gold: state.gold, markets, missions: readMissions() });
+  if (!result.ok) {
+    els.marketStatus.textContent = t("market.sellAllNothing");
+    return;
+  }
+  applyMarketTrade(result);
+  els.marketStatus.textContent = t("market.sellAllDone", { gold: gold(result.earned) });
+}
+
+els.marketSellAll?.addEventListener("click", marketSellAll);
+
 /** Write a trade where it belongs: the hold on the hull, the purse in the save. */
 function applyMarketTrade(result) {
   fleet = result.fleet;
@@ -2057,6 +2072,11 @@ function renderMarket() {
   const board = zone ? marketBoardNow(yard.id, markets[yard.id]) : [];
   quotedYardId = yard?.id ?? null;
   marketQuotes = new Map(board.map((row) => [row.id, row]));
+  if (els.marketSellAll) {
+    const preview = sellAll({ fleet, refitId, yardId: yard?.id, gold: state.gold, markets, missions: readMissions() });
+    els.marketSellAll.disabled = !preview.ok;
+    els.marketSellAll.title = preview.ok ? t("market.sellAllTitle") : t("market.sellAllNothing");
+  }
   // S192-B: the board trades for the hulls moored at this yard, own or visited. Nothing here
   // is gated by whose yard it is any more, so the buttons answer to stock and room alone.
   const disabled = "";
