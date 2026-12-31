@@ -1,0 +1,39 @@
+scripts/smoke-ammo-switch.mjs
+  s_badc1d6be81012::t_8e5a770ee77f79 9-12,22,36-37,98,100,106-107,129,146-147,164
+scripts/smoke-auto-repair-reentry.mjs
+  s_258beb3dd6e3eb::t_a14e4a8c29e3d3 48
+scripts/smoke-auto-repair.mjs
+  s_258beb3dd6e3eb::t_c831c58571b174 23,103
+scripts/smoke-escort-dock.mjs
+  s_badc1d6be81012::t_c90c8ae2ec26c6 96-100
+scripts/smoke-oars.mjs
+  s_258beb3dd6e3eb::t_bb072fa0d535b8 94,196
+scripts/smoke-refit-restart.mjs
+  s_258beb3dd6e3eb::t_5da72006bc2de3 55
+scripts/smoke-repair-price.mjs
+  s_258beb3dd6e3eb::t_582727c03ac917 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4b62f6959be8f12659ef74b54ba82d5c877097ec",
+  "prompts": {},
+  "sessions": {
+    "s_258beb3dd6e3eb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc05-705f-734b-a652-7e92d476342f",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    },
+    "s_badc1d6be81012": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc05-7218-733e-b877-f9fa3253b7d2",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
