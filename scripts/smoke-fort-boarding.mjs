@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { shipyardIn, withPlacedYards } from "../src/model/world.js";
+import { nearestWater, terrainFor } from "../src/model/depth-rule.js";
 
 /**
  * Browser smoke for S242-F: a struck garrison has to be boarded.
@@ -34,6 +36,8 @@ const buildHull = (name, soldiers) => {
 };
 
 const YARD = "ensenada-abierta";
+const placedWorld = withPlacedYards({ seed: 4242 });
+const yard = shipyardIn(placedWorld, YARD);
 
 /**
  * The enemy yard already struck, with the handful of men she has left.
@@ -58,7 +62,9 @@ const map = () => ({ owners: { "puerto-casa": "player", [YARD]: "enemy" }, forts
 
 const seaWorld = (ship) => ({
   v: 1, seed: 4242, rngState: 4242, nextId: 900, gold: 0, timeS: 30,
-  ship: { x: 2100, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: ship.speedKn },
+  // This side of the placed yard is shallow; seed the same nearest water the sea would use.
+  ship: { ...nearestWater(terrainFor(placedWorld), { x: yard.x - 300, y: yard.y }, { hullId: ship.hullId }), heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: ship.speedKn },
+  garrisonSeeded: true, garrisonClock: { costera: 0, abierto: 0, abismo: 0 },
   escorts: [], encounters: [], yards: map(),
 });
 
