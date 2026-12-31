@@ -1,0 +1,23 @@
+src/model/world.js
+  s_04af37bc1076da::t_2c7f26ca4eadb0 1223
+test/review-f2.test.js
+  s_04af37bc1076da::t_1f6692eff7f93a 78
+test/s14-inert-despawn.test.js
+  s_04af37bc1076da::t_7109c227d6fcf4 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "84e1c63ec4333432f47c0c1a7146a6af0e406f65",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
