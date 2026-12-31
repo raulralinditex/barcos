@@ -20,7 +20,7 @@
 import { normaliseGold } from "./economy.js";
 import { deserializeFleet, isMoored, seaPositionFor, serializeFleet, withHelmAfloat } from "./fleet.js";
 import { serializeMissions } from "./mission-store.js";
-import { combatRecordOf, withCombatRecord } from "./sea-combat-record.js";
+import { COMBAT_SLOT, combatRecordOf, combatSlotOf, withCombatRecord } from "./sea-combat-record.js";
 import { reservesAfterRefit } from "./supply.js";
 import { deserializeWorld, serializeWorld } from "./world.js";
 import { withFort } from "./yards.js";
@@ -186,6 +186,27 @@ function withoutCombatPieces(combat, shipId, context) {
   return next;
 }
 
+/** The recorded helm owns `player`; an absent or stale name falls back to the old captain. */
+function recordedHelm(world, captainId, ships = []) {
+  const activeId = world?.activeId;
+  return typeof activeId === "string" && activeId &&
+    (ships.length === 0 || ships.some((ship) => ship?.id === activeId)) ? activeId : captainId;
+}
+
+/** Move the player role without overwriting an existing keyed record for the old helm. */
+function combatForHelm(combat, oldHelm, newHelm) {
+  // If neither the save nor the fleet identifies the old helm, there is no safe key for her.
+  // Keep the legacy combat unchanged instead of discarding an unidentifiable player record.
+  if (!combat || typeof combat !== "object" || typeof oldHelm !== "string" || !oldHelm || oldHelm === newHelm) return combat;
+  const { player, ...rest } = combat;
+  const { [newHelm]: nextPlayer, ...escorts } = combat.escorts ?? {};
+  let next = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
+  if (player && combatSlotOf(oldHelm, { record: combat, activeId: oldHelm }) === COMBAT_SLOT.player) {
+    next = withCombatRecord(next, oldHelm, player, { activeId: newHelm });
+  }
+  return next;
+}
+
 /* ------------------------------------------------------------------ the game-record kinds */
 
 /**
@@ -204,13 +225,19 @@ function applyPurse(record, intent) {
   const ship = intent.patchedShip ?? null;
   const patch = ship ? { condition: { ...ship.condition }, crew: { ...ship.crewAlive } } : null;
   let patchedCombat = combat;
+  let playerOwner = null;
   if (combat && intent.promoteFrom && intent.promoteTo && intent.promoteFrom !== intent.promoteTo) {
-    // `player` belongs to the old captain, not to whichever hull is captain now.
-    // Move both saved combatants before a refit or sea boot can read them by role.
-    const { player, ...rest } = combat;
-    const { [intent.promoteTo]: nextPlayer, ...escorts } = combat.escorts ?? {};
-    if (player) escorts[intent.promoteFrom] = player;
-    patchedCombat = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
+    const world = base.world ? deserializeWorld(base.world) : null;
+    const ships = Array.isArray(context.ships) ? context.ships : [];
+    playerOwner = recordedHelm(world, intent.promoteFrom, ships);
+    if (playerOwner === intent.promoteFrom) {
+      // Preserve the original promotion behaviour when the old captain holds the helm.
+      const { player, ...rest } = combat;
+      const { [intent.promoteTo]: nextPlayer, ...escorts } = combat.escorts ?? {};
+      if (player) escorts[intent.promoteFrom] = player;
+      patchedCombat = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
+      playerOwner = intent.promoteTo;
+    }
   } else if (patch && combat) {
     // S202-B: the repaired hull's condition has to land in the slot the sea reads her from. The
     // old rule knew `player` and `escorts` only, so a captain who was not the fleet's own was
@@ -231,6 +258,7 @@ function applyPurse(record, intent) {
     ? reservesAfterRefit({ byHull: base.supplyByHull }, ship.id, ship.days)
     : null;
   return {
+    playerOwner,
     record: {
       ...base,
       gold: normaliseGold(intent.gold),
@@ -303,7 +331,11 @@ function applyHelm(record, intent) {
   if (!world) return { refused: true, reason: "no-sea" };
   const helmed = withHelmAfloat(world, captainId);
   if (helmed === world) return { refused: true, reason: "already-at-helm" };
-  return { record: { ...base, world: serializeWorld(helmed) } };
+  const fleet = intent.fleet ?? {};
+  const ships = Array.isArray(fleet.ships) ? fleet.ships : [];
+  const oldHelm = intent.playerOwner ?? recordedHelm(world, fleet.captainId, ships);
+  const combat = combatForHelm(base.combat, oldHelm, captainId);
+  return { record: { ...base, ...(combat ? { combat } : {}), world: serializeWorld(helmed) } };
 }
 
 /**
@@ -371,7 +403,7 @@ function applyFleetIntent(storage, intent) {
   // she had never been to. Buying a hull is not navigating.
   if (typeof intent.helm === "string" && intent.helm) {
     const moored = isMoored(fleet, intent.helm);
-    const helmed = applyHelm(record, { captainId: intent.helm, moored });
+    const helmed = applyHelm(record, { captainId: intent.helm, moored, fleet: readFleet(storage) });
     if (!helmed.refused) record = helmed.record;
   }
 
@@ -425,7 +457,9 @@ export function applyIntent(storage, intent) {
   if (!handler) return refused("unknown-kind");
   const stored = readStored(storage);
   if (stored.corrupt && REFUSES_CORRUPT.has(intent.kind)) return refused("corrupt-record");
-  const result = handler(stored.record, intent);
+  const result = handler(stored.record, intent.kind === INTENT.helm
+    ? { ...intent, fleet: readFleet(storage) }
+    : intent);
   if (!result || result.refused) return refused(result?.reason ?? "refused");
   let record = result.record;
   if (intent.helm !== undefined && intent.helm !== null) {
@@ -438,7 +472,9 @@ export function applyIntent(storage, intent) {
     // was actually sailing appeared at the anchor of a yard she had never visited. A rule enforced on
     // one of two doors is not a rule, which is exactly what the first attempt at this fix measured.
     const moored = intent.fleet ? isMoored(intent.fleet, intent.helm) : false;
-    const helmed = applyHelm(record, { captainId: intent.helm, moored });
+    const helmed = applyHelm(record, {
+      captainId: intent.helm, moored, fleet: readFleet(storage), playerOwner: result.playerOwner,
+    });
     if (!helmed.refused) record = helmed.record;
   }
   const raw = JSON.stringify(record);
