@@ -1,0 +1,16 @@
+src/model/records.js
+  h_8b9b8fe190c867 196-206,208,212-219,248-257,356
+test/review-combat-owner-helm.test.js
+  h_8b9b8fe190c867 15-18,54,76,78,89,95,124-125,127,141,143,146-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3a45ad29574217986b7c945b81cac5ba7ec3192d",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
