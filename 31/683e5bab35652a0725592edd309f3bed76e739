@@ -1,0 +1,18 @@
+scripts/smoke-fog.mjs
+  h_8b9b8fe190c867 71-99,140-145,184-185
+scripts/smoke-handover.mjs
+  h_8b9b8fe190c867 164-166
+scripts/smoke-minimap-fort.mjs
+  h_8b9b8fe190c867 7,29-30,53,56,64,85,128,131-133,135,144,147,150-153,155-156,163-167,169,188-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "31683e5bab35652a0725592edd309f3bed76e739",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
