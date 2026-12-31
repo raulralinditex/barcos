@@ -57,7 +57,6 @@ import {
   readyDamage,
   sideCapacity,
   sideForBearing,
-  speedFactor,
   tickCombatant,
   wreckPrize,
 } from "../model/combat.js";
@@ -1240,18 +1239,17 @@ function readInput() {
     }
   }
   // An order sets the helm and the sail; the helm keys still win when they are held.
+  // The shared hull physics applies rig damage to sail speed (S89); only the crew's
+  // maneuver penalty belongs here, for both ordered and manual steering.
   if (state.activeOrder && !steering) {
     const steered = steerTowards(state.world.ship, state.activeOrder);
-    const sailFactor = state.playerCombat ? speedFactor(state.playerCombat) : 1;
     const helmFactor = state.playerCombat ? maneuverFactor(state.playerCombat) : 1;
-    return { turn: steered.turn * helmFactor, throttle: steered.throttle * sailFactor };
+    return { turn: steered.turn * helmFactor, throttle: steered.throttle };
   }
-  // A shredded rig or a skeleton crew must be felt at the helm, not just in the HUD.
-  const sailFactor = state.playerCombat ? speedFactor(state.playerCombat) : 1;
   const helmFactor = state.playerCombat ? maneuverFactor(state.playerCombat) : 1;
   return {
     turn: ((right ? 1 : 0) - (left ? 1 : 0)) * helmFactor,
-    throttle: state.ui.throttle * sailFactor,
+    throttle: state.ui.throttle,
   };
 }
 
