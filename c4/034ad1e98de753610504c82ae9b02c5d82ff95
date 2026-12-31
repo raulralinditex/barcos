@@ -1,0 +1,18 @@
+src/model/sea-port-step.js
+  h_8b9b8fe190c867 1-82
+src/ui/sea.js
+  h_8b9b8fe190c867 99,112,922-923,932-936,939,970-971,990-993,1000,1002-1005,2655-2656,2660,5375-5376,5378-5379,5385,5397
+test/sea-port-step.test.js
+  h_8b9b8fe190c867 1-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c4034ad1e98de753610504c82ae9b02c5d82ff95",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
