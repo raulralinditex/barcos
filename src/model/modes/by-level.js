@@ -17,7 +17,6 @@ import {
   normaliseLevel,
   victoriesForLevel,
 } from "../levels.js";
-import { seedLevel } from "../world.js";
 
 /** The id this mode answers to, and the key the screen names it with. */
 export const id = "batalla-por-nivel";
@@ -42,7 +41,7 @@ export function stamp(world) {
 }
 
 /** A fresh sea opens with the level 1 quota (S140): the level is the only source of enemies. */
-export function seed(world) {
+export function seed(world, seedLevel) {
   return seedLevel(world, 1);
 }
 
@@ -58,7 +57,7 @@ export function seed(world) {
  *
  * Seeding the next level resets the count, so a second tick cannot advance it twice.
  */
-export function advance(world) {
+export function advance(world, seedLevel) {
   const level = normaliseLevel(world?.level);
   const won = Number(world?.levelVictories);
   const victories = Number.isFinite(won) ? won : 0;
