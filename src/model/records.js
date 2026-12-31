@@ -193,16 +193,30 @@ function recordedHelm(world, captainId, ships = []) {
     (ships.length === 0 || ships.some((ship) => ship?.id === activeId)) ? activeId : captainId;
 }
 
+/** Take a keyed combat record, respecting the saved slot and tolerating legacy placement. */
+function takeKeyedCombat(combat, shipId, context = {}) {
+  const preferred = combatSlotOf(shipId, { ...context, record: combat });
+  const slot = [preferred, COMBAT_SLOT.escort, COMBAT_SLOT.squadron].find((candidate) =>
+    (candidate === COMBAT_SLOT.escort || candidate === COMBAT_SLOT.squadron) &&
+    combat[candidate]?.[shipId] != null);
+  if (!slot) return { combat, nextPlayer: null };
+  const { [shipId]: nextPlayer, ...table } = combat[slot];
+  return { combat: { ...combat, [slot]: table }, nextPlayer };
+}
+
 /** Move the player role without overwriting an existing keyed record for the old helm. */
-function combatForHelm(combat, oldHelm, newHelm) {
+function combatForHelm(combat, oldHelm, newHelm, fleet = {}) {
   // If neither the save nor the fleet identifies the old helm, there is no safe key for her.
   // Keep the legacy combat unchanged instead of discarding an unidentifiable player record.
   if (!combat || typeof combat !== "object" || typeof oldHelm !== "string" || !oldHelm || oldHelm === newHelm) return combat;
-  const { player, ...rest } = combat;
-  const { [newHelm]: nextPlayer, ...escorts } = combat.escorts ?? {};
-  let next = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
-  if (player && combatSlotOf(oldHelm, { record: combat, activeId: oldHelm }) === COMBAT_SLOT.player) {
-    next = withCombatRecord(next, oldHelm, player, { activeId: newHelm });
+  const context = { captainId: fleet.captainId, ships: fleet.ships, activeId: oldHelm };
+  const oldSlot = combatSlotOf(oldHelm, { ...context, record: combat });
+  const { combat: withoutNew, nextPlayer } = takeKeyedCombat(combat, newHelm, context);
+  if (!combat.player && nextPlayer === null) return combat;
+  const { player, ...rest } = withoutNew;
+  let next = { ...rest, ...(nextPlayer !== null ? { player: nextPlayer } : {}) };
+  if (player && oldSlot === COMBAT_SLOT.player) {
+    next = withCombatRecord(next, oldHelm, player, { ...context, activeId: newHelm });
   }
   return next;
 }
@@ -231,11 +245,16 @@ function applyPurse(record, intent) {
     const ships = Array.isArray(context.ships) ? context.ships : [];
     playerOwner = recordedHelm(world, intent.promoteFrom, ships);
     if (playerOwner === intent.promoteFrom) {
-      // Preserve the original promotion behaviour when the old captain holds the helm.
-      const { player, ...rest } = combat;
-      const { [intent.promoteTo]: nextPlayer, ...escorts } = combat.escorts ?? {};
-      if (player) escorts[intent.promoteFrom] = player;
-      patchedCombat = { ...rest, escorts, ...(nextPlayer ? { player: nextPlayer } : {}) };
+      // Promotion keeps its original escort placement for the old captain.
+      const { combat: withoutNew, nextPlayer } = takeKeyedCombat(combat, intent.promoteTo, context);
+      if (combat.player || nextPlayer !== null) {
+        const { player, ...rest } = withoutNew;
+        patchedCombat = {
+          ...rest,
+          ...(player ? { escorts: { ...rest.escorts, [intent.promoteFrom]: player } } : {}),
+          ...(nextPlayer !== null ? { player: nextPlayer } : {}),
+        };
+      }
       playerOwner = intent.promoteTo;
     }
   } else if (patch && combat) {
@@ -334,7 +353,7 @@ function applyHelm(record, intent) {
   const fleet = intent.fleet ?? {};
   const ships = Array.isArray(fleet.ships) ? fleet.ships : [];
   const oldHelm = intent.playerOwner ?? recordedHelm(world, fleet.captainId, ships);
-  const combat = combatForHelm(base.combat, oldHelm, captainId);
+  const combat = combatForHelm(base.combat, oldHelm, captainId, fleet);
   return { record: { ...base, ...(combat ? { combat } : {}), world: serializeWorld(helmed) } };
 }
 

@@ -12,6 +12,10 @@ const ship = (id) => ({
 });
 const ships = [ship("A"), ship("B"), ship("C")];
 const fleet = (captainId = "A") => ({ ships, captainId });
+const escortFleet = (captainId = "A") => ({
+  ships: ships.map((entry) => entry.id === "B" ? { ...entry, commandId: "A" } : entry),
+  captainId,
+});
 const a = { condition: { hull: 81 }, crew: { marino: 21 }, pieces: [{ rounds: 3 }] };
 const b = { condition: { hull: 12 }, crew: { marino: 12 }, pieces: [{ rounds: 1 }] };
 const c = { condition: { hull: 50 } };
@@ -47,7 +51,7 @@ function savedFor(storage, id, sheet = fleet()) {
 test("legacy B helm to newly launched A must not give A B's player", () => {
   const game = { gold: 10, world: world("B"), combat: { player: b } };
   const before = structuredClone(game);
-  const storage = storageFor(game);
+  const storage = storageFor(game, escortFleet());
   assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "A" }).written, true);
   assert.equal(savedFor(storage, "A"), null);
   assert.deepEqual(savedFor(storage, "B"), b);
@@ -69,9 +73,9 @@ test("promotion B to C leaves third helm A's player and keyed records alone", ()
 
 test("helm A to B to A swaps and restores both hulls' combat", () => {
   const combat = { player: a, escorts: { B: b }, squadrons: { other: c } };
-  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  const storage = storageFor({ gold: 10, world: world("A"), combat }, escortFleet());
   assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
-  assert.deepEqual(readGame(storage).combat, { player: b, escorts: { A: a }, squadrons: { other: c } });
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { other: c, A: a } });
   assert.deepEqual(savedFor(storage, "B"), b);
   assert.deepEqual(savedFor(storage, "A"), a);
   assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "A" }).written, true);
@@ -82,13 +86,13 @@ test("helm A to B to A swaps and restores both hulls' combat", () => {
 
 test("a helm change uses the keyed escort and retains an already keyed old helm", () => {
   const existingA = { condition: { hull: 44 } };
-  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { A: existingA, B: b } } });
+  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { A: existingA, B: b } } }, escortFleet());
   assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
   assert.deepEqual(readGame(storage).combat, { player: b, escorts: { A: existingA } });
 });
 
 test("a helm intent for the current helm is refused without writing", () => {
-  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { B: b } } });
+  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { B: b } } }, escortFleet());
   const bytes = storage.getItem(GAME_KEY);
   assert.deepEqual(applyUnmutated(storage, { kind: INTENT.helm, captainId: "A" }), {
     applied: false, written: false, reason: "already-at-helm",
@@ -117,10 +121,10 @@ test("promotion plus a helm change in the same intent swaps only once", () => {
 });
 
 test("fleet intent carrying a new helm also swaps combat", () => {
-  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { B: b } } });
-  const intent = { kind: INTENT.fleet, fleet: fleet(), helm: "B" };
+  const storage = storageFor({ gold: 10, world: world("A"), combat: { player: a, escorts: { B: b } } }, escortFleet());
+  const intent = { kind: INTENT.fleet, fleet: escortFleet(), helm: "B" };
   assert.equal(applyUnmutated(storage, intent).applied, true);
-  assert.deepEqual(readGame(storage).combat, { player: b, escorts: { A: a } });
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { A: a } });
   assert.equal(deserializeWorld(readGame(storage).world).activeId, "B");
 });
 
@@ -134,8 +138,62 @@ test("when neither a helm nor a fleet captain is known, existing combat is not d
 
 test("missing or stale activeId falls back to the old fleet captain", () => {
   for (const activeId of [null, "missing"]) {
-    const storage = storageFor({ gold: 10, world: world(activeId), combat: { player: a, escorts: { B: b } } });
+    const storage = storageFor({ gold: 10, world: world(activeId), combat: { player: a, escorts: { B: b } } }, escortFleet());
     assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
-    assert.deepEqual(readGame(storage).combat, { player: b, escorts: { A: a } });
+    assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { A: a } });
   }
+});
+
+test("helm promotes a keyed squadron captain into player", () => {
+  const combat = { player: a, escorts: {}, squadrons: { B: b } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { A: a } });
+  assert.deepEqual(combat, { player: a, escorts: {}, squadrons: { B: b } });
+});
+
+test("helm does not add an empty combat table when no slot moves", () => {
+  const combat = { squadrons: { C: c } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
+  assert.deepEqual(readGame(storage).combat, combat);
+});
+
+test("promotion of a squadron captain leaves a third helm's combat shape alone", () => {
+  const combat = { player: a, squadrons: { B: b } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat }, fleet("C"));
+  const intent = { kind: INTENT.purse, gold: 10, promoteFrom: "C", promoteTo: "B", context: { ...fleet("B"), activeId: "A" } };
+  assert.equal(applyUnmutated(storage, intent).applied, true);
+  assert.deepEqual(readGame(storage).combat, combat);
+});
+
+test("helm A to squadron B to A restores the original combat exactly", () => {
+  const combat = { player: a, escorts: {}, squadrons: { B: b, other: c } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { other: c, A: a } });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "A" }).written, true);
+  assert.deepEqual(readGame(storage).combat, combat);
+});
+
+test("helm accepts a legacy escort record for an independent captain", () => {
+  const combat = { player: a, escorts: { B: b } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: {}, squadrons: { A: a } });
+});
+
+test("helm prefers the squadron slot when both keyed tables contain the captain", () => {
+  const combat = { player: a, escorts: { B: c }, squadrons: { B: b } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  assert.equal(applyUnmutated(storage, { kind: INTENT.helm, captainId: "B" }).written, true);
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: { B: c }, squadrons: { A: a } });
+});
+
+test("promotion moves a keyed squadron captain when the old captain holds the helm", () => {
+  const combat = { player: a, escorts: {}, squadrons: { B: b } };
+  const storage = storageFor({ gold: 10, world: world("A"), combat });
+  const intent = { kind: INTENT.purse, gold: 10, promoteFrom: "A", promoteTo: "B", context: { ...fleet("B"), activeId: "A" } };
+  assert.equal(applyUnmutated(storage, intent).written, true);
+  assert.deepEqual(readGame(storage).combat, { player: b, escorts: { A: a }, squadrons: {} });
 });
