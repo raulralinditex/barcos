@@ -96,9 +96,9 @@ import { parseLegacyShip, parseSavedGame, prepareFleetSave, prepareSave } from "
 import { awardHold, bindGameTime, normaliseMarkets, shipHold, withHold } from "../model/commerce.js";
 import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, withMission } from "../model/mission-store.js";
 import { resumeCaptainTrade, stepCaptainMission } from "../model/mission-step.js";
+import { refillDryHulls as refillDryHullReserves, mooringLines, moorLine, arrivalEdge, arrivalOutcome, shipyardEntry, recallToOwnYard as recallOrderForSea, burnVoyage, voyageWages, helmDry } from "../model/sea-port-step.js";
 import { FISHING_MISSION, normaliseFishingMission } from "../model/fishing-mission.js";
 import { missionHud } from "../model/mission-hud.js";
-import { isDryRefugeArrival, moorableSquadrons } from "../model/mission-mooring.js";
 import { missionDestination } from "../model/trade-mission.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, createLossRegister, derivesStatusAtBoot, purseAfterLoss, seaMayTakeHull, withoutLostHulls } from "../model/loss.js";
@@ -109,7 +109,7 @@ import { AUTOFIRE, enemyFiresAtYard } from "../model/settings.js";
 import { DANGER, dangerValue } from "../model/danger.js";
 import { GAME_TIME, supplySeconds } from "../model/game-time.js";
 import { voyageClock } from "../model/voyage-clock.js";
-import { buildReserves, burnReserves, squadronSupply, wagesFor } from "../model/supply.js";
+import { buildReserves, squadronSupply } from "../model/supply.js";
 import {
   closestTarget,
   escortFire,
@@ -186,7 +186,6 @@ import {
   yardAttackable,
   yardDefendsItself,
   yardEnterable,
-  quayFor,
   yardPortClosed,
 } from "../model/yards.js";
 import { shipTurnFactor } from "../model/turning.js";
@@ -244,7 +243,6 @@ import {
   pickUpOrder,
   steerTowards,
   destinationOf,
-  recallOrder,
   suspendsOnHelm,
   tradeOrder,
 } from "../model/orders.js";
@@ -921,8 +919,8 @@ function updatePortArrival() {
   // S207-D: the watcher is not sailing into a port, so arriving cannot take her anywhere.
   if (state.watcher) return false;
   const inPort = inHomePort();
-  const arrived = inPort && !state.wasInPort;
-  state.wasInPort = inPort;
+  const { arrived, wasInPort } = arrivalEdge(inPort, state.wasInPort);
+  state.wasInPort = wasInPort;
   // S192: mooring is not an event that opens the yard, it is a fact about where the squadron
   // is. A captain who ties up at any yard brings her squadron in with her, whether the yard
   // opens on screen or she just passes through her mooring ring. The player settled it
@@ -931,22 +929,14 @@ function updatePortArrival() {
   // A yard she cannot enter is said so when she crosses her ring, combat or not: the sea used to
   // stay silent on this path, and the captain was left wondering why her ship would not move.
   const crossed = arrived && state.world ? currentShipyard({ x: state.world.ship.x, y: state.world.ship.y }, state.world) : null;
-  if (crossed && quayFor(state.yards, crossed.id) === null) {
-    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(crossed.id) }), "danger", 3000);
+  // Resolve only after mooring: its fleet write may replace state before this decision.
+  const arrival = arrivalOutcome({ arrived, crossed, yards: state.yards, gameOver: state.gameOver,
+    playerCombat: state.playerCombat, activeYardId: state.activeYardId });
+  if (arrival.kind === "closed") {
+    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(arrival.yardId) }), "danger", 3000);
     return false;
   }
-  if (!arrived || state.gameOver || !state.playerCombat) return false;
-
-  // S230-B, S241: a yard the enemy holds is not a port. The captain can tie up there — the water
-  // is the water — but arriving does not open her shop. The player reported it twice (verbatim):
-  // "puedo entrar en el astillero, pero no conquistarlo" and "puedo entrar en el astillero aunque
-  // todavia no se haya rendido". This guard used to read the FORT alone, so an enemy yard nobody
-  // had fought yet — her garrison still `fighting` — opened her shop on arrival.
-  const arrivalYard = state.activeYardId;
-  if (!yardEnterable(state.yards, arrivalYard)) {
-    showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(arrivalYard) }), "danger", 3000);
-    return false;
-  }
+  if (arrival.kind === "none") return false;
 
   // Nothing is spent and no hull is touched: the shop asks, the player answers.
   try {
@@ -977,18 +967,8 @@ function updatePortArrival() {
  * a squadron that still has supply is not restocked for free on every visit to a quay.
  */
 function refillDryHulls() {
-  const ships = state.fleet?.ships ?? [];
-  const full = {};
-  for (const ship of ships) {
-    if (!ship || typeof ship.id !== "string") continue;
-    if (!ship.yardId) continue;
-    if (Number(state.supplyByHull[ship.id]) > 0) continue;
-    const days = Number(ship.days);
-    if (!Number.isFinite(days) || days <= 0) continue;
-    full[ship.id] = supplySeconds(days);
-  }
-  if (Object.keys(full).length === 0) return;
-  state.supplyByHull = { ...state.supplyByHull, ...full };
+  const reserves = refillDryHullReserves(state.fleet, state.supplyByHull);
+  if (reserves) state.supplyByHull = reserves;
 }
 
 function moorAtQuay() {
@@ -1007,34 +987,22 @@ function moorAtQuay() {
   // squadron keeps hers in her record (S264-A).
   // A recall is a destination order, and saved destinations do not retain its yard id. Let a dry
   // squadron moor only at the own placed yard the order actually names, not at a yard on the way.
-  const refugeArrival = isDryRefugeArrival({
-    order: state.activeOrder,
-    yard: currentShipyard(state.world?.ship, state.world),
-    yards: state.yards,
-    hullIds: [state.runtimeShip?.id, ...state.escorts.map((escort) => escort.id)],
+  const { refugeArrival, lines } = mooringLines({
+    helmId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts,
+    order: state.activeOrder, squadrons: state.squadrons, missions: state.missions,
+    yard: currentShipyard(state.world?.ship, state.world), yards: state.yards,
     reserves: state.supplyByHull,
   });
-  const lines = [
-    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts, order: refugeArrival ? null : state.activeOrder ?? null },
-    ...state.squadrons.map((squadron) => ({
-      captainId: squadron.id,
-      hull: squadron.ship,
-      escorts: squadron.escorts ?? [],
-      order: squadron.order?.destination ?? null,
-    })),
-  ];
   // S410: a merchant on a trade mission is not tied up by the quay. Her order is the mission, and a
   // moored hull waits for the player to tell her to sail: mooring her is what made the round depend
   // on where the player was standing. The player asked for it (verbatim): "si yo estoy en un
   // astillero, y el entra en el astillero, yo no tengo que decirle que zarpe".
-  for (const line of moorableSquadrons(lines, state.missions)) {
+  for (const line of lines) {
     const yard = currentShipyard({ x: line.hull.x, y: line.hull.y }, state.world);
-    // An enemy yard she cannot enter is no quay: passing her ring must not tie her there.
-    if (!yard || quayFor(state.yards, yard.id) === null) continue;
-    const next = moorSquadron(state.fleet, yard.id, line.captainId, line.escorts.map((escort) => escort.id));
-    if (next.ships.every((ship, index) => ship === (state.fleet?.ships ?? [])[index])) continue;
-    state.fleet = next;
-    if (refugeArrival && line.captainId === state.runtimeShip?.id) {
+    const decision = moorLine(state.fleet, line, yard, state.yards, refugeArrival, state.runtimeShip?.id);
+    if (!decision.fleet) continue;
+    state.fleet = decision.fleet;
+    if (decision.clearHelm) {
       state.activeOrder = clearOrder();
       state.ui.throttle = 0;
     }
@@ -2684,11 +2652,12 @@ function yardFortRecord(yard) {
 }
 
 function enterShipyard(yard) {
-  if (!state.world || !yard) return false;
+  const entry = shipyardEntry(state.world, yard, state.yards);
+  if (entry === "none") return false;
   // S226-A: a yard that is not the player's cannot be entered. The player's decision (verbatim):
   // "que no podre entrar en el hasta que despues de combatir, se rindan". Rending the garrison IS
   // taking the yard, so the door opens by itself the moment it changes hands.
-  if (!yardIsOurs(yard.id)) {
+  if (entry === "closed") {
     showBanner(t("sea.banner.yardClosed", { yard: yardNameOfId(yard.id) }), "danger", 3000);
     return false;
   }
@@ -5403,18 +5372,17 @@ function warnIfDry() {
  */
 function burnVoyageSupply(dt) {
   // S207-D: nobody is sailing, so nobody eats. The hull on screen is not the player's command.
-  if (state.watcher) return;
-  const result = burnReserves(state.supplyByHull, dt);
+  const result = burnVoyage(state.watcher, state.supplyByHull, dt);
+  if (!result) return;
   state.supplyByHull = result.reserves;
-  const owed = wagesFor(result.daysSpent, state.runtimeShip?.id, fleetUpkeep(state.fleet));
-  if (owed > 0) state.gold = Math.max(0, state.gold - owed);
+  const wages = voyageWages(result.daysSpent, state.runtimeShip?.id, state.fleet, state.gold);
+  if (wages.owed > 0) state.gold = wages.gold;
   if (result.dried.length > 0) {
     showBanner(t("sea.banner.noSupply", { name: hullName(result.dried[0]) }), "danger", 4000);
     // S302: a dry squadron sails back to the nearest shipyard of the player's. The recall replaces
     // whatever order was in force (S302-C), and it travels in `state.activeOrder`, which the save
     // writes with the voyage (S302-D).
-    const helmIds = new Set([state.runtimeShip?.id, ...state.escorts.map((escort) => escort.id)]);
-    if (result.dried.some((id) => helmIds.has(id))) recallToOwnYard();
+    if (helmDry(result.dried, state.runtimeShip?.id, state.escorts)) recallToOwnYard();
   }
 }
 
@@ -5426,8 +5394,7 @@ function burnVoyageSupply(dt) {
  * answers null for her, which is what keeps this from firing on every frame (S302-F).
  */
 function recallToOwnYard() {
-  if (!state.world) return;
-  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder, state.world);
+  const order = recallOrderForSea(state.world, state.yards, state.activeOrder);
   if (!order) return;
   state.activeOrder = order;
   // The helm is handed the order the same way a double click hands it one.
