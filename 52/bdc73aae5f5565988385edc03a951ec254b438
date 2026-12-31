@@ -1,0 +1,18 @@
+src/model/sea-save.js
+  h_8b9b8fe190c867 1-136
+src/ui/sea.js
+  h_8b9b8fe190c867 94-97,459,469,471,567,572,581-582,592-596,599-600
+test/sea-save.test.js
+  h_8b9b8fe190c867 1-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "52bdc73aae5f5565988385edc03a951ec254b438",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
