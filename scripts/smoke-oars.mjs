@@ -91,7 +91,7 @@ const seaWith = async (ship, { rigging = 100 } = {}) => {
         JSON.stringify({ gold: 5000, combat: { player: { condition: { rigging: riggingValue } } } }),
       );
     },
-    [JSON.stringify(ship), rigging],
+    [JSON.stringify({ ...ship, yardId: null }), rigging],
   );
   await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   await page.waitForTimeout(700);
@@ -193,7 +193,7 @@ await legacy.addInitScript(
       }),
     );
   },
-  [JSON.stringify(galleass)],
+  [JSON.stringify({ ...galleass, yardId: null })],
 );
 await legacy.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await legacy.waitForTimeout(900);

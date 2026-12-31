@@ -50,7 +50,7 @@ async function open(path, inbound = false) {
       localStorage.setItem("barcos:fleet:v1", fleetJson);
       localStorage.setItem("barcos:game:v1", gameJson);
     },
-    [JSON.stringify(fleet), JSON.stringify({ gold: PURSE, world: JSON.stringify(inbound
+    [JSON.stringify(path === "sea.html" ? { ...fleet, ships: [{ ...ship, yardId: null }] } : fleet), JSON.stringify({ gold: PURSE, world: JSON.stringify(inbound
       ? { ...world, ship: { ...world.ship, x: 115, heading: Math.PI } }
       : world) })],
   );

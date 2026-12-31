@@ -93,7 +93,11 @@ const inFleet = await page.evaluate((id) => {
 }, escort.id);
 if (inFleet !== 100) failures.push(`the shipyard did not repair the escort's fleet entry (hull ${inFleet})`);
 
-await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
+// Repair selected the escort; choose the captain before departing her command.
+await page.locator(`.fleet-item[data-ship-id="${captain.id}"] [data-refit]`).click();
+// Opening the sea directly watches it; the moored captain must actually depart.
+await Promise.all([page.waitForURL("**/sea.html*"), page.click("#set-sail-btn")]);
+await page.waitForLoadState("networkidle");
 await page.waitForTimeout(900);
 const atSea = await page.evaluate((id) => {
   window.dispatchEvent(new Event("beforeunload"));

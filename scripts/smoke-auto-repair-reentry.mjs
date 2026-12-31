@@ -45,7 +45,7 @@ await page.addInitScript(
     localStorage.setItem("barcos:fleet:v1", JSON.stringify({ v: 1, ships: [parsed], captainId: parsed.id }));
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold, world: worldJson }));
   },
-  [JSON.stringify(ship), JSON.stringify(world), GOLD],
+  [JSON.stringify({ ...ship, yardId: null }), JSON.stringify(world), GOLD],
 );
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(900);
