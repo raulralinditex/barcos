@@ -1,0 +1,37 @@
+odd/tasks/separar-logica-de-la-ui.md
+  s_04af37bc1076da::t_47c20f67ebb662 14,24
+src/storage/catalogue-storage.js
+  s_04af37bc1076da::t_e6c2fc8b674834 11
+src/storage/settings-storage.js
+  s_04af37bc1076da::t_496b178b8100e2 9,37-38
+src/ui/app.js
+  s_04af37bc1076da::t_bceebda31146b3 43-44
+src/ui/catalogue-editor.js
+  s_04af37bc1076da::t_c0f1df23683de8 4
+src/ui/sea.js
+  s_04af37bc1076da::t_254871d71a1392 105-106
+src/ui/settings-tab.js
+  s_04af37bc1076da::t_3b62e8801ed6da 23-24
+test/catalogue.test.js
+  s_04af37bc1076da::t_34a0d75cb5df10 205,221
+test/review-f4.test.js
+  s_04af37bc1076da::t_30ecb35badda7f 5
+test/storage-boundary.test.js
+  s_04af37bc1076da::t_0e38cdcc8c87c3 1-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "69b5b772ba8fb0f4de869d765feef822b3fddbd7",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
