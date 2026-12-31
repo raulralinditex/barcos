@@ -105,7 +105,7 @@ import {
   sellFishingMission,
 } from "../model/fishing-mission.js";
 import { missionHud } from "../model/mission-hud.js";
-import { moorableSquadrons } from "../model/mission-mooring.js";
+import { isDryRefugeArrival, moorableSquadrons } from "../model/mission-mooring.js";
 import {
   TRADE_MISSION,
   buyAtYard,
@@ -1190,8 +1190,17 @@ function moorAtQuay() {
   // S450: each line carries the order the squadron is under, because a hull doing what she was told
   // is not a hull waiting to be tied up. The helm's order is the sea's own `activeOrder`; a parked
   // squadron keeps hers in her record (S264-A).
+  // A recall is a destination order, and saved destinations do not retain its yard id. Let a dry
+  // squadron moor only at the own placed yard the order actually names, not at a yard on the way.
+  const refugeArrival = isDryRefugeArrival({
+    order: state.activeOrder,
+    yard: currentShipyard(state.world?.ship, state.world),
+    yards: state.yards,
+    hullIds: [state.runtimeShip?.id, ...state.escorts.map((escort) => escort.id)],
+    reserves: state.supplyByHull,
+  });
   const lines = [
-    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts, order: state.activeOrder ?? null },
+    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts, order: refugeArrival ? null : state.activeOrder ?? null },
     ...state.squadrons.map((squadron) => ({
       captainId: squadron.id,
       hull: squadron.ship,
@@ -1210,6 +1219,10 @@ function moorAtQuay() {
     const next = moorSquadron(state.fleet, yard.id, line.captainId, line.escorts.map((escort) => escort.id));
     if (next.ships.every((ship, index) => ship === (state.fleet?.ships ?? [])[index])) continue;
     state.fleet = next;
+    if (refugeArrival && line.captainId === state.runtimeShip?.id) {
+      state.activeOrder = clearOrder();
+      state.ui.throttle = 0;
+    }
     moored.push(line.captainId);
   }
   if (moored.length === 0) return false;
