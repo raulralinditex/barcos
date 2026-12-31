@@ -95,25 +95,11 @@ import { creditPurse } from "../model/purse.js";
 import { parseLegacyShip, parseSavedGame, prepareFleetSave, prepareSave } from "../model/sea-save.js";
 import { awardHold, bindGameTime, normaliseMarkets, shipHold, withHold } from "../model/commerce.js";
 import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, withMission } from "../model/mission-store.js";
-import {
-  FISHING_MISSION,
-  fishingMissionNeedsSell,
-  fishingMissionToGround,
-  nearestFishingBuyer,
-  normaliseFishingMission,
-  sellFishingMission,
-} from "../model/fishing-mission.js";
+import { resumeCaptainTrade, stepCaptainMission } from "../model/mission-step.js";
+import { FISHING_MISSION, normaliseFishingMission } from "../model/fishing-mission.js";
 import { missionHud } from "../model/mission-hud.js";
 import { isDryRefugeArrival, moorableSquadrons } from "../model/mission-mooring.js";
-import {
-  TRADE_MISSION,
-  buyAtYard,
-  mergeMissionHold,
-  missionDestination,
-  missionPurchaseCapacityKg,
-  planTrade,
-  sellAtYard,
-} from "../model/trade-mission.js";
+import { missionDestination } from "../model/trade-mission.js";
 import { ownWreck } from "../model/sinking.js";
 import { lostHullIds as combatLostIds, createLossRegister, derivesStatusAtBoot, purseAfterLoss, seaMayTakeHull, withoutLostHulls } from "../model/loss.js";
 import { isOutOfAmmo } from "../model/rearm.js";
@@ -154,7 +140,6 @@ import {
   fishingHud,
   freeRoomKg,
   normaliseFishing,
-  unitMassKg,
   yieldPerSecond,
 } from "../model/fishing.js";
 import { createTerrain } from "../model/terrain.js";
@@ -260,7 +245,6 @@ import {
   steerTowards,
   destinationOf,
   recallOrder,
-  resumeTrade,
   suspendsOnHelm,
   tradeOrder,
 } from "../model/orders.js";
@@ -1408,19 +1392,14 @@ function missionKey(key) {
 
 function resumeTradeMission() {
   const captainId = state.runtimeShip?.id;
-  const mission = missionOf(state.missions, captainId);
-  if (!mission) {
-    showBanner(t("sea.banner.noMission"), "info", 1800);
-    return;
-  }
-  // S405: the trip is rebuilt from the YARD, not from the saved point. A mission saved before this
-  // rule carries the authored coordinate, and a mission whose order was never parked has no point at
-  // all — `missionDestination` answers a yard id, not a destination object. Resolving it through the
-  // world is what makes the resumed trip land on the quay the sea actually has.
-  const parked = parkedTradeOrders.get(captainId) ?? tradeOrder(missionDestination(mission), state.world.ship, state.world);
-  const order = resumeTrade(parked);
-  if (!order) {
-    showBanner(t("sea.banner.noRoute"), "info", 1800);
+  const { order, reason } = resumeCaptainTrade({
+    mission: missionOf(state.missions, captainId),
+    parkedOrder: parkedTradeOrders.get(captainId),
+    position: state.world.ship,
+    world: state.world,
+  });
+  if (reason) {
+    showBanner(t(reason === "no-mission" ? "sea.banner.noMission" : "sea.banner.noRoute"), "info", 1800);
     return;
   }
   state.activeOrder = order;
@@ -1511,99 +1490,36 @@ function writeCaptainHold(captainId, hold) {
  * supplies and the enemies that bear on her all happen to it unchanged.
  */
 function workFishingMission(captainId, mission, position, atHelm) {
+  const fishing = fishingOf(captainId);
   const markets = state.markets ?? {};
-  const ground = mission.ground;
-  const groundOrder = () => destinationOrder(ground, position);
-  const sailTo = (order) => {
-    if (!order) return;
-    if (atHelm) {
-      state.activeOrder = order;
-      return;
+  const step = stepCaptainMission({
+    kind: "fishing", mission, position, atHelm, fishing, markets,
+    world: state.world, yardId: yardAtHull(position),
+    captain: (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null,
+    hold: holdOfCaptain(captainId),
+  });
+  if (step.fishing !== fishing) setFishing(step.fishing, captainId);
+  if (step.markets !== markets) state.markets = step.markets;
+  if (step.purseDelta) state.gold = creditPurse(state, step.purseDelta).gold;
+  if (step.writeHold) writeCaptainHold(captainId, step.hold);
+  for (const effect of step.effectOrder ?? ["mission", "banner"]) {
+    if (effect === "mission" && step.missionChanged) state.missions = withMission(state.missions, captainId, step.mission);
+    if (effect === "banner") for (const event of step.events) {
+      if (event.kind === "fishing-no-buyer") showBanner(t("sea.banner.fishingNoBuyer"), "info", 3200);
+      if (event.kind === "fishing-sold") {
+        showBanner(t("sea.banner.fishingSold", { units: fmtInt.format(event.units), gold: fmtInt.format(event.earned) }), "good", 2600);
+      }
     }
-    const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
-    if (parked) state.world = withSquadronDestination(state.world, captainId, destinationOf(order));
-  };
-
-  if (mission.phase === FISHING_MISSION.phase.toGround) {
-    const near = Math.hypot(position.x - ground.x, position.y - ground.y) <= Math.max(60, Number(ground.widthM) || 0);
-    if (!near) {
-      sailTo(groundOrder());
-      return;
-    }
-    // She is on the ground: the net goes in once, and from there the manual control is the player's
-    // (S445: `p` still stops the fishing). The mission only turns the page; it does not fight her hand.
-    const record = fishingOf(captainId);
-    if (!record.active) setFishing({ ...record, active: true }, captainId);
-    state.missions = withMission(state.missions, captainId, { ...mission, phase: FISHING_MISSION.phase.fishing });
-    return;
   }
-
-  if (mission.phase === FISHING_MISSION.phase.fishing) {
-    const hold = holdOfCaptain(captainId);
-    const caughtUnits = (hold.manifest.find((entry) => entry.commodityId === FISHING.commodityId)?.units ?? 0);
-    const roomKg = freeRoomKg(
-      (state.fleet?.ships ?? []).find((entry) => entry.id === captainId) ?? {},
-      hold,
-    );
-    const full = roomKg < unitMassKgOf();
-    const trip = { ...mission, caughtUnits };
-    if (!fishingMissionNeedsSell(trip, { holdFull: full })) {
-      // Still fishing: the net is hers to work, and the manual fishing keeps working exactly as it
-      // did (S440). The mission only watches the count.
-      state.missions = withMission(state.missions, captainId, trip);
-      return;
-    }
-    // The trip is full: the buyer is the nearest own or neutral port that BUYS the catch (S442).
-    const buyer = nearestFishingBuyer({
-      yards: state.world?.yards,
-      point: position,
-      world: state.world,
-      shipyards: state.world?.shipyards,
-    });
-    if (!buyer) {
-      // No fishmonger on this map: the trip keeps its catch and waits, and the banner says so once.
-      if (atHelm) showBanner(t("sea.banner.fishingNoBuyer"), "info", 3200);
-      state.missions = withMission(state.missions, captainId, trip);
-      return;
-    }
-    const heading = { ...trip, phase: FISHING_MISSION.phase.toSell, sellYardId: buyer, caughtUnits };
-    setFishing({ ...fishingOf(captainId), active: false, progress: 0 }, captainId);
-    state.missions = withMission(state.missions, captainId, heading);
-    sailTo(tradeOrder(buyer, position, state.world));
-    return;
+  if (!step.navigation) return;
+  const order = step.navigation.kind === "ground"
+    ? destinationOrder(step.navigation.ground, position)
+    : tradeOrder(step.navigation.yardId, position, state.world);
+  if (!order) return;
+  if (atHelm) state.activeOrder = order;
+  else if (state.squadrons.find((squadron) => squadron.id === captainId)) {
+    state.world = withSquadronDestination(state.world, captainId, destinationOf(order));
   }
-
-  if (mission.phase === FISHING_MISSION.phase.toSell) {
-    const yardId = yardAtHull(position);
-    if (!yardId || yardId !== mission.sellYardId) {
-      sailTo(tradeOrder(mission.sellYardId, position, state.world));
-      return;
-    }
-    const hold = holdOfCaptain(captainId);
-    const sale = sellFishingMission({ mission, yardId, markets, hold });
-    if (!sale) {
-      // A quay that takes her in but cannot buy the catch is no buyer: she turns for the ground and
-      // the next round finds the port the market really has.
-      state.missions = withMission(state.missions, captainId, { ...fishingMissionToGround(mission), sellYardId: null });
-      return;
-    }
-    // S424: the port she sold into is that many units fuller, and the memory is the sea's.
-    state.markets = { ...markets, [yardId]: sale.memory };
-    state.gold = creditPurse(state, sale.earned).gold;
-    writeCaptainHold(captainId, sale.hold);
-    state.missions = withMission(state.missions, captainId, sale.mission);
-    showBanner(
-      t("sea.banner.fishingSold", { units: fmtInt.format(sale.units), gold: fmtInt.format(sale.earned) }),
-      "good",
-      2600,
-    );
-    sailTo(destinationOrder(sale.mission.ground, position));
-  }
-}
-
-/** The kg one unit of the catch weighs, from the model (S113). */
-function unitMassKgOf() {
-  return unitMassKg();
 }
 
 /**
@@ -1719,105 +1635,39 @@ function workTradeMissions() {
     // A suspended merchant stays under the player's hand even after another captain takes the helm.
     if (parkedTradeOrders.has(captainId)) continue;
 
-    // A mission with no pair in force chooses one (S390), at the yard she is at or on the water.
-    let current = mission;
-    if (mission.waitingReason === TRADE_MISSION.reason.noRoute || !mission.buyYardId || !mission.sellYardId || !mission.commodityId) {
-      const plan = planTrade({
-        yards: state.world.yards,
-        markets,
-        budget: mission.budget,
-        // S451/S452: the mission's LIST is the whole input to the choice. The pair she is working
-        // (`buyYardId`/`sellYardId`) is the round in force, not a restriction on the next one.
-        allowedYards: mission.allowedYards,
-        world: state.world,
-      });
-      if (!plan) {
-        // Nothing worth sailing for right now: she waits where she is and the clock brings the
-        // markets back (S119, S391).
-        state.missions = withMission(state.missions, captainId, {
-          ...mission,
-          phase: TRADE_MISSION.phase.waiting,
-          waitingReason: TRADE_MISSION.reason.noRoute,
-        });
-        continue;
-      }
-      current = { ...mission, ...plan, phase: TRADE_MISSION.phase.toBuy, waitingReason: null };
-      state.missions = withMission(state.missions, captainId, current);
-    }
-
-    const yardId = yardAtHull(position);
-    const target = missionDestination(current);
-    const phase = current.phase;
-
-    // Buying: only at the port of the phase, and only when she is really there.
-    if (phase === TRADE_MISSION.phase.toBuy && yardId && yardId === current.buyYardId) {
-      const captain = (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null;
-      const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: missionPurchaseCapacityKg(captain, current) });
-      if (bought) {
-        // S424: the port she bought from is that many units poorer, and the memory is the SEA's: it
-        // travels in `markets` with the rest of the save, so the next autosave carries the drained
-        // yard and the free mission can find the way back a better plan than the way out.
-        state.markets = { ...markets, [yardId]: bought.memory };
-        state.missions = withMission(state.missions, captainId, bought.mission);
-        applyMissionCargo(captainId, current, bought.mission);
-        if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship, state.world) ?? clearOrder();
-        continue;
-      }
-    }
-
-    // A no-margin wait retries the same sale without dropping its cargo or capital.
-    const retrySale = phase === TRADE_MISSION.phase.waiting && current.waitingReason === TRADE_MISSION.reason.noMargin;
-    // Selling: only at the port of the phase, and never at a loss (S391).
-    if ((phase === TRADE_MISSION.phase.toSell || retrySale) && yardId && yardId === current.sellYardId) {
-      const sold = sellAtYard({ mission: retrySale ? { ...current, phase: TRADE_MISSION.phase.toSell } : current, yardId, markets });
-      if (sold) {
-        // S424: and the port she sold into is that many units fuller, persisted the same way. A sale
-        // that only waited for margin answers the memory she was handed, so this is a no-op then.
-        state.markets = { ...markets, [yardId]: sold.memory };
-        state.missions = withMission(state.missions, captainId, sold.mission);
-        applyMissionCargo(captainId, current, sold.mission);
-        // S414: with the switch on, the margin of the sale goes back to the common purse the moment
-        // she sells. The mission's budget is untouched by the model in that mode, so the money is
-        // credited here and nowhere else — cancelling still returns only the budget (S388).
-        //
-        // S418: the sea has no `savePurse` — the purse travels in the sea's own record and
-        // `saveGame` writes it, reconciling against the stored figure. Calling a function that does
-        // not exist here threw a ReferenceError on the first sale, inside the frame loop and outside
-        // the guard of `updateWorld`, which killed `requestAnimationFrame`: the sea froze and a
-        // reload brought it back. Leaving `goldSynced` untouched lets the next `saveGame` carry
-        // the difference instead of erasing it.
-        if (sold.toPurse > 0) {
-          state.gold = creditPurse(state, sold.toPurse).gold;
+    const step = stepCaptainMission({
+      kind: "trade", mission, position, atHelm, markets, world: state.world,
+      yardId: yardAtHull(position),
+      captain: (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null,
+      hold: holdOfCaptain(captainId),
+    });
+    if (step.plannedMission) state.missions = withMission(state.missions, captainId, step.plannedMission);
+    if (step.markets !== markets) state.markets = step.markets;
+    if (step.missionChanged) state.missions = withMission(state.missions, captainId, step.mission);
+    if (step.writeHold) writeCaptainHold(captainId, step.hold);
+    if (step.purseDelta > 0) state.gold = creditPurse(state, step.purseDelta).gold;
+    for (const effect of step.effectOrder ?? ["navigation", "banner"]) {
+      if (effect === "navigation" && step.navigation) {
+        const navigation = step.navigation;
+        const wanted = tradeOrder(navigation.yardId, position, state.world);
+        if (navigation.kind === "trade-reset") {
+          state.activeOrder = wanted ?? clearOrder();
+        } else if (wanted && atHelm) {
+          const live = state.activeOrder;
+          if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) state.activeOrder = wanted;
+        } else if (wanted && parked) {
+          const live = parked.order?.destination;
+          if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) {
+            state.world = withSquadronDestination(state.world, captainId, destinationOf(wanted));
+          }
         }
-        if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
-        if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
-        else if (!retrySale) showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
-        continue;
       }
-    }
-
-    // Sailing: the order of the phase is what moves her. A squadron the player is steering is
-    // suspended (S396) and keeps her mission without obeying it.
-    const destination = missionDestination(current);
-    if (!destination) continue;
-    const wanted = tradeOrder(destination, position, state.world);
-    if (!wanted) continue;
-    if (atHelm) {
-      const live = state.activeOrder;
-      if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) state.activeOrder = wanted;
-    } else if (parked) {
-      // A parked merchant sails her own trip (S264-A): the destination travels in her record.
-      const live = parked.order?.destination;
-      if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) {
-        state.world = withSquadronDestination(state.world, captainId, destinationOf(wanted));
+      if (effect === "banner") for (const event of step.events) {
+        if (event.kind === "trade-sold") showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(event.earned) }), "good", 2200);
+        if (event.kind === "trade-waiting") showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
       }
     }
   }
-}
-
-/** Apply only the mission's cargo change to the captain's own hold (S114, S8a). */
-function applyMissionCargo(captainId, previous, next) {
-  writeCaptainHold(captainId, mergeMissionHold(holdOfCaptain(captainId), previous, next));
 }
 
 /* ---------------------------------------------------------------- banner */
