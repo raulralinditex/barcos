@@ -21,7 +21,7 @@ import { referenceSpeedKn } from "./ship-model.js";
 import { clamp, angleDiff } from "./math.js";
 export { angleDiff } from "./math.js";
 import { garrisonSurrenderPct } from "./boarding.js";
-import { stepHull } from "./world.js";
+import { stepHull } from "./hull-physics.js";
 import { mulberry32 } from "./spread.js";
 import { LEVELS } from "./levels.js";
 import { hullTurnFactor } from "./turning.js";

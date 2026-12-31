@@ -11,7 +11,9 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
-import { clamp, normalizeSignedAngle as normalizeAngle } from "./math.js";
+import { normalizeSignedAngle as normalizeAngle } from "./math.js";
+import { KN_TO_MS, GARRISON_LOITER_M, WORLD, stepShip, riggingSpeedFactor } from "./hull-physics.js";
+export { KN_TO_MS, GARRISON_LOITER_M, WORLD, stepHull, stepShip, riggingSpeedFactor } from "./hull-physics.js";
 import { gateByDepth, nearestWater, runsAgroundAt, seawardBearing, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
@@ -34,71 +36,10 @@ import {
   effortStep,
   hasOarBanks,
   oarSpeedKn,
-  oarTurnFactor,
   rowingTarget,
-  speedUnderOars,
 } from "./oars.js";
 import { windAt, windEffect } from "./wind.js";
 import { FOG, discoveredWith, fogEnabled, normaliseDiscovered, serializeDiscovered } from "./fog.js";
-
-export const KN_TO_MS = 1852 / 3600;
-
-/**
- * How far from her yard a garrison sail LOOPS when she has nobody to fight (S422).
- *
- * The player's request (verbatim, L1): "ahora, todos los barcos enemigos estan varados en la costa, y
- * solo se mueven si ven a un barco mio, que habria que hacer para que estos barcos tuvieran un poco de
- * movimiento alrededor de su astillero?". Her decision (L2): "Varado + loiter con radio
- * (recomendado)" and "Radio medio y configurable".
- *
- * Before this, the drift heading was drawn ONCE at birth (`spawnOne`) and nothing but the leash, the
- * safe zone and the disengage ever rewrote it, so a sail nobody fought held one bearing until the
- * shore took her. Now she loops the band of water around her own yard at this radius.
- *
- * It ships WELL INSIDE `GARRISON_PATROL_M` on purpose: the leash is a backstop for the exceptional
- * case, and a patrol that needed it every few seconds would be the leash doing the sailing.
- */
-export const GARRISON_LOITER_M = 600;
-
-export const WORLD = {
-  radiusM: 5200,
-  pickupRadiusM: 60,
-  /** Rudder authority, rad/s at full helm. */
-  maxTurnRate: 0.55,
-  /** Gameplay multiplier over real speed, so a 6-knot galleon crosses the coastal band in about half a minute. */
-  arcadeScale: 12,
-  /** Fraction of max speed gained per second while accelerating. */
-  accelerationRate: 0.25,
-  /** Encounters appear inside a ring at this distance from the ship. */
-  spawnRadiusM: 2600,
-  despawnRadiusM: 3400,
-  /**
-   * Past this distance a ship in combat gives up the chase (S58). It sits well outside
-   * the engage radius, so a fight cannot flicker on and off at the edge.
-   */
-  disengageRadiusM: 4600,
-  /**
-   * A sail that was in combat and gave up the chase is forgotten much later than a
-   * passing one (S58): it is not erased the instant it disengages, which is exactly
-   * what read as "the enemy forgot me".
-   */
-  disengagedDespawnRadiusM: 10200,
-  /** Base treasure value before the zone loot factor, in gold. */
-  treasureBaseGold: [50, 100],
-  /**
-   * Water around the home port that no hostile may enter (S66). The port itself is
-   * 110 m; the zone is wide enough to cover the approach, so a player can repair and
-   * resupply without a fight parked on the quay.
-   */
-  safeZoneM: 300,
-  /**
-   * How far from her yard a garrison sail loops when she has nobody to fight (S422).
-   *
-   * A live tuning number like every other design constant (S79), and deliberately shorter than
-   * `GARRISON_PATROL_M`: the patrol contains the sail, so the leash rarely has to intervene.
-   */
-  garrisonLoiterM: GARRISON_LOITER_M,
-};
 
 /** The safe zone around the home port, readable on its own (S66). */
 export const SAFE_ZONE = WORLD;
@@ -194,11 +135,6 @@ export const ENEMY_POOLS = {
  * defining them in this module, and `world.js` uses all three of them itself.
  */
 export { advanceRng, mulberry32, spreadRng } from "./spread.js";
-
-const moveToward = (current, target, maxDelta) => {
-  if (Math.abs(target - current) <= maxDelta) return target;
-  return current + Math.sign(target - current) * maxDelta;
-};
 
 /** Zone for a distance from the origin, merging the band tuning with the data table. */
 export function zoneAtRadius(radiusM) {
@@ -568,127 +504,6 @@ export function withAfloatSquadrons(world, fleet) {
     next = { ...next, squadrons: placed };
   }
   return next;
-}
-
-/**
- * Advance the ship one tick. `input.turn` is helm (-1 port .. +1 starboard),
- * `input.throttle` is sail (0 .. 1), `input.wind` is the wind it feels. Speed
- * eases; it never teleports. The wind trims the speed and pushes the hull
- * sideways (S17).
- */
-/**
- * The one hull physics every ship obeys (S57): the player's, the enemy's and the
- * escort's. `stepShip` and the enemy AI both call it, so a rule added here reaches
- * every hull on the sea instead of only the captain's.
- *
- * The hull is described by `speedKn` (its own maximum) and `turnFactor` (its share of
- * the rudder rate, S48). `input.wind` is optional: a ship that feels no wind simply
- * sails straight.
- */
-export function stepHull(ship, input = {}, dt = 0) {
-  const turn = clamp(input.turn ?? 0, -1, 1);
-  const throttle = clamp(input.throttle ?? 0, 0, 1);
-  const wind = input.wind ?? null;
-
-  // A following wind lets the ship make more way; a head wind holds it back.
-  const windFactor = wind ? windEffect(wind, ship.heading ?? 0).speedFactor : 1;
-  // Shredded sails slow the hull (S89). The curve was declared in combat.js since S5 and
-  // nothing applied it, so a dismasted ship sailed as fast as a whole one. It is applied
-  // here, in the one physics every hull obeys (S57), so the rule reaches the player, the
-  // escorts and the enemies alike.
-  const rigFactor = riggingSpeedFactor(input.rigging);
-  const sailKn = ship.speedKn * windFactor * rigFactor;
-  // The oars are a reserve propulsion, not an extra engine (S159-A): the hull makes way at
-  // the greater of sail and oars, never their sum. `input.oars` is what the sea knows about
-  // the crew at the oars; a hull that does not declare them carries no such record and sails
-  // exactly as it always did (S159-I).
-  const oarKn = Number(input.oars?.speedKn) > 0 ? Number(input.oars.speedKn) : 0;
-  const targetSpeed = throttle * speedUnderOars(sailKn, oarKn);
-  const currentSpeedKn = moveToward(
-    ship.currentSpeedKn ?? 0,
-    targetSpeed,
-    ship.speedKn * WORLD.accelerationRate * dt,
-  );
-
-  // The hull's own share of the rudder rate: a heavy hull turns wider (S48). A ship with
-  // no factor on record turns at the base rate, as it always did. A crew at the oars sharpens
-  // the helm (S159-F), which is the tactical manoeuvre the oars are for.
-  const turnFactor = Number.isFinite(ship.turnFactor) && ship.turnFactor > 0 ? ship.turnFactor : 1;
-  const oarTurn = oarTurnFactor(input.oars ?? null);
-  const heading = normalizeAngle(
-    (ship.heading ?? 0) + turn * WORLD.maxTurnRate * turnFactor * oarTurn * dt,
-  );
-  const distanceM = currentSpeedKn * KN_TO_MS * WORLD.arcadeScale * dt;
-
-  let x = ship.x + Math.cos(heading) * distanceM;
-  let y = ship.y + Math.sin(heading) * distanceM;
-
-  // The wind pushes the hull sideways, perpendicular to where the bow points.
-  if (wind) {
-    const { driftFactor } = windEffect(wind, heading);
-    const driftM = distanceM * driftFactor;
-    const beam = heading + Math.PI / 2;
-    const side = Math.cos(wind.direction - beam) >= 0 ? 1 : -1;
-    x += Math.cos(beam) * driftM * side;
-    y += Math.sin(beam) * driftM * side;
-  }
-
-  const radius = Math.hypot(x, y);
-  if (radius > WORLD.radiusM) {
-    const scale = WORLD.radiusM / radius;
-    x *= scale;
-    y *= scale;
-  }
-
-  // The shallow water is a wall (S339). This is the one gate every hull passes — the captain's, the
-  // escorts', the enemies' — because it sits in the physics they all share (S57), not in a caller.
-  //
-  // S368: a hull that could not take her step loses her way through it instead of keeping it.
-  //
-  // Measured before this: a hull pressed on the shore kept 5 kn and moved 0 m, frame after frame,
-  // forever — her speed was returned untouched while the gate gave her back her own position, so
-  // nothing ever slowed her and the fleet stayed pinned against the beach. The player reported it
-  // (verbatim): "los barcos se quedan bloqueados en las playas ... no pierdan a la flota".
-  //
-  // What she carries into the next tick is the speed she REALLY made. The share is measured on the
-  // step she wanted and the step she got, so open water is untouched (a share of 1 costs nothing)
-  // and a hull against the sand is stopped by her own physics instead of by a rule about beaches.
-  //
-  // S398: what the share was written for is a DEAD STOP, and since the gate slides (S397) that is no
-  // longer what a shortened step means. A hull arriving bow-on keeps only a small part of her step,
-  // and charging her that share compounded it tick after tick until she was stopped again against a
-  // shore the gate had just let her graze — the player's symptom survived the slide. So a hull that
-  // SLID, meaning the gate shortened her step but she still made way, keeps the speed she had, exactly
-  // as in open water; the beach is not a brake. A hull the gate truly stopped (it handed her back her
-  // own position, so she made no way at all) still pays the share S368 asks for.
-  const reached = gateByDepth(input.terrain ?? null, ship, { x, y });
-  const wantedM = Math.hypot(x - Number(ship.x), y - Number(ship.y));
-  const madeM = Math.hypot(reached.x - Number(ship.x), reached.y - Number(ship.y));
-  // A hull with no way on has nothing to lose, and a step that was not shortened costs nothing.
-  const shortened = wantedM > 1e-9 && madeM < wantedM - 1e-9;
-  const stopped = shortened && madeM < 1e-9;
-  const carriedKn = stopped ? currentSpeedKn * Math.max(0, madeM / wantedM) : currentSpeedKn;
-
-  return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn: carriedKn };
-}
-
-/**
- * The share of its speed a hull may still make with the rigging it has left (S89).
- *
- * `combatant` is the same shape `combat.js` hands around; anything missing, broken or
- * absent means a whole rig, because a ship with no combat state has taken no damage. The
- * curve is the one `speedFactor` in combat.js declares, kept here so the physics stays
- * pure and does not import the combat model back.
- */
-export function riggingSpeedFactor(combatant) {
-  const rigging = Number(combatant?.condition?.rigging);
-  if (!Number.isFinite(rigging)) return 1;
-  return 0.3 + 0.7 * (clamp(rigging, 0, 100) / 100);
-}
-
-/** The captain's hull: the shared physics of `stepHull`, nothing of its own (S57). */
-export function stepShip(ship, input = {}, dt = 0) {
-  return stepHull(ship, input, dt);
 }
 
 /**
@@ -1156,18 +971,8 @@ function withDraft(spec) {
  */
 const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
 
-export function updateWorld(world, input = {}, dt = 0) {
-  const timeS = (world.timeS ?? 0) + dt;
-  // The wind the ship feels right now; the caller may override it (tests, replay).
-  const wind = input.wind ?? windAt(world.seed, timeS);
-  // The geography of this sea (S337), asked once per tick and handed to every hull: the gate lives in
-  // the shared physics (S339), so a rule added here reaches the captain, the escorts and the enemies
-  // alike. Without it the sea is the disc of water it always was (S345).
-  const terrain = terrainOf(world);
-  // The effort left in every crew at the oars (S159-D), and the record that carries it into
-  // the physics (S159-A). A hull that declares no banks gets an empty record and sails
-  // exactly as she did before the rule existed (S159-I).
-  const oars = oarRecord(world, input, wind, dt);
+/** Move the helmed line and then each parked squadron, in frame order. */
+function stepFleetMovement(world, input, wind, dt, oars, terrain) {
   // `rigging` carries the captain's combat state, so her shredded sails slow her too
   // (S89); a caller that knows nothing about combat sails with a whole rig.
   // S213-D: the formation decides how much sail the captain keeps. In battle she shortens it so
@@ -1242,32 +1047,11 @@ export function updateWorld(world, input = {}, dt = 0) {
     .filter(isSquadron)
     // S455: her escorts react to the same hostiles the helm's do, so the encounters travel with her.
     .map((squadron) => stepSquadron({ ...squadron, encounters: world.encounters }, wind, dt, oars, terrain));
-  let rngState = world.rngState;
-  let nextId = world.nextId;
-  const rnd = () => {
-    const r = mulberry32(rngState);
-    rngState = r.state;
-    return r.value;
-  };
+  return { world, ship, escorts, squadrons };
+}
 
-  let gold = world.gold;
-  let collected = 0;
-  // The level the sea is on and the sails it owns (S140). A save or a test that knows
-  // nothing about levels sails the level it has, which is level 1. A save written before
-  // levels existed has no quota record: the sails already afloat become that record, so
-  // opening an old save does not seed a second quota on top of it.
-  const level = normaliseLevel(world.level);
-  let levelEnemies = Array.isArray(world.levelEnemies) ? [...world.levelEnemies] : [];
-  // The victories this level has won so far (S150). A save or a test that knows nothing
-  // about them starts the level with none, which is what a fresh level is.
-  const levelVictories = normaliseVictories(world.levelVictories);
-  if (levelEnemies.length === 0) {
-    levelEnemies = world.encounters
-      .filter((encounter) => encounter.type === "enemy")
-      .map((encounter) => encounter.id)
-      .filter((id) => Number.isFinite(id));
-  }
-
+/** Move free enemy sails; engaged combat remains with its own AI. */
+function stepDriftingEncounters(world, terrain, dt) {
   // move enemy sails, bounce them off the world's edge. An engaged enemy is under
   // its own combat AI, so the drift step hands control over and stays out of the way.
   //
@@ -1280,7 +1064,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // de barcos sobre el mar, que no se mueven ni hacen nada". A sail with no fight drifts, and the
   // stale claim is dropped so the record says what is true of her.
   const underCombatAi = (encounter) => encounter.engaged === true && Boolean(encounter.combat);
-  let encounters = world.encounters.map((encounter) => {
+  return world.encounters.map((encounter) => {
     if (encounter.type !== "enemy" || underCombatAi(encounter)) return encounter;
     const released = encounter.engaged === true
       ? { ...encounter, engaged: false, wasEngaged: true }
@@ -1352,6 +1136,10 @@ export function updateWorld(world, input = {}, dt = 0) {
     return { ...released, x, y, drift: { ...drift, heading } };
   });
 
+}
+
+/** Collect cargo and update standing pickup orders. */
+function collectPickups(encounters, squadrons, ship, escorts, gold, collected) {
   // Collect treasures and wrecks under any hull of the squadron (S128). The captain used
   // to be the only one who could pick anything up, so a prize she sailed past went to
   // nobody: the sea has no reason to care which of our hulls reaches it.
@@ -1397,6 +1185,11 @@ export function updateWorld(world, input = {}, dt = 0) {
     };
   });
 
+  return { encounters, squadrons, gold, collected, salvaged, pickers };
+}
+
+/** Release distant fights and apply the existing distance retention rule. */
+function retainEncounters(encounters, pickers, ship) {
   // An enemy in combat is not forgotten for being far: it is the one hunting you, and
   // erasing it mid-fight reads as the sea losing its memory (S58). Past the disengage
   // radius it gives up the chase instead, releases its combat and goes back to drifting,
@@ -1441,6 +1234,11 @@ export function updateWorld(world, input = {}, dt = 0) {
     return distance <= forget;
   });
 
+  return encounters;
+}
+
+/** Replenish the sea and advance garrison clocks. */
+function replenishEncounters(world, ship, encounters, levelEnemies, dt, rnd, nextId) {
   // A defeated enemy never comes back (S139). The spawner below skips every id this sea
   // has already finished.
   const finished = defeatedEnemyIds(world);
@@ -1669,6 +1467,77 @@ export function updateWorld(world, input = {}, dt = 0) {
     clocks[zoneId] = wanted > 0 ? 0 : advanceGarrisonClock(clock, dt, { room, producers: yardsHere.length });
   }
 
+  return { nextId, clocks, garrisonSeeded, corsairsSeeded, mode };
+}
+
+/** Apply conquest pressure and the mode's progression in that order. */
+function advanceWorldProgress(next, mode) {
+  // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
+  // and it answers null when there is nothing to take, so the shipped mode pays nothing for it.
+  const pressure = enemyPressure(next);
+  const withPressure = pressure.taken ? { ...next, yards: pressure.yards, yardTakenBack: pressure.taken } : next;
+
+  // S171: whether the sea advances is the mode's question, not the level's. "Batalla por
+  // nivel" answers exactly what the two lines above used to do — advance when the victories
+  // the level asks for are won — and `advance` returns the next world, or null to stay.
+  const advanced = mode.advance(withPressure);
+  return advanced ?? withPressure;
+}
+
+export function updateWorld(world, input = {}, dt = 0) {
+  const timeS = (world.timeS ?? 0) + dt;
+  // The wind the ship feels right now; the caller may override it (tests, replay).
+  const wind = input.wind ?? windAt(world.seed, timeS);
+  // The geography of this sea (S337), asked once per tick and handed to every hull: the gate lives in
+  // the shared physics (S339), so a rule added here reaches the captain, the escorts and the enemies
+  // alike. Without it the sea is the disc of water it always was (S345).
+  const terrain = terrainOf(world);
+  // The effort left in every crew at the oars (S159-D), and the record that carries it into
+  // the physics (S159-A). A hull that declares no banks gets an empty record and sails
+  // exactly as she did before the rule existed (S159-I).
+  const oars = oarRecord(world, input, wind, dt);
+  const movement = stepFleetMovement(world, input, wind, dt, oars, terrain);
+  world = movement.world;
+  const { ship, escorts } = movement;
+  let { squadrons } = movement;
+  let rngState = world.rngState;
+  let nextId = world.nextId;
+  const rnd = () => {
+    const r = mulberry32(rngState);
+    rngState = r.state;
+    return r.value;
+  };
+
+  let gold = world.gold;
+  let collected = 0;
+  // The level the sea is on and the sails it owns (S140). A save or a test that knows
+  // nothing about levels sails the level it has, which is level 1. A save written before
+  // levels existed has no quota record: the sails already afloat become that record, so
+  // opening an old save does not seed a second quota on top of it.
+  const level = normaliseLevel(world.level);
+  let levelEnemies = Array.isArray(world.levelEnemies) ? [...world.levelEnemies] : [];
+  // The victories this level has won so far (S150). A save or a test that knows nothing
+  // about them starts the level with none, which is what a fresh level is.
+  const levelVictories = normaliseVictories(world.levelVictories);
+  if (levelEnemies.length === 0) {
+    levelEnemies = world.encounters
+      .filter((encounter) => encounter.type === "enemy")
+      .map((encounter) => encounter.id)
+      .filter((id) => Number.isFinite(id));
+  }
+
+  let encounters = stepDriftingEncounters(world, terrain, dt);
+
+  const pickup = collectPickups(encounters, squadrons, ship, escorts, gold, collected);
+  ({ encounters, squadrons, gold, collected } = pickup);
+  const { salvaged, pickers } = pickup;
+
+  encounters = retainEncounters(encounters, pickers, ship);
+
+  const replenished = replenishEncounters(world, ship, encounters, levelEnemies, dt, rnd, nextId);
+  nextId = replenished.nextId;
+  const { clocks, garrisonSeeded, corsairsSeeded, mode } = replenished;
+
   const next = {
     ...world,
     ship,
@@ -1715,16 +1584,7 @@ export function updateWorld(world, input = {}, dt = 0) {
     ...(world.victoryAnnounced ? { victoryAnnounced: true } : {}),
   };
 
-  // S218: in a conquest the enemy tries to take a conquered yard back. The rule is the map's,
-  // and it answers null when there is nothing to take, so the shipped mode pays nothing for it.
-  const pressure = enemyPressure(next);
-  const withPressure = pressure.taken ? { ...next, yards: pressure.yards, yardTakenBack: pressure.taken } : next;
-
-  // S171: whether the sea advances is the mode's question, not the level's. "Batalla por
-  // nivel" answers exactly what the two lines above used to do — advance when the victories
-  // the level asks for are won — and `advance` returns the next world, or null to stay.
-  const advanced = mode.advance(withPressure);
-  return advanced ?? withPressure;
+  return advanceWorldProgress(next, mode);
 }
 
 /**

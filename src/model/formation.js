@@ -9,7 +9,7 @@
  * Pure and UI-free, like the rest of the model: same inputs, same positions.
  */
 
-import { KN_TO_MS, WORLD } from "./world.js";
+import { KN_TO_MS, WORLD } from "./hull-physics.js";
 import { clamp, angleDiff, normalizePositiveAngle as normaliseAngle } from "./math.js";
 import { gateByDepth } from "./depth-rule.js";
 import { windEffect } from "./wind.js";
