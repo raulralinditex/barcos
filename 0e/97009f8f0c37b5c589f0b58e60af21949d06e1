@@ -1,0 +1,14 @@
+test/i18n-catalogue.test.js
+  h_8b9b8fe190c867 3-5,7-15,125-188,190-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0e97009f8f0c37b5c589f0b58e60af21949d06e1",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
