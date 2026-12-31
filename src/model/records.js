@@ -193,30 +193,39 @@ function recordedHelm(world, captainId, ships = []) {
     (ships.length === 0 || ships.some((ship) => ship?.id === activeId)) ? activeId : captainId;
 }
 
-/** Take a keyed combat record, respecting the saved slot and tolerating legacy placement. */
-function takeKeyedCombat(combat, shipId, context = {}) {
-  const preferred = combatSlotOf(shipId, { ...context, record: combat });
-  const slot = [preferred, COMBAT_SLOT.escort, COMBAT_SLOT.squadron].find((candidate) =>
-    (candidate === COMBAT_SLOT.escort || candidate === COMBAT_SLOT.squadron) &&
-    combat[candidate]?.[shipId] != null);
-  if (!slot) return { combat, nextPlayer: null };
+/** Slot names are not safe hull keys: in particular squadrons.escorts is a subtable. */
+const reservedCombatId = (id) => Object.values(COMBAT_SLOT).includes(id);
+
+/** Take a keyed combat record only when no second keyed copy would shadow its new player. */
+function takeKeyedCombat(combat, shipId) {
+  const slots = [COMBAT_SLOT.escort, COMBAT_SLOT.squadron].filter((slot) => combat[slot]?.[shipId] != null);
+  if (slots.length > 1) return { combat, nextPlayer: null, conflict: true };
+  if (slots.length === 0) return { combat, nextPlayer: null, conflict: false };
+  const slot = slots[0];
   const { [shipId]: nextPlayer, ...table } = combat[slot];
-  return { combat: { ...combat, [slot]: table }, nextPlayer };
+  return { combat: { ...combat, [slot]: table }, nextPlayer, conflict: false };
 }
 
-/** Move the player role without overwriting an existing keyed record for the old helm. */
+/** Move the player role without losing any existing keyed record. */
 function combatForHelm(combat, oldHelm, newHelm, fleet = {}) {
-  // If neither the save nor the fleet identifies the old helm, there is no safe key for her.
-  // Keep the legacy combat unchanged instead of discarding an unidentifiable player record.
-  if (!combat || typeof combat !== "object" || typeof oldHelm !== "string" || !oldHelm || oldHelm === newHelm) return combat;
-  const context = { captainId: fleet.captainId, ships: fleet.ships, activeId: oldHelm };
+  // If either name is unsafe or absent from a known fleet, the combat cannot be moved safely.
+  if (!combat || typeof combat !== "object" || typeof oldHelm !== "string" || !oldHelm || oldHelm === newHelm ||
+      reservedCombatId(oldHelm) || reservedCombatId(newHelm)) return combat;
+  const ships = Array.isArray(fleet.ships) ? fleet.ships : [];
+  if (ships.length && !ships.some((ship) => ship?.id === newHelm)) return combat;
+  const context = { captainId: fleet.captainId, ships, activeId: oldHelm };
   const oldSlot = combatSlotOf(oldHelm, { ...context, record: combat });
-  const { combat: withoutNew, nextPlayer } = takeKeyedCombat(combat, newHelm, context);
-  if (!combat.player && nextPlayer === null) return combat;
+  // An existing old-helm key and player are distinct stored records, even when their values match.
+  if (combat.player && oldSlot !== COMBAT_SLOT.player) return combat;
+  const { combat: withoutNew, nextPlayer, conflict } = takeKeyedCombat(combat, newHelm);
+  if (conflict || (!combat.player && nextPlayer === null)) return combat;
   const { player, ...rest } = withoutNew;
   let next = { ...rest, ...(nextPlayer !== null ? { player: nextPlayer } : {}) };
-  if (player && oldSlot === COMBAT_SLOT.player) {
-    next = withCombatRecord(next, oldHelm, player, { ...context, activeId: newHelm });
+  if (player) {
+    const destination = { ...context, activeId: newHelm };
+    if (typeof player !== "object" || Array.isArray(player) ||
+        combatSlotOf(oldHelm, { ...destination, record: next }) === COMBAT_SLOT.player) return combat;
+    next = withCombatRecord(next, oldHelm, player, destination);
   }
   return next;
 }
@@ -244,18 +253,23 @@ function applyPurse(record, intent) {
     const world = base.world ? deserializeWorld(base.world) : null;
     const ships = Array.isArray(context.ships) ? context.ships : [];
     playerOwner = recordedHelm(world, intent.promoteFrom, ships);
-    if (playerOwner === intent.promoteFrom) {
-      // Promotion keeps its original escort placement for the old captain.
-      const { combat: withoutNew, nextPlayer } = takeKeyedCombat(combat, intent.promoteTo, context);
-      if (combat.player || nextPlayer !== null) {
-        const { player, ...rest } = withoutNew;
-        patchedCombat = {
-          ...rest,
-          ...(player ? { escorts: { ...rest.escorts, [intent.promoteFrom]: player } } : {}),
-          ...(nextPlayer !== null ? { player: nextPlayer } : {}),
-        };
+    if (playerOwner === intent.promoteFrom &&
+        !reservedCombatId(intent.promoteFrom) && !reservedCombatId(intent.promoteTo)) {
+      // Promotion keeps its original escort placement, but never overwrites another saved copy.
+      const occupied = combat.player && (combat.escorts?.[intent.promoteFrom] != null ||
+        combat.squadrons?.[intent.promoteFrom] != null);
+      const { combat: withoutNew, nextPlayer, conflict } = takeKeyedCombat(combat, intent.promoteTo);
+      if (!occupied && !conflict) {
+        if (combat.player || nextPlayer !== null) {
+          const { player, ...rest } = withoutNew;
+          patchedCombat = {
+            ...rest,
+            ...(player ? { escorts: { ...rest.escorts, [intent.promoteFrom]: player } } : {}),
+            ...(nextPlayer !== null ? { player: nextPlayer } : {}),
+          };
+        }
+        playerOwner = intent.promoteTo;
       }
-      playerOwner = intent.promoteTo;
     }
   } else if (patch && combat) {
     // S202-B: the repaired hull's condition has to land in the slot the sea reads her from. The
