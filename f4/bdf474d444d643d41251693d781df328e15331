@@ -1,0 +1,19 @@
+scripts/smoke-fort-owner.mjs
+  s_badc1d6be81012::t_594c828d4e86cf 3,26,49-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f4bdf474d444d643d41251693d781df328e15331",
+  "prompts": {},
+  "sessions": {
+    "s_badc1d6be81012": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc05-7218-733e-b877-f9fa3253b7d2",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
