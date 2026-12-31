@@ -1,0 +1,19 @@
+odd/tasks/revision-general-pendientes.md
+  s_04af37bc1076da::t_54549155219e9c 66,77-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9875e85194dcf7f5d7895bbc40146e1a6ba146aa",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
