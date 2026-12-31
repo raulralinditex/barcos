@@ -1,7 +1,7 @@
 /**
  * The catalogue editor on the settings screen (S80-S82).
  *
- * A view over `src/model/catalogue.js` and `catalogue-storage.js`, like the tuning
+ * A view over `src/model/catalogue.js` and `src/storage/catalogue-storage.js`, like the tuning
  * fields are a view over `settings.js`. The screen decides nothing: it lists what the
  * catalogue holds, shows each field with the margin that field actually has, and hands
  * every change back to the model, which clamps it.

@@ -202,7 +202,7 @@ test("S83: normalising a catalogue never throws and never returns a partial list
 
 test("S83: applying a catalogue pushes a new hull into the live list", async () => {
   const { HULLS: live } = await import("../src/data/naval-data.js");
-  const { applyCatalogue } = await import("../src/model/catalogue-storage.js");
+  const { applyCatalogue } = await import("../src/storage/catalogue-storage.js");
   const before = live.length;
   const created = newHull({ name: "Casco de prueba aplicado", arqueo: [100, 200] });
   try {
@@ -218,7 +218,7 @@ test("S83: applying a catalogue pushes a new hull into the live list", async () 
 
 test("S83: applying a catalogue edits a shipped hull in place, keeping its identity", async () => {
   const { HULLS: live } = await import("../src/data/naval-data.js");
-  const { applyCatalogue } = await import("../src/model/catalogue-storage.js");
+  const { applyCatalogue } = await import("../src/storage/catalogue-storage.js");
   const galeon = live.find((hull) => hull.id === "galeon-guerra");
   const original = { priceGold: galeon.priceGold, name: galeon.name };
   try {

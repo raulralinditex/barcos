@@ -6,7 +6,7 @@
  * human can read it in the browser and a corrupted blob is caught by the normaliser.
  */
 
-import { SETTINGS_BLOCKS, applySettings, normaliseSettings } from "./settings.js";
+import { SETTINGS_BLOCKS, applySettings, normaliseSettings } from "../model/settings.js";
 
 export const SETTINGS_KEY = "barcos:settings:v1";
 
@@ -34,8 +34,8 @@ export function saveStoredSettings(settings) {
  * The boot step both screens run: read what is stored and put it into the live
  * constants. Returns what was applied, so the settings screen can show it.
  */
-import { bindGarrison, bindSettingsBlocks } from "./modes/conquest.js";
-import * as garrison from "./garrison.js";
+import { bindGarrison, bindSettingsBlocks } from "../model/modes/conquest.js";
+import * as garrison from "../model/garrison.js";
 
 export function bootSettings() {
   const applied = applySettings(loadStoredSettings());

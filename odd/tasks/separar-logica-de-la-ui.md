@@ -11,7 +11,7 @@ G3. Amarre y suministros → `src/model/sea-port-step.js`: `stepPort(snapshot, d
 G4. Combate, pérdidas y botín → `src/model/sea-battle-step.js`: `stepBattle(snapshot, dt, rngState) -> { snapshot, rngState, events, claims }`. Primer test: un intercambio escolta/fuerte con semilla fija no muta la entrada y conserva el orden de disparos. Smokes: `smoke-fort-combat`, `smoke-handover`, `smoke-own-wreck`. Puede tocar `sea-combat.js` (ayudantes que mutan). Depende del contrato de reclamos de G1. NOTA: `smoke-handover` ya falla antes de la revisión: usar la tabla de smokes de referencia.
 G5. Restauración y victoria → `src/model/sea-restore.js` y `sea-transition.js`: `restoreSea(saved, fleet, seed) -> snapshot`; `transitionVictory(snapshot, seed) -> { snapshot, effects }`. Primer test: precedencia heredada de reservas/combate y de la restauración del observador; luego victoria única y reembolso de presupuestos de misión. Smokes: `smoke-victory`, `smoke-refit-boot`. Depende de la forma de guardado de G1 y del snapshot de G2-G4.
 G6. Decisiones del astillero → `src/model/yard-actions.js`: `purchase(input, id)`, `trade(input)`, `selectSailingCaptain(input) -> result` (inyectar el id, porque `toRuntimeShip` usa reloj y azar). Primer test: una compra asequible selecciona la capitana local sin mutar la entrada; luego una operación del mercado actualiza la bodega correcta. Smokes: `smoke-launch-selects`, `smoke-refit`, `smoke-market`. Toca `src/ui/app.js`.
-G7. Reubicar `src/model/catalogue-storage.js` y `src/model/settings-storage.js` a `src/storage/` (ajustar imports en `app.js`, `sea.js`, `settings-tab.js`). REQUIERE CONFIRMACIÓN DEL USUARIO: `test/catalogue.test.js` y `test/review-f4.test.js` importan el almacenamiento del catálogo desde su ruta actual (hay que cambiar un import en un test existente).
+G7. Reubicar `src/model/catalogue-storage.js` y `src/model/settings-storage.js` a `src/storage/` (ajustar imports en `app.js`, `sea.js`, `settings-tab.js`). HECHO (autorizado por el usuario: solo cambia la ruta de import en `test/catalogue.test.js` y `test/review-f4.test.js`). `test/storage-boundary.test.js` fija que `src/model/` no toca `localStorage` ni importa de `src/storage/`.
 
 ## Tasks
 
@@ -21,7 +21,7 @@ G7. Reubicar `src/model/catalogue-storage.js` y `src/model/settings-storage.js` 
 - T4 (G4) combate, pérdidas y botín — route: worker, tras G1 — commit: —
 - T5 (G5) restauración y victoria — route: worker, tras G1-G4 — commit: —
 - T6 (G6) decisiones del astillero — route: worker, en paralelo con T1-T5 (toca `app.js`, no `sea.js`) — commit: —
-- T7 (G7) reubicación del almacenamiento — BLOQUEADA por confirmación — commit: —
+- T7 (G7) reubicación del almacenamiento — HECHA — commit: ver `git log -- src/storage`
 - T8 verificación independiente final (guardado, misiones, combate) — commit: —
 
 ## Log
