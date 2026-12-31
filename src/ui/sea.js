@@ -70,11 +70,9 @@ import {
   firingLinesFor,
   deserializeFleet,
   fleetUpkeep,
-  mergeSeaFleet,
   moorSquadron,
   reconcileCaptainPosition,
   removeShip,
-  withLiveCondition,
   commandSailingWith,
   shipsAtYard,
   shipsAvailableAtYard,
@@ -93,9 +91,10 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { carryPurse, creditPurse } from "../model/purse.js";
-import { awardHold, bindGameTime, carryMarketMoves, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
-import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { creditPurse } from "../model/purse.js";
+import { parseLegacyShip, parseSavedGame, prepareFleetSave, prepareSave } from "../model/sea-save.js";
+import { awardHold, bindGameTime, normaliseMarkets, shipHold, withHold } from "../model/commerce.js";
+import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, withMission } from "../model/mission-store.js";
 import {
   FISHING_MISSION,
   fishingMissionNeedsSell,
@@ -230,8 +229,6 @@ import {
   markDefeated,
   nearestShipyard,
   recordVictory,
-  serialiseCombatant as serialiseOneCombatant,
-  serializeWorld,
   updateWorld,
   zoneAtRadius,
   zoneById,
@@ -459,8 +456,7 @@ function applyStaticTranslations() {
 function loadFleet() {
   try {
     // The single-ship key is the save written before fleets existed: adopt it.
-    const legacy = JSON.parse(localStorage.getItem(SHIP_KEY) ?? "null");
-    const legacyShip = legacy && Number.isFinite(legacy.speedKn) ? legacy : null;
+    const legacyShip = parseLegacyShip(localStorage.getItem(SHIP_KEY));
     const fleet = deserializeFleet(localStorage.getItem(FLEET_KEY), legacyShip);
     return { fleet, legacyShip };
   } catch {
@@ -470,13 +466,10 @@ function loadFleet() {
 
 function loadSavedGame() {
   try {
-    const game = JSON.parse(localStorage.getItem(GAME_KEY));
-    // A corrupted or hand-edited save must not sail with a debt (S32).
-    if (game && game.gold !== undefined) return { ...game, gold: normaliseGold(game.gold) };
+    return parseSavedGame(localStorage.getItem(GAME_KEY));
   } catch {
-    /* fall through */
+    return null;
   }
-  return null;
 }
 
 const loaded = loadFleet();
@@ -571,24 +564,12 @@ function saveFleetState() {
 function writeFleetSave() {
   try {
     const stored = deserializeFleet(localStorage.getItem(FLEET_KEY), legacyShip);
-    const live = withLiveCondition(state.fleet, [
-      { id: state.runtimeShip?.id, combat: state.playerCombat },
-      ...state.escorts.map((escort) => ({ id: escort.id, combat: escort.combat })),
-      // S203: every other command afloat brings her damage home too. This used to be the helm's
-      // squadron only, so the shipyard quoted and listed a stale condition for every captain the
-      // player was not steering, and a hull beaten down to 30 % read as untouched.
-      ...state.squadrons.flatMap((squadron) => [
-        { id: squadron.id, combat: state.captainCombat.get(squadron.id) },
-        ...(squadron.escorts ?? []).map((escort) => ({ id: escort.id, combat: escort.combat })),
-      ]),
-    ]);
-    state.fleet = mergeSeaFleet(stored, live, {
+    state.fleet = prepareFleetSave(state, stored, {
       removed: lostHullIds.ids(),
       holdsChanged: [...seaHoldsChanged],
     });
     localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));
-    // The sheet now agrees with the sea about those losses and those holds, so both are spent
-    // (S402): a later write cannot delete by an old loss.
+    // Claims are spent only after the sheet was successfully written (S402).
     lostHullIds.clear();
     seaHoldsChanged.clear();
   } catch {
@@ -596,39 +577,9 @@ function writeFleetSave() {
   }
 }
 
-/**
- * Settle the two figures the yard also writes into the sea save (S151).
- *
- * The purse and the ports' stock live in the same record the yard edits. The sea only ever
- * moves them by what it did — gold earned or spent on the voyage, and the clock that lets a
- * port recover — so it applies those movements to the record as it stands now instead of
- * writing the figures it remembered from when it opened. Otherwise a purchase made in the
- * yard while the sea was alive was refunded and the port's stock rolled back.
- */
-function settleSharedGameFigures() {
-  const stored = loadSavedGame();
-  if (stored) {
-    state.gold = carryPurse(state, normaliseGold(stored.gold)).gold;
-    // S424: the ports follow the same rule as the purse. The missions moved them, and replacing the
-    // live markets with the stored record wholesale rolled those moves back on every autosave — the
-    // port a mission had just drained came back to her resting stock. What is carried is only the
-    // movement the sea itself made, on top of whatever the yard wrote.
-    state.markets = carryMarketMoves(normaliseMarkets(stored.markets), state.markets, state.marketsSynced);
-  }
-  state.markets = recoverMarkets(state.markets, state.marketElapsedS);
-  state.marketElapsedS = 0;
-  state.marketsSynced = state.markets;
-  state.goldSynced = state.gold;
-}
-
 function saveGame() {
-  if (!state.world) return;
-  // S175: a voyage whose squadron is gone is over. Writing it back would keep the dead sea
-  // alive — the next sail would open at the point where the captain went down, with the
-  // hulls the player bought left in the yard, and the sinking dialog would come up again.
-  // `state.gameOver` is set the moment nothing is left to sail, and the unload handler runs right
-  // after the player leaves, which is exactly the write that used to resurrect her.
-  if (state.gameOver) return;
+  if (!state.world || state.gameOver) return;
+  // Until the game write succeeds the unsaved movements must remain available for retry.
   const sharedFigures = {
     gold: state.gold,
     goldSynced: state.goldSynced,
@@ -638,117 +589,16 @@ function saveGame() {
   };
   let written = false;
   try {
-    settleSharedGameFigures();
-    // S216: the map travels INSIDE the world, which is what `deserializeWorld` reads. Writing it
-    // on the record beside the world left the two disagreeing: the yard changed hands and the
-    // reload put it back to the enemy.
-    state.world = {
-      ...state.world,
-      gold: state.goldEarned,
-      // S264-E: the helm's live order travels with the voyage. A destination is the player's word
-      // on the water and it is what the next captain to take this helm must get back, so the record
-      // carries it instead of only the sail and the helm. No order is a record without a trip, which
-      // is what every save written before this rule has.
-      order: {
-        throttle: state.ui.throttle,
-        turn: 0,
-        ...(state.activeOrder ? { destination: destinationOf(state.activeOrder) } : {}),
-      },
-    };
-    const payload = {
-      gold: state.gold,
-      markets: state.markets,
-      // S395: the trade missions afloat travel with the voyage, one per captain. A reload puts
-      // every merchant back on the business she was about instead of leaving her adrift.
-      missions: serializeMissions(state.missions),
-      fishingByCaptain: Object.fromEntries(fishingRecords),
-      // The captain's own reserve, kept in the old key so the sea save stays readable
-      // (S132): a save written before the per-hull rule only has this one.
-      supplyLeftS: Number(state.supplyByHull[state.runtimeShip?.id]) || 0,
-      // The squadron's reserves, one per hull (S132). `supplyLeftS` stays as the
-      // captain's own reserve so a save written before the rule still opens with her
-      // days, exactly as it did when the single reserve was the whole squadron's.
-      supplyByHull: { ...state.supplyByHull },
-      victories: state.victories,
-      fort: state.fortCombat
-        ? {
-            condition: { ...state.fortCombat.condition },
-            crew: { ...state.fortCombat.crew },
-            status: state.fortCombat.status,
-            // The player's investment rides with the save (S100): bought guns reload
-            // with her, because the combatant is rebuilt from the save on boot.
-            boughtGuns: Math.max(0, Math.floor(Number(state.fortCombat.boughtGuns) || 0)),
-            // The occupiers travel with the save (S93): a half-broken occupation has to
-            // come back half-broken, or the player would retake her for free on reload.
-            occupation: state.fortCombat.occupation
-              ? {
-                  condition: { ...state.fortCombat.occupation.condition },
-                  crew: { ...state.fortCombat.occupation.crew },
-                  initialCrew: state.fortCombat.occupation.initialCrew,
-                  crewDamagePool: state.fortCombat.occupation.crewDamagePool,
-                }
-              : undefined,
-          }
-        : undefined,
-      // S314: the fight travels inside the world, not beside it. A headless tick has no `state` to
-    // read it from, so the record the simulation owns has to be the simulation's own record.
-    //
-    // The block beside the world is still written while the move settles, and it is not dead code:
-    // a build of the game older than this rule reads ONLY that block, and the smokes that pin the
-    // escort racks read it too. The boot reads the world's copy first, so the world wins and the two
-    // cannot disagree in practice.
-    combat: state.playerCombat
-      ? {
-          escorts: Object.fromEntries(
-            state.escorts
-              .filter((escort) => escort.combat)
-              .map((escort) => [escort.id, serialiseOneCombatant(escort.combat)]),
-          ),
-          player: serialiseOneCombatant(state.playerCombat),
-          squadrons: {
-            escorts: Object.fromEntries(
-              state.squadrons.flatMap((squadron) =>
-                (squadron.escorts ?? [])
-                  .filter((escort) => escort.combat)
-                  .map((escort) => [escort.id, serialiseOneCombatant(escort.combat)]),
-              ),
-            ),
-            ...Object.fromEntries(
-              [...state.captainCombat.entries()].map(([id, combat]) => [id, serialiseOneCombatant(combat)]),
-            ),
-          },
-        }
-      : undefined,
-    world: serializeWorld({
-      ...state.world,
-      combat: {
-        captainId: state.runtimeShip?.id ?? null,
-        captain: state.playerCombat,
-        escorts: Object.fromEntries(state.escorts.map((escort) => [escort.id, escort.combat])),
-        captains: Object.fromEntries(state.captainCombat.entries()),
-        squadronEscorts: Object.fromEntries(
-          state.squadrons.flatMap((squadron) =>
-            (squadron.escorts ?? []).filter((escort) => escort.combat).map((escort) => [escort.id, escort.combat]),
-          ),
-        ),
-      },
-    }),
-    };
+    const { payload, settled } = prepareSave(
+      { ...state, fishingRecords },
+      { game: loadSavedGame() },
+    );
+    Object.assign(state, settled);
     localStorage.setItem(GAME_KEY, JSON.stringify(payload));
     written = true;
-    // S207-G: a watched sea never writes the fleet sheet. Watching cannot move a hull, moor her
-    // or kill her, and the sheet has to come out byte-identical to what the shipyard wrote. The
-    // sea's own save above is the sea's business and is still written.
-    if (!state.watcher) {
-      // The damage also lives on the hull itself, so it survives the way back to the
-      // shipyard and a change of captain (S23). Every hull, not only the captain (S90): an
-      // escort's damage used to stay in the sea save alone, so the shipyard quoted her
-      // repair from a stale sheet. The hold of a hull the sea loaded rides with her too
-      // (S114), but only that one: see `writeFleetSave` for why the sheet is merged (S151).
-      writeFleetSave();
-    }
+    // A watcher writes only the game record, never the fleet sheet (S207-G).
+    if (!state.watcher) writeFleetSave();
   } catch {
-    // A failed game write must not consume the purse and market movements before a retry.
     if (!written) Object.assign(state, sharedFigures);
     /* storage disabled: the voyage continues in memory */
   }
