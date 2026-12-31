@@ -34,18 +34,11 @@ export const WORLD = {
   accelerationRate: 0.25,
   /** Encounters appear inside a ring at this distance from the ship. */
   spawnRadiusM: 2600,
-  despawnRadiusM: 3400,
   /**
    * Past this distance a ship in combat gives up the chase (S58). It sits well outside
    * the engage radius, so a fight cannot flicker on and off at the edge.
    */
   disengageRadiusM: 4600,
-  /**
-   * A sail that was in combat and gave up the chase is forgotten much later than a
-   * passing one (S58): it is not erased the instant it disengages, which is exactly
-   * what read as "the enemy forgot me".
-   */
-  disengagedDespawnRadiusM: 10200,
   /** Base treasure value before the zone loot factor, in gold. */
   treasureBaseGold: [50, 100],
   /**

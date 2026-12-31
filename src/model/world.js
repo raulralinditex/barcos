@@ -1220,19 +1220,7 @@ function retainEncounters(encounters, pickers, ship) {
   // empty when her sails had merely drifted. Distance is not a way to lose a ship: the only thing
   // that removes one is the fight — sunk, struck, or boarded.
   //
-  // The two radii stay in the settings, and `disengagedDespawnRadiusM` still means what it always
-  // did for a sail that gave up a chase; neither of them deletes anybody now.
-  const forgetsForDistance = false;
-  encounters = encounters.filter((encounter) => {
-    if (encounter.type === "enemy" && encounter.garrison && !encounter.engaged) return true;
-    if (!forgetsForDistance) return true;
-    const distance = Math.hypot(encounter.x - ship.x, encounter.y - ship.y);
-    if (encounter.engaged) return true;
-    const forget = encounter.wasEngaged
-      ? WORLD.disengagedDespawnRadiusM
-      : WORLD.despawnRadiusM;
-    return distance <= forget;
-  });
+  // S14: the two despawn radii that used to follow this rule are gone; nothing forgets a sail for distance.
 
   return encounters;
 }
