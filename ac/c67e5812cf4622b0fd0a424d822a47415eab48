@@ -1,0 +1,23 @@
+src/model/yard-actions.js
+  s_04af37bc1076da::t_22806e41d0717a 1-109
+src/ui/app.js
+  s_04af37bc1076da::t_dd0a9e6850493c 119,1180,1189-1195,1197,1274-1275,1278-1282,1285-1286,1288,1295,1297-1298,1873,1900-1901,1908,1936,1957-1960,1964,1966-1967,1977-1980,1984,1986-1987,1993-1994,1996,1998-1999,2600-2601,2605,2619-2620,2645,2653-2656,3318-3321,3325
+test/yard-actions.test.js
+  s_04af37bc1076da::t_a99c1a21cbc226 1-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "acc67e5812cf4622b0fd0a424d822a47415eab48",
+  "prompts": {},
+  "sessions": {
+    "s_04af37bc1076da": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c87f-34a7-7447-9a38-0ac40200b14d",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
