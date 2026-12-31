@@ -68,6 +68,35 @@ const check = (ok, message) => {
 const open = async () => {
   const context = await browser.newContext({ viewport: { width: 1000, height: 700 }, locale: "es-AR" });
   const page = await context.newPage();
+  // Capture the fog draw on its own transparent canvas, using the sea's actual transform,
+  // opacity and interpolation. Scene edges under the fog must not count as edges in the fog.
+  await page.addInitScript(() => {
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (window.captureFog && this.canvas.id === "sea-canvas" && this.globalAlpha === 0.93) {
+        const layer = document.createElement("canvas");
+        layer.width = this.canvas.width;
+        layer.height = this.canvas.height;
+        const ctx = layer.getContext("2d");
+        ctx.setTransform(this.getTransform());
+        ctx.globalAlpha = this.globalAlpha;
+        ctx.imageSmoothingEnabled = this.imageSmoothingEnabled;
+        ctx.imageSmoothingQuality = this.imageSmoothingQuality;
+        drawImage.call(ctx, image, ...args);
+        const dpr = window.devicePixelRatio || 1;
+        const row = ctx.getImageData(Math.round(600 * dpr), Math.round(window.innerHeight / 2 * dpr), Math.round(380 * dpr), 1).data;
+        let min = 255, max = 0, worst = 0;
+        for (let i = 3; i < row.length; i += 4) {
+          min = Math.min(min, row[i]);
+          max = Math.max(max, row[i]);
+          if (i > 3) worst = Math.max(worst, Math.abs(row[i] - row[i - 4]));
+        }
+        window.fogEdge = { min, max, worst };
+        window.captureFog = false;
+      }
+      return drawImage.call(this, image, ...args);
+    };
+  });
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
@@ -108,23 +137,12 @@ const cornerIsDark = (page) =>
     return r + g + b < 120;
   });
 
-/**
- * The biggest jump in brightness between two neighbouring pixels along the row through the
- * ship, from just right of her to the edge of the screen: where the lit water meets the fog.
- * A staircase of 200 m squares jumps by well over 200 in one pixel; a feathered edge spreads
- * the same change over dozens of pixels.
- */
-const edgeStep = (page) =>
-  page.evaluate(() => {
-    const ctx = document.querySelector("#sea-canvas").getContext("2d");
-    const dpr = window.devicePixelRatio || 1;
-    const y = Math.round((window.innerHeight / 2) * dpr);
-    const row = ctx.getImageData(Math.round(600 * dpr), y, Math.round(380 * dpr), 1).data;
-    const luma = (k) => row[k * 4] + row[k * 4 + 1] + row[k * 4 + 2];
-    let worst = 0;
-    for (let i = 1; i < row.length / 4; i += 1) worst = Math.max(worst, Math.abs(luma(i) - luma(i - 1)));
-    return worst;
-  });
+/** Sample the actual painted veil: a hard grid jumps in alpha, a feathered edge does not. */
+const edgeStep = async (page) => {
+  await page.evaluate(() => { window.fogEdge = null; window.captureFog = true; });
+  await page.waitForFunction(() => window.fogEdge !== null, null, { timeout: 8000 });
+  return page.evaluate(() => window.fogEdge);
+};
 
 /* ------------------------- 1: the switch, turned on the way the player does */
 
@@ -163,7 +181,8 @@ check(
 );
 check(await cornerIsDark(on.page), "S167-B: the water far from the fleet must be painted over by the fog");
 const edge = await edgeStep(on.page);
-check(edge < 90, `S167-B: the edge of the lit water must be soft, the biggest one-pixel jump is ${edge}`);
+check(edge.max - edge.min > 150, `S167-B: the sampled row must cross the fog edge, alpha range is ${edge.min}–${edge.max}`);
+check(edge.worst * 3 < 90, `S167-B: the edge of the lit water must be soft, the biggest one-pixel alpha jump is ${edge.worst}`);
 
 /* ------------------------- 4: sailing lights more, and keeps what it lit */
 

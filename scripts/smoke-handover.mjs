@@ -161,7 +161,9 @@ try {
 
   // The player gives Alfa a destination with a double click on the water, which is the order the
   // report is about, and THEN changes captain. The destination is the live order of the helm.
-  await page.dblclick("#sea-canvas", { position: { x: 1150, y: 450 } });
+  // At this seed (1150, 450) names the placed Ensenada Abierta anchor, not open water:
+  // the first click enters the yard and the later keyboard input never reaches the sea.
+  await page.dblclick("#sea-canvas", { position: { x: 976, y: 502 } });
   await page.waitForTimeout(1500);
   const ordered = await seaNow(page);
   check(
