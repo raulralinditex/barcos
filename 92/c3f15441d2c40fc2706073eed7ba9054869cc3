@@ -1,0 +1,23 @@
+scripts/smoke-fleet.mjs
+  s_094d0938e82dd8::t_af837bb2fd9178 8-9,138-139
+scripts/smoke-market-price-line.mjs
+  s_094d0938e82dd8::t_046204939c6323 12-13
+scripts/smoke-supply-sea.mjs
+  s_094d0938e82dd8::t_0c14c23d35c86e 6,10,65,68,77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "92c3f15441d2c40fc2706073eed7ba9054869cc3",
+  "prompts": {},
+  "sessions": {
+    "s_094d0938e82dd8": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2cc05-7130-75ae-a004-5b2b70c99937",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
