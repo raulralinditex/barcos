@@ -1,0 +1,30 @@
+README.md
+  h_8b9b8fe190c867 20-25
+index.html
+  h_8b9b8fe190c867 309
+scripts/smoke-sell-all.mjs
+  h_8b9b8fe190c867 1-90
+src/i18n/en.js
+  h_8b9b8fe190c867 793-795
+src/i18n/es.js
+  h_8b9b8fe190c867 790-792
+src/model/yard-actions.js
+  h_8b9b8fe190c867 4-5,8,81-109
+src/ui/app.js
+  h_8b9b8fe190c867 119,281,1993-2006,2075-2079
+src/ui/styles.css
+  h_8b9b8fe190c867 3171-3174
+test/yard-sell-all.test.js
+  h_8b9b8fe190c867 1-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ca47f1d43b33f163cecfc477ed25face6007cca9",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
