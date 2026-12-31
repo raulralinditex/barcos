@@ -2017,7 +2017,7 @@ export function serializeWorld(world) {
  *
  * Pure and UI-free: this is the shape the simulation owns, not the screen's.
  */
-function serialiseCombatant(combatant) {
+export function serialiseCombatant(combatant) {
   if (!combatant || typeof combatant !== "object") return null;
   return {
     condition: { ...combatant.condition },
