@@ -1,0 +1,19 @@
+src/model/world.js
+  s_d5c3aa1aeb1c1b::t_97aecc6365e717 14-16,974-975,1050-1051,1053-1054,1067,1139-1142,1188-1192,1237-1241,1470-1540,1587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d4130590a35bdb64b572612ac70fe5c8b5761bef",
+  "prompts": {},
+  "sessions": {
+    "s_d5c3aa1aeb1c1b": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c962-d5c0-74c4-946f-c3a1cdbf85f3",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
