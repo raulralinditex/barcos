@@ -1,0 +1,18 @@
+src/model/records.js
+  h_8b9b8fe190c867 196-204,206,209,211-216,218-221,224-228,256-271
+test/review-combat-owner-escape.test.js
+  h_8b9b8fe190c867 1-183
+test/review-combat-owner-helm.test.js
+  h_8b9b8fe190c867 6,87,89-90,92,187,190-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ec4bbd0a812b504ee708634a061d13bcf2ac8cc1",
+  "prompts": {},
+  "humans": {
+    "h_8b9b8fe190c867": {
+      "author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
