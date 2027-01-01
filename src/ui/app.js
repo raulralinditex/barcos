@@ -40,8 +40,8 @@ import {
 } from "../model/country.js";
 import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { minimumShipPrice, normaliseGold } from "../model/economy.js";
-import { bootSettings } from "../model/settings-storage.js";
-import { bootCatalogue } from "../model/catalogue-storage.js";
+import { bootSettings } from "../storage/settings-storage.js";
+import { bootCatalogue } from "../storage/catalogue-storage.js";
 import { canSailOutOf, withShipSailing, withShipYard } from "../model/fleet.js";
 import { nextImageIndex, shipImagePaths } from "../model/ship-image.js";
 import { captainsToAssign, captainsTrading } from "../model/trade-lists.js";

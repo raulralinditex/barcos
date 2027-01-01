@@ -55,7 +55,7 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
 - T3 (S17-S18) render del terreno — route: worker, DESPUÉS de T1 (comparte sea.js) — commit: —
 - T4 (S19-S24) UI de astillero y catálogo — route: worker — commit: c604a99
 - T5 (S25-S29) smokes, fixtures, i18n — route: worker — commit: a1ace1e
-- T6 (S30) refactors grandes — route: workers por unidad, DESPUÉS de T1-T5 — commit: —
+- T6 (S30) refactors grandes — HECHO por partes — commits: ciclos de imports en 05e65bb; dedupe de combatientes en 5ff96cc; `boot()` en 6f72668; `drawSea()` en 4758dba
 - T7 verificación independiente final (gentle-ai-verify) de T1 y T2 (guardado y fuertes) — commit: —
 
 ### Estado por spec
@@ -63,14 +63,38 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
 - Cerradas: S1-S7 (T1), S9-S13 (T2), S19-S21, S24 (T4), S25-S27 (T5).
 - PARCIALES, no cerrar sin revisar:
   - **S8** (capacidad de comercio): el diff de T1 sembró las reservas de todas las hulls a flote, pero `squadronCapacityKg` (`sea.js` ~1602-1610) y la colocación de carga en el capitán (~1966-1975) siguen sin tocar. Esfuerzo L: decidir si se parte o se deja.
-  - **S14**: los dos radios de despawn siguen en `src/model/settings.js:64-66` y la rama consumidora no se retiró.
+  - **S14**: HECHO (84e1c63): los dos radios eran inertes (`forgetsForDistance = false`); se quitaron filas, etiquetas, constantes y código muerto. Autorizado editar `test/review-f2.test.js:78`.
   - **S15**: `MARKET_MEMORY.elasticity` NO aparece en `src/model/commerce.js`. El diagnóstico original era falso o ya se retiró: confirmar con `git log -S elasticity` antes de tocar nada.
   - **S16**: `fortFire`/`occupierFire` YA comparten `fireYardBattery` con distinto `readyGuns` (hecho). `priceStanding`/`sellStanding` (`commerce.js:613`, `:626`) siguen separados.
   - **S28**: `scripts/lib/` no existe. Sólo se extrajo `test/helpers/fleet-fixtures.js`; el arranque común de los smokes no se extrajo.
 
 ## Log
 
+L9. Deuda revisada (pedido: "dale con la deuda"). Medido con tres sondas sobre `applyIntent`, no con la ficha:
+  - La promoción con un casco duplicado en `escorts` y `squadrons` **se rechaza entera**: `written: false`, guardado intacto. La secuencia C→A→B de L6 ya no deja el registro bajo la clave equivocada.
+  - La mudanza de timón con duplicados también se rechaza sin escribir.
+  - La tabla `escorts` vacía no se persiste en la orden compuesta que probé.
+  Es decir: los límites de L6 quedaron cerrados por 3a45ad2 y ec4bbd0, que ya estaban. La ficha los seguía listando como abiertos. Queda SIN probar el caso de promoción compuesta hacia un casco ausente de la flota, que sigue siendo el único de los seis que no verifiqué.
+  - `smoke-levels.mjs`: ARREGLADO (33b6499). No era un defecto del juego: el smoke asumía que el modo por defecto era "batalla por nivel" y desde S384 el defecto es conquista. Ahora pide el modo explícitamente (clave `barcos:mode:v1` en cada página, fuera del guard de página nueva) y el mundo guardado nombra su propio modo. Probado en los dos sentidos: rojo sin el cambio, verde con él, y rojo otra vez saboteando `advance` en `by-level.js`.
+  - Batería completa de 144 smokes: 12 rojos. Uno (`smoke-two-captains`) era regresión de mi dedupe: `restoredCombatant` devuelve un objeto NUEVO y las escoltas aparcadas refrescaban el objeto viejo, así que un casco hundido volvía `fighting` con casco 0 y nunca se podaba. Arreglado en 282b0d9, con test unitario que fija por qué importa el orden. Los otros once ya estaban rojos contra 4d371e1, CONFIRMADO por un verificador independiente: los once reproducen con mensajes byte-idénticos en un worktree aislado en 4d371e1, y sus ficheros de smoke son idénticos entre base y HEAD (lo único que cambió en `scripts/` es `smoke-levels.mjs`). Son defectos preexistentes fuera del alcance de esta sesión: `smoke-damage-trail`, `smoke-escort-racks`, `smoke-flags`, `smoke-mode-restart`, `smoke-mode-save`, `smoke-opening-broadside`, `smoke-rename-ship`, `smoke-safe-zone`, `smoke-soldiers`, `smoke-swivel`, `smoke-turning`. Control: `smoke-two-captains` está verde en base y en HEAD.
+
+L8. S30 cerrada (decisión del jugador: "metete con esas tres tareas que faltan", y al pedir el alcance "sigamos tu recomendacion"). Medido antes de tocar nada, la ficha estaba vieja: `enterShipyard` ya eran 15 líneas (la ficha decía 199), `frameOnce` 66 (188), `updateWorld` 101 (576), `drawSea` 156 (210) y `boot` 259 (405); el análisis de dependencias de todo `src/` da CERO ciclos, el último se cerró en 05e65bb. Se hicieron las tres que quedaban vivas:
+  - 5ff96cc: `restoredCombatant` en `src/ui/sea-combat-record.js` reemplaza los cuatro bloques copiados a mano en el arranque del mar (escoltas del timón, capitanas aparcadas, sus escoltas y el combatiente del jugador). Dos de las cuatro copias ya habían derivado (S50, S122). `test/sea-restored-combatant.test.js` (7).
+  - 6f72668: `boot()` de 259 a 10 líneas, en nueve pasos cuyo orden es el contrato. `bootSave` devuelve los dos registros y `bootFleet` el seed, así que ningún paso cierra sobre locales del boot. Los dos finales de pantalla copiados a mano (el mar observado volvía antes, el que navega caía al final) quedan en un `bootScreen` que sabe qué mar abre. Se borra `savedCombatBlock`, que se calculaba y nunca se leía. `test/sea-boot-steps.test.js` (4).
+  - 4758dba: `drawSea()` de 156 a 40 líneas, en seis capas cuyo orden es la regla. `drawSeaLand` se queda con `drawTerrain` y `drawFishingGrounds` juntos, para que ningún corte entierre un astillero bajo su playa (S343/S344) ni pierda el caladero (S440). `test/sea-draw-layers.test.js` (5).
+  Verificación: `npm test` **2459/0**; smokes verdes `smoke-refit-boot`, `smoke-refit-restart`, `smoke-sea`, `smoke-fleet-squadrons`, `smoke-fleet-panels`, `smoke-minimap-camera`, `smoke-sea-zoom`. Un intento intermedio del split de `boot()` dejó `smoke-refit-restart` rojo (se perdía el daño guardado del casco y el aparejo, y los cañones no se reconstruían): era un bloque de retorno temprano duplicado, detectado por el smoke y no por la suite; se rehizo el split desde `git checkout` y volvió a verde.
+  NO se tocan `updateWorld`, `enterShipyard` ni `frameOnce`: ya están en 101, 15 y 66 líneas y `updateWorld` es una secuencia plana de pasos puros cuyo orden de fases la propia spec pide intacto.
+
 L1. Usuario (inicio de la revisión): "en el proyecto de los barcos, es hora de hacer una revision general del codigo, como mejorarlo, codigo muerto, codigo repetido que se podria reusar, etc, etc"
 L2. Usuario tras los lotes A-E, decisiones de mercado/fuertes/viaje: "esplicame lo del ajuste voyage.showTravelButton" → "el 1" → "con todo" (= hacer todo lo que quedaba pendiente de la lista anterior: bugs de sea.js, combate y fuertes, UI de app.js que quedó fuera, los dos smokes que fallan y el Lote D).
 L3. Decisiones ya tomadas por el usuario que NO se reabren: la dureza de los fuertes de conquista se queda en 1 (documentado en `yards.js`); el test de mercado sólo cambió de título (el bucle de oro del mismo puerto queda como conocido); `voyage.showTravelButton` y el modelo de viaje se eliminaron.
 L4. El usuario confirmó que se pueden modificar tests/smokes afectados por las eliminaciones, y el repaso pide arreglar smokes defectuosos (S25-S27). Un test EXISTENTE de `test/` que falle por un cambio nuevo: parar y reportar (regla global de AGENTS.md), no editarlo.
+
+L5. Usuario (decisiones finales): S8b no se hace; S14 y G7 autorizados y hechos (84e1c63, 69b5b77); premio capturado sin tripulación se mantiene (se rinde); G4/G5 cerrados por ahora; los avisos preexistentes del registro `player` se dejan; botón "Vender todo" pedido y hecho en la pestaña Mercado (ca47f1d; salta la carga reservada por misiones y la pesca activa).
+L6. Registro `combat.player` (commits 7eb8f13, f6ba3e2, 3a45ad2, ec4bbd0). El usuario decidió ("vamos con tu recomendación") cerrar en ec4bbd0 y anotar los límites. Quedan SIN arreglar, todos con guardados editados a mano o con claves duplicadas que el escritor del mar (`sea-save.js:106-114`) no produce:
+  - Con copias duplicadas del mismo casco en `escorts` y `squadrons`, una secuencia C→A→B deja el registro de B bajo `squadrons.A` y los dos lectores devuelven null (el combate queda intacto pero el timón del mundo cambia; el dueño se vuelve a deducir del mundo).
+  - Una promoción compuesta (promoción + timón) hacia un casco ausente de la flota, o con copias duplicadas del timón portado, no es atómica.
+  - Puede persistirse una tabla `escorts` vacía en una orden compuesta (1 de 6024 casos aleatorios).
+  - Preexistentes (también en 23182e9): un bloque `player` sin dueño identificable se atribuye al casco elegido; un timón directo a un casco amarrado sin la bandera `moored` se acepta; `world.combat` indexado por casco se pierde en una escritura de timón.
+  - Camino de arreglo si se retoma: rechazar la orden entera (`combat-conflict`) sin escribir; exige editar `test/records-writes.test.js:229-246` (su flota omite capB) y que `src/ui/app.js` (~3031-3041, 3362-3375, 3718-3732, 2639-2642) respete el rechazo.
+L7. Estado final de la revisión: Lotes A-F, H, S8a, S14, S27, S29, T6a, T6b, G1-G3, G6, G7 hechos. Abiertos: S30 resto (ciclo `world → modes/index → by-level`, requiere diseño) y la forma de entrega de la rama `pesca` (más de 580 commits sobre `origin/main`, nada publicado).

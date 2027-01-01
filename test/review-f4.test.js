@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { HULLS, PIECES } from "../src/data/naval-data.js";
 import { newHull, newPiece, normaliseCatalogue } from "../src/model/catalogue.js";
-import { CATALOGUE_KEY, applyCatalogue, bootCatalogue, loadStoredCatalogue, saveStoredCatalogue } from "../src/model/catalogue-storage.js";
+import { CATALOGUE_KEY, applyCatalogue, bootCatalogue, loadStoredCatalogue, saveStoredCatalogue } from "../src/storage/catalogue-storage.js";
 
 test("S19 historical hull and piece edits survive a reload", () => {
   const data = new Map();

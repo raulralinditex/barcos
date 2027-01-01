@@ -20,8 +20,8 @@ import {
 import {
   loadStoredSettings,
   saveStoredSettings,
-} from "../model/settings-storage.js";
-import { applyCatalogue, loadStoredCatalogue, saveStoredCatalogue } from "../model/catalogue-storage.js";
+} from "../storage/settings-storage.js";
+import { applyCatalogue, loadStoredCatalogue, saveStoredCatalogue } from "../storage/catalogue-storage.js";
 import { SETTINGS_BRANCHES, resolveSelection, selectionKey } from "../model/settings-branches.js";
 import { LAYOUT_KEY, SEA_PANELS, hidePanel, isPanelHidden } from "../model/sea-panels.js";
 import { exportSettings, importSettings } from "../model/settings-io.js";

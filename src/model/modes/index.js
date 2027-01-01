@@ -14,8 +14,8 @@
  *
  *   enemiesPerZone(world)      how many hostiles one zone of water holds right now
  *   stamp(world)               the fields a fresh enemy carries (her level, at least)
- *   seed(world)                what a fresh sea opens with
- *   advance(world)             whether this tick clears the mode's own goal
+ *   seed(world, seedLevel)     what a fresh sea opens with; `seedLevel` is the world's own seeder, handed in so a mode never imports the world (S30)
+ *   advance(world, seedLevel)  whether this tick clears the mode's own goal
  *   progress(world)            how far into that goal the player is, for the screen
  *
  * `progressFromSave` reads the same answer out of a stored game record, because the shipyard

@@ -85,6 +85,9 @@ const sea = await browser.newPage({ viewport: { width: 1500, height: 950 }, loca
 attach(sea);
 await sea.addInitScript(
   ([shipJson]) => {
+    // S384: the shipped mode is conquest, so a smoke about LEVELS has to ask for them, on every
+    // page. This used to sit inside the fresh-page guard, so the second page opened in conquest.
+    localStorage.setItem("barcos:mode:v1", "batalla-por-nivel");
     if (localStorage.getItem("barcos:fleet:v1")) return;
     const ship = JSON.parse(shipJson);
     localStorage.setItem("barcos:lang:v1", "es");
@@ -147,6 +150,8 @@ const clearedWorld = {
   gold: 0,
   timeS: 0,
   level: 1,
+  // S384: a saved world names its own mode, and that is the authority the sea opens with.
+  mode: "batalla-por-nivel",
   // S150: a level is cleared by victories, so the save carries the count. The player chose
   // "Por cantidad de victorias" (verbatim); level 1 asks for three.
   levelVictories: 3,
@@ -157,6 +162,9 @@ const clearedWorld = {
 };
 await fight.addInitScript(
   ([shipJson, worldJson]) => {
+    // S384: the shipped mode is conquest, so a smoke about LEVELS has to ask for them, on every
+    // page. This used to sit inside the fresh-page guard, so the second page opened in conquest.
+    localStorage.setItem("barcos:mode:v1", "batalla-por-nivel");
     if (localStorage.getItem("barcos:fleet:v1")) return;
     const ship = JSON.parse(shipJson);
     localStorage.setItem("barcos:lang:v1", "es");
@@ -236,6 +244,9 @@ const idleWorld = {
 };
 await idle.addInitScript(
   ([shipJson, worldJson]) => {
+    // S384: the shipped mode is conquest, so a smoke about LEVELS has to ask for them, on every
+    // page. This used to sit inside the fresh-page guard, so the second page opened in conquest.
+    localStorage.setItem("barcos:mode:v1", "batalla-por-nivel");
     if (localStorage.getItem("barcos:fleet:v1")) return;
     const ship = JSON.parse(shipJson);
     localStorage.setItem("barcos:lang:v1", "es");
@@ -271,6 +282,9 @@ const reload = await browser.newPage({ viewport: { width: 1500, height: 1000 }, 
 attach(reload);
 await reload.addInitScript(
   ([shipJson, worldJson]) => {
+    // S384: the shipped mode is conquest, so a smoke about LEVELS has to ask for them, on every
+    // page. This used to sit inside the fresh-page guard, so the second page opened in conquest.
+    localStorage.setItem("barcos:mode:v1", "batalla-por-nivel");
     if (localStorage.getItem("barcos:fleet:v1")) return;
     const ship = JSON.parse(shipJson);
     localStorage.setItem("barcos:lang:v1", "es");

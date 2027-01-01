@@ -869,7 +869,7 @@ export function createWorld(seed, ship, gold = 0, fleet = null, modeId = DEFAULT
   // S296-A: a conquest sea carries the level it is played at. Only a caller that names one writes
   // it, so every other world keeps the exact shape it always had.
   if (options?.level !== undefined) world.conquestLevel = normaliseLevel(options.level);
-  return updateWorld(modeOf(world).seed(world), {}, 0);
+  return updateWorld(modeOf(world).seed(world, seedLevel), {}, 0);
 }
 
 /**
@@ -1468,7 +1468,7 @@ function advanceWorldProgress(next, mode) {
   // S171: whether the sea advances is the mode's question, not the level's. "Batalla por
   // nivel" answers exactly what the two lines above used to do — advance when the victories
   // the level asks for are won — and `advance` returns the next world, or null to stay.
-  const advanced = mode.advance(withPressure);
+  const advanced = mode.advance(withPressure, seedLevel);
   return advanced ?? withPressure;
 }
 
