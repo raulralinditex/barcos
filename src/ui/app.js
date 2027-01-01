@@ -933,6 +933,20 @@ let lastAddedName = null;
 let lastNoticeKey = "shipyard.added";
 let arrivalNotice = null;
 let refitId = null;
+
+/**
+ * The captain the player can SAIL from the yard on screen (S467).
+ *
+ * It is not `refitId`: that one is the REFIT editor's switch, and having it set puts the hull cards
+ * in "Save refit" mode (S129) so the buying screen cannot be used. The two answer different
+ * questions — "which hull am I editing" and "which captain would sail" — and they were the same
+ * variable, which is why keeping a captain selected broke the shop.
+ *
+ * The player's rule (verbatim): "si una capitana entra en el astillero, queda seleccionada por
+ * defecto, si la creo, queda seleccionada por defecto". It is set on entry and after a launch, and
+ * the sail button reads it.
+ */
+let selectedCaptainId = null;
 /** The entry draft is the captain's copy until the player changes it (S129): her id, or null. */
 let draftOfCaptainId = null;
 
@@ -1304,10 +1318,28 @@ function launch() {
     /* the ship still exists in memory for this session */
   }
 
+  // S467: the purchase leaves a CAPTAIN of this yard selected, so the player can sail.
+  //
+  // The player's rule (verbatim): "cuando se crea un barco y hay una capitana, se asigna a esa y si
+  // no la hay se hace ella capitana, en los dos casos queda una capitana seleccionada para poder
+  // zarpar". The first two halves are `addCaptain`'s and already held; the third is this screen's
+  // and it was missing: after a launch nothing was selected and the sail button was dead (S461
+  // disables it without a pick), so the player had to go and click a row before she could put to sea.
+  //
+  // It is the yard's commander — the one the new hull answers to, or the new hull herself when the
+  // yard had none — read from the fleet as it now stands rather than assumed.
   // The buy screen reads like the old one (S105): the purchase answers in her notice
   // and the player stays where she was building.
-  renderFleet();
   showScreen("comprar");
+  // S467: the pick is made AFTER the room is settled, because `showScreen` re-lays the panels and
+  // `renderFleet` decides whether the sail button is usable from the pick. Selecting first left the
+  // captain highlighted but the button dead, which is half of what the player asked for.
+  const commanderHere = captains(fleet).find((captain) => (captain.yardId ?? null) === (screenShipyard()?.id ?? null)) ?? null;
+  // S467: the captain of this yard is the one the player can sail, so the sail button is usable the
+  // moment the purchase lands. Without it the row was highlighted and the button dead, which is half
+  // of what the player asked for — and the second half is the one she needs to put to sea.
+  if (commanderHere) selectedCaptainId = commanderHere.id;
+  renderFleet();
   arrivalNotice = null;
   lastAddedName = name;
   lastNoticeKey = "shipyard.added";
@@ -3162,8 +3194,19 @@ function renderFleet() {
   //
   // Escape keeps its own rule (`canSailOut`): leaving a visit moves nobody, which is a different
   // question from pressing a button.
-  const pickedHere = activeScreen === "flota" ? refitId : null;
+  // S467: the pick counts on the rooms where the player chooses a hull, not only in the fleet room.
+  //
+  // It used to be `activeScreen === "flota"` because S432 found the MARKET selecting a hull on its
+  // own (`ensureMarketSelection`) and that selection sailing her on Escape. The market is the one
+  // room that picks without the player asking, so it is the one room that must not count: everywhere
+  // else the highlight is the player's own click. Without this, buying a hull left a captain
+  // highlighted and the sail button dead, which is half of what S467 asks for.
+  const pickedHere = activeScreen === "mercado" ? null : selectedCaptainId;
   els.setSailBtn.disabled = !canSailOutOf(fleet, screenShipyard()?.id ?? null, { pickedId: pickedHere });
+  // S467: published for the browser smoke, the way the zoom and the steering flag already are. A
+  // "selected" row is a CSS class the shop also uses, so the honest probe is the captain the button
+  // would sail. Read-only; nothing in the game reads it back.
+  window.__sailingCaptain = pickedHere;
   els.setSailBtn.title = "";
   renderFort();
   // Country remains locked by the whole fleet, not just this yard.
@@ -3469,6 +3512,10 @@ els.fleetList.addEventListener("click", (event) => {
   const select = event.target.closest("[data-refit]");
   const ship = localFleet().ships.find((entry) => entry.id === select?.dataset.refit);
   if (!ship) return;
+  // S467: clicking a row is the player CHOOSING a hull, and choosing is also how she picks the
+  // captain to sail. `selectedCaptainId` and `refitId` are separate variables now (the second one
+  // turns the shop into "Save refit"), so the click has to set both or the sail button never wakes.
+  selectedCaptainId = ship.id;
   selectRefitShip(ship);
   renderFleet();
   render();
@@ -4119,6 +4166,18 @@ const captain = captainShip(fleet);
 // and turns the button into "Save refit": the player could not choose a hull at all and
 // the click silently refitted the captain, which reads as "it always buys the same ship".
 if (captain) selectRefitShip(captain, { openRoom: false });
+// S467: the captain of the yard is the SELECTED captain, and "selected" must stop meaning "in the
+// refit editor".
+//
+// The player's rule (verbatim): "si una capitana entra en el astillero, queda seleccionada por
+// defecto, si la creo, queda seleccionada por defecto". `refitId` is doing two jobs at once here:
+// it is the pick the sail button reads (S461) and the switch that puts the hull cards in "Save
+// refit" mode (S129, line 539: `card.disabled = refitId !== null`). Clearing it kept the buying
+// screen usable and left nothing selected, which is half of what the player asked for.
+//
+// So the two are separated: `refitId` stays the REFIT editor's switch and is cleared here as S129
+// demands, and the pick the player can sail is its own thing.
+selectedCaptainId = captain?.id ?? null;
 refitId = null;
 draftOfCaptainId = captain?.id ?? null;
 // The entered yard is on screen before the first draw (S183-A). The assignment lives here

@@ -236,7 +236,7 @@ import {
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
-import { ZOOM, cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain, zoomCamera } from "../model/sea-camera.js";
+import { STEER, ZOOM, cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain, steerDestination, zoomCamera } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 import { nextConquestSea } from "../model/conquest-next.js";
 import { yardInPlay } from "../model/yards.js";
@@ -2626,6 +2626,12 @@ function encounterVisible(encounter) {
  * of inferring it from the wake.
  */
 function drawDestinationMark(ctx) {
+  // S471: while the hand is steering, the mark is not painted.
+  //
+  // The player's words (verbatim): "cuando muevo la capitana con el raton, no es necesario marcar con
+  // una x en un circulo el destino". The pointer already says where the destination is, and a mark
+  // chasing it under the cursor is noise on top of the answer.
+  if (state.steering) return;
   if (!state.activeOrder || !Number.isFinite(state.activeOrder.x) || !Number.isFinite(state.activeOrder.y)) return;
   const now = performance.now();
   const pulse = 0.6 + 0.4 * Math.sin(now / 320);
@@ -2998,10 +3004,28 @@ function enterShipyard(yard) {
  */
 let chartPress = null;
 
+// S473: the browser's own menu does not belong on the water.
+//
+// The player reported it (verbatim, with a screenshot of "Save Image As… / Copy Image"): "me sale este
+// dialogo cuando le doy al boton derecho". The chart's drag moved to the right button in S469, so the
+// right button is now a CONTROL of the sea — and a control that opens "Save Image As" on every press
+// is the browser interrupting the game.
+//
+// It is prevented on the canvas only, not on the page: the menu is still useful over the panels, and
+// taking it away from the whole document would be the sea deciding for the rest of the screen.
+els.canvas?.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+});
+
 els.canvas?.addEventListener("mousedown", (event) => {
   // S378: a new press starts a new gesture, so the flag a previous drag left cannot swallow it.
   state.chartDrag = false;
-  if (!state.world || state.gameOver || event.button !== 0) return;
+  // S469: the chart's drag is the RIGHT button now.
+  //
+  // The player's decision (verbatim): "cambiamos el movimiento del mapa al boton derecho y la
+  // capitana al izquierdo". The two gestures are the same physical move, so they cannot be told
+  // apart by where the press starts; a button each needs no modifier and no mode.
+  if (!state.world || state.gameOver || event.button !== 2) return;
   // A press on a captain or an anchor is not a drag: those are clicks, and they have owners.
   if (yardAtPointer(event) || squadronAtPointer(event)) {
     chartPress = null;
@@ -3016,6 +3040,73 @@ els.canvas?.addEventListener("mousedown", (event) => {
     camera: { ...viewCenter() },
     dragged: false,
   };
+});
+
+/**
+ * Steering the captain with the left button (S469).
+ *
+ * The player asked for it (verbatim): "si cliqueo y dejo el boton apretado, muevo el lugar de destino
+ * de la capitana, con lo que puede dirigir a la capitana con el raton, en vez de con las teclas", and
+ * settled which button does what (verbatim): "cambiamos el movimiento del mapa al boton derecho y la
+ * capitana al izquierdo".
+ *
+ * So the left button ORDERS and the right one LOOKS. A press on a captain or an anchor is still a
+ * click with an owner, and a press that never travels is the click that already gave a destination:
+ * this gesture only takes over once the hand has moved past the threshold the chart's drag uses, so a
+ * click stays a click.
+ */
+let steerPress = null;
+
+els.canvas?.addEventListener("mousedown", (event) => {
+  if (event.button !== 0) return;
+  if (!state.world || state.gameOver) return;
+  // The press that picks a captain or opens a yard belongs to them, not to the steering.
+  if (yardAtPointer(event) || squadronAtPointer(event)) {
+    steerPress = null;
+    return;
+  }
+  const rect = els.canvas.getBoundingClientRect();
+  steerPress = { px: event.clientX - rect.left, py: event.clientY - rect.top, steering: false };
+});
+
+els.canvas?.addEventListener("mousemove", (event) => {
+  if (!steerPress || !state.world || state.gameOver) return;
+  const rect = els.canvas.getBoundingClientRect();
+  const pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  const view = viewCenter();
+  const next = steerDestination({
+    pointer,
+    view,
+    size: { width: rect.width, height: rect.height },
+    sea: { radiusM: WORLD.radiusM },
+    press: steerPress,
+  });
+  if (!next.steering) return;
+  steerPress.steering = true;
+  // S471: while the hand steers, the marker is not painted — the pointer already says where the
+  // destination is. `state.steering` is what the draw reads.
+  state.steering = true;
+  // S471: published for the browser smoke, the way the zoom and the view box already are. Read-only.
+  window.__seaSteering = true;
+  if (!next.ok) return;
+  // The order is the click's own (S472): same rule, same water, same refusals.
+  const order = destinationOrder({ x: next.x, y: next.y }, state.world.ship);
+  if (order) state.activeOrder = order;
+});
+
+window.addEventListener("mouseup", (event) => {
+  if (event.button !== 0) return;
+  const press = steerPress;
+  steerPress = null;
+  state.steering = false;
+  window.__seaSteering = false;
+  if (!press?.steering) return;
+  // A steering gesture does not also fire the click handler: the order is already given.
+  state.chartDrag = true;
+  const order = state.activeOrder;
+  if (order?.kind === ORDER.destination) {
+    showBanner(t("sea.banner.destination", { distance: fmtInt.format(Math.round(order.distanceM)) }), "info", 2200);
+  }
 });
 
 /**

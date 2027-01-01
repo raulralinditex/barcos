@@ -201,3 +201,50 @@ export function zoomCamera({ camera, scale } = {}, { pointer, view, direction, r
   const clamped = radiusM === null || radiusM === undefined ? moved : clampCamera(moved, radiusM);
   return { camera: clamped, scale: next };
 }
+
+/**
+ * Steering the captain with the mouse (S469).
+ *
+ * The player asked for it (verbatim): "si cliqueo y dejo el boton apretado, muevo el lugar de destino
+ * de la capitana, con lo que puede dirigir a la capitana con el raton, en vez de con las teclas", and
+ * then settled the ambiguity the note left open (verbatim): "cambiamos el movimiento del mapa al
+ * boton derecho y la capitana al izquierdo".
+ *
+ * That decision is what makes this simple: the chart's drag (S378) and this gesture are the same
+ * physical move, so they cannot be told apart by where the press starts. A button each needs no
+ * modifier and no mode, and the player never has to remember which one she is in.
+ *
+ * This module owns the ORDER, not the picture: which world point the pointer names, and whether that
+ * point is a place a captain can be sent to. The screen reads it and paints nothing extra while she
+ * steers — the pointer already says where the destination is.
+ */
+export const STEER = {
+  /** How far the pointer must travel before a press becomes a steering gesture, in pixels. */
+  thresholdPx: 3,
+  /** The destination marker is not painted while the hand is steering (S471). */
+  markerWhileSteering: false,
+};
+
+/**
+ * Where a pointer names, as a destination a captain can be given, or why not.
+ *
+ * `view` is the camera (`{x, y, scale}`), `size` the canvas, `sea` the water (`{radiusM}`), and
+ * `press` the gesture's start when there is one — the same rule `dragCamera` follows: a hand wobbles
+ * by a pixel or two, and a wobble is a click, not a drag.
+ */
+export function steerDestination({ pointer, view, size, sea, press = null } = {}) {
+  const width = Number(size?.width);
+  const height = Number(size?.height);
+  const scale = Number(view?.scale);
+  if (![width, height, scale].every(Number.isFinite) || scale <= 0) return { ok: false, reason: "no-view", steering: false };
+  const world = worldUnderPointer(view, scale, pointer, { width, height });
+  // Whether the hand is steering: the same threshold the chart's drag uses, so a click stays a click.
+  const steering = press
+    ? movedFarEnough(press, { px: pointer?.x, py: pointer?.y })
+    : false;
+  const radius = Number(sea?.radiusM);
+  if (Number.isFinite(radius) && radius > 0 && Math.hypot(world.x, world.y) > radius) {
+    return { ok: false, reason: "off-map", x: world.x, y: world.y, steering };
+  }
+  return { ok: true, x: world.x, y: world.y, steering };
+}
