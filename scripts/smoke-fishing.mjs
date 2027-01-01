@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { launchSmoke, fleetOf } from "./lib/smoke.mjs";
 
 import { commodityById } from "../src/data/naval-data.js";
 import { createTerrain, depthAt, terrainIslands } from "../src/model/terrain.js";
@@ -41,7 +41,7 @@ const design = buildShip(
 );
 if (!design?.feasible) throw new Error("smoke setup failed: the fishing hull no longer builds");
 const captain = { ...toRuntimeShip(design, { name: "Pescadora" }), id: "capFish", commandId: "capFish", yardId: null };
-const fleet = { v: 1, captainId: captain.id, ships: [captain] };
+const fleet = fleetOf(captain);
 
 /* ------------------------------------------------- the ground, measured in the model */
 
@@ -90,23 +90,14 @@ const roomKg = freeRoomKg(captain, { manifest: [], cargoKg: 0 });
 
 /* ---------------------------------------------------------------- the browser */
 
-const browser = await chromium.launch();
-const failures = [];
-const errors = [];
+const { browser, failures, errors, check, attach } = await launchSmoke();
 /** The hold before and after the trip, so the report says what the catch really was. */
 let beforeFishingKg = 0;
 let afterFishingKg = 0;
 let afterFishingManifest = [];
-const check = (ok, message) => {
-  if (!ok) failures.push(message);
-};
-
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: "es-AR" });
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  attach(page);
 
   await page.addInitScript(
     ([fleetJson, gameJson]) => {

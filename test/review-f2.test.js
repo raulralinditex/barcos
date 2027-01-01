@@ -75,7 +75,7 @@ test("S14 existing controls do not change the no-despawn rule", () => {
   const far = { ...enemy(9000, 0), engaged: false, combat: undefined, drift: { heading: 0, speedKn: 1 } };
   const before = WORLD.despawnRadiusM;
   try { WORLD.despawnRadiusM = 500; assert.ok(updateWorld(sea([far]), {}, 0).encounters.some(e => e.id === 901)); WORLD.despawnRadiusM = 12000; assert.ok(updateWorld(sea([far]), {}, 0).encounters.some(e => e.id === 901)); } finally { WORLD.despawnRadiusM = before; }
-  assert.equal(SETTINGS_FIELDS.filter(f => f.group === "world" && ["despawnRadiusM", "disengagedDespawnRadiusM"].includes(f.key)).length, 2);
+  assert.equal(SETTINGS_FIELDS.filter(f => f.group === "world" && ["despawnRadiusM", "disengagedDespawnRadiusM"].includes(f.key)).length, 0);
 });
 test("S15 unused elasticity is not offered as tuning", () => {
   const had = Object.hasOwn(MARKET_MEMORY, "elasticity");

@@ -1,5 +1,4 @@
-import { chromium } from "playwright";
-import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { launchSmoke, fortShip, fleetOf } from "./lib/smoke.mjs";
 
 /**
  * Browser smoke for the shipyard as a combatant (S74) and for what her fall does to the
@@ -16,31 +15,18 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  *   - the sea refuses the repair while the yard is held.
  */
 
-const runtime = toRuntimeShip(buildShip({
-  hullId: "galeon-pequeno",
-  batteries: [
-    { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-    { pieceId: "minion", qty: 2, side: "estribor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-  ],
-  crew: { marino: 34, artillero: 10, soldado: 26 },
-  days: 45, cargoKg: 6000, ballastKg: 3000, equipmentKg: 2500, reserveKg: 1500,
-}, 12000), { name: "Golden Hind" });
+const runtime = fortShip();
 runtime.condition = { ...runtime.condition, hull: 60 };
-// A hull with no `yardId` is tied up at home, and the sea then opens as a WATCHER (S207):
-// no helm and no combatant, so the port refuses nothing and explains nothing.
-runtime.yardId = null;
+// The sailing action needs a hull actually tied up at this yard.
+runtime.yardId = "puerto-casa";
 
-const fleet = { v: 1, captainId: runtime.id, ships: [runtime] };
+const fleet = fleetOf(runtime);
 const captured = { condition: { hull: 60, rigging: 100, crew: 20, morale: 100 }, crew: { marino: 0, artillero: 2, soldado: 6 }, status: "surrendered" };
 
-const browser = await chromium.launch();
-const errors = [];
-const failures = [];
-const check = (ok, message) => { if (!ok) failures.push(message); };
+const { browser, errors, failures, check, attach } = await launchSmoke();
 
 const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: "es-AR" });
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+attach(page);
 
 await page.addInitScript(([f, fort]) => {
   localStorage.setItem("barcos:lang:v1", "es");
@@ -70,8 +56,7 @@ await page.close();
 
 // And the sea refuses the repair while she is held (S74, unchanged by S92).
 const sea = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: "es-AR" });
-sea.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-sea.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+attach(sea);
 await sea.addInitScript(([f, fort, ship]) => {
   localStorage.setItem("barcos:lang:v1", "es");
   localStorage.setItem("barcos:fleet:v1", f);
@@ -85,7 +70,7 @@ await sea.addInitScript(([f, fort, ship]) => {
       encounters: [],
     }),
   }));
-}, [JSON.stringify(fleet), captured, runtime]);
+}, [JSON.stringify(fleetOf({ ...runtime, yardId: null })), captured, runtime]);
 
 await sea.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await sea.waitForTimeout(1200);

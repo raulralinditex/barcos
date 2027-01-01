@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { es } from "../src/i18n/es.js";
 
 /**
  * Browser smoke for S158: the pick-up order is a round, not a loop.
@@ -34,12 +35,13 @@ const ship = toRuntimeShip(
   { name: "Santa Ana" },
 );
 
-// Three buoys close to the hull, so the round is short and the smoke is fast.
+// Fill the initial treasure quota with nearby, uniquely named buoys. Otherwise the first tick
+// seeds distant buoys before G and reuses fixture ids, making this a much longer round.
 const world = {
   v: 1,
   seed: 7,
   rngState: 7,
-  nextId: 900,
+  nextId: 1000,
   gold: 0,
   timeS: 0,
   ship: { x: 210, y: 70, heading: 0, currentSpeedKn: 0, speedKn: ship.speedKn },
@@ -48,6 +50,9 @@ const world = {
     { id: 901, type: "treasure", x: 320, y: 90, gold: 60, zoneId: "costera" },
     { id: 902, type: "treasure", x: 200, y: 260, gold: 60, zoneId: "costera" },
     { id: 903, type: "treasure", x: 150, y: -120, gold: 60, zoneId: "costera" },
+    ...Array.from({ length: 7 }, (_, i) => ({
+      id: 904 + i, type: "treasure", x: 320 + i, y: 90, gold: 60, zoneId: "costera",
+    })),
   ],
 };
 
@@ -75,39 +80,49 @@ await page.addInitScript(
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
 
+// The saved world is updated every three seconds; it records both the order and encounters.
+const readGame = () => page.evaluate(() => {
+  const game = JSON.parse(localStorage.getItem("barcos:game:v1"));
+  return { gold: game.gold, world: typeof game.world === "string" ? JSON.parse(game.world) : game.world };
+});
+const before = (await readGame()).gold;
 await page.keyboard.press("g");
 await page.waitForTimeout(400);
 const started = await page.locator("#banner").textContent();
-check(/bolas amarillas|golden buoys/i.test(started), `S158: G must start the round, banner said "${started}"`);
+check(started === es["sea.banner.collectOn"].replace("{name}", ship.name),
+  `S158: G must start the round, banner said "${started}"`);
 
-// The round is short: sail it out and watch the order end by itself.
-const readGold = () =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("barcos:game:v1")).gold);
-const before = await readGold();
-// The round is three buoys spread over a few hundred metres, and the hull makes about 6 kn:
-// the sail takes a while. The banner of a collected treasure shares the line, so the loop
-// watches the gold as well as the text, and gives the voyage the time it needs.
+// Wait for an autosave with the order, then one without it. The completion banner can be
+// overwritten by a treasure banner in the same tick (sea.js), so it is not an end signal.
+const namedIds = world.encounters.map((entry) => entry.id);
+let observedOrder = false;
 let ended = false;
-let banner = "";
+let snapshot;
 for (let i = 0; i < 120 && !ended; i += 1) {
   await page.waitForTimeout(500);
-  banner = await page.locator("#banner").textContent();
-  if (/terminó la recogida|finished the pick-up/i.test(banner)) ended = true;
+  snapshot = await readGame();
+  const destination = snapshot.world?.order?.destination;
+  if (destination?.kind === "pickUp") observedOrder = true;
+  else if (observedOrder && !destination) ended = true;
 }
-const collected = (await readGold()) - before;
+const collected = snapshot.gold - before;
+const remaining = snapshot.world?.encounters?.filter((entry) => namedIds.includes(entry.id)).map((entry) => entry.id) ?? namedIds;
+check(observedOrder, "S158: G must persist a pick-up order");
+check(ended, `S158: the round must end by itself, order is ${JSON.stringify(snapshot.world?.order)}`);
+check(remaining.length === 0, `S158: the round must collect its named buoys, remaining ${JSON.stringify(remaining)}`);
+const expectedGold = world.encounters.reduce((sum, entry) => sum + entry.gold, 0);
+check(collected >= expectedGold, `S158: the round must collect the buoys it set out for, collected ${collected} of ${expectedGold} gold`);
 
-check(ended, `S158: the round must end by itself, the banner said "${banner}"`);
-check(collected >= 3, `S158: the round must collect the buoys it set out for, collected ${collected}`);
-
-// Once the round is over she is not sailing to another one.
-await page.waitForTimeout(1500);
-const after = await readGold();
+// Once the round is over she is not sailing to another one. Wait through another autosave.
+await page.waitForTimeout(3200);
+const after = await readGame();
 check(
-  after === before + collected,
-  `S158: the order must stop when the round is over, gold went from ${before + collected} to ${after}`,
+  after.gold === before + collected,
+  `S158: the order must stop when the round is over, gold went from ${before + collected} to ${after.gold}`,
 );
+check(!after.world?.order?.destination, `S158: the order must stay ended, order is ${JSON.stringify(after.world?.order)}`);
 
 await page.screenshot({ path: "/tmp/sea-collect.png" });
 await browser.close();
-console.log(JSON.stringify({ errors, failures, collected, banner }, null, 2));
+console.log(JSON.stringify({ errors, failures, collected, started, observedOrder, ended, remaining, order: after.world?.order }, null, 2));
 if (failures.length > 0) process.exit(1);

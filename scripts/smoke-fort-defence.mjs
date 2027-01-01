@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { shipyardIn, withPlacedYards } from "../src/model/world.js";
 
 /**
  * Browser smoke for S244: the shipyard defends herself and damages the ships attacking her.
@@ -35,12 +36,15 @@ const buildHull = (name) => {
 const captain = { ...buildHull("Golden Hind"), yardId: null };
 const fleet = { v: 1, captainId: captain.id, ships: [captain] };
 const YARD = "ensenada-abierta";
+const placedWorld = withPlacedYards({ seed: 4242 });
+const yard = shipyardIn(placedWorld, YARD);
+const homeYard = shipyardIn(placedWorld, "puerto-casa");
 
-/** The yard stands at (2400, 0) with a full battery and her garrison. */
-const map = () => ({
-  owners: { "puerto-casa": "player", [YARD]: "enemy" },
+/** The selected yard has a full battery and her garrison. */
+const map = (fortYard) => ({
+  owners: { "puerto-casa": fortYard === "puerto-casa" ? "enemy" : "player", [YARD]: "enemy" },
   forts: {
-    [YARD]: {
+    [fortYard]: {
       condition: { hull: 100, rigging: 100, crew: 100, morale: 100 },
       crew: { marino: 0, artillero: 12, soldado: 200 },
       initialCrew: 212,
@@ -49,11 +53,13 @@ const map = () => ({
   },
 });
 
-/** The captain at `distance` east of the yard, under way, and she never fires a shot. */
-const seaWorld = (x) => ({
+/** The captain is under way and never fires a shot. */
+const seaWorld = ({ x, y }, fortYard) => ({
   v: 1, seed: 4242, rngState: 4242, nextId: 900, gold: 0, timeS: 30,
-  ship: { x, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: captain.speedKn },
-  escorts: [], encounters: [], yards: map(),
+  ship: { x, y, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: captain.speedKn },
+  // A quiet sea isolates the fort: newly spawned garrison ships can otherwise sink the captain.
+  garrisonSeeded: true, garrisonClock: { costera: 0, abierto: 0, abismo: 0 },
+  escorts: [], encounters: [], yards: map(fortYard),
 });
 
 const BASE = process.env.BARCOS_BASE ?? "http://localhost:8765";
@@ -62,8 +68,8 @@ const errors = [];
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push(message); };
 
-/** Open the sea with the captain at `x` and read her hull after `ms`, firing nothing. */
-const standOff = async (x, ms = 12_000) => {
+/** Open the sea at the chosen point and read the captain's hull after `ms`, firing nothing. */
+const standOff = async (point, ms = 12_000, fortYard = YARD) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "es-AR" });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   await page.addInitScript(([f, w]) => {
@@ -72,16 +78,17 @@ const standOff = async (x, ms = 12_000) => {
     localStorage.setItem("barcos:lang:v1", "es");
     localStorage.setItem("barcos:fleet:v1", f);
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, victories: 0, world: JSON.stringify(w) }));
-  }, [JSON.stringify(fleet), seaWorld(x)]);
+  }, [JSON.stringify(fleet), seaWorld(point, fortYard)]);
   await page.goto(`${BASE}/sea.html`, { waitUntil: "networkidle" });
   await page.waitForTimeout(4000);
   // The yard may already have landed a volley during the boot, so the baseline is the hull the
   // fixture seeded, not whatever the live record reads by now.
   const before = 100;
   await page.waitForTimeout(ms);
+  // A lost voyage is not saved, so the live HUD is authoritative even if the captain sinks.
   const after = await page.evaluate(() => {
-    const g = JSON.parse(localStorage.getItem("barcos:game:v1"));
-    return { hull: g.combat?.player?.condition?.hull ?? 100, crew: g.combat?.player?.condition?.crew ?? 100 };
+    const text = document.querySelector("#hud-hull")?.textContent?.trim() ?? "";
+    return { hull: text ? Number(text.replace(/[^0-9.]/g, "")) : null };
   });
   await page.close();
   return { before, ...after };
@@ -90,9 +97,9 @@ const standOff = async (x, ms = 12_000) => {
 /* ------------------------------- 1. in her reach, and firing nothing: she takes the damage */
 
 // 250 m from her: inside the 430 m of her heaviest piece, and outside the harbour's safe zone.
-const near = await standOff(2650);
+const near = await standOff({ x: yard.x + 250, y: yard.y });
 check(
-  near.after ?? true,
+  Number.isFinite(near.hull),
   "S244: the fixture must read the captain back",
 );
 check(
@@ -102,8 +109,8 @@ check(
 
 /* ------------------------------------- 2. the harbour is still nobody's firing range (S66) */
 
-// The same yard, the captain inside the safe zone: nobody shoots into the harbour.
-const home = await standOff(210, 10_000);
+// The same battery at the enemy-held home port is in range of the captain in the safe zone.
+const home = await standOff({ x: homeYard.x + 210, y: homeYard.y }, 10_000, homeYard.id);
 check(
   home.hull >= home.before,
   `S244: the safe zone must still hold (hull ${home.before} -> ${home.hull})`,

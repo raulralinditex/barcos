@@ -1,7 +1,13 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { shipyardIn, withPlacedYards } from "../src/model/world.js";
+import { nearestWater, terrainFor } from "../src/model/depth-rule.js";
 
 const YARD = "ensenada-abierta";
+const placedWorld = withPlacedYards({ seed: 4242 });
+const yard = shipyardIn(placedWorld, YARD);
+// This side of the placed yard is shallow; seed the same nearest water the sea would use.
+const waterAt = (offset, hull) => nearestWater(terrainFor(placedWorld), { x: yard.x + offset, y: yard.y }, { hullId: hull.hullId });
 const mk = (name, soldiers) => {
   const b = [];
   for (const side of ["babor", "estribor"]) b.push({ pieceId: "minion", qty: 8, side, shotsPerPiece: 60, ammoId: "bala-hierro" });
@@ -28,15 +34,21 @@ const esc2 = { ...mk("Dolphin", 20), yardId: null };
  */
 const world = {
   v: 1, seed: 4242, rngState: 4242, nextId: 900, gold: 5000, timeS: 30,
-  ship: { x: 2650, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: cap.speedKn },
+  ship: { ...waterAt(-300, cap), heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: cap.speedKn },
+  garrisonSeeded: true, garrisonClock: { costera: 0, abierto: 0, abismo: 0 },
   escorts: [
-    { id: esc.id, x: 2610, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: esc.speedKn },
-    { id: esc2.id, x: 2570, y: 0, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: esc2.speedKn },
+    { id: esc.id, ...waterAt(-340, esc), heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: esc.speedKn },
+    { id: esc2.id, ...waterAt(-380, esc2), heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: esc2.speedKn },
   ],
   encounters: [],
   yards: {
     owners: { "puerto-casa": "player", [YARD]: "enemy" },
-    forts: { [YARD]: { condition: { hull: 60, rigging: 100, crew: 20, morale: 100 }, crew: { marino: 0, artillero: 2, soldado: 40 }, initialCrew: 42, pieces: [], status: "surrendered" } },
+    forts: { [YARD]: {
+      condition: { hull: 60, rigging: 100, crew: 20, morale: 100 },
+      crew: { marino: 0, artillero: 2, soldado: 40 }, initialCrew: 42, pieces: [], status: "surrendered",
+      // A quiet occupation keeps the five-man captain afloat until the boarding action.
+      occupation: { condition: { hull: 100, rigging: 100, crew: 100, morale: 100 }, crew: { marino: 0, artillero: 0, soldado: 42 }, initialCrew: 42, crewDamagePool: 0 },
+    } },
   },
 };
 
@@ -55,13 +67,18 @@ await page.addInitScript(([f, w]) => {
 
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(4000);
-const read = () => page.evaluate((y) => {
+const read = () => page.evaluate(({ yard, ids }) => {
   const g = JSON.parse(localStorage.getItem("barcos:game:v1"));
   const w = typeof g.world === "string" ? JSON.parse(g.world) : g.world;
-  return { owner: w.yards.owners[y], banner: document.querySelector("#banner")?.textContent?.trim() ?? "" };
-}, YARD);
+  return {
+    owner: w.yards.owners[yard],
+    men: ids.map((id) => w.combat?.[id]?.crew?.soldado ?? null),
+    banner: document.querySelector("#banner")?.textContent?.trim() ?? "",
+  };
+}, { yard: YARD, ids: [cap.id, esc.id, esc2.id] });
 const before = await read();
 check(before.owner === "enemy", `S247: the fixture yard must be the enemy's (owner ${before.owner})`);
+check(before.men.join(",") === "5,20,20", `S247: the whole boarding party must be afloat (soldiers ${before.men})`);
 
 await page.keyboard.press("b");
 await page.waitForTimeout(1500);

@@ -73,6 +73,26 @@ export function combatRecordOf(combat, shipId, options = {}) {
   return combat[slot]?.[shipId] ?? null;
 }
 
+/** Resolve the booting hull's saved combat, preferring the world's hull-keyed copy. */
+export function savedCombatFor(args = {}) {
+  const { savedWorld, savedGame, shipId, fleet } = args ?? {};
+  if (typeof shipId !== "string") return null;
+  const worldRecord = savedWorld?.combat?.[shipId];
+  if (worldRecord != null) return worldRecord;
+
+  const combat = savedGame?.combat;
+  const captainId = fleet?.captainId ?? null;
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  const named = savedWorld?.activeId;
+  const helm = typeof named === "string" &&
+    (ships.length === 0 || ships.some((ship) => ship?.id === named)) ? named : captainId;
+  // The yard can change the helm without moving the old combat block, or promote a captain
+  // and move player while the old helm is now keyed. A keyed record wins over either identity.
+  const helmSlot = combatSlotOf(helm, { record: combat, captainId, activeId: helm, ships });
+  const activeId = helmSlot === COMBAT_SLOT.player ? helm : captainId;
+  return combatRecordOf(combat, shipId, { captainId, activeId, ships });
+}
+
 /**
  * The same sea save with one hull's record replaced. A slot that does not exist yet is created,
  * because a captain the sea has never written still has a record to keep.

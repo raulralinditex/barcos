@@ -145,8 +145,10 @@ try {
       check(`promotion refit=${refit} player before sailing`, promoted.game.combat.player, initialGame.combat.escorts[b.id]);
       check(`promotion refit=${refit} old captain before sailing`, promoted.game.combat.escorts[a.id], initialGame.combat.player);
       check(`promotion refit=${refit} promoted escort removed`, promoted.game.combat.escorts[b.id], undefined);
+      // Promotion changes the fleet captain, not the shipyard's selected hull. Sail the
+      // promoted captain explicitly in both paths, including the one with no refit.
+      await select(page, b.id);
       if (refit) {
-        await select(page, b.id);
         await edit(page, editB);
         await page.click("#launch-btn");
       }
@@ -206,6 +208,7 @@ try {
       await page.locator(`[data-captain="${b.id}"]`).click();
       const promoted = await snapshot(page);
       check("promotion missing combat player", promoted.game.combat.player, undefined);
+      await select(page, b.id);
       await Promise.all([page.waitForURL("**/sea.html"), page.click("#set-sail-btn")]);
       await page.waitForTimeout(3300);
       const saved = await snapshot(page);

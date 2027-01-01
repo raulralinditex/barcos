@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { shipyardIn, withPlacedYards } from "../src/model/world.js";
 
 /**
  * Browser smoke for S246: a yard of the player's does not fire at her own ships.
@@ -22,6 +23,7 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  */
 
 const YARD = "ensenada-abierta";
+const yard = shipyardIn(withPlacedYards({ seed: 4242 }), YARD);
 
 const buildHull = () => {
   const batteries = [];
@@ -44,7 +46,9 @@ const fleet = { v: 1, captainId: captain.id, ships: [captain] };
 /** The captain moored inside the yard's 140 m ring, which is what makes that yard the active one. */
 const seaWorld = (owner) => ({
   v: 1, seed: 4242, rngState: 4242, nextId: 900, gold: 5000, timeS: 30,
-  ship: { x: 2400, y: 100, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: captain.speedKn },
+  ship: { x: yard.x, y: yard.y + 100, heading: -Math.PI / 2, currentSpeedKn: 0, speedKn: captain.speedKn },
+  // Exclude newly spawned garrison ships so only the yard can damage the captain.
+  garrisonSeeded: true, garrisonClock: { costera: 0, abierto: 0, abismo: 0 },
   escorts: [], encounters: [],
   yards: {
     owners: { "puerto-casa": "player", [YARD]: owner, "cala-del-abismo": "enemy" },

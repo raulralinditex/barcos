@@ -6,10 +6,10 @@ import { pieceById } from "../src/data/naval-data.js";
  * Browser smoke for changing ammunition in the middle of a fight (S65). Needs the local
  * server on 8765.
  *
- * The hull carries two kinds of gun on purpose: minions, which take chain shot, and a
- * 32-pounder, which does not. Pressing 2 must switch the minions and leave the big gun
- * with exactly the round she had — that is the whole rule, and it is checked in the
- * saved combat record, which is what the next frame fires from.
+ * The hull carries minions, which take chain shot, and a verso, which does not.
+ * test/ammo-switch.test.js:92-96 pins both that distinction and that a 32-pounder
+ * now takes chain. Pressing 2 must leave the verso's round unchanged in the saved
+ * combat record, which is what the next frame fires from.
  */
 
 const runtime = toRuntimeShip(
@@ -19,7 +19,7 @@ const runtime = toRuntimeShip(
       batteries: [
         { pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" },
         { pieceId: "minion", qty: 2, side: "estribor", shotsPerPiece: 25, ammoId: "bala-hierro" },
-        { pieceId: "medio-canon-32", qty: 1, side: "estribor", shotsPerPiece: 20, ammoId: "bala-hierro" },
+        { pieceId: "verso", qty: 1, side: "swivel", shotsPerPiece: 20, ammoId: "bala-hierro" },
       ],
       crew: { marino: 34, artillero: 10, soldado: 26 },
       days: 45,
@@ -33,7 +33,8 @@ const runtime = toRuntimeShip(
   { name: "Golden Hind" },
 );
 
-const fleet = { v: 1, captainId: runtime.id, ships: [runtime] };
+// A missing yardId means moored at home, not sailing.
+const fleet = { v: 1, captainId: runtime.id, ships: [{ ...runtime, yardId: null }] };
 const world = {
   v: 1,
   seed: 7,
@@ -94,16 +95,16 @@ await page.waitForTimeout(400);
 
 const afterChain = await guns();
 const minions = afterChain.filter((gun) => gun.pieceId === "minion");
-const bigGun = afterChain.filter((gun) => gun.pieceId === "medio-canon-32");
+const verso = afterChain.filter((gun) => gun.pieceId === "verso");
 
-check(minions.length > 0 && bigGun.length > 0, "the scenario needs both kinds of gun");
+check(minions.length > 0 && verso.length > 0, "the scenario needs both kinds of gun");
 check(
   minions.every((gun) => gun.ammoId === "cadena"),
   `S65: the minions should take chain shot, they hold ${JSON.stringify(minions.map((g) => g.ammoId))}`,
 );
 check(
-  bigGun.every((gun) => gun.ammoId === "bala-hierro"),
-  `S65: the 32-pounder cannot fire chain shot and must keep her iron, she holds ${JSON.stringify(bigGun.map((g) => g.ammoId))}`,
+  verso.every((gun) => gun.ammoId === "bala-hierro"),
+  `S65: the verso cannot fire chain shot and must keep her iron, she holds ${JSON.stringify(verso.map((g) => g.ammoId))}`,
 );
 check(
   afterChain.every((gun) => pieceById(gun.pieceId).ammo.includes(gun.ammoId)),
@@ -125,8 +126,7 @@ check(
 
 const hud = await hudAmmo();
 check(/cadena/i.test(hud), `S65: the HUD should show the chain shot, it says "${hud}"`);
-// Port is all chain shot; starboard is chain shot plus the 32-pounder still on iron, so
-// the beam reads as mixed instead of naming one round as if the whole side had it.
+// The swivel answers on either beam, mixing its iron with the minions' chain shot.
 check(
   /otras|others/i.test(hud),
   `S65: the mixed beam should say so instead of naming one round, it says "${hud}"`,
@@ -143,8 +143,8 @@ check(
   "S65: key 1 should put the minions back on iron",
 );
 check(
-  afterIron.filter((g) => g.pieceId === "medio-canon-32").every((gun) => gun.ammoId === "bala-hierro"),
-  "S65: the big gun was already on iron and stays there",
+  afterIron.filter((g) => g.pieceId === "verso").every((gun) => gun.ammoId === "bala-hierro"),
+  "S65: the verso was already on iron and stays there",
 );
 check(
   afterIron.every((gun) => pieceById(gun.pieceId).ammo.includes(gun.ammoId)),
@@ -161,5 +161,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `SMOKE OK: key 2 loaded ${minions.length} minions with chain shot and left the 32-pounder on iron, the HUD reads "${hud}"`,
+  `SMOKE OK: key 2 loaded ${minions.length} minions with chain shot and left the verso on iron, the HUD reads "${hud}"`,
 );

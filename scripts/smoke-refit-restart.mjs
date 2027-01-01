@@ -52,7 +52,7 @@ await page.addInitScript(
       JSON.stringify({ gold: 100, world: worldJson, combat: { player: { condition: damage, crew: parsed.crew } } }),
     );
   },
-  [JSON.stringify(ship), JSON.stringify(world), savedDamage],
+  [JSON.stringify({ ...ship, yardId: null }), JSON.stringify(world), savedDamage],
 );
 await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await page.waitForTimeout(900);

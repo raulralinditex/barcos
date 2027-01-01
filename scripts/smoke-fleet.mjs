@@ -5,8 +5,8 @@ import { chromium } from "playwright";
  *
  * T8: the player builds and launches a first ship, it becomes the captain of that yard, a
  * second hull joins the yard without losing the first and without stealing her helm, and the
- * player can promote another hull of the yard to captain. The sea screen then sails whichever
- * hull is the fleet's captain.
+ * player can promote another hull of the yard to captain. The sea screen then sails the
+ * explicitly selected captain (S461, test/yard-sail-needs-pick.test.js).
  *
  * T9: "Borrar partida" asks first and, once confirmed, leaves no save behind.
  */
@@ -135,6 +135,8 @@ const savedFleet = JSON.parse((await storage()).fleet);
 check(savedFleet.captainId !== null, "the fleet was never persisted with a captain");
 const captainIdInSave = savedFleet.captainId;
 const captainShipInSave = savedFleet.ships.find((s) => s.id === captainIdInSave);
+// Promotion changes the fleet's helm but does not select the captain for the sail button (S461).
+await page.locator(`.fleet-item[data-ship-id="${avispa?.id}"]`).click();
 // The sea's world is written on a 3 s autosave (`setInterval(saveGame, 3000)` in sea.js), so
 // wait for the voyage to exist instead of a fixed delay, or the reads below see nothing.
 await Promise.all([

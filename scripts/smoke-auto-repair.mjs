@@ -20,7 +20,7 @@ try {
     localStorage.setItem("barcos:lang:v1", "es");
     localStorage.setItem("barcos:fleet:v1", JSON.stringify({ v: 1, ships: [ship], captainId: ship.id }));
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, world: JSON.stringify(world) }));
-  }, { ship, world });
+  }, { ship: { ...ship, yardId: null }, world });
   await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   for (let i = 0; i < 4; i++) await page.keyboard.press("w");
   await page.waitForURL("**/index.html*", { timeout: 15000 });
@@ -100,7 +100,7 @@ try {
     localStorage.setItem("barcos:lang:v1", "en");
     localStorage.setItem("barcos:fleet:v1", JSON.stringify({ v: 1, ships: [ship], captainId: ship.id }));
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 0, world: JSON.stringify(world) }));
-  }, { ship, world });
+  }, { ship: { ...ship, yardId: null }, world });
   await emptyPage.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   for (let i = 0; i < 4; i++) await emptyPage.keyboard.press("w");
   await emptyPage.waitForURL("**/index.html*", { timeout: 15000 });

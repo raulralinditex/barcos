@@ -125,17 +125,11 @@ const prize = {
   drift: { heading: 0, speedKn: 0 },
 };
 
-// The enemy is seeded already struck: crew at zero, status surrendered, so the first
-// frame the sea draws resolves her. That keeps the smoke about the capture, not about
-// whether a scripted pilot can make a galleon strike.
+// Seed a struck hull with fewer defenders than our boarding party, but enough survivors
+// to sail her afterwards. A prize with no crew immediately strikes again and is lost.
 const struck = createEnemyCombatant({ id: 901, hullId: "galeon-guerra" }, { id: "costera" }, 7);
-// S465: a struck hull is one with nobody left to defend her, and the people are `crew`.
-//
-// `condition.crew` is a PERCENTAGE derived from `crew`, not the count: emptying the percentage
-// left 140 live men aboard, the boarding was refused as "outnumbered", and the prize never joined
-// the fleet. The fixture has to strike the hull the way the fight does — by emptying the crew.
-struck.crew = { marino: 0, artillero: 0, soldado: 0, remero: 0 };
-struck.condition.crew = 0;
+struck.crew = { marino: 8, artillero: 2, soldado: 2, remero: 0 };
+struck.condition.crew = Math.round((100 * 12) / struck.initialCrew);
 struck.status = "surrendered";
 prize.combat = struck;
 
@@ -161,7 +155,7 @@ await sea.addInitScript(
     localStorage.setItem("barcos:fleet:v1", fleetJson);
     localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, world: worldJson }));
   },
-  [JSON.stringify({ v: 1, captainId: captain.id, ships: [captain] }), JSON.stringify(seaWorld)],
+  [JSON.stringify({ v: 1, captainId: captain.id, ships: [{ ...captain, yardId: null }] }), JSON.stringify(seaWorld)],
 );
 await sea.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
 await sea.waitForTimeout(1200);

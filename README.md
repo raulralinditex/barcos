@@ -17,6 +17,12 @@ node scripts/serve.mjs          # http://127.0.0.1:8765/index.html  (optional po
 The server sends `Cache-Control: no-store`, listens on the loopback interface only and serves
 just `index.html`, `sea.html`, `config.html`, `src/` and `assets/`.
 
+## Mercado
+
+Select a hull in the Mercado tab. **Vender todo** sells its goods that the yard buys,
+except commodities containing trade-mission cargo and fish while a fishing mission is
+active. Other cargo stays aboard; the notice shows the total earned.
+
 ## Tests
 
 ```sh

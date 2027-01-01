@@ -46,23 +46,17 @@ import { canSailOutOf, withShipSailing, withShipYard } from "../model/fleet.js";
 import { nextImageIndex, shipImagePaths } from "../model/ship-image.js";
 import { captainsToAssign, captainsTrading } from "../model/trade-lists.js";
 import {
-  addCaptain,
   captainShip,
   captainYardId,
   captains,
-  departYard,
   enterYard,
   isEmptyFleet,
-  moorSquadron,
-  reconcileCaptainPosition,
-  shipsAtYard,
   setCaptain,
   squadrons,
   tradingShip,
   handoverTargets,
   demoteCaptain,
   withShipCommand,
-  yardSailingCaptain,
 } from "../model/fleet.js";
 import { conditionOf, damagedShips, priceWithPurse, repairCost, repairFleetShip, repairReport } from "../model/repair.js";
 import { applyGunners, applySeaworthy, gunnerPlan, seaworthyPlan } from "../model/seaworthy.js";
@@ -82,7 +76,6 @@ import { yardEnterable } from "../model/yards.js";
 import {
   affordableUnits,
   bindGameTime,
-  buyCargo,
   holdBuyUnits,
   holdRepeatAllowed,
   marketBoardNow,
@@ -90,10 +83,7 @@ import {
   sellStanding,
   tradedHere,
   normaliseMarkets,
-  sellCargo,
   shipHold,
-  withHold,
-  withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
 import { missionBudgetGold, missionKindOf, missionOf, normaliseMissions } from "../model/mission-store.js";
@@ -123,11 +113,10 @@ import {
 } from "../model/shipyard-names.js";
 import { rearmQuote, rearmShip } from "../model/rearm.js";
 import { REARM } from "../model/rearm.js";
-// S193: a hull the combat says went down is not in the fleet, whatever the sheet still holds.
-import { lostHullIds, withoutLostHulls } from "../model/loss.js";
 // S195-B: a refit that changes the days of provisions moves the sea's reserve with them.
 // S159-H: a hull with no banks of oars is offered no rowers at all.
 import { crewRolesForHull, withoutUnseatableRowers } from "../model/oars.js";
+import { purchase, purchaseCommander, refit, refitBaselineFor, prepareRefit, selectRefit, trade, sellAll, selectSailingCaptain, departure, reconcileSaved, dropLost, moorSaved, localYardFleet } from "../model/yard-actions.js";
 
 const STORAGE_KEY = "barcos:config:v1";
 const SHIP_KEY = "barcos:current-ship:v1";
@@ -289,6 +278,7 @@ const els = {
   marketHold: $("#market-hold"),
   marketShip: $("#market-ship"),
   marketBoard: $("#market-board"),
+  marketSellAll: $("#market-sell-all"),
   marketStatus: $("#market-status"),
   missionCaptain: $("#mission-captain"),
   missionBudget: $("#mission-budget"),
@@ -1188,7 +1178,7 @@ function render() {
 
 /** Price the draft against the supplies actually on board when editing began. */
 function refitBaseline(ship) {
-  return refitSupplyDraft?.id === ship.id ? { ...ship, days: refitSupplyDraft.startDays } : ship;
+  return refitBaselineFor(ship, refitSupplyDraft);
 }
 
 /**
@@ -1197,14 +1187,15 @@ function refitBaseline(ship) {
  * change is a refit of the same hull.
  */
 function saveRefit({ leave }) {
-  const target = localFleet().ships.find((entry) => entry.id === refitId);
-  if (!target) return false;
-  const name = state.shipName.trim() || target.name;
-  const result = applyRefit(refitBaseline(target), { ...currentConfig(), name }, state.gold);
-  if (!result.applied) return false;
-  fleet = { ...fleet, ships: fleet.ships.map((entry) => entry.id === target.id ? result.ship : entry) };
+  const prepared = prepareRefit({ fleet, yardId: screenShipyard()?.id, refitId, shipName: state.shipName, config: currentConfig(), refitSupplyDraft });
+  if (!prepared) return false;
+  const { target, name } = prepared;
+  const result = applyRefit(prepared.baseline, prepared.config, state.gold);
+  const decision = refit({ fleet, targetId: target.id, result });
+  if (!decision.applied) return false;
+  fleet = decision.fleet;
   if (refitSupplyDraft?.id === target.id) refitSupplyDraft.startDays = result.ship.days;
-  state.gold = result.gold;
+  state.gold = decision.gold;
   saveFleet();
   savePurse(result.ship, target.id === fleet.captainId, { refit: true });
   arrivalNotice = null;
@@ -1275,78 +1266,37 @@ function syncLaunchButton() {
 function launch() {
   const ship = lastShip;
   if (!ship || !ship.feasible) return;
-
-  // The afford check is against the purse in hand, not the one the builder quoted
-  // with: a second click after a purchase must not go into debt.
   if (!refitId && ship.price.total > state.gold) return;
-
   const target = fleet.ships.find((entry) => entry.id === refitId);
   if (target) {
     saveRefit({ leave: true });
     return;
   }
-  // The same live shelf that renders the picker decides whether this yard can sell it.
-  if (!countryHulls().some((hull) => hull.id === ship.hull.id)) return;
+  const hullIds = countryHulls().map((hull) => hull.id);
+  if (!hullIds.includes(ship.hull.id)) return;
 
   const name = state.shipName.trim() || defaultShipName(ship.hull);
-  const runtime = { ...toRuntimeShip(ship, { name }), yardId: screenShipyard()?.id ?? null };
+  const yardId = screenShipyard()?.id ?? null;
+  const runtime = toRuntimeShip(ship, { name });
+  const previousCaptainId = fleet.captainId;
+  const decision = purchase({ fleet, ship, runtime, gold: state.gold, yardId, hullIds, refitId }, runtime.id);
+  if (!decision.applied) return;
   freshlyBoughtId = runtime.id;
   draftOfCaptainId = null;
-
-  // The new captain is built here; preserve the voyage location and the old captain's
-  // combat record rather than replacing the sea save with a home-port start.
-  state.gold -= ship.price.total;
-  const previousCaptainId = fleet.captainId;
-  // S179: one captain per shipyard. `addCaptain` gives the new hull to the captain of this
-  // yard when there is one, and takes the yard's command when there is none. `addShip` used
-  // to be called here, and it stole the helm of the whole fleet on every purchase: two hulls
-  // bought in the same yard left only one captain and no captain blocks on screen.
-  fleet = addCaptain(fleet, runtime);
-  const previous = fleet.ships.find((entry) => entry.id === previousCaptainId);
-  if (previous?.sails === false && previous.yardId === null) {
-    fleet = withShipYard(fleet, previous.id, runtime.yardId);
-  }
+  state.gold = decision.gold;
+  fleet = decision.fleet;
   saveFleet();
-  // S332: the combat record moves ONLY when the new hull really took the helm.
-  //
-  // `addCaptain` gives a new hull to the yard's captain, so a purchase at a yard that already has
-  // one makes an ESCORT, not a captain: the fleet's captain does not change. The `promoteTo` was
-  // passed anyway, so `savePurse` moved the old captain's `combat.player` onto the new hull and left
-  // the real captain with no combatant at all. The player reported it (verbatim): "si tengo dos
-  // capitanas en el mar y creo otra, cuando la fleto, desaparece una de las que estaban en el mar".
-  const promoted = fleet.captainId === runtime.id && previousCaptainId !== runtime.id;
-  savePurse(
-    null,
-    false,
-    promoted ? { promoteFrom: previousCaptainId, promoteTo: runtime.id } : {},
-  );
+  savePurse(null, false, decision.promoted ? { promoteFrom: previousCaptainId, promoteTo: runtime.id } : {});
   try {
     localStorage.removeItem(SHIP_KEY);
   } catch {
     /* the ship still exists in memory for this session */
   }
 
-  // S467: the purchase leaves a CAPTAIN of this yard selected, so the player can sail.
-  //
-  // The player's rule (verbatim): "cuando se crea un barco y hay una capitana, se asigna a esa y si
-  // no la hay se hace ella capitana, en los dos casos queda una capitana seleccionada para poder
-  // zarpar". The first two halves are `addCaptain`'s and already held; the third is this screen's
-  // and it was missing: after a launch nothing was selected and the sail button was dead (S461
-  // disables it without a pick), so the player had to go and click a row before she could put to sea.
-  //
-  // It is the yard's commander — the one the new hull answers to, or the new hull herself when the
-  // yard had none — read from the fleet as it now stands rather than assumed.
-  // The buy screen reads like the old one (S105): the purchase answers in her notice
-  // and the player stays where she was building.
+  // The screen can reconcile the fleet, so select its commander only after it settles.
   showScreen("comprar");
-  // S467: the pick is made AFTER the room is settled, because `showScreen` re-lays the panels and
-  // `renderFleet` decides whether the sail button is usable from the pick. Selecting first left the
-  // captain highlighted but the button dead, which is half of what the player asked for.
-  const commanderHere = captains(fleet).find((captain) => (captain.yardId ?? null) === (screenShipyard()?.id ?? null)) ?? null;
-  // S467: the captain of this yard is the one the player can sail, so the sail button is usable the
-  // moment the purchase lands. Without it the row was highlighted and the button dead, which is half
-  // of what the player asked for — and the second half is the one she needs to put to sea.
-  if (commanderHere) selectedCaptainId = commanderHere.id;
+  const commanderId = purchaseCommander(fleet, screenShipyard()?.id ?? null);
+  if (commanderId) selectedCaptainId = commanderId;
   renderFleet();
   arrivalNotice = null;
   lastAddedName = name;
@@ -1921,7 +1871,7 @@ function placedYards() {
 }
 
 function reconcileSavedCaptain() {
-  const next = reconcileCaptainPosition(fleet, savedCaptainPosition(), {
+  const next = reconcileSaved({ fleet, position: savedCaptainPosition(),
     freshlyBought: freshlyBoughtId,
     yards: placedYards(),
     // S419: the position in the save is the helm's, so the rule has to settle THAT hull. Reading it
@@ -1948,55 +1898,15 @@ function reconcileSavedCaptain() {
  * every hull still at sea, exactly where she was.
  */
 function dropLostHulls() {
-  const lost = lostHullIds(readFortSave()?.combat);
-  if (lost.length === 0) return false;
-  // S361: a hull the SEA says was lost is only erased if the sheet agrees she is gone.
-  //
-  // The sea's combat record is the record of ONE voyage, and it is never rewritten for a hull that
-  // is not in the water: a captain who sank stays `sunk` in that record forever. The boot read it
-  // as "this hull is gone" and erased her from the fleet on EVERY entry to a shipyard — so a hull
-  // that had come home, or one bought again, silently disappeared. The player reported it
-  // (verbatim): "me estan desapareciendo, cuando entro y salgo de los astilleros".
-  //
-  // The sheet is the authority for who the player owns. What the sea can say is that a hull which
-  // the sheet still lists has no live fight left — and that only means something while she is
-  // afloat. A hull moored at a yard is a hull she has, whatever an old voyage says about her.
-  const gone = lost.filter((id) => {
-    const ship = fleet.ships.find((entry) => entry.id === id);
-    // Not on the sheet: nothing to erase.
-    if (!ship) return false;
-    // Tied up at a quay: she came home, so the voyage that sank her is over and does not own her.
-    return ship.yardId === null;
-  });
-  if (gone.length === 0) return false;
-  const next = withoutLostHulls(fleet, gone);
-  if (next.ships.length === fleet.ships.length) return false;
+  const next = dropLost({ fleet, combat: readFortSave()?.combat });
+  if (next === fleet) return false;
   fleet = next;
   saveFleet();
   return true;
 }
 
 function moorSavedSquadron() {
-  const captain = captainShip(fleet);
-  if (!captain) return false;
-  // S459: a captain under orders is not tied up by opening a port.
-  //
-  // The player reported it (verbatim): "un barco que se le ha asignado una mision, se ha quedado
-  // bloqueado en la playa". Measured in the traced browser: three captains with missions sat moored
-  // at a shipyard — one trade mission waiting for margin with 4160 kg aboard, two fishing missions
-  // still in `toGround` — and a moored hull waits for the player to tell her to sail, so their
-  // orders could never run.
-  //
-  // The rule already existed for the AUTOMATIC mooring (`moorableSquadrons`, S410/S447); this boot
-  // simply never asked it. A mission is her order, and the port has no business ending it.
-  if (missionOf(readMissions(), captain.id)) return false;
-  // The yard is the one her own sheet names (S196-B): `reconcileCaptainPosition` has already
-  // settled it against the sea save, and a hull moored at a real yard is tied up there. The
-  // position used to win outright, so a squadron moored at a visited yard was dragged to
-  // whatever port the stale sea save remembered, right after a repair or a promotion wrote it.
-  const yardId = captainYardId(fleet);
-  if (!yardId) return false;
-  const next = moorSquadron(fleet, yardId, captain.id);
+  const next = moorSaved({ fleet, missions: readMissions() });
   if (next === fleet) return false;
   fleet = next;
   if (refitId && !localFleet().ships.some((ship) => ship.id === refitId)) refitId = null;
@@ -2024,7 +1934,7 @@ function moorSavedSquadron() {
  */
 function localFleet() {
   const yard = screenShipyard();
-  return yard ? { ...fleet, ships: shipsAtYard(fleet, yard.id) } : fleet;
+  return localYardFleet(fleet, yard?.id);
 }
 
 function marketShip() {
@@ -2042,83 +1952,66 @@ function ensureMarketSelection() {
  * and the purse to the shared game save, which is the only record of gold (S32).
  */
 function marketBuy(commodityId, units = 1) {
-  const ship = marketShip();
   const yard = screenShipyard();
   const zone = yard ? shipyardZone(yard) : null;
   const quote = yard?.id === quotedYardId ? marketQuotes.get(commodityId) : null;
-  if (!ship || !zone || !quote) return;
-  const hold = shipHold(ship);
-  const trade = buyCargo(
-    { manifest: hold.manifest, capacityKg: ship.capacityKg, cargoKg: ship.cargoKg, gold: state.gold },
-    commodityId,
-    units,
-    yard.id,
-    { unitPrice: quote.buy, availableStock: quote.stock },
-  );
-  if (!trade) {
+  if (!zone) return;
+  const result = trade({ side: "buy", fleet, refitId, yardId: yard.id, quote, gold: state.gold, markets, commodityId, units });
+  if (result.status === "missing") return;
+  if (result.status !== "traded") {
     els.marketStatus.textContent = t("market.refused");
     return;
   }
-  applyMarketTrade(ship, trade.hold, trade.gold, yard.id, commodityId, -trade.units);
+  applyMarketTrade(result);
   els.marketStatus.textContent = t("market.paid", {
-    gold: gold(trade.paid),
-    units: trade.units,
+    gold: gold(result.paid),
+    units: result.units,
     name: t(commodityNameKey(commodityId)),
   });
 }
 
 /** Sell every unit of one commodity the captain is carrying (S118). */
 function marketSell(commodityId) {
-  const ship = marketShip();
   const yard = screenShipyard();
   const zone = yard ? shipyardZone(yard) : null;
-  if (!ship || !zone) return;
   const quote = yard?.id === quotedYardId ? marketQuotes.get(commodityId) : null;
-  if (!quote) return;
-  const hold = shipHold(ship);
-  const units = hold.manifest.filter((entry) => entry.commodityId === commodityId)
-    .reduce((sum, entry) => sum + entry.units, 0);
-  if (!units) {
+  if (!zone) return;
+  const result = trade({ side: "sell", fleet, refitId, yardId: yard.id, quote, gold: state.gold, markets, commodityId });
+  if (result.status === "missing") return;
+  if (result.status !== "traded") {
     els.marketStatus.textContent = t("market.nothing");
     return;
   }
-  // The yard pays unit by unit from her own stock (S125): quoting one price for the whole
-  // load let a single sale of 500 silver pay 288000 into a market holding 60.
-  const trade = sellCargo(
-    { manifest: hold.manifest, gold: state.gold },
-    commodityId,
-    units,
-    yard.id,
-    // A yard with no memory yet is a yard at rest, not a yard without prices (S125):
-    // passing `undefined` would fall back to the flat quote and the first sale of the
-    // game would be the one that escapes the curve.
-    { unitPrice: quote.sell, memory: markets[yard.id] ?? {} },
-  );
-  if (!trade) {
-    els.marketStatus.textContent = t("market.nothing");
-    return;
-  }
-  applyMarketTrade(ship, trade.hold, trade.gold, yard.id, commodityId, trade.units);
+  applyMarketTrade(result);
   els.marketStatus.textContent = t("market.earned", {
-    gold: gold(trade.earned),
-    units: trade.units,
+    gold: gold(result.earned),
+    units: result.units,
     name: t(commodityNameKey(commodityId)),
   });
 }
 
+/** Sell everything eligible in one decision and one fleet-then-game write. */
+function marketSellAll() {
+  const yard = screenShipyard();
+  const result = sellAll({ fleet, refitId, yardId: yard?.id, gold: state.gold, markets, missions: readMissions() });
+  if (!result.ok) {
+    els.marketStatus.textContent = t("market.sellAllNothing");
+    return;
+  }
+  applyMarketTrade(result);
+  els.marketStatus.textContent = t("market.sellAllDone", { gold: gold(result.earned) });
+}
+
+els.marketSellAll?.addEventListener("click", marketSellAll);
+
 /** Write a trade where it belongs: the hold on the hull, the purse in the save. */
-function applyMarketTrade(ship, hold, nextGold, yardId, commodityId, delta) {
-  fleet = {
-    ...fleet,
-    ships: fleet.ships.map((entry) => (entry.id === ship.id ? withHold(entry, hold) : entry)),
-  };
+function applyMarketTrade(result) {
+  fleet = result.fleet;
   saveFleet();
-  // The rig panel shows this hull's cargo (Aparejo / Carga): it follows the trade.
-  const traded = fleet.ships.find((entry) => entry.id === ship.id);
+  const traded = fleet.ships.find((entry) => entry.id === result.shipId);
   if (traded && traded.id === refitId) state.cargoKg = traded.cargoKg;
-  state.gold = normaliseGold(nextGold);
-  markets = { ...markets, [yardId]: withStock(markets[yardId], commodityId, delta) };
-  // Gold and markets belong to the same sea save, not to the fort's nested state.
+  state.gold = result.gold;
+  markets = result.markets;
   writeFortSave({}, { gold: state.gold, markets });
   els.goldValue.textContent = gold(state.gold);
   render();
@@ -2179,6 +2072,11 @@ function renderMarket() {
   const board = zone ? marketBoardNow(yard.id, markets[yard.id]) : [];
   quotedYardId = yard?.id ?? null;
   marketQuotes = new Map(board.map((row) => [row.id, row]));
+  if (els.marketSellAll) {
+    const preview = sellAll({ fleet, refitId, yardId: yard?.id, gold: state.gold, markets, missions: readMissions() });
+    els.marketSellAll.disabled = !preview.ok;
+    els.marketSellAll.title = preview.ok ? t("market.sellAllTitle") : t("market.sellAllNothing");
+  }
   // S192-B: the board trades for the hulls moored at this yard, own or visited. Nothing here
   // is gated by whose yard it is any more, so the buttons answer to stock and room alone.
   const disabled = "";
@@ -2718,23 +2616,13 @@ function captainIsUnderWay() {
 }
 
 function sailOut({ pickedId } = {}) {
-  // The captain who sails is the one the player picked on this yard (S183-C). When she is
-  // moored here she sails from here, even while the fleet's own captain is under way.
   const sailingId = sailingCaptainId({ pickedId });
-  const sailing = fleet.ships.find((ship) => ship.id === sailingId) ?? null;
-  const sailsFromHere = Boolean(sailing) && (sailing.yardId ?? null) === (screenShipyard()?.id ?? null);
-  // Under way, Escape is simply the way back to the sea (S163-F): the player entered a
-  // shipyard to look at it, and leaving must not be refused just because every yard is a
-  // visit to a captain who is sailing. Nothing is departed and nothing is moved.
-  if (!sailsFromHere && captainIsUnderWay()) {
+  const result = departure({ fleet, yardId: screenShipyard()?.id ?? null, sailingId, underWay: captainIsUnderWay() });
+  if (result.action === "return") {
     window.location.href = "./sea.html";
     return true;
   }
-  // S192-C: a yard sails the commander moored at her, whatever yard she is and whoever the
-  // fleet's own captain is. The player asked for it in those words (verbatim): "podran zarpar
-  // los barcos que esten estacionados en ese astillero". What is still refused is a yard with
-  // nobody moored at it: there is no commander there to take to sea.
-  if (!sailsFromHere) {
+  if (result.action === "empty") {
     els.purchaseNotice.classList.add("is-error");
     els.purchaseNotice.textContent = t("fleet.yardEmpty");
     return false;
@@ -2742,22 +2630,14 @@ function sailOut({ pickedId } = {}) {
   const fort = readFortSave()?.fort;
   const heldByEnemy = Boolean(fort && (fort.status === "surrendered" || fort.status === "sunk"));
   if (heldByEnemy) {
-    // Sailing is allowed; the notice is a warning, not a refusal (S91: it reads as an error).
     els.purchaseNotice.classList.add("is-error");
     els.purchaseNotice.textContent = t("shipyard.fort.closed");
   } else {
     els.purchaseNotice.classList.remove("is-error");
     els.purchaseNotice.textContent = "";
   }
-  // The captain of the yard on screen is the one who sails (S183-C): the player picked her
-  // hull, so the departure is her command's business. Without a pick of this yard the fleet's
-  // own captain sails, which is the rule S182 wrote.
-  const departed = departYard(fleet, screenShipyard()?.id, sailingId);
-  fleet = departed.fleet ?? departed;
-  // S331/S426: the sea's own record has to learn who is steering, or the boot puts the old captain
-  // back. The helm rides in the SAME operation as the sheet (T2b): one intent, no window between
-  // the departure and the record that names her at the helm.
-  saveFleet({ helm: departed.departure?.captainId });
+  fleet = result.fleet;
+  saveFleet({ helm: result.helm });
   saveConfig();
   window.location.href = "./sea.html";
   return true;
@@ -2782,15 +2662,7 @@ function sailOut({ pickedId } = {}) {
  * appeared at that yard's anchor, which is exactly what S163-F forbids.
  */
 function sailingCaptainId({ pickedId = activeScreen === "flota" ? refitId : null } = {}) {
-  return yardSailingCaptain(fleet, screenShipyard()?.id ?? null, {
-    underWay: captainIsUnderWay(),
-    // S432: the pick is the player choosing a hull to SAIL, which is a click on her row in the
-    // fleet room. `refitId` is also what the market board and the boot fill in so the rig panel
-    // has a hull to show, and reading those as a sail order is what turned a visit into a
-    // departure: the player opened the market of a yard she was only visiting, the board picked
-    // the hull tied up there, and Escape sailed her.
-    pickedId,
-  });
+  return selectSailingCaptain({ fleet, yardId: screenShipyard()?.id ?? null, underWay: captainIsUnderWay(), pickedId }).id;
 }
 
 /**
@@ -2798,19 +2670,10 @@ function sailingCaptainId({ pickedId = activeScreen === "flota" ? refitId : null
  * Escape must not do what the button would refuse, so both read this one rule.
  */
 function canSailOut() {
-  const captain = captainShip(fleet);
-  // With no fleet there is nobody to sail (S189). `captainYard` reads a missing captain as
-  // "not moored", which made the empty fleet look like a captain already under way.
-  if (!captain) return false;
-  // Under way there is nothing to refuse: she goes back to the voyage she was on (S163-F).
-  if (captainIsUnderWay()) return true;
-  const local = localFleet();
-  // S192-C: what the button needs is a commander of THIS yard to sail, not the fleet's captain
-  // standing on this quay, and not this yard being the captain's own. The player asked for it
-  // in those words (verbatim): "podran zarpar los barcos que esten estacionados en ese
-  // astillero". A yard with nobody moored at her still has nothing to sail.
-  const sailing = sailingCaptainId();
-  return local.ships.some((ship) => ship.id === sailing);
+  return selectSailingCaptain({
+    fleet, yardId: screenShipyard()?.id ?? null, underWay: captainIsUnderWay(),
+    pickedId: activeScreen === "flota" ? refitId : null,
+  }).canSail;
 }
 
 els.setSailBtn.addEventListener("click", () => {
@@ -3472,14 +3335,14 @@ function renderFleetHold(ship) {
 
 /** Select an owned ship and copy her bought configuration into the refit editor. */
 function selectRefitShip(ship, { openRoom = true } = {}) {
-  if (!localFleet().ships.some((entry) => entry.id === ship?.id)) return;
-  const config = configFromShip(ship);
-  refitId = ship.id;
+  const selection = selectRefit({ fleet, yardId: screenShipyard()?.id, ship, supplyDays: ship ? liveSupplyDays(ship.id) : null });
+  if (!selection) return;
+  const { config } = selection;
+  refitId = selection.refitId;
   for (const key of ["hullId", "batteries", "crew", "days", "cargoKg", "ballastKg", "equipmentKg", "reserveKg"]) {
     state[key] = config[key];
   }
-  state.days = liveSupplyDays(ship.id) ?? state.days;
-  refitSupplyDraft = { id: ship.id, days: state.days, startDays: state.days };
+  refitSupplyDraft = selection.supplyDraft;
   state.shipName = config.name ?? "";
   els.shipName.value = state.shipName;
   // The refit editor is the Flota tab's business (S98, S105): the ship+rig panels move

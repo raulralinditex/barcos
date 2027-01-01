@@ -9,7 +9,7 @@
  */
 
 import { hullById } from "../data/naval-data.js";
-import { KN_TO_MS, WORLD } from "./world.js";
+import { KN_TO_MS, WORLD } from "./hull-physics.js";
 
 export const TURNING = {
   /** The displacement that turns at the base rate: a small galleon, in kilograms. */

@@ -14,6 +14,18 @@
  */
 
 import { missionOf, normaliseAnyMission } from "./mission-store.js";
+import { OWNER, ownerOf } from "./yards.js";
+
+/** A dry recall may end at its own ordered quay, but not at a port it merely passes. */
+export function isDryRefugeArrival({ order, yard, yards, hullIds, reserves } = {}) {
+  if (!yard || ownerOf(yards, yard.id) !== OWNER.player) return false;
+  if (order?.kind !== "destination" || !Number.isFinite(order.x) || !Number.isFinite(order.y)) return false;
+  if (!Number.isFinite(yard.x) || !Number.isFinite(yard.y) || Math.hypot(order.x - yard.x, order.y - yard.y) >= 1) return false;
+  return Array.isArray(hullIds) && hullIds.some((id) => {
+    const value = reserves?.[id];
+    return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) === 0;
+  });
+}
 
 /**
  * The lines the quay may moor: the ones whose captain has no trade mission in force.

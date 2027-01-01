@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { launchSmoke, fleetOf } from "./lib/smoke.mjs";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 import { windAt } from "../src/model/wind.js";
 import { SETTINGS_FIELDS } from "../src/model/settings.js";
@@ -55,19 +55,7 @@ const world = (heading) => ({
   encounters: [],
 });
 
-const browser = await chromium.launch();
-const errors = [];
-const failures = [];
-const check = (ok, message) => {
-  if (!ok) failures.push(message);
-};
-
-const attach = (page) => {
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
-};
+const { browser, errors, failures, check, attach } = await launchSmoke();
 
 /* ---------------------------------------------------------------- the screen */
 
@@ -209,8 +197,7 @@ async function sail(bonus) {
   await page.addInitScript(
     ([shipJson, worldJson, bonusValue]) => {
       localStorage.setItem("barcos:lang:v1", "es");
-      const ship = JSON.parse(shipJson);
-      localStorage.setItem("barcos:fleet:v1", JSON.stringify({ v: 1, ships: [ship], captainId: ship.id }));
+      localStorage.setItem("barcos:fleet:v1", shipJson);
       localStorage.setItem("barcos:game:v1", JSON.stringify({ gold: 5000, world: worldJson }));
       // A wind that does not move during the run, so the two voyages differ only in
       // the bonus under test. This is the feature being used to make the test honest.
@@ -219,7 +206,7 @@ async function sail(bonus) {
         JSON.stringify({ "wind.maxSpeedBonus": bonusValue, "time.gameSecondsPerDay": 300 }),
       );
     },
-    [JSON.stringify(afloat), JSON.stringify(world(HEADING)), bonus],
+    [JSON.stringify(fleetOf(afloat)), JSON.stringify(world(HEADING)), bonus],
   );
   await page.goto("http://localhost:8765/sea.html", { waitUntil: "networkidle" });
   await page.waitForTimeout(500);

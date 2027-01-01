@@ -3168,6 +3168,10 @@ input[type="number"] {
   color: var(--ink-soft);
 }
 
+.market-sell-all {
+  justify-self: start;
+}
+
 .market-board {
   list-style: none;
   margin: 0;
