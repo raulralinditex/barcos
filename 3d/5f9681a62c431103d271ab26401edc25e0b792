@@ -1,0 +1,21 @@
+odd/tasks/entrega-pesca.md
+  s_c1c3c3114c326a::t_2790c42793c11c 7-8
+odd/tasks/revision-general-pendientes.md
+  s_c1c3c3114c326a::t_98462b9b79fbc1 73-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3d5f9681a62c431103d271ab26401edc25e0b792",
+  "prompts": {},
+  "sessions": {
+    "s_c1c3c3114c326a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2d171-1551-72b4-8758-5832bf88bc37",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
