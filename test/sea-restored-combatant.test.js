@@ -89,3 +89,19 @@ test("S30: the player's own slot keeps merging exactly as it did", () => {
   assert.equal(merged.crew.marino, 2);
   assert.equal(merged.pieces[0].shotsLeft, 6, "the pieces are not this function's business");
 });
+
+test("S30: the restored combatant is a NEW object, so a later step must read it, not the old one", () => {
+  // The regression this pins, found by `smoke-two-captains` and by no unit test:
+  // `refreshStatus` mutates the combatant it is given and returns the same object. A caller that
+  // refreshed the PRE-restore object and then stored the restored one kept a hull "fighting" with
+  // zero hull, which is the ghost `S205-A` exists to prune off the fleet sheet.
+  const original = hull();
+  original.condition.hull = 0;
+  original.status = "fighting";
+  const restored = restoredCombatant(original, { condition: { hull: 0 } });
+  assert.notEqual(restored, original, "the restore answers a new object");
+  // So the status has to be derived on the object that is kept. Deriving it on `original` is the
+  // defect: the answer would be thrown away.
+  assert.equal(original.status, "fighting", "the caller's object was never touched by the restore");
+  assert.equal(restored.condition.hull, 0, "the damage did land on the restored copy");
+});

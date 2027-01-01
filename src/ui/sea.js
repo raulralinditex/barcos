@@ -6585,7 +6585,9 @@ function bootSquadrons(savedWorld, savedGame) {
       const record = (state.fleet?.ships ?? []).find((ship) => ship.id === squadron.id) ?? null;
       const saved = savedOthers?.[squadron.id];
       if (record) {
-        // S30: one rule for the saved condition, crew and rounds.
+        // S30: one rule for the saved condition, crew and rounds. It answers a NEW combatant, so
+        // every later step has to read that one: refreshing the pre-restore object left the
+        // stored hull "fighting" with zero hull, which is the ghost S205-A exists to prune.
         const combatant = saved && typeof saved === "object"
           ? restoredCombatant(createPlayerCombatant(record), saved)
           : createPlayerCombatant(record);
@@ -6622,7 +6624,7 @@ function bootSquadrons(savedWorld, savedGame) {
             // status from it, so a hull of the OTHER captain, tied up at a yard with a damaged
             // sheet, came back `sunk` and was pruned on the first frame — the fleet that vanished
             // (S400). Her own record in the sea save is the evidence she was in the water.
-            if (combatant && derivesStatusAtBoot(state.fleet, escort.id, stored)) refreshStatus(combatant);
+            if (restored && derivesStatusAtBoot(state.fleet, escort.id, stored)) refreshStatus(restored);
             return { ...escort, name: hull?.name ?? escort.name ?? escort.id, combat: restored };
           }),
         order: { throttle: Number(squadron.order?.throttle) || 0, turn: Number(squadron.order?.turn) || 0 },
