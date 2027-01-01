@@ -6632,6 +6632,17 @@ function bootSquadrons(savedWorld, savedGame) {
 }
 
 function boot() {
+  bootTuning();
+  const { savedGame, savedWorld } = bootSave();
+  const worldSeed = bootFleet(savedWorld, savedGame);
+  bootWorld(savedWorld, savedGame, worldSeed);
+  bootYards(savedGame);
+  bootSquadrons(savedWorld, savedGame);
+  bootPlayerCombat(savedWorld, savedGame);
+  bootScreen();
+}
+
+function bootTuning() {
   // S238: request the approved local SVG sheets in the background. Draw functions keep their
   // procedural fallback until each image has decoded; never await a resource from the frame loop.
   preloadVisualAssets();
@@ -6652,7 +6663,9 @@ function boot() {
     legacyAutoFire = null;
   }
   state.ui.autoFire = legacyAutoFire === null ? Boolean(AUTOFIRE.enabled) : normaliseAutoFire(legacyAutoFire);
+}
 
+function bootSave() {
   const savedGame = loadSavedGame();
   state.markets = normaliseMarkets(savedGame?.markets);
   // S424: the market the sea last agreed with the record is the one it opened on, so the settle step
@@ -6677,8 +6690,10 @@ function boot() {
   // S314: the fight moved from a block beside the world into the world itself. A voyage saved by
   // an older build still carries the old block, so both are read here and the world's copy wins:
   // it is the one a headless tick can see.
-  const savedCombatBlock = savedWorld?.combat ?? savedGame?.combat?.player ?? null;
+  return { savedGame, savedWorld };
+}
 
+function bootFleet(savedWorld, savedGame) {
   const worldSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   // S192: the sea is the voyage, so a sheet that still says the captain is moored is a
   // squadron that has not departed yet. Mooring is what the shipyard writes when she ties up,
@@ -6715,6 +6730,10 @@ function boot() {
   // watched sea still carries one — a hull the fleet owns, tied up at a yard, steered by nobody.
   // `watcherStand` answered both halves above: whether this is a watch, and which hull stands in.
   if (state.watcher) state.runtimeShip = stand.ship;
+  return worldSeed;
+}
+
+function bootWorld(savedWorld, savedGame, worldSeed) {
   // A saved sea carries her own mode (S172); a brand new one is born in the mode the player
   // picked at the restart button, or the shipped one when she picked nothing.
   state.world = savedWorld ?? createWorld(worldSeed, state.runtimeShip, 0, state.fleet, readChosenMode());
@@ -6767,7 +6786,9 @@ function boot() {
     state.ui.throttle = Math.max(0, Math.min(1, Number(savedWorld.order?.throttle) || 0));
     state.activeOrder = orderFromDestination(savedWorld.order?.destination, state.world);
   }
+}
 
+function bootYards(savedGame) {
   state.gold = normaliseGold(savedGame?.gold);
   state.goldSynced = state.gold;
   // The reserves are seeded once the squadron is built, below (S132): each hull needs her
@@ -6813,9 +6834,9 @@ function boot() {
   // the damage vanished, so no enemy yard could ever fall.
   if (state.yards) syncActiveFort();
   state.goldEarned = normaliseGold(state.world.gold);
+}
 
-  bootSquadrons(savedWorld, savedGame);
-
+function bootPlayerCombat(savedWorld, savedGame) {
   // Restore the guns from the autosave, or rig the ship out of the shipyard sheet.
   // S207: a watched sea has no combatant. The hull on screen is nobody's command, so she does not
   // fire, does not take damage and does not need guns; `processCombat` already guards per
@@ -6868,7 +6889,9 @@ function boot() {
   if (state.playerCombat.condition.hull <= 0 || state.playerCombat.condition.crew <= COMBAT.surrenderCrewPct) {
     state.playerCombat.status = state.playerCombat.condition.hull <= 0 ? "sunk" : "surrendered";
   }
+}
 
+function bootScreen() {
   applyStaticTranslations();
   // S207-F: watching is not losing. With nobody afloat there is no squadron to lose, so the
   // voyage is not declared over and no helm is handed over.
@@ -6891,6 +6914,7 @@ function boot() {
   if (!handedOver && !state.watcher) showBanner(t("sea.banner.depart", { name: state.runtimeShip.name }), "info", 2800);
   requestAnimationFrame(frame);
 }
+
 
 // S207: the sea opens even when nobody is afloat. This used to bounce the player back to the
 // shipyard, which is why "go to the sea" could not exist: every way in was an order to sail. A
