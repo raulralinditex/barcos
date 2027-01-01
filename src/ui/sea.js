@@ -153,7 +153,7 @@ import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { yardOwnerColour, yardWaterRingColour } from "../model/yard-colour.js";
 import { normaliseCountry } from "../model/country.js";
 import { dangerLabel } from "../model/duel-panel.js";
-import { restoredCombat, savedCombatFor } from "../model/sea-combat-record.js";
+import { savedCombatFor } from "../model/sea-combat-record.js";
 import { effectFrame, hullFrame } from "../model/visual-atlas.js";
 import { createDuelPanel } from "./duel-panel-view.js";
 import { applyVisualIcon, drawVisualFrame, preloadVisualAssets, visualImage, visualPattern } from "./visual-assets.js";
@@ -221,7 +221,7 @@ import {
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
-import { restorePieces } from "./sea-combat-record.js";
+import { restoredCombatant } from "./sea-combat-record.js";
 import { STEER, ZOOM, cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain, steerDestination, zoomCamera } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 import { nextConquestSea } from "../model/conquest-next.js";
@@ -6525,19 +6525,13 @@ function bootSquadrons(savedWorld, savedGame) {
     .map((ship, index) => {
     const combatant = createPlayerCombatant(ship);
     const saved = savedWorld?.combat?.[ship.id] ?? savedGame?.combat?.escorts?.[ship.id];
-    if (saved) {
-      // The sea save is fresher than the fleet sheet (S23): the damage from the last
-      // voyage wins, or an escort would come back whole after being shot to pieces.
-      combatant.condition = { ...combatant.condition, ...saved.condition };
-      combatant.crew = { ...combatant.crew, ...saved.crew };
-      // Her rounds too (S122): the guns are rebuilt from the fleet sheet, which knows the
-      // allowance she was built with and nothing about what the last fight spent.
-      if (Array.isArray(saved.pieces)) {
-        combatant.pieces = restorePieces(combatant.pieces, saved.pieces);
-      }
-    }
+    // S30: the three writes the boot repeated by hand in four places live in one rule now.
+    // S23: the sea save is fresher than the fleet sheet, so the damage from the last voyage wins
+    // and an escort does not come back whole after being shot to pieces. S122: her rounds come
+    // back too, on the guns the fleet sheet rebuilt for her.
+    const restored = saved ? restoredCombatant(combatant, saved) : combatant;
     // Neither a saved sea nor the fleet sheet may bring a lost hull back fighting.
-    refreshStatus(combatant);
+    refreshStatus(restored);
     const place = (state.world.escorts ?? []).find((entry) => entry.id === ship.id);
     const escort = createEscort(
       {
@@ -6555,7 +6549,7 @@ function bootSquadrons(savedWorld, savedGame) {
       ...escort,
       ...(place ? { x: place.x, y: place.y, heading: place.heading, currentSpeedKn: place.currentSpeedKn } : {}),
       name: ship.name,
-      combat: combatant,
+      combat: restored,
     };
   });
   state.world = { ...state.world, escorts: state.escorts.map(({ combat, ...rest }) => rest) };
@@ -6578,12 +6572,10 @@ function bootSquadrons(savedWorld, savedGame) {
       const record = (state.fleet?.ships ?? []).find((ship) => ship.id === squadron.id) ?? null;
       const saved = savedOthers?.[squadron.id];
       if (record) {
-        const combatant = createPlayerCombatant(record);
-        if (saved && typeof saved === "object") {
-          combatant.condition = { ...combatant.condition, ...saved.condition };
-          combatant.crew = { ...combatant.crew, ...saved.crew };
-          combatant.pieces = restorePieces(combatant.pieces, saved.pieces);
-        }
+        // S30: one rule for the saved condition, crew and rounds.
+        const combatant = saved && typeof saved === "object"
+          ? restoredCombatant(createPlayerCombatant(record), saved)
+          : createPlayerCombatant(record);
         // S401: her status is derived only when she is the sea's to derive. A hull the sheet has
         // moored at a yard did not sail, and opening the water must not sink her (S400-S403): her
         // fate is the shipyard's. A record of this voyage's water is what makes her the sea's.
@@ -6603,11 +6595,10 @@ function bootSquadrons(savedWorld, savedGame) {
             // never holds, so their damage, crew and spent rounds were silently dropped on every
             // reload and the hull came back whole.
             const stored = savedOthers?.escorts?.[escort.id] ?? savedOthers?.[escort.id];
-            if (combatant && stored && typeof stored === "object") {
-              combatant.condition = { ...combatant.condition, ...stored.condition };
-              combatant.crew = { ...combatant.crew, ...stored.crew };
-              combatant.pieces = restorePieces(combatant.pieces, stored.pieces);
-            }
+            // S30: the same one rule, now shared with the helm's escorts and the parked captains.
+            const restored = combatant && stored && typeof stored === "object"
+              ? restoredCombatant(combatant, stored)
+              : combatant;
             // S205-A: her status is derived, and a hull that comes back at zero hull or with
             // her crew below the surrender line is already lost. Refreshing only when the save
             // carried a record left a dead hull of a parked command `fighting` forever, so the
@@ -6619,7 +6610,7 @@ function bootSquadrons(savedWorld, savedGame) {
             // sheet, came back `sunk` and was pruned on the first frame — the fleet that vanished
             // (S400). Her own record in the sea save is the evidence she was in the water.
             if (combatant && derivesStatusAtBoot(state.fleet, escort.id, stored)) refreshStatus(combatant);
-            return { ...escort, name: hull?.name ?? escort.name ?? escort.id, combat: combatant };
+            return { ...escort, name: hull?.name ?? escort.name ?? escort.id, combat: restored };
           }),
         order: { throttle: Number(squadron.order?.throttle) || 0, turn: Number(squadron.order?.turn) || 0 },
       };
@@ -6842,10 +6833,10 @@ function boot() {
     // every three seconds and the sea save right after combat (S23). Her damage and crew
     // count even when the guns state is gone: a refit drops the saved pieces (the new
     // guns are rebuilt from the fleet sheet) but keeps her damage (S50).
-    state.playerCombat = restoredCombat(state.playerCombat, savedCombat);
-  }
-  if (savedCombat && Array.isArray(savedCombat.pieces) && state.playerCombat) {
-    state.playerCombat.pieces = restorePieces(state.playerCombat.pieces ?? [], savedCombat.pieces);
+    //
+    // S30: the player's slot is the fourth hull the boot restored by hand; it now goes through
+    // the same rule as the escorts and the parked captains.
+    state.playerCombat = restoredCombatant(state.playerCombat, savedCombat);
   }
   // Preserve a fractional repair only when it still agrees with the men aboard.
   // S207: a watched sea has no combatant at all, so there is no crew to reconcile.
