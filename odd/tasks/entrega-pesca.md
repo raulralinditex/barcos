@@ -25,7 +25,24 @@ Medido con `git rev-list --count origin/<rama>..pesca`: contra `origin/main` sal
 
 Cada corte cierra en un `docs(odd)`, un sello de release o el fin de una tarea, y cada commit lleva su prueba: la revisión es commit a commit. Ningún corte pasa de ~6.200 líneas (la mayoría va en tests y en `sea.js`/`app.js`); la guía de 400 líneas no se puede cumplir sin reescribir historia, y aquí no se reescribe.
 
-## Cómo publicarlo (lo haces tú, o me lo pides por paso)
+## PUBLICADO 2027-01-01: ocho PRs abiertos
+
+Las ocho ramas están empujadas y los ocho PRs abiertos en https://github.com/raulralinditex/barcos/pulls
+
+| # | Rama | Base | PR |
+|---|------|------|----|
+| 01 | `entrega/01` | `develop` | #1 |
+| 02 | `entrega/02` | `entrega/01` | #2 |
+| 03 | `entrega/03` | `entrega/02` | #3 |
+| 04 | `entrega/04` | `entrega/03` | #4 |
+| 05 | `entrega/05` | `entrega/04` | #5 |
+| 06 | `entrega/06` | `entrega/05` | #6 |
+| 07 | `entrega/07` | `entrega/06` | #7 |
+| 08 | `entrega/08` | `entrega/07` | #8 |
+
+Medido antes de empujar: 160 commits en `pesca` = la suma exacta de los ocho cortes (14+25+23+23+13+23+25+14). Cada corte pasa la suite en su propio worktree. Nada se fusionó: los PRs esperan revisión.
+
+## Cómo se sigue publicando
 
 1. Empujar `entrega/01` y abrir el PR contra `develop`; después cada `entrega/NN` contra `entrega/(NN-1)`.
 2. Al fusionar el NN, el NN+1 se re-basa sobre `develop` sin cambiar commits (es un fast-forward del rango).
