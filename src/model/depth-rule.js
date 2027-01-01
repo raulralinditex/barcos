@@ -162,6 +162,29 @@ export function nearestWater(terrain, point, hull = null, { requireApproach = fa
 }
 
 /**
+ * The bearing of the DEEPEST water from a point, in radians (S421).
+ *
+ * The depth field is a slope, and its gradient points at the open sea: a hull that has to get off the
+ * sand has exactly one course that is always allowed, and this is it. It is the same central difference
+ * `slideAlongShore` reads, exposed so a caller that STEERS a hull (the garrison patrol) can aim at the
+ * water the gate would let her sail into. Without it a caller has to guess a bearing, and a guess is
+ * what leaves a hull pressed on the sand for the rest of the voyage.
+ *
+ * Answers `null` when there is no slope at all (flat water, a sea with no terrain): there is no
+ * "seaward" on a sea that has no coast.
+ */
+export function seawardBearing(terrain, point) {
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  if (![x, y].every(Number.isFinite)) return null;
+  const EPS = 1;
+  const gx = (depthAt(terrain, x + EPS, y) - depthAt(terrain, x - EPS, y)) / (2 * EPS);
+  const gy = (depthAt(terrain, x, y + EPS) - depthAt(terrain, x, y - EPS)) / (2 * EPS);
+  if (!(Math.hypot(gx, gy) > 0)) return null;
+  return Math.atan2(gy, gx);
+}
+
+/**
  * The gate itself: where a hull ends up, given where she was and where she was going (S339, S397).
  *
  * A hull that cannot enter the water ahead SLIDES along the shore (S397): the part of her course that

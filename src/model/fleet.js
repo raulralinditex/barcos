@@ -104,13 +104,25 @@ export function withShipYard(fleet, shipId, yardId) {
  * The rule is ownership, the same one the sea's autosave uses (S151): the sea owns where she
  * floats, so the position settles the mooring. What it must not do is contradict the sheet, and
  * the shipyard is the other half of that rule — every write that moors or moves her also writes
- * the sea save's position (`syncSeaMooring` in `app.js`), so a repair or a promotion cannot leave
- * the two records disagreeing and the position teleport her back on the next screen change
- * (S196).
+ * the sea save's position (the `fleet` intent in `src/model/records.js`, which absorbed the old
+ * `syncSeaMooring`), so a repair or a promotion cannot leave the two records disagreeing and the
+ * position teleport her back on the next screen change (S196).
  */
-export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null } = {}) {
+export function reconcileCaptainPosition(fleet, position, { freshlyBought = null, yards = null, helmId = null } = {}) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return fleet;
-  const captain = captainShip(fleet);
+  // S419: the position is the HELM's, and the helm is not always the fleet's own captain. With one
+  // captain tied up at a yard and another one sailing, settling `fleet.captainId` against the
+  // position of the one at sea took the captain who had stayed off her quay: she was then a hull
+  // with no yard and no place on the water, so she left the port list and the sea both. The player
+  // reported it (verbatim): "selecciono capitana en el astillero, le doy a zarpar, aparecen los
+  // barcos como amarrados y despues de un segundo desaparecen del mar, si vuelvo a entrar al
+  // astillero ahí estan". It is the same defect S407 fixed inside the sea; this is the shipyard
+  // half. A caller that does not name the helm keeps the old rule, because guessing is worse.
+  // A caller that names no helm keeps the rule exactly as it was. `captainAtHelm(fleet, null)`
+  // answers a different hull than `captainShip(fleet)` (it prefers a captain who is afloat), so
+  // falling back to it here silently changed every caller that never named one — the sea's own
+  // boot among them, which passes nothing because it reads `activeId` before the world exists.
+  const captain = typeof helmId === "string" && helmId ? (captainAtHelm(fleet, helmId) ?? captainShip(fleet)) : captainShip(fleet);
   if (!captain) return fleet;
   // A hull bought a moment ago is moored where she was bought (S163-D), whatever the sea
   // save says about the captain before her. Buying a hull makes her the fleet's captain
@@ -282,7 +294,15 @@ export function captainAtHelm(fleet, activeId = null) {
     ? captains(fleet).find((captain) => captain.id === activeId) ?? null
     : null;
   if (named && yardOf(named) === null) return named;
-  return captainShip(fleet);
+  const own = captainShip(fleet);
+  if (own && yardOf(own) === null) return own;
+  // S407: a fleet whose own captain is tied up at a quay and whose OTHER captain is under way is
+  // being sailed. The player reported it (verbatim): "tengo varias capitanas en el mar, con la
+  // capitana seleccionada entro en un astillero, dejo la capitana en el astillero, y clico en ir al
+  // mar ... pero no puedo selleccionarlas". The fallback used to answer a hull at a quay, and the
+  // sea sailed a captain who was not on the water. The helm is the first captain who really is.
+  const afloat = captains(fleet).find((captain) => yardOf(captain) === null) ?? null;
+  return afloat ?? own;
 }
 
 /**
@@ -358,6 +378,12 @@ export function withHelmAfloat(world, captainId = null) {
  * a made-up hull is honest about being nobody's. `null` is never returned.
  */
 export function watcherStand(fleet, { hullFallback = null, activeId = null } = {}) {
+  // S407: the question is "is there a command to steer", and the fleet already answers it with
+  // `seaSquadrons`. Asking one hull instead — the one the save names, falling back to the fleet's
+  // own captain — turned a sea with a captain under way into a watch the moment the fleet's captain
+  // was tied up at a quay: the squadrons were drawn, and every click and every C was swallowed
+  // because a watcher has no helm to take (S207-D).
+  if (seaSquadrons(fleet).length > 0) return { watcher: false, ship: null };
   // The helm is the one the sea save names (S201-A), not the fleet's own captain: a fleet whose
   // captain is tied up but whose OTHER captain is afloat is being sailed, not watched.
   const helm = captainAtHelm(fleet, activeId);
@@ -504,6 +530,45 @@ export function withBerths(fleet, yardId) {
 export function captainAt(fleet, yardId) {
   if (!shipyardById(yardId)) return null;
   return captains(fleet).find((captain) => yardOf(captain) === yardId) ?? null;
+}
+
+/**
+ * The commander a yard puts to sea, or null when this yard sails nobody (S432).
+ *
+ * The shipyard's way out (its Sail button and Escape, which share `sailOut`) asks two things of
+ * this rule at once, and they were answered separately and wrongly: who the player means, and
+ * whether leaving the screen is an order at all.
+ *
+ * `pickedId` is the commander the player selected on that yard (S192-D gives each one her own
+ * button). A pick that does not command that yard is no pick.
+ *
+ * Without a pick the old fallback answered "the first commander moored here", and that is what
+ * turned a VISIT into a departure. The player's symptom, measured through the saves: `capA` is
+ * afloat with the helm and the sea save names her; the player visits `cala-del-abismo` and buys
+ * a hull, so `capB` is moored there; pressing Escape sailed `capB` out of a yard nobody had
+ * asked her to leave, wrote the helm to her, and the sea booted onto her berth — so the captain
+ * who was really sailing appeared at the anchor of a yard she had never been to, which is
+ * exactly what S163-F forbids.
+ *
+ * `underWay` is the fleet captain's own answer (`captainYardId === null`). When she is under
+ * way, the yard on screen is a visit, and a visit is not an order: nobody sails unless the
+ * player picked her. When she is moored, the yard on screen is where the fleet is, and the
+ * commander of that yard sails — the rule S182/S183-C wrote.
+ */
+export function yardSailingCaptain(fleet, yardId, { underWay = false, pickedId = null } = {}) {
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  if (!shipyardById(yardId)) return null;
+  // A commander commands herself, or she is the legacy captain of a save written before commands.
+  const commands = (ship) => Boolean(ship) &&
+    (ship.commandId === ship.id || (ship.commandId == null && ship.id === fleet?.captainId));
+  const atYard = (ship) => commands(ship) && yardOf(ship) === yardId;
+  const picked = typeof pickedId === "string" ? ships.find((ship) => ship?.id === pickedId) ?? null : null;
+  if (atYard(picked)) return picked.id;
+  // A visit with nothing picked is not a departure: leaving the screen moves nobody.
+  if (underWay) return null;
+  const own = ships.find((ship) => atYard(ship) && ship.id === fleet?.captainId);
+  if (own) return own.id;
+  return ships.find((ship) => atYard(ship))?.id ?? null;
 }
 
 /**

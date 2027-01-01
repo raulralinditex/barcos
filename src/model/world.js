@@ -11,7 +11,7 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
-import { gateByDepth, nearestWater, runsAgroundAt, shipyardsFor, terrainFor } from "./depth-rule.js";
+import { gateByDepth, nearestWater, runsAgroundAt, seawardBearing, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
@@ -40,6 +40,23 @@ import { windAt, windEffect } from "./wind.js";
 import { FOG, discoveredWith, fogEnabled, normaliseDiscovered, serializeDiscovered } from "./fog.js";
 
 export const KN_TO_MS = 1852 / 3600;
+
+/**
+ * How far from her yard a garrison sail LOOPS when she has nobody to fight (S422).
+ *
+ * The player's request (verbatim, L1): "ahora, todos los barcos enemigos estan varados en la costa, y
+ * solo se mueven si ven a un barco mio, que habria que hacer para que estos barcos tuvieran un poco de
+ * movimiento alrededor de su astillero?". Her decision (L2): "Varado + loiter con radio
+ * (recomendado)" and "Radio medio y configurable".
+ *
+ * Before this, the drift heading was drawn ONCE at birth (`spawnOne`) and nothing but the leash, the
+ * safe zone and the disengage ever rewrote it, so a sail nobody fought held one bearing until the
+ * shore took her. Now she loops the band of water around her own yard at this radius.
+ *
+ * It ships WELL INSIDE `GARRISON_PATROL_M` on purpose: the leash is a backstop for the exceptional
+ * case, and a patrol that needed it every few seconds would be the leash doing the sailing.
+ */
+export const GARRISON_LOITER_M = 600;
 
 export const WORLD = {
   radiusM: 5200,
@@ -72,6 +89,13 @@ export const WORLD = {
    * resupply without a fight parked on the quay.
    */
   safeZoneM: 300,
+  /**
+   * How far from her yard a garrison sail loops when she has nobody to fight (S422).
+   *
+   * A live tuning number like every other design constant (S79), and deliberately shorter than
+   * `GARRISON_PATROL_M`: the patrol contains the sail, so the leash rarely has to intervene.
+   */
+  garrisonLoiterM: GARRISON_LOITER_M,
 };
 
 /** The safe zone around the home port, readable on its own (S66). */
@@ -307,20 +331,33 @@ function normaliseOrder(order) {
 /**
  * A destination a squadron keeps sailing after she loses the helm (S264-A), or null.
  *
- * The shape is the one `orders.js` already uses: the kind of trip, the point, and the buoy ids a
- * pick-up round named. A point that is not a point is not a destination, so a broken record is a
- * squadron with no trip instead of a throw in the middle of the frame.
+ * The shape is the one `orders.js` already uses: the kind of trip, the point, the yard a trade
+ * trip is making for (S406) and the buoy ids a pick-up round named. A point that is not a point is
+ * not a destination, so a broken record is a squadron with no trip instead of a throw in the
+ * middle of the frame.
  */
 function normaliseDestination(value) {
   if (!value || typeof value !== "object") return null;
   if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
-  const kind = value.kind === "pickUp" ? "pickUp" : value.kind === "destination" ? "destination" : null;
+  // S406: a merchant's TRADE trip is a destination with a yard's id on it, and it travels in her
+  // record exactly as a plain one does. Dropping it here is what made a parked merchant lose her
+  // port after the handover grace and stop dead on the water (the player's report, verbatim: "la
+  // primera despues de estar un tiempo, pierde el destino y se queda quieta").
+  const kind =
+    value.kind === "pickUp"
+      ? "pickUp"
+      : value.kind === "destination"
+        ? "destination"
+        : value.kind === "trade"
+          ? "trade"
+          : null;
   if (!kind) return null;
   const ids = Array.isArray(value.ids) ? value.ids.filter((id) => Number.isFinite(id)) : [];
   return {
     kind,
     x: value.x,
     y: value.y,
+    ...(kind === "trade" && typeof value.yardId === "string" ? { yardId: value.yardId } : {}),
     ...(Number.isFinite(value.targetId) ? { targetId: value.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };
@@ -704,6 +741,152 @@ export const GARRISON_SPAWN = { minM: 400, maxM: 1100 };
  * heading until the sea forgot her. The radius is generous on purpose: it is a leash, not a pen.
  */
 export const GARRISON_PATROL_M = 1800;
+
+/** The patrol radius the sea is sailing with right now, read from the live setting (S422). */
+export function garrisonLoiterM() {
+  const radius = Number(WORLD.garrisonLoiterM);
+  return Number.isFinite(radius) && radius > 0 ? radius : GARRISON_LOITER_M;
+}
+
+/**
+ * The water a garrison sail treats as "home" (S421).
+ *
+ * The yards stand ON the beaches by design (`placeYardsOnBeaches`), so the yard's own coordinate is
+ * frequently water no hull can float in. Aiming the leash at it made "return home" mean "sail into
+ * the sand", which is the player's report (verbatim): "ahora, todos los barcos enemigos estan
+ * varados en la costa". The anchor is the nearest water HER OWN DRAFT can float in, so a deep hull
+ * and a shallow one each get a home they can actually reach.
+ *
+ * Cached per yard, terrain and draft, because the answer is a walk of the coast and the drift step
+ * asks for it every tick.
+ */
+const patrolAnchors = new WeakMap();
+
+function patrolWaterFor(terrain, yard, hull) {
+  if (!yard || !terrain) return yard;
+  const draft = Number(hull?.draftM);
+  const key = `${yard.id}:${Number.isFinite(draft) ? draft.toFixed(2) : "none"}`;
+  let perTerrain = patrolAnchors.get(terrain);
+  if (!perTerrain) {
+    perTerrain = new Map();
+    patrolAnchors.set(terrain, perTerrain);
+  }
+  const cached = perTerrain.get(key);
+  if (cached) return cached;
+  const water = nearestWater(terrain, { x: yard.x, y: yard.y }, hull);
+  const x = Number(water?.x);
+  const y = Number(water?.y);
+  const anchor = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: yard.x, y: yard.y };
+  perTerrain.set(key, anchor);
+  return anchor;
+}
+
+/**
+ * How far ahead a garrison sail reads the water before she holds a course, in metres (S422).
+ *
+ * One tick is not enough. Measured on seed 42, a fluyt floats in 3.85 m of water and needs 3.80 m, so
+ * her own step is water while every course she wants is sand twenty metres further on. A hull that only
+ * reads one tick ahead shudders on that shelf forever; one that reads a lookahead sails out of it.
+ */
+const PATROL_LOOKAHEAD_M = 90;
+
+/**
+ * How many bearings a patrol reads when the course she wants is refused.
+ *
+ * Sixteen bearings are 22.5 degrees apart: fine enough to thread a cala, coarse enough that a garrison
+ * costs the sea almost nothing. A fixed scan, so two clients of the same sea read the same water (S337).
+ */
+const PATROL_COURSES = 16;
+
+/**
+ * The course a garrison sail holds this tick (S422), as a bearing.
+ *
+ * The rule is a LOOP around her YARD'S WATER, not a hunt, and the course she wants is one of exactly
+ * two things, decided by where she is:
+ *
+ *   - OUTSIDE `garrisonLoiterM()` she comes home, to her YARD'S WATER. S421 is why it is the water and
+ *     not the yard: `placeYardsOnBeaches` plants the yards on the coast, so the yard's own coordinate
+ *     is frequently sand, and aiming at it made "return home" mean "sail into the sand" — the player's
+ *     report, verbatim: "ahora, todos los barcos enemigos estan varados en la costa".
+ *   - INSIDE it she sails the ring's tangent. The HAND she goes round it is read from her own lateral
+ *     motion, and a tie resolves to +1, so two clients of the same sea sail the same loop (S337).
+ *
+ * The water then has its say, and this is the whole of the difficulty: a yard stands on a coast, so the
+ * course she wants is frequently a course into the island. The courses are therefore SCANNED, not simply
+ * taken, each read `PATROL_LOOKAHEAD_M` ahead: a course that is clear that far always beats one that is
+ * not, and among the clear ones the one that makes most progress toward what she wanted wins, with the
+ * smallest turn as the tie-break. That is what walks a hull round a headland instead of pinning it to
+ * the sand — measured, a sail that simply insisted on its tangent made 0.0 m a tick for 900 ticks.
+ *
+ * A hull the shore has ALREADY got is the one exception, and it is S421: she is pointed straight up the
+ * depth gradient, because the one course a hull in the shallows is always allowed to take is the way
+ * out, and no course selection can help her from there. That is the rule that used to leave her nailed
+ * to the sand for the rest of the voyage.
+ *
+ * This function decides the COURSE only. It never refuses a step: the shore has the first word on where
+ * a hull ends up, through `gateByDepth`, exactly as it does for the captain, the escorts and every
+ * other sail (S339/S397/S421).
+ *
+ * Patrolling is NOT pursuit (S422): the ring is her yard's water, never the captain, and the fight
+ * beyond `COMBAT.engageRadiusM` belongs to the combat AI, which owns her the moment she has one.
+ */
+function patrolStep(terrain, hull, sail, anchor, distance) {
+  const from = { x: Number(sail.x), y: Number(sail.y) };
+  const heading = Number(sail.drift?.heading) || 0;
+  // S421: a hull the shore has already got is pointed OUT, before any course is considered.
+  if (runsAgroundAt(terrain, hull, from)) {
+    const out = seawardBearing(terrain, from);
+    if (out !== null) return out;
+  }
+  const away = Math.atan2(from.y - anchor.y, from.x - anchor.x);
+  const radial = Math.hypot(from.x - anchor.x, from.y - anchor.y);
+  const home = Math.atan2(anchor.y - from.y, anchor.x - from.x);
+  const homeward = radial > garrisonLoiterM();
+  // What she wants: the line home, or the tangent of her ring on the hand she is already going round.
+  const wanted = homeward ? home : (() => {
+    const lateral = Math.sin(heading - away);
+    const side = Math.abs(lateral) < 0.05 ? 1 : Math.sign(lateral);
+    return normalizeAngle(away + side * (Math.PI / 2));
+  })();
+  // How far this course is clear of the shore, up to the lookahead.
+  const SCAN_M = 15;
+  const clearRun = (bearing) => {
+    for (let run = SCAN_M; run <= PATROL_LOOKAHEAD_M; run += SCAN_M) {
+      const point = { x: from.x + Math.cos(bearing) * run, y: from.y + Math.sin(bearing) * run };
+      if (runsAgroundAt(terrain, hull, point)) return run - SCAN_M;
+    }
+    return PATROL_LOOKAHEAD_M;
+  };
+  if (clearRun(wanted) >= PATROL_LOOKAHEAD_M) return wanted;
+  // The course she wants is refused. Her way round is the one that gets her closest to where she wants
+  // to be while staying in water she can see, with the smallest turn as the tie-break so she does not
+  // jitter between two equally good bearings.
+  // What counts as progress: the point of her ring she was making for when she is patrolling, and the
+  // water of her yard when she is coming home. The difference matters, and it is the difference between
+  // a sail that works her way round an island and one that walks into it: a homeward hull measures how
+  // CLOSE she gets to her yard's water, so the course that rounds the headland beats the one that runs
+  // at it, and the course that does neither is only chosen when nothing gets closer.
+  const goal = homeward
+    ? { x: anchor.x, y: anchor.y }
+    : {
+      x: from.x + Math.cos(wanted) * PATROL_LOOKAHEAD_M,
+      y: from.y + Math.sin(wanted) * PATROL_LOOKAHEAD_M,
+    };
+  const goalM = Math.hypot(goal.x - from.x, goal.y - from.y);
+  let best = null;
+  for (let index = 0; index < PATROL_COURSES; index += 1) {
+    const bearing = (index / PATROL_COURSES) * Math.PI * 2;
+    const run = clearRun(bearing);
+    if (run <= 0) continue;
+    const end = { x: from.x + Math.cos(bearing) * run, y: from.y + Math.sin(bearing) * run };
+    const progress = goalM - Math.hypot(goal.x - end.x, goal.y - end.y);
+    const turn = Math.abs(Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading)));
+    // Ordered, not summed: reaching the lookahead always beats a shorter run.
+    const score = (run >= PATROL_LOOKAHEAD_M ? 1000 : 0) + progress * 10 - turn;
+    if (!best || score > best.score) best = { score, bearing };
+  }
+  return best ? best.bearing : wanted;
+}
 
 /**
  * The hull a floating thing is placed for (S375).
@@ -1128,18 +1311,30 @@ export function updateWorld(world, input = {}, dt = 0) {
     // then clamped back into the yard's water, so she can never be outside it at the end of a tick.
     const origin = released.garrison ? shipyardIn(world, released.originYardId) : null;
     if (origin) {
-      const stepX = released.x + Math.cos(heading) * distance;
-      const stepY = released.y + Math.sin(heading) * distance;
-      const strayed = Math.hypot(stepX - origin.x, stepY - origin.y);
-      if (strayed > GARRISON_PATROL_M) {
-        // Turn for home and walk back along the bearing to the yard, never past the leash.
-        const back = Math.atan2(origin.y - released.y, origin.x - released.x);
+      const hull = withDraft(released);
+      // S421: the leash heads for WATER near the yard, never for the yard herself. The yards are
+      // planted ON the beaches on purpose (`placeYardsOnBeaches`), so "back to the yard" was "sail
+      // into the sand" — which is exactly what the player reported (verbatim): "ahora, todos los
+      // barcos enemigos estan varados en la costa". The anchor is the nearest water HER OWN DRAFT can
+      // float in, so the way home is a way home afloat.
+      const anchor = patrolWaterFor(terrain, origin, hull);
+      const toAnchor = Math.hypot(released.x - anchor.x, released.y - anchor.y);
+      if (toAnchor > GARRISON_PATROL_M) {
+        // Turn for home and walk back along the bearing to her water, never past the leash. The step
+        // is NOT returned from here: it goes through the same depth gate as every other step, or the
+        // leash would be the one course in the game allowed to run aground (S423).
+        const back = Math.atan2(anchor.y - released.y, anchor.x - released.x);
         heading = back;
-        const toYard = Math.hypot(origin.x - released.x, origin.y - released.y);
-        const walk = Math.min(distance, Math.max(0, toYard - GARRISON_PATROL_M * 0.8));
+        const walk = Math.min(distance, Math.max(0, toAnchor - GARRISON_PATROL_M * 0.8));
         x = released.x + Math.cos(back) * walk;
         y = released.y + Math.sin(back) * walk;
-        return { ...released, x, y, drift: { ...drift, heading } };
+      } else {
+        // S422: a sail with no fight LOOPS her yard's water instead of holding the bearing she was
+        // born on. `patrolStep` answers the heading, the step and the waypoint she is making for; the
+        // gate below still has the last word, so patrolling is never a permission to enter the sand.
+        heading = patrolStep(terrain, hull, released, anchor, distance);
+        x = released.x + Math.cos(heading) * distance;
+        y = released.y + Math.sin(heading) * distance;
       }
     }
     const radius = Math.hypot(x, y);

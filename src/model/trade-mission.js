@@ -17,10 +17,12 @@
 
 import { shipyardById } from "../data/naval-data.js";
 import {
+  COMMERCE,
   buyCargo,
   holdOf,
   marketBoardNow,
   sellCargo,
+  withStock,
 } from "./commerce.js";
 import { neutralYards, playerYards, yardInPlay } from "./yards.js";
 
@@ -174,6 +176,11 @@ function unitsAffordable({ mission, yardId, markets, capacityKg }) {
  *
  * `capacityKg` is the sum of the holds of every hull in the squadron (S387): the mission buys
  * for the fleet, not for the captain alone.
+ *
+ * S424: the yard is that many units poorer for having sold them, and the answer carries the
+ * moved market memory beside the mission. The memory belongs to the SEA — it travels in the game
+ * save with `markets` — never to the mission record, so it is answered and not stored: an
+ * operation whose memory is not persisted is an operation that moved nothing.
  */
 export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
   if (!mission || mission.phase !== TRADE_MISSION.phase.toBuy) return null;
@@ -191,6 +198,8 @@ export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
   return {
     units: bought.units,
     paid: bought.paid,
+    // S424: buying drains the port, exactly as the shipyard's manual trade does.
+    memory: withStock(markets?.[yardId] ?? {}, mission.commodityId, -bought.units),
     mission: {
       ...mission,
       budget: bought.gold,
@@ -212,8 +221,15 @@ export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
  *
  * Selling empties the holds and starts the next round: the purse keeps what the sale paid, the
  * books keep the gain, and the mission goes back to looking for a load.
+ *
+ * S424: the yard is that many units richer for having bought them, and the answer carries the
+ * moved market memory, again for the sea to persist. `sellCargo` walks the stock up unit by unit
+ * only to quote each unit's price; this walk is the one the memory keeps, applied once.
  */
-export function sellAtYard({ mission, yardId, markets } = {}) {
+export function sellAtYard({ mission, yardId, markets, returnToPurse = COMMERCE.returnToPurse } = {}) {
+  // S414: the switch is a 1/0 like every other one of the settings screen (S88), so the rule reads
+  // it as a truth value and a caller may pass either.
+  const toPurseOn = Boolean(returnToPurse);
   if (!mission || mission.phase !== TRADE_MISSION.phase.toSell) return null;
   if (mission.sellYardId !== yardId) return null;
   const held = holdOf(mission.manifest);
@@ -231,20 +247,43 @@ export function sellAtYard({ mission, yardId, markets } = {}) {
 
   const cost = Number(mission.cost) || 0;
   if (!(sold.earned > cost)) {
-    // Not a bad trade, a bad moment: she holds the cargo and the market recovers (S391).
+    // Not a bad trade, a bad moment: she holds the cargo and the market recovers (S391). Nothing
+    // was bought from her, so the memory she answers is the one she was handed.
     return {
       sold: false,
       earned: 0,
+      toPurse: 0,
+      memory: markets?.[yardId] ?? {},
       mission: { ...mission, phase: TRADE_MISSION.phase.waiting, waitingReason: TRADE_MISSION.reason.noMargin },
     };
   }
+  // S414: the margin of this sale. With the switch on it leaves for the common purse and the mission
+  // keeps her budget whole, so cancelling still returns the budget and the same money is never paid
+  // twice. With it off the mission keeps it, exactly as before this rule.
+  const margin = sold.earned - cost;
+  // S433: what the mission SPENT to buy comes back to her budget, and only what she EARNED leaves.
+  //
+  // Buying takes the load out of `mission.budget`; that money is capital, not profit, and S414 says in
+  // the player's own words that "el presupuesto de la misión no cambia y sigue siendo cancelable
+  // entero". Measured before this rule: a mission with 20000 bought a load, sold it with the common
+  // purse switch on, and came out with 288; the next round spent that and left 0, after which
+  // `planTrade` answers no route at all because a unit costs more than she can pay. The voyage ended
+  // not because the sea had no trade left, but because the mission had lost money she had earned.
+  //
+  // So the budget is restored to what it was before the purchase, and the margin — the profit — is
+  // what goes to the common purse. Cancelling still returns the budget whole, and the same gold is
+  // never paid twice because the profit never entered the budget in the first place.
+  const capital = Math.max(0, Number(mission.budget) || 0) + cost;
   return {
     sold: true,
     earned: sold.earned,
+    toPurse: toPurseOn ? margin : 0,
+    // S424: selling fills the port, exactly as the shipyard's manual trade does.
+    memory: withStock(markets?.[yardId] ?? {}, mission.commodityId, sold.units),
     mission: {
       ...mission,
-      budget: sold.gold,
-      earned: (Number(mission.earned) || 0) + (sold.earned - cost),
+      budget: toPurseOn ? capital : sold.gold,
+      earned: toPurseOn ? 0 : (Number(mission.earned) || 0) + margin,
       manifest: sold.hold.manifest,
       cargoKg: sold.hold.cargoKg,
       cost: 0,

@@ -263,6 +263,9 @@ test("S169: the settings screen no longer offers a wreck switch", async () => {
   // ("Actualizar ambas pruebas"), off by default.
   // S169 removes `sinking.keepWreck` with the whole sinking block: the player removed the
   // rule it tuned ("quitamos la opcion de 'Un barco hundido queda como naufragio'").
+  // S414 adds `commerce.returnToPurse`: the player asked for the switch (verbatim) "devolver los
+  // ingresos a la caja comun o no, por defecto devuelve los ingresos", so it ships on. Updated with
+  // her explicit approval ("Actualizar los dos tests"); the assertion stays exact.
   assert.deepEqual(switches, [
     "combat.showRange",
     "combat.autofire",
@@ -271,6 +274,7 @@ test("S169: the settings screen no longer offers a wreck switch", async () => {
     "voyage.showTravelButton",
     "fog.enabled",
     "fog.rule",
+    "commerce.returnToPurse",
     "danger.show",
   ]);
 });

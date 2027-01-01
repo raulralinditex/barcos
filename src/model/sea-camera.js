@@ -115,3 +115,89 @@ function isPoint(value) {
   if (!value || typeof value !== "object") return false;
   return Number.isFinite(Number(value.x)) && Number.isFinite(Number(value.y));
 }
+
+/**
+ * Zooming the sea with the mouse wheel (S430).
+ *
+ * The player asked for it (verbatim): "ademas estudiemos como con la rueda del raton poder hacer
+ * zoom", and picked the shape: the camera carries a `scale`, exactly as it already carries the pan.
+ *
+ * The rule that makes zoom feel right is one sentence: the water under the cursor stays under the
+ * cursor. Zooming toward the centre of the screen instead makes the sea crawl away from where the
+ * player is pointing, and every click after that lands somewhere she did not mean — which, in a game
+ * where a click is a destination, is the difference between steering and fighting the camera.
+ */
+export const ZOOM = {
+  /**
+   * How far out the player may pull: 0.25, which is a quarter of the shipped scale, so the player
+   * can pull back to see a wide stretch of sea. It must sit BELOW the default (0.4): a floor above
+   * it turns "zoom out" into "zoom in", which is exactly what the first smoke run measured.
+   */
+  min: 0.25,
+  /** How far in: 0.4 m per pixel, so a hull reads at better than twice her default size. */
+  max: 2.5,
+  /** One wheel notch. Small enough that a single notch is a nudge and not a jump. */
+  step: 1.15,
+};
+
+/** The scale after one wheel notch, clamped. `direction` is "in" or "out"; anything else is a no-op. */
+export function zoomScale(scale, direction) {
+  const current = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+  if (direction !== "in" && direction !== "out") return current;
+  const next = direction === "in" ? current * ZOOM.step : current / ZOOM.step;
+  return Math.max(ZOOM.min, Math.min(ZOOM.max, next));
+}
+
+/**
+ * The point of the sea drawn under a pointer, in metres.
+ *
+ * The inverse of the screen transform the sea already applies: the camera point is drawn at the
+ * centre of the canvas, and one metre is `scale` pixels.
+ */
+export function worldUnderPointer(camera, scale, pointer, view) {
+  const at = isPoint(camera) ? camera : { x: 0, y: 0 };
+  const px = Number.isFinite(Number(pointer?.x)) ? Number(pointer.x) : 0;
+  const py = Number.isFinite(Number(pointer?.y)) ? Number(pointer.y) : 0;
+  const width = Number.isFinite(Number(view?.width)) ? Number(view.width) : 0;
+  const height = Number.isFinite(Number(view?.height)) ? Number(view.height) : 0;
+  const factor = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+  return {
+    x: at.x + (px - width / 2) / factor,
+    y: at.y + (py - height / 2) / factor,
+  };
+}
+
+/**
+ * The camera after one wheel notch, keeping the water under the cursor where it is.
+ *
+ * The maths is one line once written down: take the point under the cursor at the old scale, then
+ * move the camera so that the SAME point lands under the cursor at the new scale.
+ *
+ * A broken call answers a usable camera and scale instead of throwing: this runs from a wheel
+ * handler, which fires before the world exists on a slow boot, and a throw there would reach the
+ * frame loop's net and fill the screen with failure banners (S418).
+ */
+export function zoomCamera({ camera, scale } = {}, { pointer, view, direction, radiusM = null } = {}) {
+  const at = isPoint(camera) ? { x: camera.x, y: camera.y } : { x: 0, y: 0 };
+  const current = Number.isFinite(Number(scale)) && Number(scale) > 
+
+
+0 ? Number(scale) : 1;
+  const next = zoomScale(current, direction);
+  // Nothing moved: the cursor is already anchored, and re-running the maths would only introduce
+  // rounding drift at the clamp.
+  if (next === current) return { camera: at, scale: current };
+  const anchor = worldUnderPointer(at, current, pointer, view);
+  const width = Number.isFinite(Number(view?.width)) ? Number(view.width) : 0;
+  const height = Number.isFinite(Number(view?.height)) ? Number(view.height) : 0;
+  const px = Number.isFinite(Number(pointer?.x)) ? Number(pointer.x) : width / 2;
+  const py = Number.isFinite(Number(pointer?.y)) ? Number(pointer.y) : height / 2;
+  const moved = {
+    x: anchor.x - (px - width / 2) / next,
+    y: anchor.y - (py - height / 2) / next,
+  };
+  // The clamp is applied AFTER the anchor, so zooming out at the rim cannot park the view off the
+  // water; it also re-clamps a camera that a previous drag left on the edge.
+  const clamped = radiusM === null || radiusM === undefined ? moved : clampCamera(moved, radiusM);
+  return { camera: clamped, scale: next };
+}

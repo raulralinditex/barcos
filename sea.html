@@ -38,6 +38,18 @@
         <div><dt data-i18n="sea.crew">Tripulación</dt><dd id="hud-crew">100 %</dd></div>
         <div><dt data-i18n="sea.rounds">Munición B/E</dt><dd id="hud-rounds">0/0</dd></div>
         <div><dt data-i18n="sea.ammo">Cargado</dt><dd id="hud-ammo">—</dd></div>
+        <!-- S409: the name of the yard under the pointer. It is a DOM label and not a glyph on the
+             canvas: text on the canvas cannot be read by a screen reader, cannot be checked by a
+             test, and is repainted at whatever the canvas resolution happens to be. -->
+        <div id="yard-label" class="yard-label is-hidden" role="status" aria-live="polite"></div>
+
+        <!-- S408: the trade mission the captain under the helm is on, in one row: which phase she
+             is in, from which yard to which one, and what the round has earned so far. A captain
+             with no mission shows no row at all. -->
+        <div id="hud-mission-row" class="is-hidden">
+          <dt data-i18n="sea.mission">Misión</dt>
+          <dd id="hud-mission">—</dd>
+        </div>
       </dl>
     </div>
 

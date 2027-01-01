@@ -10,6 +10,7 @@ S228. **La pestaña Astillero se detalla con los paneles del buque.** Pedido (ve
 - **S228-B, el panel "El buque" muestra una ciudad portuaria.** Donde la flota muestra la foto del casco, el astillero muestra una pintura del puerto. Pedido (verbatim): "el panel de 'El buque' sera igual, pero mostrando imagenes de ciudades portuarias". La imagen se elige por astillero, de un juego propio, y lleva su crédito visible.
 - **S228-C, el panel de aparejo es el del astillero: sus cañones.** Pedido (verbatim): "el de aparejos sera igual etc". Hoy el astillero sólo tiene "Comprar cañón"; el panel muestra lo que tiene y lo que le falta, con el mismo lenguaje que el aparejo de un buque.
 - **S228-D, lo que ya funciona no se pierde.** Reparar el astillero, comprar cañones y ver su casco y su tripulación siguen estando, en el panel que les corresponde. Un astillero conquistado se ve roto y se repara igual que hoy (S227).
+- **S228-F, la pintura del puerto se abre pinchándola.** Pedido (verbatim): "la imagen de cada astillero en el bat de astillero de la pantalla de astillero, si le clecla el raton se hace grande". La pintura del puerto se abre a pantalla completa con un clic y se cierra con otro clic o con Escape, exactamente como la foto del casco (S34/S76). Sin pintura asignada no hay nada que abrir.
 - **S228-E, un astillero sin imagen no rompe nada.** Un puerto sin pintura asignada muestra un marco vacío con su nombre, nunca un `img` roto ni un hueco que desplace el layout.
 
 S229. **Las pinturas de puerto son propias y están acreditadas.**
@@ -19,6 +20,8 @@ S229. **Las pinturas de puerto son propias y están acreditadas.**
 - **S229-C, cada astillero tiene la suya.** Las tres del mapa por defecto toman una pintura distinta; las demás quedan para astilleros futuros.
 
 ## Tasks
+
+- T163 — S228-F: el zoom de la pintura del puerto (`#fort-figure`), con el mismo `setPictureZoom` del casco y el `Escape` que la cierra. `scripts/smoke-yard-photo-zoom.mjs`. Ruta: inline.
 
 - T138 — S229: las imágenes y sus créditos ya están en `assets/yards/`. Falta el archivo de créditos visible (`CREDITS.md`) como el de los cascos. Ruta: inline.
 - T139 — S228-A: la lista del astillero, con el panel y su detalle, reusando lo que ya hace la flota. Ruta: inline.
@@ -101,3 +104,7 @@ L12 (cierre del rediseño). Los tres paneles que el jugador pidió están:
 - **S228-C**: el aparejo del astillero con sus cañones. Hecho.
 
 Lo que no se verificó en esta sala: el detalle de la nave seleccionada (reparar, rearmar, vender) dentro de la pestaña Astillero. Viaja con la lista, así que debería funcionar, pero no lo medí ahí.
+
+L9 (S228-F, reporte del jugador, verbatim): "la imagen de cada astillero en el bat de astillero de la pantalla de astillero, si le clecla el raton se hace grande".
+
+L10 (S228-F, cierre). El zoom existía sólo para la foto del casco: `setPictureZoom` tocaba `#ship-figure` y el manejador de clic ignoraba todo lo que no fuera `#ship-photo`, así que la pintura del puerto era la única imagen de la pantalla que no se podía abrir. Añadido un manejador propio para `#fort-figure` con las mismas reglas (clic abre, clic cierra, Escape cierra, y un puerto sin pintura no tiene nada que abrir) y el CSS `.fort-figure.is-zoomed` calcado del del casco. RED medido con `scripts/smoke-yard-photo-zoom.mjs` sin los cambios: el clic no abría y la imagen medía exactamente igual. `npm test` **1900/1900**. Versión 0.21.1.

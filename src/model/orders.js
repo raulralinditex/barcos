@@ -206,13 +206,42 @@ function yardsOf(world) {
 export function tradeOrder(yardId, from, world = null) {
   const yard = yardsOf(world).find((entry) => entry?.id === yardId) ?? null;
   if (!yard) return null;
-  return { ...destinationOrder({ x: yard.x, y: yard.y }, from), kind: ORDER.trade, yardId: yard.id };
+  // S435: the order carries the yard's own mooring radius, so "arrived" and "tied up" are the same
+  // distance. Without it a merchant stopped in the band between the two radii and never traded.
+  const radiusM = Number.isFinite(Number(yard.mooringM)) && Number(yard.mooringM) > 0
+    ? Number(yard.mooringM)
+    : ARRIVAL_RADIUS_M;
+  return {
+    ...destinationOrder({ x: yard.x, y: yard.y }, from),
+    kind: ORDER.trade,
+    yardId: yard.id,
+    radiusM,
+  };
 }
 
-/** Whether the squadron has tied up at the yard her trade order names (S393). */
+/**
+ * Whether the squadron has tied up at the yard her trade order names (S393).
+ *
+ * S435: the arrival radius is the YARD's mooring radius, not the generic one.
+ *
+ * The player reported it (verbatim): "los barcos mios todavia se encayan en la costa, las misiones de
+ * comercio terminan con un barco encayado en la playa sin continuar con su mision". Measured: a yard's
+ * `mooringM` is 160 and `ARRIVAL_RADIUS_M` is 60, so there is a BAND of a hundred metres where the
+ * yard already treats her as tied up (`currentShipyard` answers the yard) but her order does not
+ * count as arrived. A merchant that reached that band stopped, could not buy or sell because the
+ * mission's own step asks the yard and the phase never advanced, and sat there for ever — the
+ * beached, stuck merchant the player is looking at.
+ *
+ * Using the yard's own radius makes the two agree by construction: if the port says she is in, the
+ * order says she arrived. `order.radiusM` carries it from `tradeOrder`, which is where the yard is
+ * resolved, so the test and the order always name the same yard AND the same distance.
+ */
 export function arrivalAtYard(ship, order) {
   if (!order || order.kind !== ORDER.trade || !isPoint(ship)) return false;
-  return Math.hypot(Number(order.x) - ship.x, Number(order.y) - ship.y) <= ARRIVAL_RADIUS_M;
+  const radius = Number.isFinite(Number(order.radiusM)) && Number(order.radiusM) > 0
+    ? Number(order.radiusM)
+    : ARRIVAL_RADIUS_M;
+  return Math.hypot(Number(order.x) - ship.x, Number(order.y) - ship.y) <= radius;
 }
 
 /**

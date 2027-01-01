@@ -83,9 +83,9 @@ const savedMissions = async () => {
 
 /* ------------------------------------------- S394: the shipyard assigns the mission */
 
-await page.click('.screen-tab[data-screen="mercado"]');
+await page.click('.screen-tab[data-screen="comercio"]');
 await page.waitForTimeout(300);
-check(await page.locator("#mission-captain").isVisible(), "S394: the mission panel must be in the market tab");
+check(await page.locator("#mission-captain").isVisible(), "S394: the mission panel must be in the commerce tab");
 
 const before = await purse();
 await page.fill("#mission-budget", "5000");
@@ -102,7 +102,9 @@ check(mission?.mode === "free", "S394: the free mode must be stored");
 
 /* ------------------------------------- S394: cancelling gives the budget back, once */
 
-await page.click("#mission-cancel");
+// S415: cancelling lives in the second half of the tab now, the list of every captain in force, so
+// the button carries her id instead of being one fixed control of the assign panel.
+await page.click(`[data-cancel-mission="${captain.id}"]`);
 await page.waitForTimeout(300);
 const cancelled = await savedMissions();
 check(cancelled.gold === before, `S394: cancelling must return the budget (${before} vs ${cancelled.gold})`);
@@ -120,10 +122,22 @@ const fresh = { mode: "free", budget: 5000, phase: "toBuy", buyYardId: null, sel
 const bought = buyAtYard({ mission: { ...fresh, ...plan }, yardId: plan.buyYardId, markets, capacityKg: 200000 });
 check(Boolean(bought) && bought.units > 0, "S389: the merchant must buy a load");
 check(bought.mission.cargoKg > 0, "S389: the load must weigh");
+// S414: the default mode sends the margin to the COMMON PURSE, so the mission's own budget does not
+// grow with the round. The two halves are measured here: what the purse receives, and the older
+// behaviour (the mission keeps her books) when the switch is off.
 const sold = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets });
 check(sold?.sold === true, "S389: a profitable port must take the load");
 check(sold.mission.phase === "toBuy", "S389: selling must start the next round");
-check(sold.mission.budget > 5000, "S389: the round must end with more in the purse than it started");
+check(sold.toPurse > 0, "S414: by default the round pays the common purse");
+// S433: the mission does not keep the MARGIN, but she does get her CAPITAL back — the money the
+// purchase took out of her purse. Without it she drains to zero in two rounds and stops finding any
+// route, which is the loop dying of an empty purse rather than of a bad sea.
+check(
+  sold.mission.budget === bought.mission.budget + bought.paid,
+  "S414/S433: and the mission does not keep the margin, only the capital she spent to buy",
+);
+const kept = sellAtYard({ mission: bought.mission, yardId: plan.sellYardId, markets, returnToPurse: false });
+check(kept.mission.budget > 5000, "S389: with the switch off the round ends with more in her purse than it started");
 
 /* ------------------------------------------------- S396: the sea takes and returns her */
 

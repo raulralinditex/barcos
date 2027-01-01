@@ -93,8 +93,10 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { awardHold, bindGameTime, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
-import { missionOf, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
+import { missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { missionHud } from "../model/mission-hud.js";
+import { moorableSquadrons } from "../model/mission-mooring.js";
 import {
   TRADE_MISSION,
   buyAtYard,
@@ -212,7 +214,7 @@ import {
   withPlacedYards,
   shipyardIn,
 } from "../model/world.js";
-import { cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain } from "../model/sea-camera.js";
+import { ZOOM, cameraFor, clampCamera, dragCamera, isDrag, isFollowingCaptain, zoomCamera } from "../model/sea-camera.js";
 import { modeOf } from "../model/modes/index.js";
 import { nextConquestSea } from "../model/conquest-next.js";
 import { yardInPlay } from "../model/yards.js";
@@ -272,6 +274,11 @@ const playerCountry = (() => {
 })();
 
 const PX_PER_M = 0.4; // camera scale: 1 px on screen = 2.5 m of sea
+// S430: how far the wheel may take it. The model owns the rule (ZOOM in sea-camera.js) and this
+// reads it rather than keeping a second copy of the numbers, which is how the first attempt ended up
+// with a floor above the shipped scale.
+const ZOOM_MIN = Math.min(ZOOM.min, PX_PER_M);
+const ZOOM_MAX = Math.max(ZOOM.max, PX_PER_M);
 const MINIMAP_RADIUS = 85;
 
 /**
@@ -283,8 +290,23 @@ const MINIMAP_RADIUS = 85;
  */
 
 /** The point the sea is drawn around right now. */
+/**
+ * Where the sea is looking and how close (S430).
+ *
+ * The camera point is the same one S166 and S378 already shared; the scale is what the mouse wheel
+ * changes. Both travel together because every drawing and every hit test needs both, and a view that
+ * answered one without the other is how a zoom ends up applied to the picture but not to the click.
+ */
 function viewCenter() {
-  return cameraFor({ ship: state.world?.ship, camera: state.camera });
+  const point = cameraFor({ ship: state.world?.ship, camera: state.camera });
+  return { ...point, scale: viewScale() };
+}
+
+/** The camera scale, clamped, defaulting to the shipped one. */
+function viewScale() {
+  const raw = Number(state.zoomScale);
+  if (!Number.isFinite(raw) || raw <= 0) return PX_PER_M;
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, raw));
 }
 
 const ZONE_PAINT = {
@@ -323,6 +345,11 @@ const els = {
   ammo: $("#hud-ammo"),
   oarsRow: $("#hud-oars-row"),
   oars: $("#hud-oars"),
+  // S409: the name of the yard under the pointer.
+  yardLabel: $("#yard-label"),
+  // S408: the trade mission of the captain under the helm, in the ship panel.
+  missionRow: $("#hud-mission-row"),
+  mission: $("#hud-mission"),
   banner: $("#banner"),
   duelPanel: $("#duel-panel"),
   duelRoster: $("#duel-roster"),
@@ -553,10 +580,15 @@ function settleSharedGameFigures() {
   const stored = loadSavedGame();
   if (stored) {
     state.gold = Math.max(0, normaliseGold(stored.gold) + (state.gold - state.goldSynced));
-    state.markets = normaliseMarkets(stored.markets);
+    // S424: the ports follow the same rule as the purse. The missions moved them, and replacing the
+    // live markets with the stored record wholesale rolled those moves back on every autosave — the
+    // port a mission had just drained came back to her resting stock. What is carried is only the
+    // movement the sea itself made, on top of whatever the yard wrote.
+    state.markets = carryMarketMoves(normaliseMarkets(stored.markets), state.markets, state.marketsSynced);
   }
   state.markets = recoverMarkets(state.markets, state.marketElapsedS);
   state.marketElapsedS = 0;
+  state.marketsSynced = state.markets;
   state.goldSynced = state.gold;
 }
 
@@ -1124,8 +1156,11 @@ function moorAtQuay() {
       escorts: squadron.escorts ?? [],
     })),
   ];
-  for (const line of lines) {
-    if (!line.captainId || !line.hull) continue;
+  // S410: a merchant on a trade mission is not tied up by the quay. Her order is the mission, and a
+  // moored hull waits for the player to tell her to sail: mooring her is what made the round depend
+  // on where the player was standing. The player asked for it (verbatim): "si yo estoy en un
+  // astillero, y el entra en el astillero, yo no tengo que decirle que zarpe".
+  for (const line of moorableSquadrons(lines, state.missions)) {
     const yard = currentShipyard({ x: line.hull.x, y: line.hull.y }, state.world);
     // An enemy yard she cannot enter is no quay: passing her ring must not tie her there.
     if (!yard || quayFor(state.yards, yard.id) === null) continue;
@@ -1463,10 +1498,36 @@ function yardAtHull(position) {
  * what the purse and the markets hold at this very moment. The mission itself is pure
  * (`trade-mission.js`): this only decides when to call it and what to do with the answer.
  */
+/**
+ * Take a merchant off the quay she is tied up at (S410).
+ *
+ * Mooring is what makes a hull wait for the player, and a merchant working a round has her order
+ * already. The departure is the model's own (`departYard`), the same one the shipyard's Zarpar uses,
+ * so the hull leaves with her escorts and with the anchor she has to appear at (S183-D).
+ *
+ * A hull whose yard is unknown is left alone: she is not tied up at a quay this sea can name.
+ */
+function sailMerchantIfMoored(captainId, position) {
+  const hull = (state.fleet?.ships ?? []).find((ship) => ship.id === captainId) ?? null;
+  if (!hull) return false;
+  // An explicit null is the sea: she is already under way and there is nothing to do.
+  if (hull.yardId === null) return false;
+  const yardId = currentShipyard({ x: position.x, y: position.y }, state.world)?.id ?? null;
+  if (!yardId) return false;
+  const departed = departYard(state.fleet, yardId, captainId);
+  if (!departed.departure) return false;
+  state.fleet = departed;
+  writeFleetSave();
+  return true;
+}
+
 function workTradeMissions() {
   if (!state.world || state.gameOver || state.watcher) return;
-  const markets = state.markets ?? {};
   for (const captainId of Object.keys(state.missions ?? {})) {
+    // S424: the market is read per captain, not once per frame. A mission that traded this tick has
+    // moved the port, and the next merchant to be worked must see the port she left behind, or two
+    // sales in the same frame would both be priced against the stock the first one already took.
+    const markets = state.markets ?? {};
     const mission = missionOf(state.missions, captainId);
     if (!mission) continue;
     // The squadron of that captain: the one at the helm, or one of the parked ones.
@@ -1474,6 +1535,11 @@ function workTradeMissions() {
     const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
     const position = atHelm ? state.world.ship : parked?.ship;
     if (!position) continue;
+    // S410: a merchant is never held by the quay. She may carry a mooring written by an older build,
+    // by the shipyard or by the boot; the mission is her order, so she puts to sea by herself the
+    // first frame she is working a round. The player asked for it (verbatim): "yo no tengo que
+    // decirle que zarpe, el zarpara sin que yo tenga que hacer nada".
+    sailMerchantIfMoored(captainId, position);
 
     // A mission with no pair in force chooses one (S390), at the yard she is at or on the water.
     let current = mission;
@@ -1509,6 +1575,10 @@ function workTradeMissions() {
     if (phase === TRADE_MISSION.phase.toBuy && yardId && yardId === current.buyYardId) {
       const bought = buyAtYard({ mission: current, yardId, markets, capacityKg: squadronCapacityKg(captainId) });
       if (bought) {
+        // S424: the port she bought from is that many units poorer, and the memory is the SEA's: it
+        // travels in `markets` with the rest of the save, so the next autosave carries the drained
+        // yard and the free mission can find the way back a better plan than the way out.
+        state.markets = { ...markets, [yardId]: bought.memory };
         state.missions = withMission(state.missions, captainId, bought.mission);
         applyMissionCargo(captainId, bought.mission);
         if (atHelm) state.activeOrder = tradeOrder(bought.mission.sellYardId, state.world.ship, state.world) ?? clearOrder();
@@ -1520,8 +1590,25 @@ function workTradeMissions() {
     if (phase === TRADE_MISSION.phase.toSell && yardId && yardId === current.sellYardId) {
       const sold = sellAtYard({ mission: current, yardId, markets });
       if (sold) {
+        // S424: and the port she sold into is that many units fuller, persisted the same way. A sale
+        // that only waited for margin answers the memory she was handed, so this is a no-op then.
+        state.markets = { ...markets, [yardId]: sold.memory };
         state.missions = withMission(state.missions, captainId, sold.mission);
         applyMissionCargo(captainId, sold.mission);
+        // S414: with the switch on, the margin of the sale goes back to the common purse the moment
+        // she sells. The mission's budget is untouched by the model in that mode, so the money is
+        // credited here and nowhere else — cancelling still returns only the budget (S388).
+        //
+        // S418: the sea has no `savePurse` — the purse travels in the sea's own record and
+        // `saveGame` writes it, reconciling against the stored figure. Calling a function that does
+        // not exist here threw a ReferenceError on the first sale, inside the frame loop and outside
+        // the guard of `updateWorld`, which killed `requestAnimationFrame`: the sea froze and a
+        // reload brought it back. Setting `goldSynced` is what makes the next `saveGame` carry the
+        // difference instead of erasing it.
+        if (sold.toPurse > 0) {
+          state.gold = Math.max(0, state.gold + sold.toPurse);
+          state.goldSynced = state.gold;
+        }
         if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
         else showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
@@ -1813,12 +1900,21 @@ function endPanelDrag() {
 /** Put every panel back to its corner, unfolded, and forget the saved layout (S272). */
 function resetSeaPanels() {
   seaPanels.layout = {};
+  // S272 + S327: ordering the panels is a decision of the player, and the player's choice wins over
+  // the rule that folds the duel when there is no fight (S326). Without this the reset unfolded the
+  // duel and the very next frame folded it again — `onDuelFight(false)` — and, worse, saved that
+  // fold over the layout the reset had just deleted, so the button did not even forget it.
+  seaPanels.duelByPlayer = true;
   try {
     localStorage.removeItem(LAYOUT_KEY);
   } catch {
     // Same as saving: a sea with no storage still sails.
   }
   applySeaPanels();
+  // The unfold has to outlive the frame: `applySeaPanels` paints, and the fold is decided by the
+  // duel panel's own update, which runs right after. Writing the layout now is what makes the
+  // player's order the record the next boot reads.
+  saveSeaPanels();
   showBanner(t("sea.panels.resetDone"), "info", 2400);
 }
 
@@ -1895,7 +1991,9 @@ function drawSea(ctx) {
   // setting and never adds or changes a boundary. It is painted in screen-space at 2x tile
   // scale so the foam remains a calm map texture at every camera zoom.
   const shoalPattern = visualPattern(ctx, "shallow", 2);
-  const shoalRadius = safeZoneRadiusM() * PX_PER_M;
+  // This block runs before `view` is declared below, so it asks for the scale directly: reading
+  // `view.scale` here was a ReferenceError inside the frame (S430, caught by smoke-sea-zoom).
+  const shoalRadius = safeZoneRadiusM() * viewScale();
   if (shoalPattern && shoalRadius > 0) {
     const center = toScreen(0, 0);
     ctx.save();
@@ -1911,7 +2009,7 @@ function drawSea(ctx) {
   ctx.save();
   const view = viewCenter();
   ctx.translate(width / 2, height / 2);
-  ctx.scale(PX_PER_M, PX_PER_M);
+  ctx.scale(view.scale, view.scale);
   ctx.translate(-view.x, -view.y);
 
   // zone boundary rings and the edge of the known world
@@ -1933,7 +2031,7 @@ function drawSea(ctx) {
   // S343, S344: the land, drawn from the model's geography and BEFORE the yards, so a shipyard sits
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
-  drawTerrain(ctx, terrainFor(), { pxPerM: PX_PER_M });
+  drawTerrain(ctx, terrainFor(), { pxPerM: view.scale });
 
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
@@ -2040,7 +2138,7 @@ function drawSea(ctx) {
   ctx.save();
   const viewEscorts = viewCenter();
   ctx.translate(width / 2, height / 2);
-  ctx.scale(PX_PER_M, PX_PER_M);
+  ctx.scale(viewEscorts.scale, viewEscorts.scale);
   ctx.translate(-viewEscorts.x, -viewEscorts.y);
   for (const escort of state.escorts) drawEscortShip(ctx, escort);
   for (const squadron of state.squadrons) {
@@ -2068,7 +2166,7 @@ function drawFog(ctx) {
   if (!layer.mask.n) return;
   const { mask, canvas } = layer;
   const origin = toScreen(mask.x0 * mask.cellM, mask.y0 * mask.cellM);
-  const side = mask.n * mask.cellM * PX_PER_M;
+  const side = mask.n * mask.cellM * view.scale;
   ctx.save();
   // One pixel of the layer is one cell of the grid, and stretching it with smoothing is what
   // turns the staircase of 200 m squares into a soft edge: the browser interpolates between
@@ -2398,8 +2496,8 @@ function drawDangerBadge(ctx, centreX, centreY, rowCount, danger) {
 function toScreen(x, y) {
   const view = viewCenter();
   return {
-    x: window.innerWidth / 2 + (x - view.x) * PX_PER_M,
-    y: window.innerHeight / 2 + (y - view.y) * PX_PER_M,
+    x: window.innerWidth / 2 + (x - view.x) * view.scale,
+    y: window.innerHeight / 2 + (y - view.y) * view.scale,
   };
 }
 
@@ -2411,8 +2509,8 @@ function toScreen(x, y) {
 function toWorld(px, py) {
   const view = viewCenter();
   return {
-    x: view.x + (px - window.innerWidth / 2) / PX_PER_M,
-    y: view.y + (py - window.innerHeight / 2) / PX_PER_M,
+    x: view.x + (px - window.innerWidth / 2) / view.scale,
+    y: view.y + (py - window.innerHeight / 2) / view.scale,
   };
 }
 
@@ -2593,6 +2691,53 @@ els.canvas?.addEventListener("mousedown", (event) => {
   };
 });
 
+/**
+ * The wheel zooms the sea, toward the cursor (S430).
+ *
+ * The player asked for it (verbatim): "ademas estudiemos como con la rueda del raton poder hacer
+ * zoom". Three things this handler must not do, each learned the hard way in this screen:
+ *
+ *   - let the page scroll: the canvas is fixed, so the body is the scroller and a wheel that is not
+ *     prevented scrolls the document out from under the sea. `{ passive: false }` is what makes
+ *     `preventDefault` legal at all.
+ *   - move the sea during a drag: the press stored the camera it started from, so a wheel mid-drag
+ *     would fight the hand and the map would jump. The drag owns the camera until it ends.
+ *   - throw before the world exists: the wheel fires on a slow boot, and a throw here reaches the
+ *     frame loop's net and fills the screen with failure banners (S418).
+ */
+els.canvas?.addEventListener("wheel", (event) => {
+  if (!state.world || state.gameOver) return;
+  event.preventDefault();
+  if (chartPress) return;
+  const direction = event.deltaY < 0 ? "in" : "out";
+  const rect = els.canvas.getBoundingClientRect();
+  const next = zoomCamera(
+    { camera: viewCenter(), scale: viewScale() },
+    {
+      pointer: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      view: { width: rect.width, height: rect.height },
+      direction,
+      radiusM: WORLD.radiusM,
+    },
+  );
+  // The camera becomes explicit even when the view was following the captain: zooming is a look,
+  // and a look that is undone by the next frame (because `state.camera` was still null) is a zoom
+  // the player cannot keep.
+  state.zoomScale = next.scale;
+  state.camera = next.camera;
+  // S430: the scale is published for the browser smokes. A zoom is invisible to a pixel count (a
+  // hull is small on a big sea) and the distance between two points needs the camera, so the honest
+  // probe is the number itself. Read-only, and nothing in the game reads it back.
+  window.__seaZoom = viewScale();
+  // S430: the chart's view box is a rectangle a pixel count cannot see reliably on a 170 px chart,
+  // so the screen publishes whether it drew one. Read-only; nothing in the game reads it back.
+  window.__seaViewBox = viewBoxRect();
+}, { passive: false });
+
+// S430: the scale is readable before the first wheel too, which is what makes "it started here" a
+// fact a smoke can assert instead of a guess.
+window.__seaZoom = viewScale();
+
 els.canvas?.addEventListener("mousemove", (event) => {
   if (!chartPress || !state.world || !els.canvas) return;
   const rect = els.canvas.getBoundingClientRect();
@@ -2635,12 +2780,46 @@ els.canvas?.addEventListener("mousemove", (event) => {
   const yard = yardAtPointer(event);
   hoveredYardId = yard?.id ?? null;
   els.canvas.style.cursor = yard ? "pointer" : "";
+  showYardLabel(yard, event);
 });
 
 els.canvas?.addEventListener("mouseleave", () => {
   hoveredYardId = null;
   if (els.canvas) els.canvas.style.cursor = "";
+  showYardLabel(null);
 });
+
+/**
+ * Say the name of the yard under the pointer (S409).
+ *
+ * The player asked for it (verbatim): "cuando pase el raton por un astillero me tiene que decir el
+ * nombre de ese astillero". The sea lit the anchor on hover and said nothing about WHICH harbour it
+ * was, so two yards side by side were the same ring.
+ *
+ * The label follows the pointer instead of the anchor because the pointer is where the player is
+ * looking, and it is a DOM element rather than canvas text so it can be read by a screen reader and
+ * measured by a test. A yard with no name to give hides the label instead of showing an empty plate.
+ */
+function showYardLabel(yard, event = null) {
+  const label = els.yardLabel;
+  if (!label) return;
+  const name = yard ? yardNameOfId(yard.id) : "";
+  if (!name) {
+    label.classList.add("is-hidden");
+    label.textContent = "";
+    return;
+  }
+  label.textContent = name;
+  label.classList.remove("is-hidden");
+  if (!event || !els.canvas) return;
+  // Placed above the pointer, and kept inside the window: a label half off the screen is a label
+  // the player cannot read.
+  const rect = els.canvas.getBoundingClientRect();
+  const x = Math.min(window.innerWidth - 16, Math.max(16, event.clientX - rect.left));
+  const y = Math.max(16, event.clientY - rect.top - 18);
+  label.style.left = `${x}px`;
+  label.style.top = `${y}px`;
+}
 
 els.canvas?.addEventListener("click", (event) => {
   // S378: a click that ended a drag is the end of a look, never an order. The player chose it
@@ -3111,8 +3290,7 @@ function drawYardFlag(ctx, yard) {
   ctx.restore();
 }
 
-function drawEnemySail(ctx, encounter) {
-  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
+function drawEnemySail(ctx, encounter) {  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
   // was a fixed polygon whatever she was, so a patache looked like a ship of the line.
   const { length: len, beam } = shipDrawSize(hullById(encounter.hullId));
   // The fixed polygon this replaces was 46 px forward, 46 aft and 20 px abeam; those shares
@@ -3168,7 +3346,9 @@ function drawWake(ctx) {
   // S240: one static atlas wake cap enriches the existing trail. It is read-only decoration on
   // the trail's last point; `state.ui.trail` and all movement/timing remain unchanged.
   const end = trail[trail.length - 1];
-  const size = 48 / PX_PER_M;
+  // Inside the world block, so a pixel size is metres: divide by the scale in force, or the cap
+  // grows and shrinks with the zoom (S430).
+  const size = 48 / viewScale();
   ctx.save();
   ctx.translate(end.x, end.y);
   ctx.rotate((state.world.ship.heading ?? 0) + Math.PI / 2);
@@ -3556,6 +3736,48 @@ function drawMinimap() {
   ctx.fill();
   ctx.restore();
 
+  // S430: the box of sea the main view is showing.
+  //
+  // The chart is a projection of the WHOLE sea and the main view used to show exactly all of it, so
+  // the two always agreed and nothing needed saying. Zoom changed that: at 2.5 px/m the player is
+  // looking at a fifth of the water, and a chart with no mark of where she is looking leaves her
+  // unable to tell which part she has in front of her. The box is drawn in world metres, inside the
+  // chart's own transform, so it follows the camera and the scale by itself.
+  //
+  // It is a LOOK, not a boundary: nothing is clipped or refused outside it.
+  drawViewBox(ctx);
+
+  ctx.restore();
+}
+
+/**
+ * The rectangle of sea the main view covers, on the chart (S430).
+ *
+ * Drawn only when it is smaller than the whole sea: at the shipped scale the box IS the chart, and a
+ * frame around the whole chart would be noise pretending to be information.
+ */
+function viewBoxRect() {
+  const scale = viewScale();
+  const widthM = window.innerWidth / scale;
+  const heightM = window.innerHeight / scale;
+  // The whole sea in metres across; a box that covers it says nothing.
+  if (widthM >= WORLD.radiusM * 2 || heightM >= WORLD.radiusM * 2) return null;
+  const view = viewCenter();
+  return { x: view.x - widthM / 2, y: view.y - heightM / 2, widthM, heightM };
+}
+
+function drawViewBox(ctx) {
+  const box = viewBoxRect();
+  if (!box) return;
+  const scale = viewScale();
+  const view = viewCenter();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.widthM, box.heightM);
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  // One pixel of screen, whatever the chart's scale is doing.
+  ctx.lineWidth = 2 / ((MINIMAP_RADIUS - 6) / WORLD.radiusM);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -4793,13 +5015,35 @@ function loseHull(currentFleet, shipId, status) {
   // captain, and the ones tied up at a yard never entered this voyage's water — their fate is the
   // shipyard's, so neither a fight of ours nor opening the sea may delete them. Only a hull the
   // sheet has afloat, which is the one this voyage sailed with, leaves the fleet here.
-  if (!seaMayTakeHull(currentFleet, shipId)) return currentFleet;
+  //
+  // S412: but the sea knows which hulls it is really sailing, and that is the authority. Walking into
+  // a yard moors the captain AND her escorts (`enterYard`), so an escort that was under way can carry
+  // a `yardId`; refusing her loss left her in the yard's list at hull zero for ever. A hull the sea
+  // holds in one of its squadrons sailed, whatever the sheet says.
+  const sailed = holdsHull(shipId);
+  if (!seaMayTakeHull(currentFleet, shipId, { sailed })) return currentFleet;
   const entry = (currentFleet?.ships ?? []).find((ship) => ship.id === shipId);
   if (entry && status === "sunk") leaveWreck(entry);
   // A hull that leaves the fleet for good is the voyage's own doing, so the merge is
   // allowed to drop her from the stored sheet (S151). The register is spent by that write (S402).
   lostHullIds.note(shipId);
   return removeShip(currentFleet, shipId);
+}
+
+/**
+ * Whether this sea is sailing that hull right now (S412).
+ *
+ * The helm's squadron and every parked one: the hulls the screen steps, draws and fights with. It is
+ * the only record of "she sailed", and it is what lets the sea prune a hull whose sheet still says
+ * she is tied up at a yard.
+ */
+function holdsHull(shipId) {
+  if (typeof shipId !== "string" || !shipId) return false;
+  if (state.runtimeShip?.id === shipId) return true;
+  if ((state.escorts ?? []).some((escort) => escort?.id === shipId)) return true;
+  return (state.squadrons ?? []).some(
+    (squadron) => squadron?.id === shipId || (squadron?.escorts ?? []).some((escort) => escort?.id === shipId),
+  );
 }
 
 /**
@@ -5164,6 +5408,21 @@ els.victoryBack.addEventListener("click", () => {
     });
     state.fleet = next.fleet;
     state.world = next.world;
+    // S417: the missions of the voyage that just ended do not travel into the next one, and their
+    // budgets go back to the common purse as a cancellation does. `saveGame` writes the whole record,
+    // missions included (S395), so without this the finished sea wrote ITS missions into the record
+    // of the level just born: the player found missions for captains of a voyage that no longer
+    // existed. The player chose the outcome (verbatim): "Terminan y devuelven dinero".
+    const handover = missionsForNextVoyage(state.missions);
+    state.missions = handover.missions;
+    if (handover.gold > 0) {
+      // S417: the budget comes back to the purse. It is written into the record the sea saves, and
+      // `saveGame` reconciles the purse against the stored one — the difference is what this voyage
+      // earned on top of it — so the refund has to travel as that difference, not as a plain sum the
+      // reconciliation would overwrite.
+      state.goldSynced = state.gold;
+      state.gold = Math.max(0, state.gold + handover.gold);
+    }
     // S261-B: `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is
     // the only way the shipyard reads the new map instead of the one of the last autosave.
     localStorage.setItem(FLEET_KEY, serializeFleet(state.fleet));
@@ -5227,11 +5486,14 @@ els.gameoverBack.addEventListener("click", () => {
 });
 
 function drawFx(ctx) {
+  // Every sprite here is sized in PIXELS and drawn inside the metres block, so the scale in force is
+  // what keeps a splash the same size on screen at any zoom (S430).
+  const pxPerM = viewScale();
   for (const event of state.fx) {
     const life = Math.max(0, event.ttl / event.ttl0);
     if (event.type === "tracer") {
       const frame = Math.min(5, Math.floor((1 - life) * 6));
-      const flash = 18 / PX_PER_M;
+      const flash = 18 / pxPerM;
       ctx.save();
       ctx.globalAlpha *= life;
       drawVisualFrame(ctx, "effects", effectFrame("muzzle", frame), {
@@ -5242,7 +5504,7 @@ function drawFx(ctx) {
       });
       ctx.restore();
       ctx.strokeStyle = `rgba(224,168,21,${life})`;
-      ctx.lineWidth = 2 / PX_PER_M;
+      ctx.lineWidth = 2 / pxPerM;
       ctx.beginPath();
       ctx.moveTo(event.x, event.y);
       ctx.lineTo(event.x2, event.y2);
@@ -5251,7 +5513,7 @@ function drawFx(ctx) {
       const spriteKind = event.type === "splash" ? "splash" : "impact";
       const frame = Math.min(5, Math.floor((1 - life) * 6));
       const sizePx = event.type === "splash" ? 20 + (1 - life) * 42 : 18 + (1 - life) * 46;
-      const size = sizePx / PX_PER_M;
+      const size = sizePx / pxPerM;
       ctx.save();
       ctx.globalAlpha *= Math.max(0.15, life);
       const drawn = drawVisualFrame(ctx, "effects", effectFrame(spriteKind, frame), {
@@ -5266,7 +5528,7 @@ function drawFx(ctx) {
       // The sprite is optional: keep the original visual if the atlas did not load.
       if (event.type === "splash") {
         ctx.strokeStyle = `rgba(255,255,255,${life})`;
-        ctx.lineWidth = 3 / PX_PER_M;
+        ctx.lineWidth = 3 / pxPerM;
         ctx.beginPath();
         ctx.arc(event.x, event.y, 10 + (1 - life) * 50, 0, Math.PI * 2);
         ctx.stroke();
@@ -5613,6 +5875,24 @@ function updateHud() {
   const degrees = ((state.world.ship.heading * 180) / Math.PI + 360) % 360;
   els.heading.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
 
+  // S408: the mission the captain under the helm is on, in one row: the phase, the two ports and
+  // what the round has earned. A captain with no mission keeps the row hidden, exactly as the oars
+  // and the census do, so the panel never grows a line that says nothing.
+  if (els.missionRow && els.mission) {
+    const line = missionHud(missionOf(state.missions, state.runtimeShip?.id));
+    els.missionRow.classList.toggle("is-hidden", !line.visible);
+    if (line.visible) {
+      const from = line.fromYardId ? yardNameOfId(line.fromYardId) : t("sea.mission.noRoute");
+      const to = line.toYardId ? yardNameOfId(line.toYardId) : t("sea.mission.noRoute");
+      els.mission.textContent = t("sea.mission.line", {
+        phase: t(`market.mission.phase.${line.phase}`),
+        from,
+        to,
+        earned: fmtInt.format(line.earned),
+      });
+    }
+  }
+
   if (!state.playerCombat) return;
   const { condition } = state.playerCombat;
   els.hull.textContent = `${fmtInt.format(condition.hull)} %`;
@@ -5659,6 +5939,21 @@ let lastTime = performance.now();
 
 function frame(now) {
   if (!state.world) return;
+  // S418: the WHOLE frame runs under the net, not only `updateWorld`. The player reported (verbatim):
+  // "cuando hay misiones de comercio cada cierto tiempo se queda bloqueado el mapa y cuando se
+  // recarga la pagina vuelve a funcionar". A throw outside the step — the trade loop, the save, the
+  // panels — reached `requestAnimationFrame` and stopped it for good: the sea froze and a reload
+  // brought it back, because the reload discarded the state that threw. A frozen sea is never the
+  // right answer to a bad frame.
+  const drew = runGuarded(() => frameOnce(now), (error) => reportFrameFailure(error));
+  // The loop goes on even when the frame did not finish: the next one may be fine, and the player
+  // must not lose the voyage to a single bad tick. The only frame that ends the loop is the one
+  // that hands the player to a port (`frameOnce` answers `false`): the page is leaving.
+  if (!drew.ok || drew.value !== false) requestAnimationFrame(frame);
+}
+
+/** One frame of the sea (S418): the work `frame` guards, kept separate so the net is one call. */
+function frameOnce(now) {
   // `dt` is clamped at both ends: `requestAnimationFrame` hands a timestamp that can be
   // BEHIND `lastTime` (the module loads, the first frame fires with an earlier clock, a tab
   // comes back from the background), and a negative step ran the whole sea backwards. It
@@ -5822,10 +6117,11 @@ function frame(now) {
   updateHud();
   updateDuelPanel();
   updatePortPanel();
-  if (updatePortArrival()) return;
+  // Arriving at a port hands the player to the yard: that frame answers `false` so `frame` does not
+  // schedule another one (the behaviour the early `return` had before S418 moved the schedule).
+  if (updatePortArrival()) return false;
   hideBannerIfDue(now);
-
-  requestAnimationFrame(frame);
+  return true;
 }
 
 /**
@@ -5877,8 +6173,14 @@ function reportFrameFailure(error) {
  */
 function moorSavedYard(fleet, position) {
   const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
+  // S407: the reconciled captain is the FLEET's own, and the saved position is the helm's. With one
+  // captain tied up and another one under way they are different hulls, so the saved position said
+  // nothing about the first one and this erased her mooring. The rule is a fact about the helm: she
+  // is the hull the position is about, and she is the one that comes in.
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId !== null) return reconciled;
+  const helm = captainAtHelm(reconciled, state.world?.activeId ?? null);
+  if (!helm || helm.id !== captain.id || helm.yardId !== null) return reconciled;
   const yard = position && Number.isFinite(position.x) && Number.isFinite(position.y)
     ? currentShipyard({ x: position.x, y: position.y }, state.world)
     : null;
@@ -5889,8 +6191,13 @@ function moorSavedYard(fleet, position) {
 function departSavedYard(fleet, position) {
   // An explicit `null` is the sea (S163-E); a missing or real yard is a quay she may be at.
   const reconciled = reconcileCaptainPosition(fleet, position, { yards: shipyardsOf(state.world) });
+  // S407: same as `moorSavedYard`: only the captain the saved position is about is taken off her
+  // quay. Departing the fleet's own captain because the helm was another one is how a captain the
+  // player had just tied up came back to the water on her own.
   const captain = captainShip(reconciled);
   if (!captain || captain.yardId === null) return reconciled;
+  const helm = captainAtHelm(reconciled, state.world?.activeId ?? null);
+  if (!helm || helm.id !== captain.id) return reconciled;
   const yardId = captainYardId(reconciled);
   if (!yardId) return reconciled;
   const departed = departYard(reconciled, yardId, captain.id);
@@ -5949,6 +6256,9 @@ function boot() {
 
   const savedGame = loadSavedGame();
   state.markets = normaliseMarkets(savedGame?.markets);
+  // S424: the market the sea last agreed with the record is the one it opened on, so the settle step
+  // can tell the moves the missions make from the stock the record already holds.
+  state.marketsSynced = state.markets;
   // S395: a save written before the trade missions has none, and opens with every squadron free.
   state.missions = normaliseMissions(savedGame?.missions);
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;
@@ -6025,6 +6335,12 @@ function boot() {
   // fleet sheet knows who she is, and it is the authority for her hull and her crew.
   state.world = {
     ...state.world,
+    // S407: the helm the sea carries is the one the fleet says is sailing, not the name the old
+    // save held. A voyage written by the captain the player has since tied up at a yard still
+    // names HER, and the sea then kept a hull that is not on the water as its helm: the world's
+    // `activeId` stayed on a moored captain, `afloatSquadrons` listed her as the first command and
+    // the other captains were steered by nobody.
+    activeId: state.runtimeShip.id,
     ship: {
       ...state.world.ship,
       speedKn: state.runtimeShip.speedKn,

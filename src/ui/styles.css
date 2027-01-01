@@ -2833,6 +2833,42 @@ input[type="number"] {
   display: none;
 }
 
+/* S228-F: the port painting opens whole on a click, with the hull picture's own rules (S34/S76):
+   a fixed, centred overlay over a dimmed page, the crop replaced by `contain`, and the credit
+   kept readable above it. Closed by another click, by Escape or by a click outside. */
+.fort-figure.is-zoomed .fort-photo {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: auto;
+  max-width: 92vw;
+  max-height: 88vh;
+  object-fit: contain;
+  z-index: 100;
+  cursor: zoom-out;
+  border-radius: 6px;
+  background: #efe7d7;
+}
+
+.fort-figure.is-zoomed::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 22, 31, 0.72);
+  z-index: 99;
+  pointer-events: none;
+}
+
+.fort-figure.is-zoomed .fort-photo-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 4vh;
+  transform: translateX(-50%);
+  z-index: 101;
+}
+
 .fort-photo {
   display: block;
   width: 100%;
@@ -3323,4 +3359,23 @@ input[type="number"] {
 #mission-cancel[hidden],
 #mission-start[hidden] {
   display: none;
+}
+
+/* ---------- the yard under the pointer (S409) ---------- */
+
+/* The name of the shipyard the pointer is on. It follows the pointer, so it is positioned
+   absolutely and never takes room in the layout; the plate is what makes it readable over the
+   bright ring of a harbour and over dark water alike. */
+.yard-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 226, 150, 0.75);
+  border-radius: 6px;
+  background: rgba(8, 16, 24, 0.88);
+  color: rgba(255, 240, 214, 0.97);
+  font: 600 13px/1.3 ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 30;
 }

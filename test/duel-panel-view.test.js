@@ -189,3 +189,45 @@ test("danger visibility is read again for each row, not captured from the signat
   assert.deepEqual(f.els.duelOurs.children[0].children[0].children.map((el) => el.className), ["duel-name", "duel-distance"]);
   assert.deepEqual(f.els.duelTheirs.children[0].children[0].children.map((el) => el.className), ["duel-name", "duel-danger", "duel-distance"]);
 });
+
+/* ------------------------------------------------------------------ S411 */
+
+test("S411: the panel lists the selected captain's hulls and no other captain's", () => {
+  const f = fixture();
+  // The selected captain: her own hull plus one escort of hers.
+  f.state.escorts = [{ id: "escort", name: "Her escort", x: 100, y: 0, combat: fight(70, 60, 80) }];
+  // Another captain afloat, parked, with her own hull and her own escort. Her hulls are on the
+  // water and they may even be fighting — the panel of the selected captain must not list them.
+  f.state.squadrons = [
+    {
+      id: "other-captain",
+      ship: { id: "other-captain", name: "Other captain", x: 200, y: 200 },
+      escorts: [{ id: "other-escort", name: "Other escort", x: 260, y: 200, combat: fight(50, 50, 50) }],
+    },
+  ];
+  f.state.captainCombat = new Map([["other-captain", fight(40, 40, 40)]]);
+  f.update();
+  const ids = f.els.duelOurs.children.map((row) => row.dataset.shipId);
+  assert.deepEqual(ids, ["captain", "escort"], `the panel must list only her hulls, it listed ${ids}`);
+  assert.ok(!ids.includes("other-captain"), "another captain's hull is not hers to show");
+  assert.ok(!ids.includes("other-escort"), "another captain's escort is not hers to show");
+});
+
+test("S411: choosing another captain moves the panel to HER hulls", () => {
+  const f = fixture();
+  f.state.escorts = [{ id: "escort-a", name: "Escort A", x: 100, y: 0, combat: fight(70, 60, 80) }];
+  f.update();
+  assert.deepEqual(f.els.duelOurs.children.map((row) => row.dataset.shipId), ["captain", "escort-a"]);
+
+  // The helm changes hands: the sea swaps the runtime ship and the escorts (S155-E). The panel
+  // follows the selection, because the selection IS the helm.
+  f.state.runtimeShip = { id: "capB", name: "Numancia" };
+  f.state.playerCombat = fight(90, 90, 90);
+  f.state.escorts = [{ id: "escort-b", name: "Escort B", x: 50, y: 50, combat: fight(60, 60, 60) }];
+  f.update();
+  assert.deepEqual(
+    f.els.duelOurs.children.map((row) => row.dataset.shipId),
+    ["capB", "escort-b"],
+    "the panel must show the hulls of the captain who now holds the helm",
+  );
+});

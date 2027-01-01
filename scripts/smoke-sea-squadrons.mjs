@@ -185,11 +185,17 @@ check(/cancelada|cancelled/.test(cancelled), `S155-F: the helm must cancel the o
 await page.keyboard.press("g");
 await page.waitForTimeout(350);
 const collecting = await banner();
+// S377 widened the order from golden buoys alone to "bolas amarillas y pecios hundidos", and the
+// banner followed the rule: "va por lo que hay que recoger: bolas y pecios". This smoke was still
+// pinned to the pre-S377 wording ("bolas amarillas"), so it matched neither the started banner nor
+// the nothing-left one, and the abandon branch below never ran.
+const pickUpStarted = /bolas y pecios|buoys and wrecks/i.test(collecting);
+const pickUpNone = /no queda nada que recoger|nothing left to pick up/i.test(collecting);
 check(
-  /bolas amarillas|golden buoys|ninguna bola|no golden buoy/.test(collecting),
+  pickUpStarted || pickUpNone,
   `S155-G: G must start the pick-up or say there is nothing to pick, banner said "${collecting}"`,
 );
-if (/bolas amarillas|golden buoys/.test(collecting)) {
+if (pickUpStarted) {
   await page.keyboard.press("g");
   await page.waitForTimeout(300);
   const abandoned = await banner();

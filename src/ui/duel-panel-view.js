@@ -16,6 +16,15 @@ export function createDuelPanel({
   return function updateDuelPanel() {
     if (!state.world || !els.duelRoster) return;
 
+    // S411: the panel shows the SELECTED captain's hulls — the helm and her own escorts — and never
+    // another captain's. The player asked for it (verbatim): "en el mar, en el panel de combate, vamos
+    // a mostrar siempre los barcos de la capitana seleccionada".
+    //
+    // The selected captain IS the one at the helm: choosing a captain takes her helm (S155-E), so
+    // `state.runtimeShip`/`state.playerCombat` and `state.escorts` are exactly her squadron. The
+    // parked squadrons (`state.squadrons`, `state.captainCombat`) are deliberately left out: their
+    // hulls are not hers to answer for, and a panel that mixed two commands would tell the player she
+    // is fighting with hulls she cannot steer.
     const own = [];
     if (state.playerCombat) {
       own.push({

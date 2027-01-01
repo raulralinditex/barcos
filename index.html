@@ -66,6 +66,10 @@
       <!-- Mercado (S118): the same yard, seen from her own water. What she sells and what
            she pays changes with the zone she lies in, so the tab is part of every yard. -->
       <button class="screen-tab" type="button" role="tab" data-screen="mercado" data-i18n="shipyard.tab.mercado" aria-selected="false">Mercado</button>
+      <!-- Comercio (S413): las misiones de comercio tienen su propia pestaña, en dos partes:
+           asignar a las capitanas amarradas en este astillero, y ver y cancelar las de cualquier
+           capitana, esté donde esté. -->
+      <button class="screen-tab" type="button" role="tab" data-screen="comercio" data-i18n="shipyard.tab.comercio" aria-selected="false">Comercio</button>
       <button class="screen-tab" type="button" role="tab" data-screen="configuracion" data-i18n="shipyard.tab.configuracion" aria-selected="false">Configuración</button>
     </nav>
 
@@ -305,8 +309,13 @@
             <ul class="market-board" id="market-board"></ul>
             <p class="market-status" id="market-status" aria-live="polite"></p>
           </section>
-          <!-- Misión de comercio (S394): la flota entera de una capitana trabaja un par de
-               astilleros con un presupuesto apartado de la bolsa. -->
+        </div>
+        <div id="mercado-builder-slot" class="builder-slot" hidden></div>
+      </section>
+      <!-- Configuración (S101): the settings screen moves in; config.html redirects. -->
+      <!-- Comercio (S413): la pestaña de las misiones de comercio, en dos partes. -->
+      <section class="screen-panel screen-panel-wide" data-screen-panel="comercio">
+        <div class="builder-slot market-column">
           <section class="panel panel-market" aria-labelledby="mission-title">
             <div class="market-head">
               <span class="market-label" id="mission-title" data-i18n="market.mission.title">Misión de comercio</span>
@@ -337,13 +346,22 @@
               <select id="mission-sell-yard"></select>
             </label>
             <button id="mission-start" class="market-action" type="button" data-i18n="market.mission.start">Asignar misión</button>
-            <button id="mission-cancel" class="market-action" type="button" data-i18n="market.mission.cancel">Cancelar misión</button>
             <p class="market-status" id="mission-notice" aria-live="polite"></p>
           </section>
+          <!-- S415: todas las capitanas con misión, estén donde estén, y el botón que la acaba
+               devolviendo el dinero (S388). -->
+          <section class="panel panel-market" aria-labelledby="mission-active-title">
+            <div class="market-head">
+              <span class="market-label" id="mission-active-title" data-i18n="market.mission.activeTitle">Misiones en curso</span>
+              <span class="market-yard" id="mission-active-count">—</span>
+            </div>
+            <p class="market-zone" data-i18n="market.mission.activeHint">Cualquier capitana, en el astillero o en el mar. Cancelar devuelve a la bolsa lo que le queda del presupuesto.</p>
+            <ul class="market-board" id="mission-active"></ul>
+            <p class="market-status" id="mission-active-notice" aria-live="polite"></p>
+          </section>
         </div>
-        <div id="mercado-builder-slot" class="builder-slot" hidden></div>
+        <div id="comercio-builder-slot" class="builder-slot" hidden></div>
       </section>
-      <!-- Configuración (S101): the settings screen moves in; config.html redirects. -->
       <section class="screen-panel screen-panel-wide" data-screen-panel="configuracion">
         <p class="hint settings-lead" data-i18n="settings.lead">
           Cada valor tiene un mínimo y un máximo: lo que quede fuera se ajusta al límite. Los

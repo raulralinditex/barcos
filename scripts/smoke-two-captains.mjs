@@ -49,7 +49,11 @@ const fleet = { v: 1, captainId: "capA", ships: [A, A_ESCORT, B, B_ESCORT] };
 const world = createWorld(4242, B, 0, fleet, "batalla-nivel");
 // Two commands afloat: B holds the helm, A is parked far from her.
 world.activeId = "capB";
-world.ship = { ...world.ship, x: 0, y: 0, heading: 0, id: "capB" };
+// S419: the helm must not be seeded ON the home quay. Seed 4242 places `puerto-casa` at exactly
+// (0, 0) with a 110 m mooring ring, so a helm written there is a captain tied up, not a captain
+// under way: the shipyard moors her, the sea boots as a watcher and the fight this smoke measures
+// never runs. The comment above says A is parked far from B; this is where B has to be.
+world.ship = { ...world.ship, x: 0, y: 4000, heading: 0, id: "capB" };
 world.escorts = [{ ...world.ship, id: "escB", x: 120, y: 0 }];
 world.squadrons = [
   {
@@ -157,15 +161,21 @@ check(
 // S205-A: a hull of a parked command that goes down leaves the fleet and a wreck.
 await patchWithSeaClosed(() => {
   const game = JSON.parse(localStorage.getItem("barcos:game:v1"));
-  game.combat = game.combat ?? {};
-  game.combat.squadrons = game.combat.squadrons ?? {};
+  // S314: the boot reads the fight from the WORLD's own block, keyed flat by hull id, and the sea
+  // rewrites that block on every save. Writing the legacy side-block (game.combat.squadrons) left
+  // the world's record untouched, so the boot read the live hull 25 and the prune never ran: the
+  // smoke was measuring its own stale seed. The world's block is the one that decides.
+  const world = JSON.parse(game.world);
+  world.combat = world.combat ?? {};
   // Her escort goes down. Her captain is another matter (a lost captain hands the helm over,
   // which is a different rule), so this measures the prune on the escort alone.
-  game.combat.squadrons.escorts = game.combat.squadrons.escorts ?? {};
-  game.combat.squadrons.escorts.escA = {
-    ...(game.combat.squadrons.escorts.escA ?? {}),
+  world.combat.escA = {
+    ...(world.combat.escA ?? {}),
     condition: { hull: 0, rigging: 0, crew: 0, morale: 0 },
+    crew: world.combat.escA?.crew ?? {},
+    pieces: world.combat.escA?.pieces ?? [],
   };
+  game.world = JSON.stringify(world);
   localStorage.setItem("barcos:game:v1", JSON.stringify(game));
 });
 await page.waitForTimeout(1500);
