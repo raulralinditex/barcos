@@ -651,11 +651,20 @@ export function stepHull(ship, input = {}, dt = 0) {
   // What she carries into the next tick is the speed she REALLY made. The share is measured on the
   // step she wanted and the step she got, so open water is untouched (a share of 1 costs nothing)
   // and a hull against the sand is stopped by her own physics instead of by a rule about beaches.
+  //
+  // S398: what the share was written for is a DEAD STOP, and since the gate slides (S397) that is no
+  // longer what a shortened step means. A hull arriving bow-on keeps only a small part of her step,
+  // and charging her that share compounded it tick after tick until she was stopped again against a
+  // shore the gate had just let her graze — the player's symptom survived the slide. So a hull that
+  // SLID, meaning the gate shortened her step but she still made way, keeps the speed she had, exactly
+  // as in open water; the beach is not a brake. A hull the gate truly stopped (it handed her back her
+  // own position, so she made no way at all) still pays the share S368 asks for.
   const reached = gateByDepth(input.terrain ?? null, ship, { x, y });
   const wantedM = Math.hypot(x - Number(ship.x), y - Number(ship.y));
   const madeM = Math.hypot(reached.x - Number(ship.x), reached.y - Number(ship.y));
   // A hull with no way on has nothing to lose, and a step that was not shortened costs nothing.
-  const stopped = wantedM > 1e-9 && madeM < wantedM - 1e-9;
+  const shortened = wantedM > 1e-9 && madeM < wantedM - 1e-9;
+  const stopped = shortened && madeM < 1e-9;
   const carriedKn = stopped ? currentSpeedKn * Math.max(0, madeM / wantedM) : currentSpeedKn;
 
   return { ...ship, x: reached.x, y: reached.y, heading, currentSpeedKn: carriedKn };
@@ -1086,38 +1095,51 @@ export function updateWorld(world, input = {}, dt = 0) {
 
   // move enemy sails, bounce them off the world's edge. An engaged enemy is under
   // its own combat AI, so the drift step hands control over and stays out of the way.
+  //
+  // S404: `engaged` is a claim about WHO moves her, and it is only true while there is a fight to
+  // hand her to. The screen marks a sail engaged when it builds her combatant (`ensureEnemyCombat`),
+  // and it did so even when `createEnemyCombatant` answered null — a hull the catalogue no longer
+  // holds is enough. The sail then belonged to nobody: this step stepped aside for a combat AI that
+  // did not exist, and `stepHostileSails` owns only the sails that HAVE a fight, so she was never
+  // moved again. That is the player's report, word for word (verbatim): "a veces se quedan dibujos
+  // de barcos sobre el mar, que no se mueven ni hacen nada". A sail with no fight drifts, and the
+  // stale claim is dropped so the record says what is true of her.
+  const underCombatAi = (encounter) => encounter.engaged === true && Boolean(encounter.combat);
   let encounters = world.encounters.map((encounter) => {
-    if (encounter.type !== "enemy" || encounter.engaged) return encounter;
+    if (encounter.type !== "enemy" || underCombatAi(encounter)) return encounter;
+    const released = encounter.engaged === true
+      ? { ...encounter, engaged: false, wasEngaged: true }
+      : encounter;
     // S249: never trust the record here. `deserializeWorld` guarantees a drift on load, but a live
     // enemy can lose hers mid-voyage, and this line used to throw on the first tick and take the
     // whole frame loop with it — the sea froze with the sails painted on it. A sail with no record
     // drifts on her own heading instead of stopping the world.
-    const drift = encounter.drift && typeof encounter.drift === "object"
-      ? encounter.drift
-      : { heading: Number(encounter.heading) || 0, speedKn: 1 };
+    const drift = released.drift && typeof released.drift === "object"
+      ? released.drift
+      : { heading: Number(released.heading) || 0, speedKn: 1 };
     const distance = drift.speedKn * KN_TO_MS * WORLD.arcadeScale * 0.5 * dt;
-    let x = encounter.x + Math.cos(drift.heading) * distance;
-    let y = encounter.y + Math.sin(drift.heading) * distance;
+    let x = released.x + Math.cos(drift.heading) * distance;
+    let y = released.y + Math.sin(drift.heading) * distance;
     let heading = drift.heading;
     // S259: a shipyard's sail patrols HER yard's water instead of drifting off the map. The player
     // reported (verbatim): "en modo conquista, los enemigos desaparecen despues de un tiempo", and
     // the measurement was a garrison 6131 m from her own yard after 24 minutes of nothing: she was
     // simply sailing away on a random heading. The radius is a hard leash: the step is computed and
     // then clamped back into the yard's water, so she can never be outside it at the end of a tick.
-    const origin = encounter.garrison ? shipyardIn(world, encounter.originYardId) : null;
+    const origin = released.garrison ? shipyardIn(world, released.originYardId) : null;
     if (origin) {
-      const stepX = encounter.x + Math.cos(heading) * distance;
-      const stepY = encounter.y + Math.sin(heading) * distance;
+      const stepX = released.x + Math.cos(heading) * distance;
+      const stepY = released.y + Math.sin(heading) * distance;
       const strayed = Math.hypot(stepX - origin.x, stepY - origin.y);
       if (strayed > GARRISON_PATROL_M) {
         // Turn for home and walk back along the bearing to the yard, never past the leash.
-        const back = Math.atan2(origin.y - encounter.y, origin.x - encounter.x);
+        const back = Math.atan2(origin.y - released.y, origin.x - released.x);
         heading = back;
-        const toYard = Math.hypot(origin.x - encounter.x, origin.y - encounter.y);
+        const toYard = Math.hypot(origin.x - released.x, origin.y - released.y);
         const walk = Math.min(distance, Math.max(0, toYard - GARRISON_PATROL_M * 0.8));
-        x = encounter.x + Math.cos(back) * walk;
-        y = encounter.y + Math.sin(back) * walk;
-        return { ...encounter, x, y, drift: { ...drift, heading } };
+        x = released.x + Math.cos(back) * walk;
+        y = released.y + Math.sin(back) * walk;
+        return { ...released, x, y, drift: { ...drift, heading } };
       }
     }
     const radius = Math.hypot(x, y);
@@ -1137,10 +1159,10 @@ export function updateWorld(world, input = {}, dt = 0) {
     }
     // The shallow water is a wall for a sail too (S339): a drifting enemy is refused the shoal by
     // the same gate the captain is, and her draft comes from her catalogue hull.
-    const gated = gateByDepth(terrain, withDraft(encounter), { x, y });
+    const gated = gateByDepth(terrain, withDraft(released), { x, y });
     x = gated.x;
     y = gated.y;
-    return { ...encounter, x, y, drift: { ...drift, heading } };
+    return { ...released, x, y, drift: { ...drift, heading } };
   });
 
   // Collect treasures and wrecks under any hull of the squadron (S128). The captain used

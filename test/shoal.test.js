@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createTerrain, depthAt, isLand, shoreRadiusAt, terrainIslands } from "../src/model/terrain.js";
-import { hasApproach, runsAgroundAt, shipyardsFor, terrainFor } from "../src/model/depth-rule.js";
+import { hasApproach, runsAgroundAt, shoreDepthAt, shipyardsFor, terrainFor } from "../src/model/depth-rule.js";
 import { createWorld, stepHull, updateWorld } from "../src/model/world.js";
 import { shoalWidthAt } from "../src/model/terrain.js";
 import { COAST_PAINT, drawTerrain } from "../src/ui/sea-terrain.js";
@@ -27,6 +27,8 @@ const SMALL_DRAFT_M = 1.6;
 const DEEP_DRAFT_M = 5.1;
 /** The margin the depth rule adds to a hull s draft (DRAFT.marginM in depth-rule.js). */
 const MARGIN_M = 0.3;
+/** Float noise allowance when a depth is compared against a requirement, in metres. */
+const DEPTH_EPSILON_M = 1e-6;
 
 /**
  * The width of the REFUGE: the water a small hull fits in and a big one does not.
@@ -335,9 +337,17 @@ function drawnShoalBand(terrain, island) {
 
 /* ------------------------------------------------------------ the refuge works (R1, R3) */
 
-test("R1: a small hull goes further into the shoal than a big one", () => {
+test("R1: the deep hull never sits in water shallower than she needs, and the small one does", () => {
   // The player's decision: "Refugio: los chicos escapan de los grandes". This is the fact the whole
   // feature is for, measured with the game's own physics and depth gate.
+  //
+  // S399, and the measurement that justifies the metric. `scripts/measure-shoal-refuge.mjs`, 5 seeds,
+  // 900 ticks: the deep hull's keel never went below 5.40 m (she needs 5.40) and she sat aground on
+  // 0 of 4.500 ticks. The depth refuge is intact; what changed is that she no longer NAILS herself to
+  // the shoal — she slides round the coast (1.138 m sailed over 684 ticks, against 110 m over 42 ticks
+  // before), so the old assertion on distance (small < deep - 60) now measures geometry, not refuge:
+  // at seed 4 the gap fell to +30.6 m while the depth under each hull stayed exactly where it was.
+  // Shown that measurement, the player chose (verbatim): "Reescribir R1/R3 para medir la profundidad".
   const terrain = terrainFor({ seed: 4 });
   const island = terrainIslands(terrain).find((one) => shoalWidthAt(one, bearingWithShoal(terrain, one, "widest")) > 200)
     ?? terrainIslands(terrain)[0];
@@ -346,25 +356,66 @@ test("R1: a small hull goes further into the shoal than a big one", () => {
   // Start outside the shoal, pointing at the island's middle.
   const startM = shore + shoalWidthAt(island, bay) + 120;
   const at = (m) => ({ x: island.x + Math.cos(bay) * m, y: island.y + Math.sin(bay) * m });
+  // The depth the gate asks of each hull: her draft plus the rule's margin.
+  const deepNeedM = shoreDepthAt(DEEP_DRAFT_M);
 
+  // The voyage, with the state recorded at the end of EVERY tick: the refuge is a promise about the
+  // whole crossing, not about where she happens to stop.
   const sail = (draftM) => {
     let hull = { ...at(startM), heading: bay + Math.PI, currentSpeedKn: 5, speedKn: 5, draftM };
+    let minDepthM = Infinity;
+    let agroundTicks = 0;
+    let lastAgroundTick = null;
     for (let tick = 0; tick < 900; tick += 1) {
       hull = stepHull(hull, { throttle: 1, wind: null, terrain }, 0.1);
+      const depth = depthAt(terrain, hull.x, hull.y);
+      minDepthM = Math.min(minDepthM, depth);
+      if (runsAgroundAt(terrain, hull, hull)) {
+        agroundTicks += 1;
+        lastAgroundTick = { tick, depth };
+      }
     }
-    return Math.hypot(hull.x - island.x, hull.y - island.y);
+    return {
+      hull,
+      minDepthM,
+      agroundTicks,
+      lastAgroundTick,
+      endDepthM: depthAt(terrain, hull.x, hull.y),
+      endM: Math.hypot(hull.x - island.x, hull.y - island.y),
+    };
   };
-  const small = sail(1.6);
-  const deep = sail(5.1);
+  const small = sail(SMALL_DRAFT_M);
+  const deep = sail(DEEP_DRAFT_M);
+  // Readable when it breaks, and asserted nowhere: the distance is not the refuge.
+  const where =
+    `small hull ended ${small.endM.toFixed(0)} m from the middle in ${small.endDepthM.toFixed(2)} m of water, ` +
+    `deep hull ended ${deep.endM.toFixed(0)} m in ${deep.endDepthM.toFixed(2)} m`;
+
+  // 1. The deep hull is NEVER in water shallower than her requirement: every tick, not only the last.
+  assert.equal(
+    deep.agroundTicks,
+    0,
+    `${where}: the deep hull ran aground on ${deep.agroundTicks} of 900 ticks, last at tick ` +
+      `${deep.lastAgroundTick?.tick} in ${deep.lastAgroundTick?.depth.toFixed(2)} m`,
+  );
+  // The same question said as a depth, with the float noise of a subtraction allowed for.
   assert.ok(
-    small < deep - 60,
-    `the small hull stopped at ${small.toFixed(0)} m from the middle and the deep one at ${deep.toFixed(0)}: there is no refuge`,
+    deep.minDepthM + DEPTH_EPSILON_M >= deepNeedM,
+    `${where}: the deep hull's keel went down to ${deep.minDepthM.toFixed(2)} m and she needs ${deepNeedM.toFixed(2)} m`,
+  );
+
+  // 2. And the refuge is real: the small hull DOES end in water the deep one could not float in.
+  assert.ok(
+    small.endDepthM < deepNeedM,
+    `${where}: the small hull ended in ${small.endDepthM.toFixed(2)} m of water, the deep hull needs ` +
+      `${deepNeedM.toFixed(2)} m, so the shoal is no refuge at all`,
   );
 });
 
 test("R3: a deep pursuer cannot follow a small hull into the shoal", () => {
   // The other half of the promise: the refuge is not just a place the small hull can sit, it is a
   // place the big one cannot reach. Measured with `updateWorld`, so the whole sea is running.
+  const PURSUER_DRAFT_M = 4.8;
   const terrain = terrainFor({ seed: 4 });
   const island = terrainIslands(terrain).find((one) => shoalWidthAt(one, bearingWithShoal(terrain, one, "widest")) > 200)
     ?? terrainIslands(terrain)[0];
@@ -377,14 +428,32 @@ test("R3: a deep pursuer cannot follow a small hull into the shoal", () => {
   const inside = at(shore + shoalM * 0.55);
   const outside = at(shore + shoalM + 150);
   assert.equal(runsAgroundAt(terrain, { hullId: "barca-costera", draftM: 1.6 }, inside), false, "the small hull does not fit in her own refuge");
-  assert.equal(runsAgroundAt(terrain, { hullId: "gran-galeon", draftM: 4.8 }, inside), true, "the deep hull fits in the refuge, so there is none");
+  assert.equal(runsAgroundAt(terrain, { hullId: "gran-galeon", draftM: PURSUER_DRAFT_M }, inside), true, "the deep hull fits in the refuge, so there is none");
 
   // Now run the sea: the pursuer steers at the refuge and must not get in.
-  const captain = { id: "cap", hullId: "gran-galeon", draftM: 4.8, speedKn: 6, x: outside.x, y: outside.y, heading: bay + Math.PI };
+  const captain = { id: "cap", hullId: "gran-galeon", draftM: PURSUER_DRAFT_M, speedKn: 6, x: outside.x, y: outside.y, heading: bay + Math.PI };
   let world = createWorld(4, captain, 1000, { v: 1, captainId: "cap", ships: [captain] });
   world = { ...world, ship: { ...world.ship, x: outside.x, y: outside.y, heading: bay + Math.PI } };
+  let minDepthM = Infinity;
+  let agroundTicks = 0;
+  // The prey, stepped on the same tick: `updateWorld` has no concept of a prey (nothing in the game
+  // steers one hull at another), so she is the same voyage `scripts/measure-shoal-refuge.mjs` runs —
+  // `stepHull` into the shoal, with the depth gate they both obey.
+  let prey = {
+    ...inside,
+    heading: bay + Math.PI,
+    currentSpeedKn: 0,
+    speedKn: 5,
+    draftM: SMALL_DRAFT_M,
+    hullId: "barca-costera",
+  };
+  let preyMinDepthM = Infinity;
   for (let tick = 0; tick < 600; tick += 1) {
+    prey = stepHull(prey, { throttle: 1, wind: null, terrain }, 0.1);
+    preyMinDepthM = Math.min(preyMinDepthM, depthAt(terrain, prey.x, prey.y));
     world = updateWorld(world, { throttle: 1 }, 0.1);
+    minDepthM = Math.min(minDepthM, depthAt(terrain, world.ship.x, world.ship.y));
+    if (runsAgroundAt(terrain, world.ship, world.ship)) agroundTicks += 1;
     assert.equal(
       isLand(terrain, world.ship.x, world.ship.y),
       false,
@@ -396,11 +465,42 @@ test("R3: a deep pursuer cannot follow a small hull into the shoal", () => {
       `tick ${tick}: the deep hull got into the shoal at ${Math.hypot(world.ship.x - island.x, world.ship.y - island.y).toFixed(0)} m`,
     );
   }
-  // And it is genuinely stopped outside: she did not reach the small hull's water.
-  const stoppedM = Math.hypot(world.ship.x - island.x, world.ship.y - island.y);
+  // The refuge, measured the way S399 says: by depth, not by distance.
+  //
+  // The old assertion here (`stoppedM > shore + shoalM * 0.55`) was dropped because the pursuer no
+  // longer stops dead: since S397/S398 she follows the coast instead of nailing herself to the shoal,
+  // and her distance from the island's middle then measures how far round the coast she walked, not
+  // whether she got into water she cannot float in. Measured on this very voyage (seed 4, 600 ticks):
+  // she ended 1088.9 m from the middle, INSIDE the old 1388.7 m limit, and yet her keel never went
+  // below 5.10 m (she needs 5.10) and she sat aground on 0 of 600 ticks. The script's own chase, which
+  // steers her at a prey, tells the same story from the other side: keel never below 5.32 m, 0 of 600
+  // aground, prey in 3.20 m of water (`scripts/measure-shoal-refuge.mjs`, Q5). The prey below is that
+  // same voyage: she ends in 3.20 m, too thin for the pursuer's 5.10 m.
+  const pursuerNeedM = shoreDepthAt(PURSUER_DRAFT_M);
+  const pursuerDepthM = depthAt(terrain, world.ship.x, world.ship.y);
+  // The prey's own water at the end of the chase: the depth the pursuer could not take.
+  const preyEndDepthM = depthAt(terrain, prey.x, prey.y);
+  const preyEndM = Math.hypot(prey.x - island.x, prey.y - island.y);
+  assert.equal(agroundTicks, 0, `the pursuer sat aground on ${agroundTicks} of 600 ticks`);
   assert.ok(
-    stoppedM > shore + shoalM * 0.55,
-    `the pursuer reached ${stoppedM.toFixed(0)} m, inside the refuge at ${(shore + shoalM * 0.55).toFixed(0)} m`,
+    minDepthM + DEPTH_EPSILON_M >= pursuerNeedM,
+    `the pursuer's keel went down to ${minDepthM.toFixed(2)} m and she needs ${pursuerNeedM.toFixed(2)} m`,
+  );
+  // The refuge is the depth the prey holds and the pursuer does not: she ends in water too thin for
+  // the pursuer's hull, so following her in is not something the pursuer's own physics allows.
+  assert.ok(
+    preyEndDepthM < pursuerNeedM,
+    `the prey ended ${preyEndM.toFixed(0)} m from the middle in ${preyEndDepthM.toFixed(2)} m of water ` +
+      `and the pursuer only needs ${pursuerNeedM.toFixed(2)} m: the shoal is not a refuge`,
+  );
+  assert.ok(
+    preyMinDepthM < pursuerNeedM,
+    `the prey never got into water thinner than ${preyMinDepthM.toFixed(2)} m, the pursuer needs ` +
+      `${pursuerNeedM.toFixed(2)} m: she was never in a refuge`,
+  );
+  assert.ok(
+    pursuerDepthM + DEPTH_EPSILON_M >= pursuerNeedM,
+    `the pursuer ended in ${pursuerDepthM.toFixed(2)} m of water and she needs ${pursuerNeedM.toFixed(2)} m`,
   );
 });
 

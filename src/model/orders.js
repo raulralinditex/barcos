@@ -11,7 +11,7 @@
  * the only thing that moves a hull.
  */
 
-import { shipyardById } from "../data/naval-data.js";
+import { SHIPYARDS, shipyardById } from "../data/naval-data.js";
 import { nearestOwnYard } from "./yards.js";
 
 
@@ -20,6 +20,15 @@ export const ORDER = {
   destination: "destination",
   /** Chase the nearest golden buoy until the sea has none left. */
   pickUp: "pickUp",
+  /**
+   * Sail to the yard a trade mission is working (S389).
+   *
+   * The player chose a mission that sails for real (verbatim): "A: navega de verdad en el mar",
+   * and that is attacked like any other squadron ("combate real con enemigos"). So this is not a
+   * timer: it is a destination with a yard's id on it, and everything the sea already does to a
+   * destination — the wind, the inertia, the enemies that bear — happens to it unchanged.
+   */
+  trade: "trade",
 };
 
 /**
@@ -163,6 +172,85 @@ export function steerTowards(ship, order) {
 }
 
 /**
+ * The yards of one sea, resolved without importing `world.js` (S405).
+ *
+ * `world.js` imports THIS module to sail a squadron nobody steers, so reaching for `shipyardsOf`
+ * here would close a cycle and every test would die on an uninitialised binding. The rule is the
+ * same one, kept in one line: a sea that carries her own placed yards answers with them, and a sea
+ * with none answers the authored table. `garrison.js` resolves the zone of a yard the same way and
+ * for the same reason.
+ */
+function yardsOf(world) {
+  const placed = world?.shipyards;
+  return Array.isArray(placed) && placed.length === SHIPYARDS.length ? placed : SHIPYARDS;
+}
+
+/**
+ * An order to sail to a yard on the business of a trade mission (S389).
+ *
+ * The mark is the yard's own anchor, and the id travels with it so the screen can name the port
+ * she is making for and the mission can tell "arrived" from "still at sea". A yard that is not
+ * in the catalogue is not a destination: a mission that names one is a mission with no route.
+ *
+ * S405: the anchor is the yard's place on THIS sea, not her row in the authored table. The player
+ * reported (verbatim): "la mision de comercio no funciona, no llega a ningun puerto, cuando elige
+ * ella marca un punto en el mar y cuando llega ahi permanece sin moverse". The sea places her yards
+ * on the beaches of her own map (`withPlacedYards`), so resolving the order against `SHIPYARDS` sent
+ * the merchant to a point of open water: she arrived, `currentShipyard` found no quay there, nothing
+ * was bought, the phase never advanced and she sat still. The order and the arrival test have to
+ * resolve the same yard, and the yard is the one the sea sails.
+ *
+ * A caller with no world keeps the authored table, which is exactly what `shipyardsOf` answers for
+ * a sea with none: the fallback is the model's, not a second rule invented here.
+ */
+export function tradeOrder(yardId, from, world = null) {
+  const yard = yardsOf(world).find((entry) => entry?.id === yardId) ?? null;
+  if (!yard) return null;
+  return { ...destinationOrder({ x: yard.x, y: yard.y }, from), kind: ORDER.trade, yardId: yard.id };
+}
+
+/** Whether the squadron has tied up at the yard her trade order names (S393). */
+export function arrivalAtYard(ship, order) {
+  if (!order || order.kind !== ORDER.trade || !isPoint(ship)) return false;
+  return Math.hypot(Number(order.x) - ship.x, Number(order.y) - ship.y) <= ARRIVAL_RADIUS_M;
+}
+
+/**
+ * Whether a trade order is over. It ends where a destination ends — inside the arrival radius —
+ * and never on a phase: the mission decides what happens once she is tied up (S393).
+ */
+export function tradeOrderDone(ship, order) {
+  if (!order || order.kind !== ORDER.trade) return false;
+  return arrivalAtYard(ship, order);
+}
+
+/**
+ * Whether taking the wheel SUSPENDS this order instead of cancelling it (S396).
+ *
+ * The player asked for both halves (verbatim): "con la tecla C o el raton, puedo coger el control
+ * de la capitana y operar con ella, luego con otra tecla vuelve a comerciar". Steering by hand has
+ * always ended whatever order was live — that is what makes the wheel the wheel — but a merchant
+ * who loses her trip the moment the player touches the helm cannot be handed back to her business.
+ *
+ * So a trade order survives the hand: it is parked, and the key that returns the command resumes
+ * it. Every other order keeps the old rule and is cleared.
+ */
+export function suspendsOnHelm(order, mission) {
+  if (!order || order.kind !== ORDER.trade) return false;
+  return Boolean(mission) && typeof mission === "object";
+}
+
+/**
+ * The order the command key puts back (S396): the trade order that was parked when the player took
+ * the wheel, rebuilt from what her record kept. Anything else answers null, so the key does
+ * nothing on a squadron that is not trading.
+ */
+export function resumeTrade(order) {
+  if (!order || order.kind !== ORDER.trade) return null;
+  return destinationOf(order);
+}
+
+/**
  * Whether the order is over. A destination ends when the hull is inside the arrival radius;
  * a pick-up ends when the round has no buoy left to chase, which `orderProgress` decides.
  *
@@ -176,6 +264,8 @@ export function steerTowards(ship, order) {
 export function orderDone(ship, order, { cancelled = false } = {}) {
   if (!order || typeof order !== "object") return false;
   if (cancelled) return true;
+  // S392: a trade order ends where a destination ends, and only there.
+  if (order.kind === ORDER.trade) return tradeOrderDone(ship, order);
   if (order.kind !== ORDER.destination) return false;
   if (!isPoint(ship)) return false;
   return Math.hypot(ship.x - order.x, ship.y - order.y) <= ARRIVAL_RADIUS_M;
@@ -281,13 +371,14 @@ export function sailFor(ship, order, { graceLeftS = 0 } = {}) {
  */
 export function destinationOf(order) {
   if (!isPoint(order)) return null;
-  const kind = order.kind === ORDER.pickUp ? ORDER.pickUp : order.kind === ORDER.destination ? ORDER.destination : null;
+  const kind = order.kind === ORDER.pickUp ? ORDER.pickUp : order.kind === ORDER.destination ? ORDER.destination : order.kind === ORDER.trade ? ORDER.trade : null;
   if (!kind) return null;
   const ids = Array.isArray(order.ids) ? order.ids.filter((id) => Number.isFinite(id)) : [];
   return {
     kind,
     x: order.x,
     y: order.y,
+    ...(kind === ORDER.trade && typeof order.yardId === "string" ? { yardId: order.yardId } : {}),
     ...(Number.isFinite(order.targetId) ? { targetId: order.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };

@@ -1,0 +1,293 @@
+/**
+ * S388-S391: the trade mission of a squadron.
+ *
+ * The player's request (verbatim): "poder asignar a un barco la mision de comercio con un dinero
+ * asignado y que este barco compre mercancia por ese valor en un astillaro mio o neutral y lo venda
+ * en otro y asi sucesivamente". Her decisions: the route may be fixed or free ("las dos opciones"),
+ * and the mission never sells at a loss ("No, espera a que haya margen").
+ *
+ * A mission is a third kind of order, beside the destination and the pick-up round: it owns a
+ * purse, it carries a load, and it knows which port it is sailing to. The rules are pure — the
+ * sea screen moves the hulls and lays the cargo out on the holds — so what a mission does when a
+ * squadron ties up can be measured without a canvas.
+ *
+ * It does not keep a second inventory (S114): the manifest is the hold's, and `cargoKg` is its
+ * weight, exactly as the manual trade does.
+ */
+
+import { shipyardById } from "../data/naval-data.js";
+import {
+  buyCargo,
+  holdOf,
+  marketBoardNow,
+  sellCargo,
+} from "./commerce.js";
+import { neutralYards, playerYards, yardInPlay } from "./yards.js";
+
+/** The tuning of the mission, in one declared place (S79: every design number is data). */
+export const TRADE_MISSION = {
+  /**
+   * Seconds of game time the squadron stays moored while she trades (S393). The player asked to
+   * see the merchant in port (verbatim): "cuando el mercante entra en el puerto a operar se ve al
+   * mercante en el puerto, fondeado". A trade that resolved in the same frame she arrived would
+   * never be seen.
+   */
+  dockSeconds: 6,
+  /** The phases of a round (S389). */
+  phase: { toBuy: "toBuy", toSell: "toSell", waiting: "waiting" },
+  /** The two ways of choosing a route (S390). */
+  mode: { free: "free", fixed: "fixed" },
+  /** Why a mission is holding instead of trading (S391). */
+  reason: { noMargin: "no-margin", noRoute: "no-route" },
+};
+
+const PHASES = Object.values(TRADE_MISSION.phase);
+const MODES = Object.values(TRADE_MISSION.mode);
+
+const isYard = (id) => typeof id === "string" && Boolean(shipyardById(id));
+const isGold = (value) => Number.isFinite(value) && value >= 0;
+
+/**
+ * The yards a mission may trade at (S389): the player's own and the neutral ones, never an
+ * enemy's. `world` is the sea, because who owns a yard is a fact about that map and not about
+ * the catalogue.
+ */
+export function tradeableYardIds(yards, world = null) {
+  const usable = (id) => isYard(id) && (world ? yardInPlay(world, id) : true);
+  return [...playerYards(yards), ...neutralYards(yards)].filter(usable);
+}
+
+/** The live board of one yard, at her current stock (S119).
+ *
+ * The market key is the yard's own id, which is the convention the whole game uses (S113,
+ * S135): a yard that lists her own market trades those shares, and a yard without a list of
+ * her own trades her zone's. Passing the yard id means a new yard needs no rule of her own.
+ */
+function boardOf(yardId, markets) {
+  if (!shipyardById(yardId)) return [];
+  return marketBoardNow(yardId, markets?.[yardId] ?? {});
+}
+
+/**
+ * The best pair of ports a mission can work right now (S390): the commodity, where to buy her
+ * and where to sell her, and the margin per unit of the whole round trip.
+ *
+ * The margin is measured against the price each yard quotes at THIS moment, so a drained market
+ * stops being a route by itself — which is the whole point of the market with memory (S119).
+ * A pair that pays nothing is not a route: the mission would sail to lose money, and the player
+ * chose never to sell at a loss (S391).
+ *
+ * In fixed mode the pair is the player's and only the commodity is chosen; a fixed pair that
+ * cannot be worked answers null, so the caller can tell "no route" from "sail there".
+ */
+export function planTrade({ yards, markets, budget = 0, mode = TRADE_MISSION.mode.free, buyYardId = null, sellYardId = null, world = null } = {}) {
+  const free = mode !== TRADE_MISSION.mode.fixed;
+  const tradeable = tradeableYardIds(yards, world);
+  const origins = free ? tradeable : tradeable.filter((id) => id === buyYardId);
+  const destinations = free ? tradeable : tradeable.filter((id) => id === sellYardId);
+  if (origins.length === 0 || destinations.length === 0) return null;
+
+  const boards = new Map();
+  const board = (id) => {
+    if (!boards.has(id)) boards.set(id, new Map(boardOf(id, markets).map((row) => [row.id, row])));
+    return boards.get(id);
+  };
+
+  let best = null;
+  for (const from of origins) {
+    for (const to of destinations) {
+      if (from === to) continue;
+      const here = board(from);
+      const there = board(to);
+      for (const [commodityId, origin] of here) {
+        const destination = there.get(commodityId);
+        if (!destination) continue;
+        if (!(origin.buy > 0) || !(destination.sell > 0)) continue;
+        // What one unit costs to buy and pays to sell, at the prices of this very moment.
+        const margin = destination.sell - origin.buy;
+        if (!(margin > 0)) continue;
+        // A unit the purse cannot pay for is not a route this mission can work.
+        if (origin.buy > budget) continue;
+        if (!best || margin > best.margin) {
+          best = { buyYardId: from, sellYardId: to, commodityId, margin, unitBuy: origin.buy, unitSell: destination.sell };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Give a squadron a mission (S388). The budget leaves the purse in the same step, so the gold
+ * can never be spent twice, and a budget the purse cannot cover is refused whole: nothing is
+ * taken and nothing is credited.
+ */
+export function startMission({ gold, budget, mode = TRADE_MISSION.mode.free, buyYardId = null, sellYardId = null } = {}) {
+  const purse = Number(gold);
+  const wanted = Math.floor(Number(budget) || 0);
+  if (!isGold(purse) || wanted <= 0 || wanted > purse) return null;
+  if (!MODES.includes(mode)) return null;
+  if (mode === TRADE_MISSION.mode.fixed && !(isYard(buyYardId) && isYard(sellYardId))) return null;
+  return {
+    gold: purse - wanted,
+    mission: {
+      mode,
+      budget: wanted,
+      phase: TRADE_MISSION.phase.toBuy,
+      buyYardId: mode === TRADE_MISSION.mode.fixed ? buyYardId : null,
+      sellYardId: mode === TRADE_MISSION.mode.fixed ? sellYardId : null,
+      commodityId: null,
+      manifest: [],
+      cargoKg: 0,
+      cost: 0,
+      earned: 0,
+      waitingReason: null,
+    },
+  };
+}
+
+/** What a cancelled mission gives back to the purse (S388): the budget and what she earned. */
+export function cancelMission(mission) {
+  const budget = Number(mission?.budget);
+  return { gold: isGold(budget) ? budget : 0 };
+}
+
+/**
+ * The units a mission can buy at one yard: what the purse pays for, what the squadron's holds
+ * take, and what the yard actually has (S119: a yard does not sell what she lacks).
+ */
+function unitsAffordable({ mission, yardId, markets, capacityKg }) {
+  const board = boardOf(yardId, markets).find((row) => row.id === mission.commodityId);
+  if (!board || !(board.buy > 0)) return { board, units: 0 };
+  const stock = Math.floor(board.stock);
+  if (stock <= 0) return { board, units: 0 };
+  const byPurse = Math.floor(mission.budget / board.buy);
+  const freeKg = Math.max(0, (Number(capacityKg) || 0) - (Number(mission.cargoKg) || 0));
+  const bySpace = Math.floor(freeKg / board.kgPerUnit);
+  return { board, units: Math.max(0, Math.min(byPurse, bySpace, stock)) };
+}
+
+/**
+ * Buy the load at the yard the mission is at (S389). Refused whole when the mission is not at
+ * the port of her phase, when the squadron cannot carry it, or when the yard has nothing: a
+ * refused purchase pays nothing and loads nothing.
+ *
+ * `capacityKg` is the sum of the holds of every hull in the squadron (S387): the mission buys
+ * for the fleet, not for the captain alone.
+ */
+export function buyAtYard({ mission, yardId, markets, capacityKg } = {}) {
+  if (!mission || mission.phase !== TRADE_MISSION.phase.toBuy) return null;
+  if (!mission.commodityId || mission.buyYardId !== yardId) return null;
+  const { board, units } = unitsAffordable({ mission, yardId, markets, capacityKg });
+  if (!board || units <= 0) return null;
+  const bought = buyCargo(
+    { manifest: mission.manifest, capacityKg, cargoKg: mission.cargoKg, gold: mission.budget },
+    mission.commodityId,
+    units,
+    yardId,
+    { unitPrice: board.buy, availableStock: board.stock },
+  );
+  if (!bought) return null;
+  return {
+    units: bought.units,
+    paid: bought.paid,
+    mission: {
+      ...mission,
+      budget: bought.gold,
+      manifest: bought.hold.manifest,
+      cargoKg: bought.hold.cargoKg,
+      // What this load cost, kept apart from the budget: the margin of the sale is measured
+      // against it, and it is not the same number as what is left in the purse.
+      cost: bought.paid,
+      phase: TRADE_MISSION.phase.toSell,
+      waitingReason: null,
+    },
+  };
+}
+
+/**
+ * Sell the load at the yard the mission is at (S389, S391). The mission never sells at a loss:
+ * when the sale would not pay more than the load cost, she stays moored and waits for the
+ * market to come back (S119), and the caller is told so instead of being handed a loss.
+ *
+ * Selling empties the holds and starts the next round: the purse keeps what the sale paid, the
+ * books keep the gain, and the mission goes back to looking for a load.
+ */
+export function sellAtYard({ mission, yardId, markets } = {}) {
+  if (!mission || mission.phase !== TRADE_MISSION.phase.toSell) return null;
+  if (mission.sellYardId !== yardId) return null;
+  const held = holdOf(mission.manifest);
+  const load = held.manifest.find((entry) => entry.commodityId === mission.commodityId) ?? null;
+  if (!load || load.units <= 0) return null;
+
+  const sold = sellCargo(
+    { manifest: mission.manifest, gold: mission.budget },
+    mission.commodityId,
+    load.units,
+    yardId,
+    { memory: markets?.[yardId] ?? {} },
+  );
+  if (!sold) return null;
+
+  const cost = Number(mission.cost) || 0;
+  if (!(sold.earned > cost)) {
+    // Not a bad trade, a bad moment: she holds the cargo and the market recovers (S391).
+    return {
+      sold: false,
+      earned: 0,
+      mission: { ...mission, phase: TRADE_MISSION.phase.waiting, waitingReason: TRADE_MISSION.reason.noMargin },
+    };
+  }
+  return {
+    sold: true,
+    earned: sold.earned,
+    mission: {
+      ...mission,
+      budget: sold.gold,
+      earned: (Number(mission.earned) || 0) + (sold.earned - cost),
+      manifest: sold.hold.manifest,
+      cargoKg: sold.hold.cargoKg,
+      cost: 0,
+      phase: TRADE_MISSION.phase.toBuy,
+      waitingReason: null,
+      // A free mission picks her next pair at the next port; a fixed one keeps the player's.
+      ...(mission.mode === TRADE_MISSION.mode.free ? { buyYardId: null, sellYardId: null, commodityId: null } : {}),
+    },
+  };
+}
+
+/**
+ * A saved mission, repaired (S395). A record that cannot be trusted is no mission at all, so a
+ * broken one is dropped whole instead of being half-restored into a purse that never existed.
+ */
+export function normaliseMission(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  if (!MODES.includes(record.mode)) return null;
+  if (!isGold(record.budget) || record.budget <= 0) return null;
+  if (!PHASES.includes(record.phase)) return null;
+  const buyYardId = record.buyYardId === null || record.buyYardId === undefined ? null : record.buyYardId;
+  const sellYardId = record.sellYardId === null || record.sellYardId === undefined ? null : record.sellYardId;
+  if (buyYardId !== null && !isYard(buyYardId)) return null;
+  if (sellYardId !== null && !isYard(sellYardId)) return null;
+  const hold = holdOf(Array.isArray(record.manifest) ? record.manifest : []);
+  return {
+    mode: record.mode,
+    budget: record.budget,
+    phase: record.phase,
+    buyYardId,
+    sellYardId,
+    commodityId: typeof record.commodityId === "string" ? record.commodityId : null,
+    manifest: hold.manifest,
+    cargoKg: hold.cargoKg,
+    cost: isGold(record.cost) ? record.cost : 0,
+    earned: Number.isFinite(record.earned) ? record.earned : 0,
+    waitingReason: typeof record.waitingReason === "string" ? record.waitingReason : null,
+  };
+}
+
+/** The yard a mission sails to next (S389), or null when she has no route in force. */
+export function missionDestination(mission) {
+  if (!mission) return null;
+  const yardId = mission.phase === TRADE_MISSION.phase.toSell ? mission.sellYardId : mission.buyYardId;
+  return isYard(yardId) ? yardId : null;
+}
