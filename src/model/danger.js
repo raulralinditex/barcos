@@ -19,6 +19,7 @@
  */
 
 import { CONVENTIONS, pieceById } from "../data/naval-data.js";
+import { clamp } from "./math.js";
 import { COMBAT } from "./combat.js";
 import { normaliseLevel } from "./levels.js";
 import { TURNING, turnRateFactor } from "./turning.js";
@@ -70,8 +71,6 @@ export const DANGER = {
 
 /** A finite number or `null`, so a broken field is skipped instead of poisoning the sum. */
 const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** The quickest turn the model allows, so a boat's manoeuvre share lands in 0..1. */
 const maxTurn = () => {

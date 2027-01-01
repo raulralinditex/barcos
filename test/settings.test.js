@@ -271,7 +271,6 @@ test("S169: the settings screen no longer offers a wreck switch", async () => {
     "combat.autofire",
     "combat.enemyFiresAtYard",
     "refit.autoSave",
-    "voyage.showTravelButton",
     "fog.enabled",
     "fog.rule",
     "commerce.returnToPurse",

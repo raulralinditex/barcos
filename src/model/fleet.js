@@ -1037,8 +1037,9 @@ export function enterYard(fleet, yardId, captainId = null, { at = null, yard = n
   // the helm's position says, and she is left where the sea has her.
   if (captain.stationYardId !== yardId) return { ...fleet, ships };
   // The station is spent: she is in port, not at the anchor she sailed from.
+  // Only HER station: another command's anchor is where she sailed from, and the sea still reads it.
   const spent = ships.map((ship) => {
-    if (!ship || ship.stationYardId === undefined) return ship;
+    if (!ship || ship.id !== captain.id || ship.stationYardId === undefined) return ship;
     const { stationYardId, ...rest } = ship;
     return rest;
   });

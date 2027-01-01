@@ -284,14 +284,14 @@ export function fireFortAtSquadrons({
  * The safe zone is honoured like every other hostile (S66): the player opens the sea inside the port,
  * and a battery at point-blank on a captain who has not weighed anchor sinks her before she sails.
  */
-export function fireOccupiersAtCaptain({ fort, ship, combatant, dt = 0, rnd, isSafe = () => false, damageScale } = {}) {
+export function fireOccupiersAtCaptain({ fort, ship, combatant, position = { x: 0, y: 0 }, dt = 0, rnd, isSafe = () => false, damageScale } = {}) {
   if (!fort || !Array.isArray(fort.pieces)) return { events: [], fort };
   if (!combatant || combatant.status !== "fighting") return { events: [], fort };
   if (!ship) return { events: [], fort };
   if (isSafe(ship)) return { events: [], fort };
 
   const ticked = tickCombatant(fort, dt);
-  const distance = Math.hypot(ship.x, ship.y);
+  const distance = Math.hypot(ship.x - position.x, ship.y - position.y);
   const events = [];
 
   for (const side of ["babor", "estribor"]) {
@@ -339,6 +339,7 @@ export function tickFortCombat({
   yards = null,
   activeYardId = null,
   ownerOf = () => null,
+  position = { x: 0, y: 0 },
   enemies = [],
   rnd,
   damageScale,
@@ -370,10 +371,12 @@ export function tickFortCombat({
   // S244: the yard defends herself against the squadrons that came for her, the player's included.
   // That half lives in `fireFortAtSquadrons`, which the caller runs with the allied hulls.
 
-  // Her guns answer every enemy sail in her reach, both beams, each at whatever bears.
+  // Enemy sails and an enemy-owned yard are on the same side of the player's fight.
+  // Without a map, preserve the original single-player-yard behavior.
+  const yardOwner = yards && activeYardId ? ownerOf(yards, activeYardId) : null;
   for (const encounter of enemies) {
-    if (encounter?.type !== "enemy") continue;
-    const distance = Math.hypot(encounter.x, encounter.y);
+    if (encounter?.type !== "enemy" || yardOwner === "enemy") continue;
+    const distance = Math.hypot(encounter.x - position.x, encounter.y - position.y);
     if (distance > 2000) continue; // the caller's engage radius is wider; her guns gate by reach
     const combat = encounter.combat;
     if (!combat || combat.status !== "fighting") continue;
@@ -468,7 +471,7 @@ export function stepHostileSails({
     const assaulting = Boolean(yardTarget) && nearest?.combat === fort;
     if (assaulting) {
       assaulted = true;
-      const at = Math.hypot(sail.x, sail.y);
+      const at = Math.hypot(sail.x - yardTarget.x, sail.y - yardTarget.y);
       for (const side of ["babor", "estribor"]) {
         const { volley } = fireBroadside(sail.combat, side, at, rnd);
         for (const shot of volley) {

@@ -11,6 +11,7 @@
  */
 
 import { COMMODITIES, SHIPYARDS, commodityById, hullById, shipyardById } from "../data/naval-data.js";
+import { mulberry32 } from "./spread.js";
 
 /**
  * The market of each zone (S113): how a commodity's base price is scaled when the yard
@@ -210,6 +211,18 @@ export function holdBuyTotal(input) {
   return HOLD_BUY.firstUnits + Math.max(0, batches) * HOLD_BUY.repeatUnits;
 }
 
+/** Whether a repeat can buy its whole batch from the ship's current state (S7). */
+export function holdRepeatAllowed(ship, commodityId, yardId, quote) {
+  const commodity = commodityById(commodityId);
+  if (!commodity || !Number.isFinite(commodity.kgPerUnit) || commodity.kgPerUnit <= 0) return false;
+  if (!Number.isFinite(ship?.capacityKg) || ship.capacityKg <= 0 ||
+      !Number.isFinite(ship?.cargoKg) || ship.cargoKg < 0 ||
+      !Number.isFinite(ship?.gold) || ship.gold <= 0 ||
+      !Number.isFinite(quote?.unitPrice) || quote.unitPrice <= 0 ||
+      !Number.isFinite(quote?.availableStock) || quote.availableStock < 0) return false;
+  return affordableUnits(ship, commodityId, yardId, quote) >= holdBuyUnits(1);
+}
+
 /* -------------------------------------------------------------- buying and selling */
 
 /**
@@ -319,14 +332,6 @@ export function affordableUnits({ capacityKg, cargoKg, gold }, commodityId, zone
 }
 
 /* ------------------------------------------------- what a defeated hull carried (S115) */
-
-/** Deterministic RNG, the same one the sea uses: same sail, same hold. */
-function mulberry32(state) {
-  let t = (state + 0x6d2b79f5) | 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, state: t };
-}
 
 /**
  * How much a hold of a zone is worth as a multiplier on the declared prize value (S177).
@@ -514,8 +519,6 @@ export const MARKET_MEMORY = {
   baseStock: 60,
   /** The most a yard can hold: a glutted market, at her floor price (S119). */
   maxStock: 120,
-  /** How much of the base price one unit of stock moves, kept for tuning (S119). */
-  elasticity: 0.9,
   /** Days of game time for a yard to come back to her resting stock (S119). */
   recoveryDays: 3,
   /** The price share at a glutted yard (maxStock). Never lower than this (S119). */
@@ -589,22 +592,26 @@ export function marketBoardNow(zoneId, memory) {
  * with it: the answer is always "against the rest of my markets right now", never against
  * a stored table.
  */
-export function priceStanding(commodityId, yardId, memories) {
+function standing(commodityId, yardId, memories, priceNow, low, high) {
   const commodity = commodityById(commodityId);
   if (!commodity || !shipyardById(yardId)) return "even";
   const prices = [];
   for (const yard of SHIPYARDS) {
     if (!tradedHere(yard.id, commodity.id)) continue;
-    prices.push({ id: yard.id, price: buyPriceNow(commodity.id, yard.id, memories?.[yard.id] ?? {}) });
+    prices.push({ id: yard.id, price: priceNow(commodity.id, yard.id, memories?.[yard.id] ?? {}) });
   }
   const mine = prices.find((entry) => entry.id === yardId);
   if (!mine) return "even";
   const lowest = Math.min(...prices.map((entry) => entry.price));
   const highest = Math.max(...prices.map((entry) => entry.price));
   if (lowest === highest) return "even";
-  if (mine.price === lowest) return "cheaper";
-  if (mine.price === highest) return "dearer";
+  if (mine.price === lowest) return low;
+  if (mine.price === highest) return high;
   return "even";
+}
+
+export function priceStanding(commodityId, yardId, memories) {
+  return standing(commodityId, yardId, memories, buyPriceNow, "cheaper", "dearer");
 }
 
 /**
@@ -617,21 +624,7 @@ export function priceStanding(commodityId, yardId, memories) {
  * to. One colour cannot answer two questions.
  */
 export function sellStanding(commodityId, yardId, memories) {
-  const commodity = commodityById(commodityId);
-  if (!commodity || !shipyardById(yardId)) return "even";
-  const prices = [];
-  for (const yard of SHIPYARDS) {
-    if (!tradedHere(yard.id, commodity.id)) continue;
-    prices.push({ id: yard.id, price: sellPriceNow(commodity.id, yard.id, memories?.[yard.id] ?? {}) });
-  }
-  const mine = prices.find((entry) => entry.id === yardId);
-  if (!mine) return "even";
-  const lowest = Math.min(...prices.map((entry) => entry.price));
-  const highest = Math.max(...prices.map((entry) => entry.price));
-  if (lowest === highest) return "even";
-  if (mine.price === highest) return "best";
-  if (mine.price === lowest) return "worst";
-  return "even";
+  return standing(commodityId, yardId, memories, sellPriceNow, "worst", "best");
 }
 
 /**

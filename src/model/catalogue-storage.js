@@ -8,7 +8,7 @@
  */
 
 import { HULLS, PIECES } from "../data/naval-data.js";
-import { normaliseCatalogue } from "./catalogue.js";
+import { factoryCatalogue, normaliseCatalogue } from "./catalogue.js";
 
 export const CATALOGUE_KEY = "barcos:catalogue:v1";
 
@@ -25,10 +25,46 @@ export function loadStoredCatalogue() {
 /** Write the catalogue to the browser. A storage failure keeps it for this session. */
 export function saveStoredCatalogue(catalogue) {
   try {
-    const stored = {
-      hulls: (catalogue?.hulls ?? []).filter((hull) => hull?.provenance === "nueva"),
-      pieces: (catalogue?.pieces ?? []).filter((piece) => piece?.provenance === "nueva"),
+    const raw = localStorage.getItem(CATALOGUE_KEY);
+    const previous = raw ? JSON.parse(raw) : {};
+    if (!previous || typeof previous !== "object" || Array.isArray(previous)) return false;
+    if (["hulls", "pieces"].some((kind) => previous[kind] != null && !Array.isArray(previous[kind]))) return false;
+    if (previous.overrides != null && (typeof previous.overrides !== "object" || Array.isArray(previous.overrides))) return false;
+    if (["hulls", "pieces"].some((kind) => previous.overrides?.[kind] != null && !Array.isArray(previous.overrides[kind]))) return false;
+    const factory = factoryCatalogue();
+    const fields = {
+      hulls: ["arqueo", "lengthM", "beamM", "draftRefM", "maxPiecesPerSide", "crewMin", "priceGold"],
+      pieces: ["shotKg", "rangeM", "reloadS", "mountKg", "priceGold"],
     };
+    const stored = { ...previous, overrides: { ...(previous.overrides ?? {}) } };
+    for (const kind of ["hulls", "pieces"]) {
+      const factoryById = new Map(factory[kind].map((record) => [record.id, record]));
+      const records = [...(previous[kind] ?? [])];
+      for (const record of catalogue?.[kind] ?? []) {
+        if (record?.provenance !== "nueva" || factoryById.has(record.id)) continue;
+        const index = records.findIndex((entry) => entry?.id === record.id);
+        if (index < 0) records.push(record);
+        else records[index] = { ...records[index], ...record };
+      }
+      stored[kind] = records;
+      const overrides = [...(previous.overrides?.[kind] ?? [])];
+      for (const record of catalogue?.[kind] ?? []) {
+        const shipped = factoryById.get(record?.id);
+        if (!shipped) continue;
+        const index = overrides.findIndex((entry) => entry?.id === record.id);
+        const next = index < 0 ? { id: record.id } : { ...overrides[index] };
+        for (const key of fields[kind]) {
+          if (!Object.hasOwn(record, key) || record[key] === undefined) continue;
+          delete next[key];
+          if (JSON.stringify(record[key]) !== JSON.stringify(shipped[key])) next[key] = record[key];
+        }
+        if (Object.keys(next).length > 1) {
+          if (index < 0) overrides.push(next);
+          else overrides[index] = next;
+        } else if (index >= 0) overrides.splice(index, 1);
+      }
+      stored.overrides[kind] = overrides;
+    }
     localStorage.setItem(CATALOGUE_KEY, JSON.stringify(stored));
     return true;
   } catch {

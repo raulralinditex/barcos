@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
 
@@ -68,8 +69,7 @@ const sailing = await hud();
 await page.waitForTimeout(3500);
 const later = await hud();
 
-// teleport near a treasure through the exposed world? Not exposed: instead verify the
-// autosave wrote a parseable world with the ship away from the origin.
+// Verify that autosave wrote a parseable, advancing world.
 const saved = await page.evaluate(() => {
   const game = JSON.parse(localStorage.getItem("barcos:game:v1"));
   if (!game || !game.world) return null;
@@ -81,6 +81,7 @@ const saved = await page.evaluate(() => {
     speedKn: world.ship.speedKn,
     encounters: world.encounters.length,
     version: world.v,
+    timeS: world.timeS,
   };
 });
 
@@ -92,8 +93,17 @@ await page.keyboard.press("s");
 await page.waitForTimeout(400);
 const stopped = await hud();
 
-await page.screenshot({ path: "/tmp/sea.png" });
-
-console.log(JSON.stringify({ errors, atRest, sailing, later, stopped, saved }, null, 2));
-
 await browser.close();
+
+assert.deepEqual(errors, [], `browser errors: ${errors.join(" | ")}`);
+assert.match(atRest.name, /Golden Hind/, "the HUD identifies the seeded ship");
+assert.equal(atRest.gold, "3874", "the HUD shows the seeded purse");
+assert.ok(atRest.zone.trim(), "the HUD names the zone");
+assert.equal(atRest.throttle, "0 %", "the helm starts at rest");
+assert.notEqual(sailing.throttle, atRest.throttle, "sail input changes the throttle");
+assert.equal(later.throttle, sailing.throttle, "the throttle holds while sailing");
+assert.equal(stopped.throttle, "0 %", "the throttle returns to zero");
+assert.ok(saved && saved.version === 1 && saved.timeS > 0, "autosave contains an advancing world");
+assert.ok(Number.isFinite(saved.shipX) && Number.isFinite(saved.shipY), "autosave contains the ship's position");
+assert.ok(Number.isFinite(saved.speedKn) && Number.isInteger(saved.encounters), "autosave contains the ship and encounters");
+console.log(JSON.stringify({ atRest, sailing, later, stopped, saved }, null, 2));

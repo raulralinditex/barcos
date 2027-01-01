@@ -19,7 +19,7 @@
  * Pure and storage-free: same world, same answer.
  */
 
-import { SHIPYARDS, shipyardById } from "../data/naval-data.js";
+import { shipyardById } from "../data/naval-data.js";
 import { OWNER, ownerOf } from "./yards.js";
 
 export const GARRISON = {
@@ -145,22 +145,6 @@ export function advanceGarrisonClock(previousS, dt, { room = 0, producers = 0 } 
   if (producers <= 0 || room <= 0) return 0;
   return before + step;
 }
-
-/** Every yard of the map with the zone she holds, for a screen that explains the map. */
-export function yardsByZone(yards) {
-  const owners = yards?.owners && typeof yards.owners === "object" ? yards.owners : {};
-  return Object.keys(owners).map((yardId) => ({
-    yardId,
-    owner: ownerOf(yards, yardId),
-    zoneId: zoneOfYard(yardId)?.id ?? null,
-  }));
-}
-
-/** The shipyards of the catalogue, so a caller can name them without importing the data. */
-export function allYards() {
-  return SHIPYARDS.map((yard) => yard.id);
-}
-
 
 /* ------------------------------------------------------------------ S224: loose corsairs */
 

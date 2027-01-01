@@ -39,9 +39,7 @@ export const PURSE_KEYS = ["world", "combat", "supplyByHull", "ship"];
  * What still belongs to the voyage and goes with it: the sails afloat, the seeded quota, the fog,
  * the sea's own clock, and the enemies she was fighting. A lost fleet loses its ships, not the
  * ports it had taken.
- */
-const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
-/**
+ *
  * The map travels with the player, not with the voyage (S363 / S368).
  *
  * `seed` is the identity of the world: it is what places the islands, the beaches and every
@@ -52,8 +50,6 @@ const LEVEL_FIELDS = ["level", "levelVictories", "mode"];
  * `conquestLevel` and `levelEnemies` are progress she earned the same way as `level`: losing her
  * last hull does not un-lose the conquest she was in the middle of.
  */
-const EMPIRE_FIELDS = ["yards", "seed", "conquestLevel", "levelEnemies"];
-
 /**
  * The fields that die with the voyage, because nobody is sailing any more (S383).
  *

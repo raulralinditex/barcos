@@ -6,7 +6,7 @@
  * to the raw Spanish field if a key is somehow missing.
  */
 
-import { AMMO, CREW_ROLES, HULLS, PIECES, ZONES, ammoById, hullById, pieceById } from "../data/naval-data.js";
+import { CREW_ROLES, HULLS, PIECES, ammoById, hullById, pieceById } from "../data/naval-data.js";
 
 /** Copy an entity with its text fields resolved through `t`, falling back to the raw field. */
 function localise(entity, prefix, fields, t) {
@@ -53,9 +53,6 @@ export const localisedCrewRole = (roleOrId, t) => {
 /** Whole lists, already translated, for rendering pickers and lists. */
 export const localisedHulls = (t) => HULLS.map((hull) => localisedHull(hull, t));
 export const localisedPieces = (t) => PIECES.map((piece) => localisedPiece(piece, t));
-const localisedAmmoList = (t) => AMMO.map((ammo) => localisedAmmo(ammo, t));
-const localisedZones = (t) => ZONES.map((zone) => localisedZone(zone, t));
-const localisedCrewRoles = (t) => CREW_ROLES.map((role) => localisedCrewRole(role, t));
 
 /** Default ship name for a hull, in the active language. */
 export const defaultShipNameFor = (hullId, t) => t(`shipName.${hullId}`);

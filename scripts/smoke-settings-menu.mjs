@@ -85,7 +85,7 @@ check(
 // which is why the count is written out rather than a number the test has to keep guessing.
 const first = await shownBlocks();
 check(
-  first.sort().join(",") === "collision,conquest,fog,levels,time,visual,voyage,wind,world",
+  first.sort().join(",") === "collision,conquest,fog,levels,time,visual,wind,world",
   `the first branch must show its blocks, got ${first.join(",")}`,
 );
 check(
@@ -190,10 +190,10 @@ check(
 // never to an empty screen: a lost block falls back to its own branch, a lost branch to
 // the first one, and a block asked for under the wrong branch to that branch.
 const staleCases = [
-  { saved: "ghost", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch" },
-  { saved: "nope/nope", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "an unknown branch and block" },
+  { saved: "ghost", expected: "collision,conquest,fog,levels,time,visual,wind,world", why: "an unknown branch" },
+  { saved: "nope/nope", expected: "collision,conquest,fog,levels,time,visual,wind,world", why: "an unknown branch and block" },
   { saved: "fight/ghost", expected: "bars,combat,danger,escort,oars,trail,turning,zones", why: "a block that no longer exists" },
-  { saved: "sea/danger", expected: "collision,conquest,fog,levels,time,visual,voyage,wind,world", why: "a block of another branch" },
+  { saved: "sea/danger", expected: "collision,conquest,fog,levels,time,visual,wind,world", why: "a block of another branch" },
 ];
 for (const { saved, expected, why } of staleCases) {
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [NAV_KEY, saved]);

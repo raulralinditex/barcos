@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as fleetModel from "../src/model/fleet.js";
 import { SHIPYARDS, shipyardById } from "../src/data/naval-data.js";
 import { berthsOf } from "../src/model/quay.js";
+import { ship } from "./helpers/fleet-fixtures.js";
 
 // S291: a moored hull holds exactly one berth of her shipyard, and gives it back when she sails.
 // The fixtures are the small fleets the other fleet tests build: a captain, her own command, and
@@ -11,7 +12,6 @@ import { berthsOf } from "../src/model/quay.js";
 
 const home = "puerto-casa";
 const away = "cala-del-abismo";
-const ship = (id, fields = {}) => ({ id, name: id, speedKn: 5, ...fields });
 const indexesOf = (yardId) => new Set(berthsOf(shipyardById(yardId)).map((berth) => berth.index));
 const berthsAt = (fleet, yardId) =>
   fleet.ships.filter((entry) => entry.yardId === yardId).map((entry) => entry.berth);

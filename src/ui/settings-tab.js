@@ -26,6 +26,7 @@ import { SETTINGS_BRANCHES, resolveSelection, selectionKey } from "../model/sett
 import { LAYOUT_KEY, SEA_PANELS, hidePanel, isPanelHidden } from "../model/sea-panels.js";
 import { exportSettings, importSettings } from "../model/settings-io.js";
 import { createCatalogueEditor } from "./catalogue-editor.js";
+import { fmtOne, fmtTwo } from "./format.js";
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -80,9 +81,6 @@ function writeNav(next) {
     // A storage failure keeps the choice for this session, like every other setting.
   }
 }
-
-const fmtOne = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const fmtTwo = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 
 /** The unit shown next to the input, per field scale. */
 function unitLabel(field) {
@@ -527,13 +525,31 @@ els.importFile?.addEventListener("change", async () => {
   applySettings(imported.settings);
   writePanelLayout(imported.layout);
   syncScreen(imported.settings);
+  const layout = readPanelLayout();
+  for (const box of els.groups.querySelectorAll("[data-panel-visibility]")) {
+    box.checked = !isPanelHidden(layout, box.dataset.panelVisibility);
+  }
   showStatus(t("settings.imported"), "ok");
   // The same file may be chosen again after an edit: a file input keeps its value otherwise.
   els.importFile.value = "";
 });
 
+/** Apply catalogue edits for this session and report a failed persistent write. */
+function commitCatalogue(next) {
+  applyCatalogue(next);
+  if (saveStoredCatalogue(next)) showStatus(t("catalogue.saved"), "ok");
+  else showStatus(window.__barcosTranslator?.language === "en"
+    ? "The catalogue could not be saved."
+    : "No se pudo guardar el catálogo.", "bad");
+}
+
 /** Repaint everything after a language change (S13): fields, catalogue and status. */
 export function repaintSettingsForLanguage() {
+  // Preserve the actual controls, including unfinished or out-of-range values; clamping
+  // belongs to Guardar, not to a language change or a visit to another room.
+  const controls = [...els.groups.querySelectorAll("[data-field-id]"),
+    ...(els.catalogue?.querySelectorAll("input[id], select[id]") ?? [])];
+  const draft = controls.map((input) => ({ id: input.id, value: input.value, checked: input.checked, type: input.type }));
   for (const node of document.querySelectorAll('.screen-panel[data-screen-panel="configuracion"] [data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
   }
@@ -545,13 +561,15 @@ export function repaintSettingsForLanguage() {
       t,
       catalogue: loadStoredCatalogue(),
       formatNumber: (value) => fmtOne.format(value),
-      onChange: (next) => {
-        applyCatalogue(next);
-        saveStoredCatalogue(next);
-        showStatus(t("catalogue.saved"), "ok");
-      },
+      onChange: commitCatalogue,
     });
     els.catalogue.append(editor.root);
+  }
+  for (const saved of draft) {
+    const input = document.getElementById(saved.id);
+    if (!input) continue;
+    if (saved.type === "checkbox") input.checked = saved.checked;
+    else input.value = saved.value;
   }
   showStatus(t("settings.reloaded"), "ok");
 }
@@ -580,11 +598,7 @@ if (els.catalogue) {
     t,
     catalogue,
     formatNumber: (value) => fmtOne.format(value),
-    onChange: (next) => {
-      applyCatalogue(next);
-      saveStoredCatalogue(next);
-      showStatus(t("catalogue.saved"), "ok");
-    },
+    onChange: commitCatalogue,
   });
   els.catalogue.append(editor.root);
 }

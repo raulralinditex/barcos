@@ -19,7 +19,7 @@
  * answer. Nothing here knows about a purse, a button or a fleet.
  */
 
-import { CREW_ROLES, PRICES, crewRoleById, hullById } from "../data/naval-data.js";
+import { hullById } from "../data/naval-data.js";
 import { ballastPrice, crewHirePrice, provisionsPrice } from "./economy.js";
 import { computeBudget, crewCounts, totalCrew } from "./ship-model.js";
 import { TURNING } from "./turning.js";
@@ -252,19 +252,5 @@ export function applySeaworthy(ship, plan = seaworthyPlan(ship)) {
     },
     days: Math.max(0, Math.floor(Number(ship.days) || 0)) + plan.days,
     ballastKg: (Number(ship.ballastKg) || 0) + plan.ballastKg,
-  };
-}
-
-/** The roles the button may hire, so a screen can name them without importing the data. */
-function seaworthyRoles() {
-  return ROLES.map((role) => ({ id: role, name: crewRoleById(role)?.name ?? role }));
-}
-
-/** The declared price lines, exposed so a screen can explain the total without copying it. */
-function seaworthyPrices() {
-  return {
-    perPersonDay: PRICES.provisionGoldPerPersonDay,
-    perKgBallast: PRICES.ballastGoldPerKg,
-    hire: Object.fromEntries(CREW_ROLES.map((role) => [role.id, role.hireGold])),
   };
 }

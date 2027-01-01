@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, currentShipyard, withPlacedYards } from "../src/model/world.js";
 import { arrivalAtYard, tradeOrder } from "../src/model/orders.js";
-import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
+import { captainFixture } from "./helpers/fleet-fixtures.js";
 
 /**
  * S435: a merchant's arrival is the distance at which the yard actually takes her in.
@@ -20,21 +20,7 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  * order says she arrived.
  */
 
-const design = buildShip(
-  {
-    hullId: "galeon-pequeno",
-    batteries: [{ pieceId: "minion", qty: 2, side: "babor", shotsPerPiece: 25, ammoId: "bala-hierro" }],
-    crew: { marino: 30, artillero: 6, soldado: 12 },
-    days: 45,
-    cargoKg: 0,
-    ballastKg: 3_000,
-    equipmentKg: 2_500,
-    reserveKg: 1_500,
-  },
-  8000,
-);
-const captain = { ...toRuntimeShip(design, { name: "Alfa" }), id: "capA", commandId: "capA", yardId: null };
-const fleet = { v: 1, captainId: "capA", ships: [captain] };
+const { captain, fleet } = captainFixture();
 const world = withPlacedYards(createWorld(4242, captain, 0, fleet, "batalla-nivel"));
 
 test("S435: the order's arrival radius is the yard's own mooring radius", () => {

@@ -18,7 +18,7 @@
  * Nothing here draws: the advice is a lookup on numbers that already exist (S308/S345).
  */
 
-import { AMMO, ammoById } from "../data/naval-data.js";
+import { ammoById } from "../data/naval-data.js";
 
 /**
  * The shares a round needs before it may claim a target.
@@ -79,9 +79,4 @@ function roleOf(ammoId, target) {
       // A round added later still answers: her dominant share says what she is for.
       return target === "mixed" ? "mixed" : target;
   }
-}
-
-/** Every round, with its guidance: what a screen shows before the fight starts. */
-export function ammoGuide() {
-  return AMMO.map((ammo) => ammoGuidance(ammo.id)).filter(Boolean);
 }

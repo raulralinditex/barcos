@@ -1,5 +1,13 @@
 import { conditionShare, dangerLabel, duelRoster, duelVisible } from "../model/duel-panel.js";
 
+/** Identify the displayed roster without rebuilding unchanged rows on every frame. */
+export function duelPanelSignature(roster, showDanger) {
+  return JSON.stringify([roster.map((entry) => [
+    entry.id, entry.name, Math.round(entry.hull), Math.round(entry.rigging), Math.round(entry.crew),
+    entry.danger, entry.side, Number.isFinite(entry.distanceM) ? Math.round(entry.distanceM) : null,
+  ]), showDanger ? 1 : 0]);
+}
+
 /**
  * The duel panel (S73): every hull in the fight, ours and theirs, each with her three
  * condition bars. It replaces the old target panel, which showed only the nearest enemy
@@ -90,9 +98,7 @@ export function createDuelPanel({
     }
     onFight(true);
 
-    const signature = roster
-      .map((entry) => `${entry.id}:${Math.round(entry.hull)}:${Math.round(entry.rigging)}:${Math.round(entry.crew)}:${entry.danger}:${entry.side}`)
-      .join("|") + `:${dangerVisible() ? 1 : 0}`;
+    const signature = duelPanelSignature(roster, dangerVisible());
     if (signature === duelSignature) return;
     duelSignature = signature;
 

@@ -49,11 +49,6 @@ export function normaliseLevel(value) {
   return level >= 1 ? level : 1;
 }
 
-/** Whether a stored value is a level at all (used to reject a broken save field). */
-function isValidLevel(value) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 1 && Math.floor(value) === value;
-}
-
 /**
  * How many enemies a level owns: `baseEnemies * growth^(level-1)`, rounded, capped at
  * `maxEnemies` and never below one sail. Level 1 is 3, 2 is 5, 3 is 7, 4 is 10.

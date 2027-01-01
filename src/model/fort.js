@@ -135,10 +135,14 @@ export function fortGunCost() {
  * Pure and UI-free: the same ordnance in, the same crew out.
  */
 export function fortGunners({ victories = 0, boughtGuns = 0 } = {}) {
-  const perSide = fortGunsPerSide({ victories, boughtGuns });
+  return gunnersForGuns(fortGunsPerSide({ victories, boughtGuns }) * 2);
+}
+
+/** The men it takes to serve `guns` guns, whatever beam they stand on (S335). */
+function gunnersForGuns(guns) {
   const rate = Number(FORT.gunnersPerGun);
   const perGun = Number.isFinite(rate) && rate > 0 ? rate : 2;
-  return Math.max(0, Math.round(perSide * 2 * perGun));
+  return Math.max(0, Math.round(guns * perGun));
 }
 
 /** What the fort's repair costs right now (S100/S102): a quote, nothing is changed. */
@@ -386,9 +390,9 @@ export function fortReadyGuns(fort, side) {
   return fort.pieces.filter((p) => available.has(p) && (p.side === side || p.side === "swivel") && p.reloadTimer <= 0 && p.shotsLeft > 0);
 }
 
-/** One gun's worth of fire from the yard at a ship `distanceM` away (S74). */
-export function fortFire(fort, side, distanceM, rnd) {
-  const guns = fortReadyGuns(fort, side).filter((p) => {
+/** Fire the ready battery chosen by the garrison or occupation policy. */
+function fireYardBattery(fort, side, distanceM, rnd, readyGuns) {
+  const guns = readyGuns(fort, side).filter((p) => {
     const piece = pieceById(p.pieceId);
     return piece && piece.rangeM >= distanceM;
   });
@@ -405,6 +409,11 @@ export function fortFire(fort, side, distanceM, rnd) {
     volley.push({ pieceId: p.pieceId, side, ammoId: p.ammoId, hit, distanceM });
   }
   return { fort, volley };
+}
+
+/** One gun's worth of fire from the yard at a ship `distanceM` away (S74). */
+export function fortFire(fort, side, distanceM, rnd) {
+  return fireYardBattery(fort, side, distanceM, rnd, fortReadyGuns);
 }
 
 /**
@@ -637,8 +646,10 @@ export function damageOccupiedFort(fort, damage) {
     fort.status = "fighting";
     fort.condition.hull = Math.max(1, fort.condition.hull);
     fort.condition.crew = Math.max(OCCUPATION.recoveredGarrisonPct, fort.condition.crew);
-    fort.crew = { marino: 0, artillero: FORT.gunners, soldado: Math.round(FORT.soldiers * (OCCUPATION.recoveredGarrisonPct / 100)) };
-    fort.initialCrew = Math.max(1, FORT.gunners + FORT.soldiers);
+    // The gunners serve the battery that is mounted, exactly as `createFortCombatant` mans it (S335).
+    const gunners = gunnersForGuns((fort.pieces ?? []).length);
+    fort.crew = { marino: 0, artillero: gunners, soldado: Math.round(FORT.soldiers * (OCCUPATION.recoveredGarrisonPct / 100)) };
+    fort.initialCrew = Math.max(1, gunners + FORT.soldiers);
     fort.crewDamagePool = 0;
     // Her guns come back with her, reloaded, with the rounds a yard keeps in her magazine.
     for (const piece of fort.pieces ?? []) {
@@ -667,22 +678,7 @@ export function occupierReadyGuns(fort, side) {
 
 /** One volley from the men holding the yard, at a ship `distanceM` away (S93). */
 export function occupierFire(fort, side, distanceM, rnd) {
-  const guns = occupierReadyGuns(fort, side).filter((p) => {
-    const piece = pieceById(p.pieceId);
-    return piece && piece.rangeM >= distanceM;
-  });
-  const volley = [];
-  if (guns.length === 0) return { fort, volley };
-
-  for (const p of guns) {
-    const piece = pieceById(p.pieceId);
-    p.reloadTimer = piece.reloadS / COMBAT.timeScale;
-    p.shotsLeft -= 1;
-    const x = distanceM / piece.rangeM;
-    const chance = COMBAT.baseAccuracy * (1 - Math.pow(x, 1.6));
-    volley.push({ pieceId: p.pieceId, side, ammoId: p.ammoId, hit: rnd() < chance, distanceM });
-  }
-  return { fort, volley };
+  return fireYardBattery(fort, side, distanceM, rnd, occupierReadyGuns);
 }
 
 /** What a yard is worth to a boarding party: her guns and her stores (S74). */

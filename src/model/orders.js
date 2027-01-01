@@ -11,7 +11,7 @@
  * the only thing that moves a hull.
  */
 
-import { SHIPYARDS, shipyardById } from "../data/naval-data.js";
+import { SHIPYARDS } from "../data/naval-data.js";
 import { nearestOwnYard } from "./yards.js";
 
 
@@ -78,11 +78,12 @@ export function destinationOrder(point, from) {
  * reordered on every frame (S302-F), so this answers null when there is nothing to change. No yard
  * of hers is no order at all: the sea keeps the plain warning it always had.
  */
-export function recallOrder(yards, from, current = null) {
+export function recallOrder(yards, from, current = null, world = null) {
   if (!isPoint(from)) return null;
-  const yardId = nearestOwnYard(yards, from);
+  const positions = yardsOf(world);
+  const yardId = nearestOwnYard(yards, from, positions);
   if (!yardId) return null;
-  const yard = shipyardById(yardId);
+  const yard = positions.find((entry) => entry?.id === yardId);
   if (!yard) return null;
   // Already sailing there: the same yard, or a destination that IS her anchor (a player's own
   // double click on the quay builds the second one). Nothing to change, so nothing comes back.
@@ -408,6 +409,7 @@ export function destinationOf(order) {
     x: order.x,
     y: order.y,
     ...(kind === ORDER.trade && typeof order.yardId === "string" ? { yardId: order.yardId } : {}),
+    ...(kind === ORDER.trade && Number.isFinite(order.radiusM) && order.radiusM > 0 ? { radiusM: order.radiusM } : {}),
     ...(Number.isFinite(order.targetId) ? { targetId: order.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };

@@ -117,14 +117,14 @@ export function enemyYards(yards) {
  * somebody else's water. The distance is to the yard's own anchor, which is what the helm sails
  * to. A map with no yard of hers, or a broken point, has no answer instead of a guess.
  */
-export function nearestOwnYard(yards, point) {
+export function nearestOwnYard(yards, point, positions = SHIPYARDS) {
   const x = Number(point?.x);
   const y = Number(point?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   let best = null;
   let bestDistance = Infinity;
   for (const yardId of playerYards(yards)) {
-    const yard = shipyardById(yardId);
+    const yard = positions.find((entry) => entry?.id === yardId);
     if (!yard) continue;
     const distance = Math.hypot(yard.x - x, yard.y - y);
     if (distance < bestDistance) {
@@ -175,6 +175,13 @@ export function fortOf(yards, yardId, { victories = 0 } = {}) {
   if (owner === null) return null;
   // S221: a neutral yard keeps a thinner garrison — it is a port that would rather trade than
   // fight, and taking it should cost less than breaking an enemy one.
+  // Deliberate (owner's decision, general review): a conquest fort is as tough as a plain hull
+  // (toughness 1, neutral 0.55), NOT `FORT.toughness` (100), which is the player's own harbour. A
+  // measured siege showed the difference is about a hundredfold in time to fall (a small galleon
+  // breaks a toughness-1 fort in 22-209 s of combat time, a toughness-100 one in 2600+ s or never),
+  // and that the garrison does not break first: the hull sinks with the crew intact, which the map
+  // counts as a fallen yard all the same (`fallenYard`). Keep the 1 unless the conquest balance is
+  // reopened on purpose.
   const toughness = owner === OWNER.neutral ? NEUTRAL_TOUGHNESS : 1;
   return createFortCombatant({ victories, toughness });
 }

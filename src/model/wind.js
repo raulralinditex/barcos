@@ -22,6 +22,8 @@
  */
 
 import { GAME_TIME } from "./game-time.js";
+import { clamp, angleDiff, normalizePositiveAngle as normalizeAngle } from "./math.js";
+export { normalizePositiveAngle as normalizeAngle } from "./math.js";
 
 export const WIND = {
   /** Wind never dies completely and never becomes a hurricane. */
@@ -36,16 +38,6 @@ export const WIND = {
   /** How hard the wind pushes the hull sideways, as a fraction of its speed (S17). */
   driftFactor: 0.35,
 };
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-/** Shortest signed rotation from `from` to `to`, in (-PI, PI]. */
-function angleDiff(to, from) {
-  let delta = (to - from) % (Math.PI * 2);
-  if (delta > Math.PI) delta -= Math.PI * 2;
-  if (delta < -Math.PI) delta += Math.PI * 2;
-  return delta;
-}
 
 /** Smoothstep: 0 -> 0, 1 -> 1, with zero slope at both ends. */
 const smoothstep = (t) => t * t * (3 - 2 * t);
@@ -182,14 +174,6 @@ export function windEffect(wind, heading) {
   const driftFactor = WIND.driftFactor * strength * beam;
 
   return { alignment, speedFactor, driftFactor };
-}
-
-/** Normalise an angle into [0, 2PI). */
-export function normalizeAngle(angle) {
-  const twoPi = Math.PI * 2;
-  let a = angle % twoPi;
-  if (a < 0) a += twoPi;
-  return a;
 }
 
 /** Compass label for an angle, so the HUD can say "NE" instead of a number. */

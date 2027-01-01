@@ -56,8 +56,6 @@ export const BOARDING = {
   menPerEnemyMan: 1,
 };
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
 /** Men on a deck, as a whole number: the four roles the combat model knows. */
 function peopleOn(crew) {
   let total = 0;

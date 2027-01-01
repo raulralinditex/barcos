@@ -17,7 +17,7 @@ import { buildShip, toRuntimeShip } from "../src/model/shipyard.js";
  * ship". Nothing about the purchase itself was wrong.
  *
  * Pinned:
- *   the yard opens on Comprar with every hull card usable and the button offering a buy;
+ *   Comprar offers every hull card and a buy button when entered with a fleet;
  *   choosing a different hull really changes the selection;
  *   the purchase adds the chosen hull, and the fleet keeps both;
  *   entering from the fleet still offers the refit, so the fix did not remove that path.
@@ -74,8 +74,9 @@ try {
   const savedHulls = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("barcos:fleet:v1")).ships.map((s) => s.hullId));
 
-  /* ------------------------------- the yard opens able to sell, not in refit mode */
+  /* ------------------------------- enter Comprar, able to sell and not in refit mode */
 
+  await page.click('.screen-tab[data-screen="comprar"]');
   assert.ok(
     (await button()).includes("Añadir"),
     `with a fleet already afloat the yard must offer a purchase, not a refit: "${await button()}"`,
@@ -127,7 +128,7 @@ try {
   );
 
   assert.deepEqual(errors, [], `the yard threw: ${errors.join(" | ")}`);
-  console.log(`smoke-buy-hull OK — opened buying, chose ${target.id}, fleet holds ${bought.join(" + ")}`);
+  console.log(`smoke-buy-hull OK — entered buying, chose ${target.id}, fleet holds ${bought.join(" + ")}`);
 } finally {
   await browser.close();
 }

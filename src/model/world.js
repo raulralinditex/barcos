@@ -11,12 +11,13 @@
 
 import { ZONES, HULLS, SHIPYARDS, hullById, shipyardAt, shipyardById } from "../data/naval-data.js";
 import { advanceRng, mulberry32, spreadRng } from "./spread.js";
+import { clamp, normalizeSignedAngle as normalizeAngle } from "./math.js";
 import { gateByDepth, nearestWater, runsAgroundAt, seawardBearing, shipyardsFor, terrainFor } from "./depth-rule.js";
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
 import { escortOrders } from "./escort-ai.js";
-import { sailFor } from "./orders.js";
+import { orderProgress, sailFor } from "./orders.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
 import * as garrisonModule from "./garrison.js";
@@ -194,15 +195,6 @@ export const ENEMY_POOLS = {
  */
 export { advanceRng, mulberry32, spreadRng } from "./spread.js";
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-const normalizeAngle = (angle) => {
-  let a = angle % (Math.PI * 2);
-  if (a > Math.PI) a -= Math.PI * 2;
-  if (a < -Math.PI) a += Math.PI * 2;
-  return a;
-};
-
 const moveToward = (current, target, maxDelta) => {
   if (Math.abs(target - current) <= maxDelta) return target;
   return current + Math.sign(target - current) * maxDelta;
@@ -359,6 +351,7 @@ function normaliseDestination(value) {
     x: value.x,
     y: value.y,
     ...(kind === "trade" && typeof value.yardId === "string" ? { yardId: value.yardId } : {}),
+    ...(kind === "trade" && Number.isFinite(value.radiusM) && value.radiusM > 0 ? { radiusM: value.radiusM } : {}),
     ...(Number.isFinite(value.targetId) ? { targetId: value.targetId } : {}),
     ...(ids.length > 0 ? { ids } : {}),
   };
@@ -441,29 +434,6 @@ export function nearestShipyard(point, radiusM = WORLD.pickupRadiusM, world = nu
 }
 
 /**
- * Distance from `point` to the closest hull of any squadron afloat (S155-C). The enemies
- * use it to decide what is near them: with several commands on the water, a hostile is
- * not forgotten because the squadron she is chasing is not the one holding the helm.
- */
-function distanceToFleet(world, point) {
-  const x = Number(point?.x);
-  const y = Number(point?.y);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return Infinity;
-  let best = Infinity;
-  for (const squadron of afloatSquadrons(world)) {
-    for (const hull of [squadron.ship, ...squadron.escorts]) {
-      best = Math.min(best, Math.hypot(hull.x - x, hull.y - y));
-    }
-  }
-  return best;
-}
-
-/** The shipyard the captain's hull is moored at right now, or null at sea (S112). */
-function shipyardOfCaptain(world) {
-  return currentShipyard(world?.ship ?? null);
-}
-
-/**
  * The yard with this id, as THIS sea places her (S348).
  *
  * `shipyardById` in the data module answers the authored catalogue, which is the right answer for
@@ -474,12 +444,6 @@ function shipyardOfCaptain(world) {
 export function shipyardIn(world, yardId) {
   if (yardId === null || yardId === undefined) return null;
   return shipyardsOf(world).find((yard) => yard.id === yardId) ?? null;
-}
-
-/** The yard a voyage starts from, so the builder screen knows where it opens (S112). */
-function homeShipyard(world = null) {
-  const yards = shipyardsOf(world);
-  return yards.find((yard) => yard.home) ?? yards[0] ?? null;
 }
 
 /**
@@ -1274,7 +1238,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // The squadrons that are not holding the helm still sail (S155-D): each one obeys the
   // standing order she was last given, with her own helm and her own formation. Without
   // this a second captain would be a drawing on the water instead of a command.
-  const squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
+  let squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
     .filter(isSquadron)
     // S455: her escorts react to the same hostiles the helm's do, so the encounters travel with her.
     .map((squadron) => stepSquadron({ ...squadron, encounters: world.encounters }, wind, dt, oars, terrain));
@@ -1401,7 +1365,7 @@ export function updateWorld(world, input = {}, dt = 0) {
   // (verbatim): "toda la mercancia va para la capitana, la mercancia se queda en la nave que
   // descubre el pecio". So the event names the picker: the sea knows who was on top of the wreck,
   // and loading the captain's hold with it was the defect she reported.
-  const pickers = [ship, ...escorts];
+  const pickers = [ship, ...escorts, ...squadrons.flatMap((squadron) => [squadron.ship, ...squadron.escorts])];
   const salvaged = [];
   encounters = encounters.filter((encounter) => {
     if (encounter.type !== "treasure" && encounter.type !== "wreck") return true;
@@ -1423,6 +1387,15 @@ export function updateWorld(world, input = {}, dt = 0) {
     }
     return false;
   });
+  squadrons = squadrons.map((squadron) => {
+    const destination = squadron.order?.destination;
+    if (destination?.kind !== "pickUp") return squadron;
+    const next = orderProgress(squadron.ship, destination, encounters);
+    return {
+      ...squadron,
+      order: { ...squadron.order, destination: next, ...(next ? {} : { throttle: 0, turn: 0, graceLeftS: 0 }) },
+    };
+  });
 
   // An enemy in combat is not forgotten for being far: it is the one hunting you, and
   // erasing it mid-fight reads as the sea losing its memory (S58). Past the disengage
@@ -1430,8 +1403,8 @@ export function updateWorld(world, input = {}, dt = 0) {
   // so it stays on the sea as a sail that lost you.
   encounters = encounters.map((encounter) => {
     if (encounter.type !== "enemy" || !encounter.engaged) return encounter;
-    const distance = Math.hypot(encounter.x - ship.x, encounter.y - ship.y);
-    if (distance <= WORLD.disengageRadiusM) return encounter;
+    const nearFleet = pickers.some((hull) => Math.hypot(encounter.x - hull.x, encounter.y - hull.y) <= WORLD.disengageRadiusM);
+    if (nearFleet) return encounter;
     const { combat, ...rest } = encounter;
     return {
       ...rest,

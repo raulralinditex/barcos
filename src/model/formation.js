@@ -10,6 +10,7 @@
  */
 
 import { KN_TO_MS, WORLD } from "./world.js";
+import { clamp, angleDiff, normalizePositiveAngle as normaliseAngle } from "./math.js";
 import { gateByDepth } from "./depth-rule.js";
 import { windEffect } from "./wind.js";
 import { oarTurnFactor, speedUnderOars } from "./oars.js";
@@ -45,23 +46,6 @@ export const ESCORT = {
    */
   handoverGraceS: 10,
 };
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-/** Shortest signed rotation from `from` to `to`, in (-PI, PI]. */
-function angleDiff(to, from) {
-  let delta = (to - from) % (Math.PI * 2);
-  if (delta > Math.PI) delta -= Math.PI * 2;
-  if (delta < -Math.PI) delta += Math.PI * 2;
-  return delta;
-}
-
-function normaliseAngle(angle) {
-  const twoPi = Math.PI * 2;
-  let a = angle % twoPi;
-  if (a < 0) a += twoPi;
-  return a;
-}
 
 /**
  * S372: how much room the formation gives between hulls, as a share of the drawn water.

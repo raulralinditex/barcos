@@ -8,8 +8,8 @@
  *  - A **shipped** record keeps its identity: id, name, type, country, date and
  *    provenance are read-only. Only its numbers move, and only inside the margin the
  *    datum itself declares.
- *  - A catalogue read from storage is merged, never applied: a stored record can add
- *    a hull, never overwrite one that shipped.
+ *  - A catalogue read from storage is merged: a stored record can add a hull or
+ *    adjust a shipped record's editable numbers, never replace its identity.
  *
  * Pure and forgiving, like the rest of the model: a broken catalogue yields the
  * shipped one instead of throwing, because losing the fleet to a bad JSON blob is a
@@ -17,6 +17,11 @@
  */
 
 import { CONVENTIONS, HULLS, PIECES } from "../data/naval-data.js";
+
+// The live arrays are mutated by applyCatalogue; historical limits must remain anchored
+// to the shipped data rather than drifting after each edit.
+const FACTORY = structuredClone({ hulls: HULLS, pieces: PIECES });
+export const factoryCatalogue = () => structuredClone(FACTORY);
 
 /**
  * The margin a field gets when its own datum declares no range (S82).
@@ -266,9 +271,6 @@ export function newPiece(input, taken = new Set()) {
   };
 }
 
-/** The shipped ids, so a stored record can be told apart from a new one. */
-const shippedIds = (list) => new Set(list.map((entry) => entry.id));
-
 /**
  * Merge a catalogue read from storage into the shipped one (S83).
  *
@@ -318,8 +320,20 @@ export function mergeCatalogue(hulls, pieces, stored) {
 
 /** A catalogue that is always a pair of arrays, whatever it is handed (S83). */
 export function normaliseCatalogue(stored) {
-  const merged = mergeCatalogue(HULLS, PIECES, stored);
-  return { hulls: merged.hulls, pieces: merged.pieces };
+  const factory = factoryCatalogue();
+  const source = stored && typeof stored === "object" ? stored : {};
+  const combine = (kind) => {
+    const records = Array.isArray(source[kind]) ? [...source[kind]] : [];
+    const factoryIds = new Set(factory[kind].map((entry) => entry.id));
+    for (const override of Array.isArray(source.overrides?.[kind]) ? source.overrides[kind] : []) {
+      if (!override || !factoryIds.has(override.id)) continue;
+      const at = records.findIndex((entry) => entry?.id === override.id);
+      if (at < 0) records.push(override);
+      else records[at] = { ...records[at], ...override };
+    }
+    return records;
+  };
+  return mergeCatalogue(factory.hulls, factory.pieces, { hulls: combine("hulls"), pieces: combine("pieces") });
 }
 
 export { HULL_TRANSCRIBED, HULL_DERIVED };

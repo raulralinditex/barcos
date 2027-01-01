@@ -93,7 +93,8 @@ import {
 } from "../model/repair.js";
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
-import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
+import { carryPurse, creditPurse } from "../model/purse.js";
+import { awardHold, bindGameTime, carryMarketMoves, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
 import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
 import {
   FISHING_MISSION,
@@ -140,6 +141,7 @@ import {
   lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+import { fmtInt, fmtOne, fmtTwo as fmtUpkeep } from "./format.js";
 // S437-S440: la pesca. The shoal is a caladero, and the sea has to show it and let the captain work
 // it. The rule is the model's (`canFish`, `fishStep`); this file only paints it and reads the key.
 import {
@@ -398,10 +400,6 @@ const els = {
   victoryAgain: $("#victory-again"),
 };
 
-const fmtInt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
-const fmtOne = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const fmtUpkeep = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
-
 /* ---------------------------------------------------------------- i18n (S11-S13) */
 
 /** The sea has no selector: it inherits the language chosen in the shipyard (S13). */
@@ -606,7 +604,7 @@ function writeFleetSave() {
 function settleSharedGameFigures() {
   const stored = loadSavedGame();
   if (stored) {
-    state.gold = Math.max(0, normaliseGold(stored.gold) + (state.gold - state.goldSynced));
+    state.gold = carryPurse(state, normaliseGold(stored.gold)).gold;
     // S424: the ports follow the same rule as the purse. The missions moved them, and replacing the
     // live markets with the stored record wholesale rolled those moves back on every autosave — the
     // port a mission had just drained came back to her resting stock. What is carried is only the
@@ -648,6 +646,14 @@ function saveGame() {
   // `state.gameOver` is set the moment nothing is left to sail, and the unload handler runs right
   // after the player leaves, which is exactly the write that used to resurrect her.
   if (state.gameOver) return;
+  const sharedFigures = {
+    gold: state.gold,
+    goldSynced: state.goldSynced,
+    markets: state.markets,
+    marketsSynced: state.marketsSynced,
+    marketElapsedS: state.marketElapsedS,
+  };
+  let written = false;
   try {
     settleSharedGameFigures();
     // S216: the map travels INSIDE the world, which is what `deserializeWorld` reads. Writing it
@@ -672,6 +678,7 @@ function saveGame() {
       // S395: the trade missions afloat travel with the voyage, one per captain. A reload puts
       // every merchant back on the business she was about instead of leaving her adrift.
       missions: serializeMissions(state.missions),
+      fishingByCaptain: Object.fromEntries(fishingRecords),
       // The captain's own reserve, kept in the old key so the sea save stays readable
       // (S132): a save written before the per-hull rule only has this one.
       supplyLeftS: Number(state.supplyByHull[state.runtimeShip?.id]) || 0,
@@ -745,6 +752,7 @@ function saveGame() {
     }),
     };
     localStorage.setItem(GAME_KEY, JSON.stringify(payload));
+    written = true;
     // S207-G: a watched sea never writes the fleet sheet. Watching cannot move a hull, moor her
     // or kill her, and the sheet has to come out byte-identical to what the shipyard wrote. The
     // sea's own save above is the sea's business and is still written.
@@ -757,6 +765,8 @@ function saveGame() {
       writeFleetSave();
     }
   } catch {
+    // A failed game write must not consume the purse and market movements before a retry.
+    if (!written) Object.assign(state, sharedFigures);
     /* storage disabled: the voyage continues in memory */
   }
 }
@@ -1423,7 +1433,7 @@ function readInput() {
     // back. Every other order keeps the old rule: the wheel clears it.
     const merchant = missionOf(state.missions, state.runtimeShip?.id);
     if (suspendsOnHelm(state.activeOrder, merchant)) {
-      state.parkedTradeOrder = state.activeOrder;
+      parkedTradeOrders.set(state.runtimeShip.id, state.activeOrder);
       state.activeOrder = clearOrder();
       showBanner(t("sea.banner.tradeSuspended"), "info", 2200);
     } else {
@@ -1448,6 +1458,8 @@ function readInput() {
 }
 
 /* ---------------------------------------------------------------- the trade mission (S388-S396) */
+
+const parkedTradeOrders = new Map();
 
 /**
  * The command key of S396: a merchant suspended by the player's own hand goes back to trading.
@@ -1524,7 +1536,7 @@ function missionKey(key) {
     state.missions = withMission(state.missions, captainId, plan.started.mission);
     // The trip is hers from this frame: the sea sails her there (S389/S392), and she puts to sea by
     // herself the first frame she is working a round (S410).
-    state.parkedTradeOrder = null;
+    parkedTradeOrders.delete(captainId);
     const order = tradeOrder(missionDestination(plan.started.mission), state.world.ship, state.world);
     if (order) state.activeOrder = order;
     showBanner(
@@ -1559,14 +1571,14 @@ function resumeTradeMission() {
   // rule carries the authored coordinate, and a mission whose order was never parked has no point at
   // all — `missionDestination` answers a yard id, not a destination object. Resolving it through the
   // world is what makes the resumed trip land on the quay the sea actually has.
-  const parked = state.parkedTradeOrder ?? tradeOrder(missionDestination(mission), state.world.ship, state.world);
+  const parked = parkedTradeOrders.get(captainId) ?? tradeOrder(missionDestination(mission), state.world.ship, state.world);
   const order = resumeTrade(parked);
   if (!order) {
     showBanner(t("sea.banner.noRoute"), "info", 1800);
     return;
   }
   state.activeOrder = order;
-  state.parkedTradeOrder = null;
+  parkedTradeOrders.delete(captainId);
   showBanner(t("sea.banner.tradeResumed"), "good", 2200);
 }
 
@@ -1639,10 +1651,22 @@ function writeCaptainHold(captainId, hold) {
   const ship = ships.find((entry) => entry.id === captainId) ?? null;
   if (!ship) return;
   const next = withHold(ship, { manifest: hold.manifest });
+  // Only a hold the sea really CHANGED is the sea's to write: a mission that merely waits re-applies
+  // the manifest it already has every frame, and claiming that would let a stale hold overwrite
+  // cargo the yard bought in the meantime.
+  if (JSON.stringify(next.manifest) !== JSON.stringify(shipHold(ship).manifest)) seaHoldsChanged.add(captainId);
   state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
   if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
   if (state.world?.ship?.id === captainId) {
     state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
+  }
+  if ((state.world?.squadrons ?? []).some((squadron) => squadron.ship?.id === captainId)) {
+    state.world = {
+      ...state.world,
+      squadrons: state.world.squadrons.map((squadron) => squadron.ship?.id === captainId
+        ? { ...squadron, ship: { ...squadron.ship, manifest: next.manifest, cargoKg: next.cargoKg } }
+        : squadron),
+    };
   }
 }
 
@@ -1678,8 +1702,8 @@ function workFishingMission(captainId, mission, position, atHelm) {
     }
     // She is on the ground: the net goes in once, and from there the manual control is the player's
     // (S445: `p` still stops the fishing). The mission only turns the page; it does not fight her hand.
-    const record = fishingOf();
-    if (!record.active) setFishing({ ...record, active: true });
+    const record = fishingOf(captainId);
+    if (!record.active) setFishing({ ...record, active: true }, captainId);
     state.missions = withMission(state.missions, captainId, { ...mission, phase: FISHING_MISSION.phase.fishing });
     return;
   }
@@ -1713,6 +1737,7 @@ function workFishingMission(captainId, mission, position, atHelm) {
       return;
     }
     const heading = { ...trip, phase: FISHING_MISSION.phase.toSell, sellYardId: buyer, caughtUnits };
+    setFishing({ ...fishingOf(captainId), active: false, progress: 0 }, captainId);
     state.missions = withMission(state.missions, captainId, heading);
     sailTo(tradeOrder(buyer, position, state.world));
     return;
@@ -1734,6 +1759,7 @@ function workFishingMission(captainId, mission, position, atHelm) {
     }
     // S424: the port she sold into is that many units fuller, and the memory is the sea's.
     state.markets = { ...markets, [yardId]: sale.memory };
+    state.gold = creditPurse(state, sale.earned).gold;
     writeCaptainHold(captainId, sale.hold);
     state.missions = withMission(state.missions, captainId, sale.mission);
     showBanner(
@@ -1860,10 +1886,12 @@ function workTradeMissions() {
     // first frame she is working a round. The player asked for it (verbatim): "yo no tengo que
     // decirle que zarpe, el zarpara sin que yo tenga que hacer nada".
     sailMerchantIfMoored(captainId, position);
+    // A suspended merchant stays under the player's hand even after another captain takes the helm.
+    if (parkedTradeOrders.has(captainId)) continue;
 
     // A mission with no pair in force chooses one (S390), at the yard she is at or on the water.
     let current = mission;
-    if (!mission.buyYardId || !mission.sellYardId || !mission.commodityId) {
+    if (mission.waitingReason === TRADE_MISSION.reason.noRoute || !mission.buyYardId || !mission.sellYardId || !mission.commodityId) {
       const plan = planTrade({
         yards: state.world.yards,
         markets,
@@ -1883,7 +1911,7 @@ function workTradeMissions() {
         });
         continue;
       }
-      current = { ...mission, ...plan, phase: mission.phase === TRADE_MISSION.phase.toSell ? TRADE_MISSION.phase.toBuy : mission.phase };
+      current = { ...mission, ...plan, phase: TRADE_MISSION.phase.toBuy, waitingReason: null };
       state.missions = withMission(state.missions, captainId, current);
     }
 
@@ -1906,9 +1934,11 @@ function workTradeMissions() {
       }
     }
 
+    // A no-margin wait retries the same sale without dropping its cargo or capital.
+    const retrySale = phase === TRADE_MISSION.phase.waiting && current.waitingReason === TRADE_MISSION.reason.noMargin;
     // Selling: only at the port of the phase, and never at a loss (S391).
-    if (phase === TRADE_MISSION.phase.toSell && yardId && yardId === current.sellYardId) {
-      const sold = sellAtYard({ mission: current, yardId, markets });
+    if ((phase === TRADE_MISSION.phase.toSell || retrySale) && yardId && yardId === current.sellYardId) {
+      const sold = sellAtYard({ mission: retrySale ? { ...current, phase: TRADE_MISSION.phase.toSell } : current, yardId, markets });
       if (sold) {
         // S424: and the port she sold into is that many units fuller, persisted the same way. A sale
         // that only waited for margin answers the memory she was handed, so this is a no-op then.
@@ -1923,15 +1953,14 @@ function workTradeMissions() {
         // `saveGame` writes it, reconciling against the stored figure. Calling a function that does
         // not exist here threw a ReferenceError on the first sale, inside the frame loop and outside
         // the guard of `updateWorld`, which killed `requestAnimationFrame`: the sea froze and a
-        // reload brought it back. Setting `goldSynced` is what makes the next `saveGame` carry the
-        // difference instead of erasing it.
+        // reload brought it back. Leaving `goldSynced` untouched lets the next `saveGame` carry
+        // the difference instead of erasing it.
         if (sold.toPurse > 0) {
-          state.gold = Math.max(0, state.gold + sold.toPurse);
-          state.goldSynced = state.gold;
+          state.gold = creditPurse(state, sold.toPurse).gold;
         }
         if (atHelm) state.activeOrder = tradeOrder(sold.mission.buyYardId ?? target ?? null, state.world.ship, state.world) ?? clearOrder();
         if (sold.sold) showBanner(t("sea.banner.tradeSold", { gold: fmtInt.format(sold.earned) }), "good", 2200);
-        else showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
+        else if (!retrySale) showBanner(t("sea.banner.tradeWaiting"), "info", 2200);
         continue;
       }
     }
@@ -1943,7 +1972,6 @@ function workTradeMissions() {
     const wanted = tradeOrder(destination, position, state.world);
     if (!wanted) continue;
     if (atHelm) {
-      if (state.parkedTradeOrder) continue; // the player's hand owns the helm (S396)
       const live = state.activeOrder;
       if (!live || live.kind !== ORDER.trade || live.yardId !== wanted.yardId) state.activeOrder = wanted;
     } else if (parked) {
@@ -1964,14 +1992,7 @@ function workTradeMissions() {
  * captain keeps the rule that a sinking costs what she carried (S116).
  */
 function applyMissionCargo(captainId, mission) {
-  const ships = state.fleet?.ships ?? [];
-  const ship = ships.find((entry) => entry.id === captainId) ?? null;
-  if (!ship) return;
-  const next = withHold(ship, { manifest: mission.manifest });
-  state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
-  if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
-  // The hull afloat carries the same load: the sea reads the captain's manifest from the water.
-  if (state.world?.ship?.id === captainId) state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
+  writeCaptainHold(captainId, { manifest: mission.manifest });
 }
 
 /* ---------------------------------------------------------------- banner */
@@ -2065,10 +2086,13 @@ function panelSizes(elements = panelElements()) {
 function applySeaPanels() {
   const elements = panelElements();
   const view = panelView();
-  seaPanels.layout = layoutFromRecord(
-    typeof localStorage === "undefined" ? null : localStorage.getItem(LAYOUT_KEY),
-    { view, sizes: panelSizes(elements) },
-  );
+  let savedLayout = null;
+  try {
+    savedLayout = typeof localStorage === "undefined" ? null : localStorage.getItem(LAYOUT_KEY);
+  } catch {
+    // Unavailable storage leaves panels in their default layout.
+  }
+  seaPanels.layout = layoutFromRecord(savedLayout, { view, sizes: panelSizes(elements) });
 
   for (const [id, element] of Object.entries(elements)) {
     const entry = seaPanels.layout[id];
@@ -3711,6 +3735,10 @@ function drawYardFlag(ctx, yard) {
 function drawEnemySail(ctx, encounter) {  // S186: the enemy is drawn with her own hull's size, the same rule as ours. Before, she
   // was a fixed polygon whatever she was, so a patache looked like a ship of the line.
   const { length: len, beam } = shipDrawSize(hullById(encounter.hullId));
+  // S186: published for the browser smoke — the size the sea actually hands to the painter for
+  // this enemy. A pixel count cannot answer "is she drawn to her own size?" because the sea
+  // animates: a canvas diff between two shots measures the waves, not the hull. Read-only.
+  window.__seaEnemyDraw = { hullId: encounter.hullId, length: len, beam };
   // The fixed polygon this replaces was 46 px forward, 46 aft and 20 px abeam; those shares
   // of the old 70 x 26 reference keep the silhouette the player already knows.
   const bow = len * 0.657;
@@ -5013,7 +5041,9 @@ function updateFortCombat(dt) {
     yards: state.yards,
     activeYardId: state.activeYardId,
     ownerOf,
-    enemies: state.world.encounters,
+    position: activeFortPosition(),
+    // Neutral ports are markets, not either side's battery (S255).
+    enemies: state.yards && ownerOf(state.yards, state.activeYardId) === "neutral" ? [] : state.world.encounters,
     rnd: combatRnd,
     damageScale: COMBAT.damageScale,
   });
@@ -5106,6 +5136,7 @@ function occupiedFortFire(dt) {
   // ticked fort back so the caller keeps the clock.
   const { events, fort } = fireOccupiersAtCaptain({
     fort: state.fortCombat,
+    position: activeFortPosition(),
     ship: state.world.ship,
     combatant: state.playerCombat,
     dt,
@@ -5120,7 +5151,8 @@ function occupiedFortFire(dt) {
       continue;
     }
     if (event.combatant) state.playerCombat = event.combatant;
-    pushFx("tracer", 0, 0, event.at.x, event.at.y, 0.3);
+    const origin = activeFortPosition();
+    pushFx("tracer", origin.x, origin.y, event.at.x, event.at.y, 0.3);
     pushFx("hit", event.at.x, event.at.y, event.at.x, event.at.y, 0.5);
   }
 }
@@ -5569,14 +5601,14 @@ function resolveDefeatedEnemies() {
 function salvageCargo(picked) {
   if (!picked || !(picked.cargoKg > 0)) return;
   const finder = hullByIdOf(picked.hullId);
-  if (!finder) return;
-  // What actually went aboard is what the hold gained, not the difference of the reported total: a
-  // wreck drawn before the rule carries a cargoKg that does not match its own manifest, and reading
-  // the total reported 1000 kg for a hold that loaded 2800 (measured in the browser).
-  const hadKg = shipHold(finder.hull).cargoKg;
-  const awarded = awardHold(finder.hull, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
-  finder.store(awarded.ship);
-  seaHoldsChanged.add(awarded.ship.id);
+  const hull = (state.fleet?.ships ?? []).find((ship) => ship.id === picked.hullId);
+  if (!finder || !hull) return;
+  // The moving hull can be a position-only world record. The fleet sheet owns its real hold and
+  // capacity, including merchandise already aboard, so award against that record instead.
+  const hadKg = shipHold(hull).cargoKg;
+  const awarded = awardHold(hull, { manifest: picked.manifest ?? [], cargoKg: picked.cargoKg });
+  writeCaptainHold(hull.id, shipHold(awarded.ship));
+  finder.store({ ...finder.hull, manifest: awarded.ship.manifest, cargoKg: awarded.ship.cargoKg });
   saveFleetState();
   const aboard = shipHold(awarded.ship).cargoKg - hadKg;
   if (aboard > 0) {
@@ -5681,14 +5713,6 @@ function takeTheCargo(event) {
 }
 
 /**
- * Take what a defeated enemy was carrying (S115).
- *
- * The hold goes into the captain's hold, which is the same hold that weighs her down and
- * is sold in a yard (S114): the loot is cargo, not gold, so the player has to carry it
- * home and find a market for it. Whatever does not fit stays in the water and the crew is
- * told, because silently dropping it would read as the game eating the prize.
- */
-/**
  * Say it out loud when the captain's guns run dry (S121). Before this the ship simply
  * went silent, which the player read as a broken game rather than as an empty rack: the
  * warning names the cause and where to fix it.
@@ -5698,37 +5722,6 @@ function warnIfDry() {
   if (!isOutOfAmmo(state.playerCombat)) return;
   state.dryWarned = true;
   showBanner(t("sea.banner.dry", { name: state.runtimeShip.name }), "danger", 5000);
-}
-
-function collectCargoFrom(encounter, status) {
-  const carried = enemyHoldFor(encounter);
-  const spoils = defeatedHold(carried, status);
-  if (!spoils || spoils.cargoKg <= 0) return;
-
-  const awarded = awardHold(state.runtimeShip, spoils);
-  state.runtimeShip = awarded.ship;
-  // The hull the player sails is a fleet entry too, so her hold is written where the
-  // market will read it (S118). The voyage loaded this hold itself, so it is one of the
-  // two things the merge is allowed to write over the yard's sheet (S151): a prize taken
-  // aboard is a real change of the voyage, and a hold bought in port is not.
-  seaHoldsChanged.add(state.runtimeShip.id);
-  state.fleet = {
-    ...state.fleet,
-    ships: state.fleet.ships.map((ship) =>
-      ship.id === state.runtimeShip.id ? { ...ship, manifest: state.runtimeShip.manifest, cargoKg: state.runtimeShip.cargoKg } : ship,
-    ),
-  };
-  saveFleetState();
-  showBanner(
-    t(status === "sunk" ? "sea.banner.cargoSalvaged" : "sea.banner.cargoTaken", {
-      kg: fmtInt.format(spoils.cargoKg - awarded.leftKg),
-    }),
-    "gold",
-    3500,
-  );
-  if (awarded.leftKg > 0) {
-    showBanner(t("sea.banner.cargoLeft", { kg: fmtInt.format(awarded.leftKg) }), "info", 3500);
-  }
 }
 
 /**
@@ -5755,7 +5748,8 @@ function burnVoyageSupply(dt) {
     // S302: a dry squadron sails back to the nearest shipyard of the player's. The recall replaces
     // whatever order was in force (S302-C), and it travels in `state.activeOrder`, which the save
     // writes with the voyage (S302-D).
-    recallToOwnYard();
+    const helmIds = new Set([state.runtimeShip?.id, ...state.escorts.map((escort) => escort.id)]);
+    if (result.dried.some((id) => helmIds.has(id))) recallToOwnYard();
   }
 }
 
@@ -5768,7 +5762,7 @@ function burnVoyageSupply(dt) {
  */
 function recallToOwnYard() {
   if (!state.world) return;
-  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder);
+  const order = recallOrder(state.yards, { x: state.world.ship.x, y: state.world.ship.y }, state.activeOrder, state.world);
   if (!order) return;
   state.activeOrder = order;
   // The helm is handed the order the same way a double click hands it one.
@@ -5840,10 +5834,9 @@ els.victoryBack.addEventListener("click", () => {
     if (handover.gold > 0) {
       // S417: the budget comes back to the purse. It is written into the record the sea saves, and
       // `saveGame` reconciles the purse against the stored one — the difference is what this voyage
-      // earned on top of it — so the refund has to travel as that difference, not as a plain sum the
-      // reconciliation would overwrite.
-      state.goldSynced = state.gold;
-      state.gold = Math.max(0, state.gold + handover.gold);
+      // earned on top of it — so the refund and earlier unsaved movements must both remain in that
+      // difference, without advancing `goldSynced`.
+      state.gold = creditPurse(state, handover.gold).gold;
     }
     // S261-B: `saveGame` writes the sea, the markets, the purse and the map in ONE record, which is
     // the only way the shipyard reads the new map instead of the one of the last autosave.
@@ -6220,7 +6213,9 @@ function updateHud() {
       })
     : `${state.runtimeShip.name} — ${state.runtimeShip.hullName}`;
   els.gold.textContent = fmtInt.format(state.gold);
-  const squadron = squadronSupply(state.supplyByHull);
+  const helmIds = [state.runtimeShip?.id, ...state.escorts.map((escort) => escort.id)];
+  const helmSupply = Object.fromEntries(helmIds.filter((id) => Object.hasOwn(state.supplyByHull, id)).map((id) => [id, state.supplyByHull[id]]));
+  const squadron = squadronSupply(helmSupply);
   const voyage = voyageClock({ supplyLeftS: squadron.worstSeconds, upkeep: fleetUpkeep(state.fleet), gold: state.gold });
   els.voyageDays.textContent = fmtInt.format(voyage.daysLeft);
   els.voyageUpkeep.textContent = fmtUpkeep.format(voyage.goldPerDay);
@@ -6380,24 +6375,15 @@ function roundsLeft(side) {
 
 /* ---------------------------------------------------------------- la pesca (S437-S440) */
 
-/**
- * The fishing record of the captain under the helm (S438).
- *
- * It lives here, beside the screen's own scratch state, and not in the save: the record is three
- * numbers, and a reload puts her back on the water with a clean net — which is what a captain who is
- * not fishing looks like. What the catch produced DOES travel, because it is the hold (S114), and the
- * hold is written on the fleet sheet like every other load the sea moves.
- */
-let fishingRecord = normaliseFishing(null);
+/** Each captain owns her net and its fractional catch, including across reloads. */
+const fishingRecords = new Map();
 
-/** The fishing record of the captain under the helm, whatever shape it was left in. */
-function fishingOf() {
-  return normaliseFishing(fishingRecord);
+function fishingOf(captainId = state.runtimeShip?.id) {
+  return normaliseFishing(fishingRecords.get(captainId));
 }
 
-/** Write the record back, so the next frame and the HUD read the same thing. */
-function setFishing(record) {
-  fishingRecord = normaliseFishing(record);
+function setFishing(record, captainId = state.runtimeShip?.id) {
+  if (typeof captainId === "string" && captainId) fishingRecords.set(captainId, normaliseFishing(record));
 }
 
 /** The hold of the captain under the helm, in the game's own shape (S114). */
@@ -6598,6 +6584,7 @@ function frameOnce(now) {
   lastTime = now;
 
   const before = state.goldEarned;
+  let advancedSteps = 0;
   for (let step = 0; step < state.ui.timeScale; step += 1) {
     // The captain's combat state rides along, so her shredded rig slows her (S89).
     const previousTime = state.world.timeS;
@@ -6610,7 +6597,10 @@ function frameOnce(now) {
       () => updateWorld(state.world, state.gameOver ? {} : { ...readInput(), rigging: state.playerCombat }, dt),
       (error) => reportFrameFailure(error),
     );
-    if (stepped.ok) state.world = stepped.value;
+    // No world time elapsed on a failed step: do not advance its dependent systems.
+    if (!stepped.ok) break;
+    state.world = stepped.value;
+    advancedSteps += 1;
     // S379: a wreck collected under the squadron hands her HOLD over as well as her gold. The sea
     // reports what was fished out; putting it aboard is the screen's, because only here it is known
     // which hull has room. Without this the manifest vanished from the water and was never paid.
@@ -6750,7 +6740,7 @@ function frameOnce(now) {
   if (state.gameOver && !state.gameOverShown && now - state.gameOverAt > 1400) showGameOver();
 
   // The lost tramo of the bars runs on the world's clock, so it follows the fast-forward (S52).
-  frameWorldDt = dt * state.ui.timeScale;
+  frameWorldDt = dt * advancedSteps;
 
   const ctx = els.canvas.getContext("2d");
   drawSea(ctx);
@@ -6903,6 +6893,19 @@ function boot() {
   state.marketsSynced = state.markets;
   // S395: a save written before the trade missions has none, and opens with every squadron free.
   state.missions = normaliseMissions(savedGame?.missions);
+  const savedFishing = savedGame?.fishingByCaptain;
+  if (savedFishing && typeof savedFishing === "object" && !Array.isArray(savedFishing)) {
+    for (const [id, record] of Object.entries(savedFishing)) setFishing(record, id);
+  }
+  for (const [id, mission] of Object.entries(state.missions)) {
+    const fishingMission = normaliseFishingMission(mission);
+    if (!fishingMission) continue;
+    if (!fishingRecords.has(id)) {
+      setFishing({ ...fishingMission, active: fishingMission.phase === FISHING_MISSION.phase.fishing }, id);
+    } else if (fishingMission.phase !== FISHING_MISSION.phase.fishing) {
+      setFishing({ ...fishingOf(id), active: false }, id);
+    }
+  }
   const savedWorld = savedGame?.world ? deserializeWorld(savedGame.world) : null;
   // S314: the fight moved from a block beside the world into the world itself. A voyage saved by
   // an older build still carries the old block, so both are read here and the world's copy wins:
@@ -6991,6 +6994,12 @@ function boot() {
       ...hullSpec(state.runtimeShip),
     },
   };
+
+  // A saved helm order belongs to that captain, not a different captain chosen at boot.
+  if (!state.watcher && savedWorld && (!savedWorld.activeId || savedWorld.activeId === state.runtimeShip.id)) {
+    state.ui.throttle = Math.max(0, Math.min(1, Number(savedWorld.order?.throttle) || 0));
+    state.activeOrder = orderFromDestination(savedWorld.order?.destination, state.world);
+  }
 
   state.gold = normaliseGold(savedGame?.gold);
   state.goldSynced = state.gold;
@@ -7167,8 +7176,11 @@ function boot() {
   // fresher than the fleet sheet, as it is for damage and crew: a per-hull map wins, and an
   // old save's single `supplyLeftS` lands on the captain and leaves the escorts to their
   // own days.
+  const remoteAfloat = state.squadrons.flatMap((squadron) => [squadron, ...(squadron.escorts ?? [])])
+    .map(({ id }) => (state.fleet?.ships ?? []).find((ship) => ship.id === id))
+    .filter((ship) => ship && !ship.yardId);
   state.supplyByHull = buildReserves(
-    [{ id: state.runtimeShip?.id, days: state.runtimeShip?.days }, ...state.escorts.map((escort) => ({ id: escort.id, days: shipDays(escort.id) }))],
+    [{ id: state.runtimeShip?.id, days: state.runtimeShip?.days }, ...state.escorts.map((escort) => ({ id: escort.id, days: shipDays(escort.id) })), ...remoteAfloat],
     { byHull: savedGame?.supplyByHull, legacy: savedGame?.supplyLeftS },
   );
 

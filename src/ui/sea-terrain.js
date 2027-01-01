@@ -16,7 +16,7 @@
  * clients with one seed paint the same coast because they ask the same function.
  */
 
-import { TERRAIN, depthAt, shoalWidthAt, shoreRadiusAt } from "../model/terrain.js";
+import { TERRAIN, shoalWidthAt, shoreRadiusAt } from "../model/terrain.js";
 
 /** The palette of the coast. Land first, then the water getting deeper, in metres. */
 export const COAST_PAINT = {
@@ -256,15 +256,6 @@ export function terrainCoastLines(terrain, { pxPerM = 0.4, segments = 48 } = {})
   }
   return lines;
 }
-
-/**
- * Whether a point is land, for a caller that already has the terrain and wants the cheap answer.
- *
- * Kept here rather than in the model because it is a question the DRAWING asks: the model's answer
- * is `isLand` in `terrain.js`, and this only spares the sea screen from importing two modules for
- * one comparison.
- */
-export const terrainIsLandAt = (terrain, x, y) => depthAt(terrain, x, y) <= 0;
 
 /**
  * One band of the shoal, following its real width (B6).
