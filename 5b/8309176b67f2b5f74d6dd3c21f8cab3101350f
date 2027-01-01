@@ -1,0 +1,19 @@
+odd/tasks/entrega-pesca.md
+  s_c1c3c3114c326a::t_dfd9a21dfc805a 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5b8309176b67f2b5f74d6dd3c21f8cab3101350f",
+  "prompts": {},
+  "sessions": {
+    "s_c1c3c3114c326a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2d171-1551-72b4-8758-5832bf88bc37",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
