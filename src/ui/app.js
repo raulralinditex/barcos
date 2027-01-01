@@ -42,7 +42,7 @@ import { nationOfYard, foundingOwnersOf } from "../model/yard-nation.js";
 import { minimumShipPrice, normaliseGold } from "../model/economy.js";
 import { bootSettings } from "../model/settings-storage.js";
 import { bootCatalogue } from "../model/catalogue-storage.js";
-import { withShipSailing, withShipYard } from "../model/fleet.js";
+import { canSailOutOf, withShipSailing, withShipYard } from "../model/fleet.js";
 import { nextImageIndex, shipImagePaths } from "../model/ship-image.js";
 import { captainsToAssign, captainsTrading } from "../model/trade-lists.js";
 import {
@@ -94,7 +94,7 @@ import {
   withStock,
 } from "../model/commerce.js";
 import { GAME_TIME, daysOfSupply } from "../model/game-time.js";
-import { missionBudgetGold, missionKindOf, normaliseMissions } from "../model/mission-store.js";
+import { missionBudgetGold, missionKindOf, missionOf, normaliseMissions } from "../model/mission-store.js";
 import { cancelFishingMission } from "../model/fishing-mission.js";
 // S426: the sea's record and the fleet sheet have ONE writer, and it is this module.
 import { FLEET_KEY, GAME_KEY, INTENT, applyIntent, readFleet, readGame } from "../model/records.js";
@@ -1929,6 +1929,17 @@ function dropLostHulls() {
 function moorSavedSquadron() {
   const captain = captainShip(fleet);
   if (!captain) return false;
+  // S459: a captain under orders is not tied up by opening a port.
+  //
+  // The player reported it (verbatim): "un barco que se le ha asignado una mision, se ha quedado
+  // bloqueado en la playa". Measured in the traced browser: three captains with missions sat moored
+  // at a shipyard — one trade mission waiting for margin with 4160 kg aboard, two fishing missions
+  // still in `toGround` — and a moored hull waits for the player to tell her to sail, so their
+  // orders could never run.
+  //
+  // The rule already existed for the AUTOMATIC mooring (`moorableSquadrons`, S410/S447); this boot
+  // simply never asked it. A mission is her order, and the port has no business ending it.
+  if (missionOf(readMissions(), captain.id)) return false;
   // The yard is the one her own sheet names (S196-B): `reconcileCaptainPosition` has already
   // settled it against the sea save, and a hull moored at a real yard is tied up there. The
   // position used to win outright, so a squadron moored at a visited yard was dragged to
@@ -3142,10 +3153,17 @@ function renderFleet() {
   // S192-C: the hull that would sail is the commander of THIS yard (S183-C), not the fleet's
   // own captain, and a yard she is not moored at is no longer a reason to refuse it.
   const underWay = captainIsUnderWay();
-  // S189: the button says what the action will do. `sailOut` already refuses an empty fleet,
-  // but a control that looks pressable and then does nothing is the screen lying. The same
-  // guard the Escape key uses decides, so the two can never disagree.
-  els.setSailBtn.disabled = !canSailOut();
+  // S461: the button is dead until the player picks a captain of this yard.
+  //
+  // The player's decision (verbatim): "lo dejamos como esta, pero si no hay ninguna capitana
+  // seleccionada el boton zarpar esta desactivado". Without it, "Zarpar" with nothing picked sailed
+  // nobody and took the player to the water with the captain who was already sailing — a hull with
+  // nothing to do with the yard she had opened.
+  //
+  // Escape keeps its own rule (`canSailOut`): leaving a visit moves nobody, which is a different
+  // question from pressing a button.
+  const pickedHere = activeScreen === "flota" ? refitId : null;
+  els.setSailBtn.disabled = !canSailOutOf(fleet, screenShipyard()?.id ?? null, { pickedId: pickedHere });
   els.setSailBtn.title = "";
   renderFort();
   // Country remains locked by the whole fleet, not just this yard.

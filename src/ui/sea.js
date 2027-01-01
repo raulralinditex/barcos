@@ -2489,7 +2489,11 @@ function drawFog(ctx) {
   if (!layer.mask.n) return;
   const { mask, canvas } = layer;
   const origin = toScreen(mask.x0 * mask.cellM, mask.y0 * mask.cellM);
-  const side = mask.n * mask.cellM * view.scale;
+  // S462: this function has no `view` of its own — it is called from `drawSea`, and reading that
+  // local here was a ReferenceError inside the frame on every fogged sea. The scale is asked for
+  // directly, the same way the shoal ring does, because a function that is not the caller cannot see
+  // its locals. Caught by `smoke-fog`: the fog never painted and the frame step was skipped.
+  const side = mask.n * mask.cellM * viewScale();
   ctx.save();
   // One pixel of the layer is one cell of the grid, and stretching it with smoothing is what
   // turns the staircase of 200 m squares into a soft edge: the browser interpolates between
@@ -5727,6 +5731,10 @@ els.victoryBack.addEventListener("click", () => {
     const next = nextConquestSea(state.world, {
       fleet: state.fleet,
       ship: state.runtimeShip,
+      // S458: the sea knows who was steering, and it is the only thing that does. Without this the
+      // new level brings the whole fleet home and a captain who was sailing reappears at a quay she
+      // never reached — the bug the player reported.
+      helmId: state.runtimeShip?.id ?? state.world?.activeId ?? null,
       seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
     });
     state.fleet = next.fleet;

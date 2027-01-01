@@ -32,7 +32,14 @@ const packageJson = JSON.parse(await readFile(resolve(root, "package.json"), "ut
 const version = String(packageJson.version ?? "0.0.0");
 const commit = git(["rev-parse", "--short=7", "HEAD"]);
 const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
-const dirty = git(["status", "--porcelain"]);
+// The script's own output is not evidence that the tree is dirty.
+//
+// Stamping rewrites `src/build-info.js`, so asking "is the tree clean?" straight after made every
+// build read "local" — including the one the player was about to play. That is the opposite of what
+// the flag is for: `dirty` must say "this build has changes nobody committed", and the file this
+// very command just wrote is not one of them. Excluding it is what lets the three steps of
+// `odd/VERSIONING.md` live in ONE commit, which is the rule.
+const dirty = git(["status", "--porcelain", "--", ".", ":(exclude)src/build-info.js"]);
 
 const lines = [
   "/**",

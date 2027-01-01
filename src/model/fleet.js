@@ -572,6 +572,33 @@ export function yardSailingCaptain(fleet, yardId, { underWay = false, pickedId =
 }
 
 /**
+ * Whether this yard can put a captain to sea right now (S461).
+ *
+ * The player's decision (verbatim): "lo dejamos como esta, pero si no hay ninguna capitana
+ * seleccionada el boton zarpar esta desactivado".
+ *
+ * The rule is the pick and only the pick: no captain chosen at this yard, no departure. It exists
+ * because the ambiguity behind the button is real — with captains moored here and the fleet's own
+ * captain at sea, "Zarpar" with nothing picked sailed nobody and took the player to the water with
+ * the captain who was already sailing, a hull with nothing to do with the yard she had opened. A
+ * control that looks pressable and then does something unrelated is the screen lying.
+ *
+ * Escape keeps its own question (`yardSailingCaptain` with `underWay`), which is why this is a
+ * separate rule: leaving a visit moves nobody, and that is not the same as pressing a button.
+ */
+export function canSailOutOf(fleet, yardId, { pickedId = null } = {}) {
+  if (!shipyardById(yardId)) return false;
+  const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
+  if (typeof pickedId !== "string" || !pickedId) return false;
+  const picked = ships.find((ship) => ship && ship.id === pickedId) ?? null;
+  if (!picked) return false;
+  // She has to be a commander, and she has to be tied up at THIS yard.
+  const commands = picked.commandId === picked.id ||
+    (picked.commandId == null && picked.id === fleet?.captainId);
+  return Boolean(commands) && yardOf(picked) === yardId;
+}
+
+/**
  * The captains a hull can be handed to, and only those (S178).
  *
  * The player reported that the "hand her to" control did nothing. The model was right to

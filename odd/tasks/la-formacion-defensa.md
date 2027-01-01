@@ -63,3 +63,39 @@ Versión: comportamiento nuevo, sin romper saves.
 **RED**: `test/formation-defence.test.js` (nuevo, 15 tests). Primera corrida `ERR_MODULE_NOT_FOUND` para `escort-ai.js`; con un módulo vacío, 14/15 fallan (S454 la formación falta, el anillo no es anillo, la capitana navega; S455 ×4; S456 ×3; S457 el guardado). Dos fallos eran bugs de mis propios tests (el conteo del anillo sale de `extents.escorts`, y una tolerancia de 1e-6 sobre 18.000000000000004 m), corregidos en el test, no en el código.
 
 `npm test` **2070/2070**. Smokes verdes: `smoke-formation-defence` (nuevo), `smoke-sea`, `smoke-fleet-squadrons`, `smoke-sea-squadrons`.
+
+## S458 — al conquistar, la flota entera se amarraba en casa (defecto)
+
+Reporte del jugador (verbatim): "puedes ver como todavia las capitanas aparecen en el astillero que clikeo, aunque este muy lejos de el", confirmado después: **aparecieron tras conquistar**.
+
+**Medido**: cinco capitanas a **7039 m** de `rada-del-levante` (anillo de 130 m) aparecieron amarradas ahí. El log del navegador grabado mostró el salto exacto entre dos muestras, en el intervalo de la conquista.
+
+**La causa**: `returnHomeFleet` (`conquest-next.js`) amarra **toda** la flota en el puerto de casa al empezar un nivel nuevo. Eso se escribió por un reporte real de su momento — *"cuando le doy a volver al astillero para seguir en el nivel 2, mis barcos desaparecen"* — porque una flota en el mar dejaba el astillero vacío.
+
+**Las dos quejas son verdad a la vez**, y la regla que satisface a las dos es más estrecha: el astillero no está vacío porque **la capitana del timón** está en casa, y ninguna capitana se mueve del agua que está navegando de verdad.
+
+**La regla (decisión del jugador)**: solo vuelve la capitana del timón, con su propia escuadra. Las demás conservan su posición. Un casco en un astillero que ya no es suyo sigue volviendo a casa (ese caso no cambia).
+
+`returnHomeFleet(fleet, { helmId })` y `nextConquestSea(..., { helmId })`; el mar pasa `state.runtimeShip?.id ?? state.world?.activeId`. Sin nombre, la regla es la de antes — adivinar sería peor que el defecto.
+
+**RED**: `test/conquest-return-home.test.js` (nuevo, 3 tests). Dos de los tres fallan sin el arreglo; el tercero pinnea el comportamiento viejo sin `helmId`, que se conserva.
+
+`npm test` **2073/2073**. Smokes verdes: `smoke-victory`, `smoke-fleet`, `smoke-sea`. `smoke-levels` falla y **falla idéntico en base** (verificado con stash): preexistente.
+
+## S460 y S461 — el botón Zarpar sin capitana elegida
+
+**S460 (investigado, no cambiado)** — reporte del jugador (verbatim): "cuando no tienes ninguna capitana seleccionada en el astillero y le das a zarpar, no zarpa ninguna de las capitanas y te enseña una capitana que este en el mar sin tener nada que ver con el astillero".
+
+**Reproducido en el modelo**: con dos capitanas amarradas en el astillero y la capitana de la flota navegando, `yardSailingCaptain` devuelve `null`. Entonces `sailOut` cae en su rama de "ya estás en el mar" y te lleva al agua con la capitana que navegaba.
+
+**Por qué NO se cambió**: la misma llamada sirve a dos intenciones opuestas — *"entré de visita y salir no debe mover a nadie"* (S432) y *"estoy en este astillero y quiero zarpar"*. El modelo no puede distinguirlas porque `underWay` significa "la capitana de la flota navega", no "esto es una visita". Cambiar la regla rompía S432.
+
+**S461 — la decisión del jugador** (verbatim): "lo dejamos como esta, pero si no hay ninguna capitana seleccionada el boton zarpar esta desactivado".
+
+`canSailOutOf(fleet, yardId, { pickedId })` en el modelo: la regla es **la elección y solo la elección**. Sin capitana elegida en ese astillero, no hay salida. La capitana elegida tiene que mandar y estar amarrada **en ese** astillero; un id desconocido o un casco de otro puerto no habilita nada.
+
+El botón la usa (`renderFleet`), y **Escape conserva su propia regla** (`canSailOut`): salir de una visita sigue sin mover a nadie, que es una pregunta distinta de pulsar un botón.
+
+**Medido en el navegador**: sin selección el botón está **desactivado**; tras elegir `capB` en `ensenada-abierta`, **habilitado**.
+
+`npm test` **2077/2077**.

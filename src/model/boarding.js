@@ -145,9 +145,17 @@ export function garrisonSurrenderPct(combatant) {
  * walk onto.
  */
 export function boardingOdds(mine, prize) {
+  // S465: the party may arrive as ONE combatant or as the squadron's list of them.
+  //
+  // `resolveDefeatedEnemies` passes the party — an array — and `soldiersWorth` reads `crew` off
+  // whatever it is given, so a list answered 0 soldiers and every capture was refused as
+  // "no-soldiers" whatever the squadron carried. The player hit it through `smoke-sale`: a struck
+  // enemy never joined the fleet. Accepting both shapes here means neither caller can get it wrong,
+  // which is the fix that does not depend on remembering which one passes what.
+  const party = Array.isArray(mine) ? mine.filter(Boolean) : mine ? [mine] : [];
   // The boarding party is the soldiers' worth of the crew (S161): her soldiers plus her
   // rowers at the share the player set, because a rower can hold a pike on a taken deck.
-  const attackers = Math.floor(soldiersWorth(mine));
+  const attackers = Math.floor(party.reduce((sum, combatant) => sum + soldiersWorth(combatant), 0));
   const defenders = peopleOn(prize?.crew);
   const ratio = defenders > 0 ? attackers / defenders : attackers > 0 ? Infinity : 0;
   return {

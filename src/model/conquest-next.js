@@ -32,10 +32,27 @@ export function homeYardId() {
  * would sit at an enemy or a neutral quay. Those hulls go home, lose their berth, and take a berth
  * there again. A hull at sea (`yardId: null`) is not moored, so it is left as it is.
  */
-export function returnHomeFleet(fleet) {
+export function returnHomeFleet(fleet, { helmId = null } = {}) {
   const home = homeYardId();
   const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
   if (!home) return { ...fleet, ships };
+  // S458: with a helmsman named, only she and her own squadron come home; every other command keeps
+  // the place she had.
+  //
+  // The player reported it (verbatim): "puedes ver como todavia las capitanas aparecen en el astillero
+  // que clikeo, aunque este muy lejos de el", and confirmed they appeared after a conquest. Measured:
+  // five captains 7039 m from a 130 m ring appeared moored in it. This function moored EVERY hull,
+  // which was written for a real report of its own — "cuando le doy a volver al astillero para seguir
+  // en el nivel 2, mis barcos desaparecen" — because a fleet left at sea made the shipyard open empty.
+  //
+  // Both complaints are true, and the rule that satisfies both is narrower: the shipyard is never
+  // empty because the HELMSMAN is home, and no captain is moved from water she is actually sailing.
+  const helm = typeof helmId === "string" && helmId ? helmId : null;
+  const helmHull = helm ? ships.find((ship) => ship && ship.id === helm) ?? null : null;
+  // The squadron that travels with the helm: her own hull and the hulls that answer to her command.
+  const mine = helmHull
+    ? (ship) => Boolean(ship) && (ship.id === helm || (ship.commandId ?? fleet?.captainId) === helm)
+    : () => true;
   const moored = ships.map((ship) => {
     if (!ship || typeof ship !== "object") return ship;
     // The voyage is over: EVERY hull comes home, including the one that was under way. The sea
@@ -46,6 +63,8 @@ export function returnHomeFleet(fleet) {
     //
     // A stationYardId names the quay a hull sailed from; that quay is not the player's any more.
     const station = ship.stationYardId && ship.stationYardId !== home ? { stationYardId: null } : {};
+    // S458: a command that is not the helm's, and is under way, is left exactly as she is.
+    if (!mine(ship) && (ship.yardId ?? null) === null) return ship;
     if (ship.yardId === home) return { ...ship, ...station };
     return { ...ship, ...station, yardId: home, berth: null };
   });
@@ -64,7 +83,7 @@ export function returnHomeFleet(fleet) {
  *
  * `seed` is passed in so the caller picks the randomness and a test can pin it.
  */
-export function nextConquestSea(world, { fleet = null, ship = { id: null, hullId: null, speedKn: 5 }, seed = 1, gold = 0 } = {}) {
+export function nextConquestSea(world, { fleet = null, ship = { id: null, hullId: null, speedKn: 5 }, seed = 1, gold = 0, helmId = null } = {}) {
   const level = normaliseLevel(world?.conquestLevel) + 1;
   const fresh = createWorld(seed, ship, gold, fleet, CONQUEST_ID, { level });
   const kept = world?.discovered ? { discovered: world.discovered } : {};
@@ -79,7 +98,9 @@ export function nextConquestSea(world, { fleet = null, ship = { id: null, hullId
     : {};
   return {
     world: { ...fresh, ...atHome, ...kept },
-    fleet: returnHomeFleet(fleet),
+    // S458: the helmsman comes home so the shipyard is never empty; every other command keeps the
+    // water she was sailing. The helm is named by the caller because this module has no world.
+    fleet: returnHomeFleet(fleet, { helmId: helmId ?? ship?.id ?? null }),
     level,
   };
 }
