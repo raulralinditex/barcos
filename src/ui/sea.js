@@ -1991,7 +1991,6 @@ function drawSeaBackground(ctx, paint, width, height) {
 function drawSea(ctx) {
   const zone = zoneAtRadius(Math.hypot(state.world.ship.x, state.world.ship.y));
   const paint = ZONE_PAINT[zone.id] ?? ZONE_PAINT.costera;
-
   const width = window.innerWidth;
   const height = window.innerHeight;
   drawSeaBackground(ctx, paint, width, height);
@@ -2001,7 +2000,37 @@ function drawSea(ctx) {
   ctx.translate(width / 2, height / 2);
   ctx.scale(view.scale, view.scale);
   ctx.translate(-view.x, -view.y);
+  drawSeaBands(ctx, paint);
+  drawSeaLand(ctx, view, width, height);
+  drawSeaZones(ctx);
+  drawSeaYards(ctx);
+  drawSeaWorld(ctx);
+  ctx.restore();
 
+  // The fog goes over the sea and under the HUD (S167-B): it is a veil on the water, not a
+  // panel. It is drawn after the world restore so it can be painted in screen space, cell by
+  // cell, and it only covers water the player has not lit.
+  drawFog(ctx);
+
+  // The floating bars are drawn in screen space, so a bar stays readable at any
+  // camera scale instead of shrinking with the hull it belongs to (S21).
+  drawShipBars(ctx);
+
+  // Keep allied hulls visible even when the captain stern bars overlap their station.
+  ctx.save();
+  const viewEscorts = viewCenter();
+  ctx.translate(width / 2, height / 2);
+  ctx.scale(viewEscorts.scale, viewEscorts.scale);
+  ctx.translate(-viewEscorts.x, -viewEscorts.y);
+  for (const escort of state.escorts) drawEscortShip(ctx, escort);
+  for (const squadron of state.squadrons) {
+    for (const escort of squadron.escorts ?? []) drawEscortShip(ctx, escort, { active: false });
+  }
+  ctx.restore();
+}
+
+function drawSeaBands(ctx, paint) {
+  // zone boundary rings and the edge of the known world
   // zone boundary rings and the edge of the known world
   for (const band of ZONE_BANDS) {
     ctx.beginPath();
@@ -2017,8 +2046,9 @@ function drawSea(ctx) {
   ctx.strokeStyle = "rgba(190,80,60,0.4)";
   ctx.lineWidth = 22;
   ctx.stroke();
+}
 
-  // S343, S344: the land, drawn from the model's geography and BEFORE the yards, so a shipyard sits
+function drawSeaLand(ctx, view, width, height) {
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
   drawTerrain(ctx, terrainFor(), {
@@ -2031,7 +2061,9 @@ function drawSea(ctx) {
   // S440: the caladero is marked on the water. The shoal is already painted (B6); what was missing
   // is the signal that it can be FISHED, and without a signal the activity does not exist.
   drawFishingGrounds(ctx, terrainFor());
+}
 
+function drawSeaZones(ctx) {
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
     ctx.beginPath();
@@ -2053,7 +2085,9 @@ function drawSea(ctx) {
     ctx.fillStyle = "rgba(143,208,255,0.05)";
     ctx.fill();
   }
+}
 
+function drawSeaYards(ctx) {
   // Every shipyard, from the table (S112): a new yard appears here without touching
   // this function, which is the whole point of the list being data.
   for (const yard of shipyardsOf(state.world)) {
@@ -2113,7 +2147,9 @@ function drawSea(ctx) {
     ctx.font = "600 120px ui-sans-serif, system-ui, sans-serif";
     ctx.fillText("⚔", 0, 44);
   }
+}
 
+function drawSeaWorld(ctx) {
   drawRangeCircles(ctx);
   drawEncounters(ctx);
   drawWake(ctx);
@@ -2121,29 +2157,6 @@ function drawSea(ctx) {
   drawPlayerShip(ctx);
   drawOtherCaptains(ctx);
   drawFx(ctx);
-
-  ctx.restore();
-
-  // The fog goes over the sea and under the HUD (S167-B): it is a veil on the water, not a
-  // panel. It is drawn after the world restore so it can be painted in screen space, cell by
-  // cell, and it only covers water the player has not lit.
-  drawFog(ctx);
-
-  // The floating bars are drawn in screen space, so a bar stays readable at any
-  // camera scale instead of shrinking with the hull it belongs to (S21).
-  drawShipBars(ctx);
-
-  // Keep allied hulls visible even when the captain's stern bars overlap their station.
-  ctx.save();
-  const viewEscorts = viewCenter();
-  ctx.translate(width / 2, height / 2);
-  ctx.scale(viewEscorts.scale, viewEscorts.scale);
-  ctx.translate(-viewEscorts.x, -viewEscorts.y);
-  for (const escort of state.escorts) drawEscortShip(ctx, escort);
-  for (const squadron of state.squadrons) {
-    for (const escort of squadron.escorts ?? []) drawEscortShip(ctx, escort, { active: false });
-  }
-  ctx.restore();
 }
 
 /**
