@@ -4,6 +4,8 @@ Decisión del usuario: cadena de PRs por lotes ("vamos con la 1"). Nada publicad
 
 **Estado 2027-01-01**: la cadena está al día con `pesca` (`entrega/08` = `06eb366`, los cuatro commits de S30 incluidos). Cada corte se verificó en un worktree aislado y **los ocho pasan la suite con cero fallos**: 1884, 1977, 2070, 2079, 2089, 2135, 2437 y 2459. Falta sólo publicar.
 
+**Cadena reapuntada 2027-01-01**: `entrega/08` estaba en `4d371e1` y `pesca` ya iba por `06eb366`; se movió el corte 08 para que lleve los cuatro commits de S30. Cada rama se midió en su propio worktree y las ocho pasan la suite con cero fallos.
+
 ## La base correcta es `develop`, no `main`
 
 Medido con `git rev-list --count origin/<rama>..pesca`: contra `origin/main` salen 593 commits, pero `main` solo tiene un commit inicial (un README) y `pesca` se une a él con una fusión de importación del 2026-11-30 ("import barcos project history into develop"): los PRs contra `main` no tendrían historia común con la mayoría de los cortes. El proyecto real se integra en `develop`: `pesca` está **150 commits** por delante de `origin/develop` y **0 por detrás** (fast-forward), sin fusiones intermedias. El plan anterior (14 cortes sobre `main`) quedó descartado.

@@ -70,6 +70,14 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
 
 ## Log
 
+L9. Deuda revisada (pedido: "dale con la deuda"). Medido con tres sondas sobre `applyIntent`, no con la ficha:
+  - La promoción con un casco duplicado en `escorts` y `squadrons` **se rechaza entera**: `written: false`, guardado intacto. La secuencia C→A→B de L6 ya no deja el registro bajo la clave equivocada.
+  - La mudanza de timón con duplicados también se rechaza sin escribir.
+  - La tabla `escorts` vacía no se persiste en la orden compuesta que probé.
+  Es decir: los límites de L6 quedaron cerrados por 3a45ad2 y ec4bbd0, que ya estaban. La ficha los seguía listando como abiertos. Queda SIN probar el caso de promoción compuesta hacia un casco ausente de la flota, que sigue siendo el único de los seis que no verifiqué.
+  - `smoke-levels.mjs`: ARREGLADO (33b6499). No era un defecto del juego: el smoke asumía que el modo por defecto era "batalla por nivel" y desde S384 el defecto es conquista. Ahora pide el modo explícitamente (clave `barcos:mode:v1` en cada página, fuera del guard de página nueva) y el mundo guardado nombra su propio modo. Probado en los dos sentidos: rojo sin el cambio, verde con él, y rojo otra vez saboteando `advance` en `by-level.js`.
+  - Batería completa de 144 smokes: 12 rojos. Uno (`smoke-two-captains`) era regresión de mi dedupe: `restoredCombatant` devuelve un objeto NUEVO y las escoltas aparcadas refrescaban el objeto viejo, así que un casco hundido volvía `fighting` con casco 0 y nunca se podaba. Arreglado en 282b0d9, con test unitario que fija por qué importa el orden. Los otros once ya estaban rojos contra 4d371e1.
+
 L8. S30 cerrada (decisión del jugador: "metete con esas tres tareas que faltan", y al pedir el alcance "sigamos tu recomendacion"). Medido antes de tocar nada, la ficha estaba vieja: `enterShipyard` ya eran 15 líneas (la ficha decía 199), `frameOnce` 66 (188), `updateWorld` 101 (576), `drawSea` 156 (210) y `boot` 259 (405); el análisis de dependencias de todo `src/` da CERO ciclos, el último se cerró en 05e65bb. Se hicieron las tres que quedaban vivas:
   - 5ff96cc: `restoredCombatant` en `src/ui/sea-combat-record.js` reemplaza los cuatro bloques copiados a mano en el arranque del mar (escoltas del timón, capitanas aparcadas, sus escoltas y el combatiente del jugador). Dos de las cuatro copias ya habían derivado (S50, S122). `test/sea-restored-combatant.test.js` (7).
   - 6f72668: `boot()` de 259 a 10 líneas, en nueve pasos cuyo orden es el contrato. `bootSave` devuelve los dos registros y `bootFleet` el seed, así que ningún paso cierra sobre locales del boot. Los dos finales de pantalla copiados a mano (el mar observado volvía antes, el que navega caía al final) quedan en un `bootScreen` que sabe qué mar abre. Se borra `savedCombatBlock`, que se calculaba y nunca se leía. `test/sea-boot-steps.test.js` (4).
