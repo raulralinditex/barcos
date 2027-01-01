@@ -978,7 +978,7 @@ export function serializeFleet(fleet) {
  * Entering a port is mooring: the station is spent and the squadron is tied up, exactly as an
  * arrival by sea would do. The sea's own departure rule is untouched, so sailing out still works.
  */
-export function enterYard(fleet, yardId, captainId = null, { at = null, yard = null } = {}) {
+export function enterYard(fleet, yardId, captainId = null, { at = null, yard = null, afloatId = null } = {}) {
   const ships = Array.isArray(fleet?.ships) ? fleet.ships : [];
   const place = yard ?? shipyardById(yardId);
   if (!place) return { ...fleet, ships };
@@ -988,6 +988,16 @@ export function enterYard(fleet, yardId, captainId = null, { at = null, yard = n
   if (!captain) return { ...fleet, ships };
   // A captain already tied up somewhere keeps her yard: opening another port is a visit, not a move.
   if (yardOf(captain) !== null) return { ...fleet, ships };
+  // S448: a hull the SEA is sailing does not come in just because her sheet remembers this yard.
+  //
+  // `stationYardId` is the anchor she sailed FROM, and it is spent when she comes back. But nothing
+  // spends it while she is at sea except the sea's own autosave, and the shipyard can be opened in
+  // between: the player reported it (verbatim) "puedes comprobar como le doy a zarpar a capitanas y
+  // vuelven a aparecer en el astillero". Measured: sail a captain from `caleta-de-sal`, come back to
+  // the yard, and `enterYard` moored her again because her station still named it — the hull had
+  // sailed 300 m and reappeared at the quay. `afloatId` is the hull the sea is steering right now;
+  // if that is her, she is on the water and the sheet is the stale record, not the position.
+  if (typeof afloatId === "string" && afloatId === captain.id) return { ...fleet, ships };
   // S366: only a captain with a REAL link to this port is moored by walking in.
   //
   // The player reported it (verbatim): "teniendo una capitana en el mar, he ido a por otra capitana

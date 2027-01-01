@@ -330,21 +330,16 @@
               <span data-i18n="market.mission.budget">Presupuesto</span>
               <input id="mission-budget" type="number" min="1" step="100" />
             </label>
-            <label class="market-ship-pick">
-              <span data-i18n="market.mission.mode">Ruta</span>
-              <select id="mission-mode">
-                <option value="free" data-i18n="market.mission.mode.free">Libre</option>
-                <option value="fixed" data-i18n="market.mission.mode.fixed">Fija</option>
-              </select>
-            </label>
-            <label class="market-ship-pick">
-              <span data-i18n="market.mission.buyYard">Comprar en</span>
-              <select id="mission-buy-yard"></select>
-            </label>
-            <label class="market-ship-pick">
-              <span data-i18n="market.mission.sellYard">Vender en</span>
-              <select id="mission-sell-yard"></select>
-            </label>
+            <!-- S451: one flat list of yards to mark, not a mode and a fixed pair. The player asked
+                 for it (verbatim): "en vez de tener dos opciones una automatica y otra manual de
+                 donde comprar y donde vender, vamos a hacer que se pueda elegir una lista de
+                 astilleros". Any marked yard can be the buy port and the sell port. -->
+            <div class="market-ship-pick mission-yards-pick">
+              <span data-i18n="market.mission.yards">Astilleros de la misión</span>
+              <p class="market-zone" data-i18n="market.mission.yardsHint">Marcá los astilleros donde esta misión puede operar: compra y vende en cualquiera de ellos, según lo que más pague. Sin ninguno marcado, opera en todos los tuyos y en los neutrales.</p>
+              <ul class="market-board mission-yards" id="mission-yards"></ul>
+              <p class="market-zone" id="mission-yards-count">—</p>
+            </div>
             <button id="mission-start" class="market-action" type="button" data-i18n="market.mission.start">Asignar misión</button>
             <p class="market-status" id="mission-notice" aria-live="polite"></p>
           </section>

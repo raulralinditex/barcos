@@ -17,6 +17,7 @@ import {
   escortStation,
   formationOffset,
   stepEscort,
+  stationIn,
   stationsFor,
 } from "../src/model/formation.js";
 import {
@@ -174,4 +175,57 @@ test("S39: a save from before this feature opens with no escorts", () => {
 test("S36: the escort tuning is declared, not scattered", () => {
   assert.ok(ESCORT.stationM > 0, "the station distance must be positive");
   assert.ok(ESCORT.catchUpSpeed > 1, "an escort needs a way to catch up");
+});
+
+/* ---------------------------------------------------------------- S457: the other two, preserved */
+
+test("S457: navigation still holds station through updateWorld", () => {
+  // The escort's destination is now decided by `escortOrders` (S455), so the two formations that do
+  // not react have to keep sailing to exactly the station they always sailed to.
+  const world = { ...createWorld(7, { speedKn: 6 }, 0), formation: "navegacion" };
+  world.escorts = [createEscort({ id: "a", speedKn: 6 }, world.ship, 0)];
+  let next = world;
+  for (let i = 0; i < 200; i += 1) next = updateWorld(next, { throttle: 1 }, 0.1);
+  const escort = next.escorts[0];
+  const station = escortStation(next.ship, 0, "navegacion");
+  const gap = Math.hypot(escort.x - station.x, escort.y - station.y);
+  assert.ok(gap < 150, `the escort did not hold station (${gap.toFixed(0)} m away)`);
+  assert.ok(gap > 0, "the escort sat exactly on its station");
+});
+
+test("S457: battle still puts the escort ahead through updateWorld", () => {
+  const world = { ...createWorld(7, { speedKn: 6 }, 0), formation: "combate" };
+  world.escorts = [createEscort({ id: "a", speedKn: 6 }, world.ship, 0, null, "combate")];
+  let next = world;
+  for (let i = 0; i < 200; i += 1) next = updateWorld(next, { throttle: 1 }, 0.1);
+  const escort = next.escorts[0];
+  const station = escortStation(next.ship, 0, "combate");
+  const gap = Math.hypot(escort.x - station.x, escort.y - station.y);
+  assert.ok(gap < 200, `the escort did not hold its battle station (${gap.toFixed(0)} m away)`);
+  // The battle station is ahead of the captain, mirrored through her: that is what it always was.
+  const offset = stationIn("combate", 0);
+  assert.ok(offset.x > 0, "battle no longer rides ahead of the captain");
+});
+
+test("S457: a squadron in the other formations ignores the enemies it is not reacting to", () => {
+  // S455 belongs to `defensa` alone: a hostile inside the detection radius must not pull a
+  // navigation or a battle squadron off its stations.
+  for (const formation of ["navegacion", "combate"]) {
+    let world = { ...createWorld(7, { speedKn: 6 }, 0), formation };
+    world.escorts = [createEscort({ id: "a", speedKn: 6 }, world.ship, 0, null, formation)];
+    const at = { x: world.ship.x + 300, y: world.ship.y };
+    world = {
+      ...world,
+      encounters: [
+        { id: 901, type: "enemy", hullId: "patache", x: at.x, y: at.y, heading: 0, currentSpeedKn: 0, drift: { heading: 0, speedKn: 0 }, combat: { status: "fighting" } },
+      ],
+    };
+    for (let i = 0; i < 200; i += 1) world = updateWorld(world, { throttle: 1 }, 0.1);
+    const escort = world.escorts[0];
+    const station = escortStation(world.ship, 0, formation);
+    const gap = Math.hypot(escort.x - station.x, escort.y - station.y);
+    const toEnemy = Math.hypot(escort.x - at.x, escort.y - at.y);
+    assert.ok(gap < 200, `${formation}: the escort left its station for an enemy (${gap.toFixed(0)} m away)`);
+    assert.ok(toEnemy > 150, `${formation}: the escort chased the enemy to ${toEnemy.toFixed(0)} m`);
+  }
 });

@@ -69,12 +69,25 @@ try {
   const afterPick = await page.locator("#mission-captain").inputValue();
   check(afterPick === "capB", `S431: the picker must keep the captain she picked, it reads "${afterPick}"`);
 
-  // And the choice survives the re-render a mode change triggers, which is the other path into the
-  // same function.
-  await page.selectOption("#mission-mode", "fixed");
+  // And the choice survives a re-render, which is the other path into the same function. S451: the
+  // old step forced it by changing the mode selector, a control that no longer exists. Marking yards
+  // is what the panel does now, and re-entering the tab is the honest way to make it repaint: the
+  // tick itself deliberately does NOT rebuild the list (S451), so ticking alone would measure
+  // nothing. Two yards, so the mission still has a route inside her list.
+  const yards = page.locator("#mission-yards input[data-mission-yard]");
+  const marked = (await yards.evaluateAll((nodes) => nodes.map((node) => node.value))).slice(0, 2);
+  check(marked.length === 2, `setup: the panel must offer yards to mark, it offers ${JSON.stringify(marked)}`);
+  for (const yardId of marked) await page.locator(`#mission-yards input[data-mission-yard="${yardId}"]`).check();
+  await page.waitForTimeout(200);
+  await page.locator('.screen-tab[data-screen="comercio"]').click();
   await page.waitForTimeout(300);
-  const afterMode = await page.locator("#mission-captain").inputValue();
-  check(afterMode === "capB", `S431: a re-render must not steal the pick, it reads "${afterMode}"`);
+  const afterRender = await page.locator("#mission-captain").inputValue();
+  check(afterRender === "capB", `S431: a re-render must not steal the pick, it reads "${afterRender}"`);
+  const stillMarked = await page.locator("#mission-yards input[data-mission-yard]:checked").evaluateAll((nodes) => nodes.map((node) => node.value));
+  check(
+    marked.every((yardId) => stillMarked.includes(yardId)),
+    `S431: a re-render must not throw away the marks either, it kept ${JSON.stringify(stillMarked)}`,
+  );
 
   /* -------------------- and the mission goes to HER, not to the first of the list */
 
@@ -89,7 +102,7 @@ try {
   check(missions.includes("capB"), `S431: the mission must belong to the captain picked, it went to ${JSON.stringify(missions)}`);
   check(!missions.includes("capA"), "S431: and not to the first captain of the list");
 
-  console.log(JSON.stringify({ options, afterPick, afterMode, missions, failures, errors: errors.slice(0, 3) }, null, 2));
+  console.log(JSON.stringify({ options, afterPick, afterRender, marked, stillMarked, missions, failures, errors: errors.slice(0, 3) }, null, 2));
 } finally {
   await browser.close();
 }

@@ -18,8 +18,38 @@
  */
 
 import { captains, shipsAtYard } from "./fleet.js";
-import { missionOf } from "./mission-store.js";
-import { normaliseMission } from "./trade-mission.js";
+import { missionKindOf, missionOf, normaliseAnyMission } from "./mission-store.js";
+
+/** The phase label key of either kind of mission (S447): one list, two vocabularies. */
+function phaseKeyOf(mission) {
+  return missionKindOf(mission) === "fishing" ? `market.mission.fishingPhase.${mission.phase}` : `market.mission.phase.${mission.phase}`;
+}
+
+/**
+ * One row of the in-force list, for either kind (S447).
+ *
+ * The two kinds carry different numbers — a trade mission owns a purse, a fishing mission owns a net —
+ * so the row carries the kind and the numbers that belong to it, and the screen paints from that
+ * instead of guessing which fields exist.
+ */
+export function missionRow(captain, mission) {
+  const kind = missionKindOf(mission);
+  const clean = normaliseAnyMission(mission);
+  if (!captain || !clean) return null;
+  return {
+    captain,
+    mission: clean,
+    kind,
+    phaseKey: phaseKeyOf(clean),
+    budget: kind === "trade" ? Number(clean.budget) || 0 : 0,
+    earned: Number(clean.earned) || 0,
+    cargoKg: Number(clean.cargoKg) || 0,
+    caughtUnits: kind === "fishing" ? Number(clean.caughtUnits) || 0 : 0,
+    buyYardId: kind === "trade" ? clean.buyYardId : null,
+    sellYardId: kind === "trade" ? clean.sellYardId : clean.sellYardId,
+    ground: kind === "fishing" ? clean.ground : null,
+  };
+}
 
 /** The captains tied up at this yard, in fleet order, without a mission in force (S413). */
 export function captainsToAssign(fleet, yardId, missions) {
@@ -27,8 +57,8 @@ export function captainsToAssign(fleet, yardId, missions) {
   const moored = new Set(shipsAtYard(fleet, yardId).map((ship) => ship.id));
   return captains(fleet).filter((captain) => {
     if (!moored.has(captain.id)) return false;
-    // A captain already trading is not offered a second mission: she has one (S388).
-    return normaliseMission(missionOf(missions, captain.id)) === null;
+    // A captain already under orders is not offered a second mission: she has one (S388, S447).
+    return normaliseAnyMission(missionOf(missions, captain.id)) === null;
   });
 }
 
@@ -44,9 +74,9 @@ export function captainsTrading(fleet, missions) {
   for (const captainId of Object.keys(missions && typeof missions === "object" ? missions : {})) {
     const captain = byId.get(captainId) ?? null;
     if (!captain) continue;
-    const mission = normaliseMission(missionOf(missions, captainId));
-    if (!mission) continue;
-    list.push({ captain, mission });
+    const row = missionRow(captain, missionOf(missions, captainId));
+    if (!row) continue;
+    list.push(row);
   }
   return list;
 }

@@ -56,6 +56,19 @@ export const COMMERCE = {
    * screen dials numbers, so a switch is a 1 or a 0, and the rules read it as `Boolean(value)`.
    */
   returnToPurse: 1,
+  /**
+   * The budget `m` gives a trade mission started with one key (S444).
+   *
+   * The player's ask was that the key uses "ese saldo", the configurable one the mission panel already
+   * had — and the panel prefilled the box with the WHOLE purse, which is not a budget at all. So the
+   * number is created here, as data, and both surfaces read it: the `m` key and the Comercio tab's
+   * budget box.
+   *
+   * 5000 is the shipped value because it is the round figure the smokes and the panel have always
+   * used, it is a bit over a third of the shipped purse (12000), and it is enough for a first load of
+   * the cheapest goods. It is gold, so it is dialled in whole doblones.
+   */
+  missionBudget: 5000,
 };
 
 /** The market of a zone, falling back to coastal water for anything unknown. */

@@ -15,6 +15,7 @@ import { gateByDepth, nearestWater, runsAgroundAt, seawardBearing, shipyardsFor,
 import { enemiesPerZone, normaliseLevel } from "./levels.js";
 import { DEFAULT_MODE_ID, modeById, modeOf } from "./modes/index.js";
 import { DEFAULT_FORMATION_ID, ESCORT, createEscort, escortStation, formationById, formationExtents, stepEscort } from "./formation.js";
+import { escortOrders } from "./escort-ai.js";
 import { sailFor } from "./orders.js";
 import { seaSquadrons, shipsSailingAtSea, squadrons } from "./fleet.js";
 import { enemyPressure } from "./conquest-pressure.js";
@@ -1230,10 +1231,21 @@ export function updateWorld(world, input = {}, dt = 0) {
   // squadron reads as one line of parallel hulls.
   const line = Array.isArray(world.escorts) ? world.escorts : [];
   const extents = formationExtents(ship, line, resolveHullOf);
+  // S455/S456: the escorts' DESTINATIONS, not their stations. In defence the squadron goes for the
+  // enemy inside the detection radius and comes back to its ring when she is gone; in the other two
+  // formations the destination is the station, exactly as before (S457). The decision is the model's
+  // (`escort-ai.js`); this step only sails to what it answers, so an escort never teleports.
+  const orders = escortOrders({
+    formation: formation.id,
+    captain: ship,
+    escorts: line,
+    enemies: world.encounters,
+    extents,
+  });
   const escorts = line.map((escort, index) =>
     stepEscort(
       withDraft(escort),
-      escortStation(ship, index, formation.id, extents),
+      orders.orders[index]?.destination ?? escortStation(ship, index, formation.id, extents),
       {
         wind,
         captainSpeedKn: ship.currentSpeedKn,
@@ -1249,7 +1261,8 @@ export function updateWorld(world, input = {}, dt = 0) {
   // this a second captain would be a drawing on the water instead of a command.
   const squadrons = (Array.isArray(world.squadrons) ? world.squadrons : [])
     .filter(isSquadron)
-    .map((squadron) => stepSquadron(squadron, wind, dt, oars, terrain));
+    // S455: her escorts react to the same hostiles the helm's do, so the encounters travel with her.
+    .map((squadron) => stepSquadron({ ...squadron, encounters: world.encounters }, wind, dt, oars, terrain));
   let rngState = world.rngState;
   let nextId = world.nextId;
   const rnd = () => {
@@ -1820,24 +1833,36 @@ function revealFleet(known, hulls) {
  * so a second command looks and moves like the first one.
  */
 function stepSquadron(squadron, wind, dt, oars = null, terrain = null) {
-  const order = normaliseOrder(squadron.order);
+  // S455: `encounters` is handed over as the hostiles of this tick, not as part of her record. It is
+  // taken out here so the squadron the sea keeps (and saves) never carries the whole sea's sails.
+  const { encounters = [], ...record } = squadron;
+  const order = normaliseOrder(record.order);
   // S264: a squadron nobody is steering still has her own trip. A destination outlives the helm
   // (S264-B): she sails it until she arrives, whatever the grace says. A bare speed is a GRACE
   // (S264-C): she keeps it while `handoverGraceS` has not run out, and then comes to rest.
   const grace = handoverGraceOf(order);
-  const { throttle, turn } = sailFor(squadron.ship, order, { graceLeftS: grace });
+  const { throttle, turn } = sailFor(record.ship, order, { graceLeftS: grace });
   const ship = stepShip(
-    withDraft(squadron.ship),
-    { throttle, turn, wind, oars: oars?.forHull(squadron.ship) ?? null, terrain },
+    withDraft(record.ship),
+    { throttle, turn, wind, oars: oars?.forHull(record.ship) ?? null, terrain },
     dt,
   );
-  const line = (Array.isArray(squadron.escorts) ? squadron.escorts : []).filter(isShip);
+  const line = (Array.isArray(record.escorts) ? record.escorts : []).filter(isShip);
   // S372/S373: a parked squadron spaces and points her line exactly as the helm's does.
   const extents = formationExtents(ship, line, resolveHullOf);
+  // S455/S456: a second command in defence reacts exactly as the one under the helm does. The rule
+  // belongs to the formation, not to who holds the wheel, so it is the same call.
+  const orders = escortOrders({
+    formation: record.formation,
+    captain: ship,
+    escorts: line,
+    enemies: encounters,
+    extents,
+  });
   const escorts = line.map((escort, index) =>
     stepEscort(
       withDraft(escort),
-      escortStation(ship, index, squadron.formation, extents),
+      orders.orders[index]?.destination ?? escortStation(ship, index, record.formation, extents),
       {
         wind,
         captainSpeedKn: ship.currentSpeedKn,
@@ -1852,12 +1877,11 @@ function stepSquadron(squadron, wind, dt, oars = null, terrain = null) {
   // other rule of the sea. A trip does not spend it: it is not a grace, it is an order (S264-B).
   const spent = order.destination ? grace : Math.max(0, grace - Math.max(0, Number(dt) || 0));
   return {
-    ...squadron,
+    ...record,
     ship,
     escorts,
     order: { ...order, throttle, turn, graceLeftS: spent },
-  };
-}
+  };}
 
 /**
  * How much of the handover grace this squadron has left (S264-C/D).

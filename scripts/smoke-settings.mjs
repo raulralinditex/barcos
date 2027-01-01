@@ -121,8 +121,10 @@ check(!shown.groups.some((name) => /^settings\./.test(name)), `a raw group key i
 const wreckSwitch = await screen.locator("#field-sinking\\.keepWreck").count();
 check(wreckSwitch === 0, `the removed wreck switch is still on the screen (${wreckSwitch} found)`);
 // S113: every market price is on the screen, with its label resolved.
+// S444 adds `commerce.missionBudget`, so the trade block has ten rows: `sunkCargoShare`,
+// `enemyHoldKg`, `returnToPurse`, `missionBudget` and the six zone prices.
 const marketRows = await screen.locator('.settings-row[data-field-id^="commerce."]').count();
-check(marketRows === 8, `expected eight trade fields, got ${marketRows}`);
+check(marketRows === 10, `expected ten trade fields, got ${marketRows}`);
 check(shown.bonus === "60", `the wind bonus must open at 60 %, got "${shown.bonus}"`);
 check(shown.day === "100", `a game day must open at 100 s, got "${shown.day}"`);
 

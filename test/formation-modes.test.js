@@ -30,9 +30,22 @@ test("S213-A: navigation is the formation a squadron starts in", () => {
 });
 
 test("S213-B: the key cycles the list and wraps around", () => {
-  assert.equal(nextFormation("navegacion").id, "combate");
-  assert.equal(nextFormation("combate").id, "navegacion", "the last one wraps to the first");
-  assert.equal(nextFormation(undefined).id, "combate", "an unknown id starts the cycle from the first");
+  // The rule is the CYCLE, not today's list: every formation's next is the following entry, the
+  // last wraps to the first, and an unknown id starts the cycle from the first. Written against
+  // `FORMATIONS` so a fourth formation is covered the day it is added.
+  FORMATIONS.forEach((formation, index) => {
+    const expected = FORMATIONS[(index + 1) % FORMATIONS.length];
+    assert.equal(
+      nextFormation(formation.id).id,
+      expected.id,
+      `${formation.id} must cycle to ${expected.id}${index === FORMATIONS.length - 1 ? ", wrapping to the first" : ""}`,
+    );
+  });
+  assert.equal(
+    nextFormation(undefined).id,
+    FORMATIONS[1 % FORMATIONS.length].id,
+    "an unknown id starts the cycle from the first",
+  );
 });
 
 test("S213-C: battle formation puts the squadron AHEAD, at the same distance", () => {

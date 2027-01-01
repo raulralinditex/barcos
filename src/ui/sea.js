@@ -94,7 +94,15 @@ import {
 import { ARRIVAL_NOTICE_KEY } from "../model/arrival-notice.js";
 import { normaliseGold } from "../model/economy.js";
 import { awardHold, bindGameTime, carryMarketMoves, defeatedHold, enemyHoldFor, normaliseMarkets, recoverMarkets, shipHold, withHold } from "../model/commerce.js";
-import { missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import { MISSION_KEY, missionKeyPlan, missionKindOf, missionOf, missionsForNextVoyage, normaliseMissions, serializeMissions, withMission } from "../model/mission-store.js";
+import {
+  FISHING_MISSION,
+  fishingMissionNeedsSell,
+  fishingMissionToGround,
+  nearestFishingBuyer,
+  normaliseFishingMission,
+  sellFishingMission,
+} from "../model/fishing-mission.js";
 import { missionHud } from "../model/mission-hud.js";
 import { moorableSquadrons } from "../model/mission-mooring.js";
 import {
@@ -132,6 +140,20 @@ import {
   lineWithPrize,
 } from "../model/formation.js";
 import { createSeaState } from "./sea-state.js";
+// S437-S440: la pesca. The shoal is a caladero, and the sea has to show it and let the captain work
+// it. The rule is the model's (`canFish`, `fishStep`); this file only paints it and reads the key.
+import {
+  FISHING,
+  FISHING_REFUSAL,
+  canFish,
+  fishStep,
+  fishableGrounds,
+  fishingHud,
+  freeRoomKg,
+  normaliseFishing,
+  unitMassKg,
+  yieldPerSecond,
+} from "../model/fishing.js";
 import { createTerrain } from "../model/terrain.js";
 import { ammoGuidance } from "../model/ammo-guidance.js";
 import { strandedHull } from "../model/depth-rule.js";
@@ -350,6 +372,11 @@ const els = {
   // S408: the trade mission of the captain under the helm, in the ship panel.
   missionRow: $("#hud-mission-row"),
   mission: $("#hud-mission"),
+  // S440: the fishing line. It is built by `ensureFishingRow` instead of living in the markup, so a
+  // panel the player already has never grows a row that says nothing: the row exists exactly when
+  // there is a fishing to report (the same rule the oars and the census follow).
+  fishingRow: $("#hud-fishing-row"),
+  fishing: $("#hud-fishing"),
   banner: $("#banner"),
   duelPanel: $("#duel-panel"),
   duelRoster: $("#duel-roster"),
@@ -1148,12 +1175,16 @@ function moorAtQuay() {
   // neither repaired nor sailed out again. The rule is a fact about each squadron: the hull
   // that is inside a yard's ring is the one that ties up, with her own escorts.
   const moored = [];
+  // S450: each line carries the order the squadron is under, because a hull doing what she was told
+  // is not a hull waiting to be tied up. The helm's order is the sea's own `activeOrder`; a parked
+  // squadron keeps hers in her record (S264-A).
   const lines = [
-    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts },
+    { captainId: state.runtimeShip?.id, hull: state.world?.ship, escorts: state.escorts, order: state.activeOrder ?? null },
     ...state.squadrons.map((squadron) => ({
       captainId: squadron.id,
       hull: squadron.ship,
       escorts: squadron.escorts ?? [],
+      order: squadron.order?.destination ?? null,
     })),
   ];
   // S410: a merchant on a trade mission is not tied up by the quay. Her order is the mission, and a
@@ -1325,10 +1356,11 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) cycleSquadron();
   } else if (key === "m") {
-    // S396: the command key. A merchant whose trip was suspended by the player's own hand gets it
-    // back here, and she goes on trading from where she was.
+    // S444: one key for the trade mission. With no mission in force it CREATES one with the
+    // configurable budget and the route the model picks (S390); with a trade mission in force it does
+    // what it did before (S396, resume); with a fishing mission in force it refuses (S447).
     event.preventDefault();
-    if (!event.repeat) resumeTradeMission();
+    if (!event.repeat) missionKey("m");
   } else if (key === "g") {
     // The pick-up order (S155-G): the active captain works the golden buoys by herself.
     event.preventDefault();
@@ -1361,6 +1393,12 @@ window.addEventListener("keydown", (event) => {
     // has aboard at that moment.
     event.preventDefault();
     if (!event.repeat) boardStruckYard();
+  } else if (key === "p") {
+    // S440/S445: P is the whole control of the fishing. With no fishing mission in force it CREATES
+    // one, if the hull fits the shoal (S437); with one in force it keeps doing what it did before,
+    // which is stopping the manual fishing; with a trade mission in force it refuses (S447).
+    event.preventDefault();
+    if (!event.repeat) missionKey("p");
   }
   state.ui.keys.add(key);
 });
@@ -1418,6 +1456,98 @@ function readInput() {
  * not guessing where she was going. Without a parked order there is nothing to resume, and the key
  * says so instead of silently doing nothing.
  */
+/**
+ * S444/S445/S447: the decision the two mission keys share, and what the screen does with it.
+ *
+ * The decision itself is the model's (`missionKeyPlan`): with no mission in force the key CREATES one
+ * — a trade mission with the configurable budget and the route `planTrade` picks, or a fishing mission
+ * on the ground she is standing on — with a mission of her own kind in force it keeps today's
+ * behaviour (`m` resumes the parked trip, `p` stops the net), and with a mission of the OTHER kind it
+ * refuses out loud (S447: one captain, one mission).
+ *
+ * A refusal is SAID, with the model's own reason: a key that silently does nothing reads as broken.
+ */
+function missionKey(key) {
+  if (!state.world || state.watcher || state.gameOver) return;
+  const captainId = state.runtimeShip?.id;
+  const mission = missionOf(state.missions, captainId);
+  // `canFish` is asked for both keys on purpose: it is the model's verdict about THIS hull in THIS
+  // water, and the `p` key needs it while the `m` key simply ignores it. Its verdict is about a
+  // PLACE without carrying one, so the hull's own point is what the mission is given to work.
+  const verdict = fishingGround();
+  const here = state.world.ship ?? {};
+  const plan = missionKeyPlan({
+    key,
+    mission,
+    gold: state.gold,
+    yards: state.world.yards,
+    markets: state.markets,
+    world: state.world,
+    ground: { ...verdict, x: here.x, y: here.y },
+  });
+
+  if (plan.action === MISSION_KEY.refuse) {
+    if (plan.reason === MISSION_KEY.reason.busy) {
+      showBanner(t(key === "m" ? "sea.banner.missionBusy" : "sea.banner.missionBusyFishing", {
+        name: state.runtimeShip?.name ?? "",
+      }), "info", 2800);
+      return;
+    }
+    if (plan.reason === MISSION_KEY.reason.noBudget) {
+      showBanner(t("sea.banner.missionNoBudget", { gold: fmtInt.format(plan.budget ?? 0) }), "danger", 3200);
+      return;
+    }
+    if (plan.reason === MISSION_KEY.reason.noRoute) {
+      showBanner(t("sea.banner.missionNoRoute"), "info", 3200);
+      return;
+    }
+    // Any other reason is `canFish`'s own code: the refusal is said in the model's words.
+    showBanner(t(`sea.banner.fishingRefused.${plan.reason}`), "danger", 3200);
+    return;
+  }
+
+  if (plan.action === MISSION_KEY.resume) {
+    resumeTradeMission();
+    return;
+  }
+  if (plan.action === MISSION_KEY.toggleFishing) {
+    toggleFishing();
+    return;
+  }
+
+  if (plan.kind === "trade" && plan.started) {
+    // S444: the budget leaves the purse in the same step the mission is born (S388), and the record
+    // is the one the sea reads. `goldSynced` is deliberately NOT touched: `saveGame` carries the
+    // difference against the stored purse, and swallowing it here would refund the mission on the
+    // first autosave.
+    state.gold = plan.started.gold;
+    state.missions = withMission(state.missions, captainId, plan.started.mission);
+    // The trip is hers from this frame: the sea sails her there (S389/S392), and she puts to sea by
+    // herself the first frame she is working a round (S410).
+    state.parkedTradeOrder = null;
+    const order = tradeOrder(missionDestination(plan.started.mission), state.world.ship, state.world);
+    if (order) state.activeOrder = order;
+    showBanner(
+      t("sea.banner.missionCreated", {
+        name: state.runtimeShip?.name ?? "",
+        budget: fmtInt.format(plan.started.mission.budget),
+      }),
+      "good",
+      2800,
+    );
+    return;
+  }
+
+  if (plan.kind === "fishing" && plan.mission) {
+    state.missions = withMission(state.missions, captainId, plan.mission);
+    showBanner(
+      t("sea.banner.fishingMissionCreated", { name: state.runtimeShip?.name ?? "" }),
+      "good",
+      2800,
+    );
+  }
+}
+
 function resumeTradeMission() {
   const captainId = state.runtimeShip?.id;
   const mission = missionOf(state.missions, captainId);
@@ -1490,6 +1620,192 @@ function yardAtHull(position) {
   return currentShipyard({ x: position.x, y: position.y }, state.world)?.id ?? null;
 }
 
+/* ---------------------------------------------------------------- la misión de pesca (S445-S446) */
+
+/**
+ * The hold of the captain of a squadron, as the game's own shape (S114).
+ *
+ * A mission works the CAPTAIN's hold: she is the hull the voyage is about, and every hold the sea
+ * loads is written through `withHoldInFleet` so the sheet and the water agree (S382).
+ */
+function holdOfCaptain(captainId) {
+  const ship = (state.fleet?.ships ?? []).find((entry) => entry.id === captainId) ?? null;
+  return shipHold(ship ?? {});
+}
+
+/** Write one captain's hold on the fleet sheet and on the water, from the game's own hold shape. */
+function writeCaptainHold(captainId, hold) {
+  const ships = state.fleet?.ships ?? [];
+  const ship = ships.find((entry) => entry.id === captainId) ?? null;
+  if (!ship) return;
+  const next = withHold(ship, { manifest: hold.manifest });
+  state.fleet = { ...state.fleet, ships: ships.map((entry) => (entry.id === captainId ? next : entry)) };
+  if (state.runtimeShip?.id === captainId) state.runtimeShip = next;
+  if (state.world?.ship?.id === captainId) {
+    state.world = { ...state.world, ship: { ...state.world.ship, manifest: next.manifest, cargoKg: next.cargoKg } };
+  }
+}
+
+/**
+ * Sail one fishing mission's round (S446).
+ *
+ * The model owns the phases and the sale (`fishing-mission.js`); the sea owns the two things only it
+ * knows: where the hull is, and which quay is under her. A mission of this kind is a LOOP, so every
+ * branch ends by putting her back on the next leg of it — the ground, or the port that buys her catch.
+ *
+ * The trip is real (S392): the destination is an ordinary order, so the wind, the inertia, the
+ * supplies and the enemies that bear on her all happen to it unchanged.
+ */
+function workFishingMission(captainId, mission, position, atHelm) {
+  const markets = state.markets ?? {};
+  const ground = mission.ground;
+  const groundOrder = () => destinationOrder(ground, position);
+  const sailTo = (order) => {
+    if (!order) return;
+    if (atHelm) {
+      state.activeOrder = order;
+      return;
+    }
+    const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
+    if (parked) state.world = withSquadronDestination(state.world, captainId, destinationOf(order));
+  };
+
+  if (mission.phase === FISHING_MISSION.phase.toGround) {
+    const near = Math.hypot(position.x - ground.x, position.y - ground.y) <= Math.max(60, Number(ground.widthM) || 0);
+    if (!near) {
+      sailTo(groundOrder());
+      return;
+    }
+    // She is on the ground: the net goes in once, and from there the manual control is the player's
+    // (S445: `p` still stops the fishing). The mission only turns the page; it does not fight her hand.
+    const record = fishingOf();
+    if (!record.active) setFishing({ ...record, active: true });
+    state.missions = withMission(state.missions, captainId, { ...mission, phase: FISHING_MISSION.phase.fishing });
+    return;
+  }
+
+  if (mission.phase === FISHING_MISSION.phase.fishing) {
+    const hold = holdOfCaptain(captainId);
+    const caughtUnits = (hold.manifest.find((entry) => entry.commodityId === FISHING.commodityId)?.units ?? 0);
+    const roomKg = freeRoomKg(
+      (state.fleet?.ships ?? []).find((entry) => entry.id === captainId) ?? {},
+      hold,
+    );
+    const full = roomKg < unitMassKgOf();
+    const trip = { ...mission, caughtUnits };
+    if (!fishingMissionNeedsSell(trip, { holdFull: full })) {
+      // Still fishing: the net is hers to work, and the manual fishing keeps working exactly as it
+      // did (S440). The mission only watches the count.
+      state.missions = withMission(state.missions, captainId, trip);
+      return;
+    }
+    // The trip is full: the buyer is the nearest own or neutral port that BUYS the catch (S442).
+    const buyer = nearestFishingBuyer({
+      yards: state.world?.yards,
+      point: position,
+      world: state.world,
+      shipyards: state.world?.shipyards,
+    });
+    if (!buyer) {
+      // No fishmonger on this map: the trip keeps its catch and waits, and the banner says so once.
+      if (atHelm) showBanner(t("sea.banner.fishingNoBuyer"), "info", 3200);
+      state.missions = withMission(state.missions, captainId, trip);
+      return;
+    }
+    const heading = { ...trip, phase: FISHING_MISSION.phase.toSell, sellYardId: buyer, caughtUnits };
+    state.missions = withMission(state.missions, captainId, heading);
+    sailTo(tradeOrder(buyer, position, state.world));
+    return;
+  }
+
+  if (mission.phase === FISHING_MISSION.phase.toSell) {
+    const yardId = yardAtHull(position);
+    if (!yardId || yardId !== mission.sellYardId) {
+      sailTo(tradeOrder(mission.sellYardId, position, state.world));
+      return;
+    }
+    const hold = holdOfCaptain(captainId);
+    const sale = sellFishingMission({ mission, yardId, markets, hold });
+    if (!sale) {
+      // A quay that takes her in but cannot buy the catch is no buyer: she turns for the ground and
+      // the next round finds the port the market really has.
+      state.missions = withMission(state.missions, captainId, { ...fishingMissionToGround(mission), sellYardId: null });
+      return;
+    }
+    // S424: the port she sold into is that many units fuller, and the memory is the sea's.
+    state.markets = { ...markets, [yardId]: sale.memory };
+    writeCaptainHold(captainId, sale.hold);
+    state.missions = withMission(state.missions, captainId, sale.mission);
+    showBanner(
+      t("sea.banner.fishingSold", { units: fmtInt.format(sale.units), gold: fmtInt.format(sale.earned) }),
+      "good",
+      2600,
+    );
+    sailTo(destinationOrder(sale.mission.ground, position));
+  }
+}
+
+/** The kg one unit of the catch weighs, from the model (S113). */
+function unitMassKgOf() {
+  return unitMassKg();
+}
+
+/**
+ * Work every fishing mission afloat (S446), the way `workTradeMissions` works the merchant ones.
+ *
+ * Called once per frame after the world stepped. A mission of one kind never runs the other's loop,
+ * which is what makes S447's "one captain, one mission" true in practice and not only on paper.
+ */
+function workFishingMissions(dt) {
+  if (!state.world || state.gameOver || state.watcher) return;
+  for (const captainId of Object.keys(state.missions ?? {})) {
+    const mission = normaliseFishingMission(missionOf(state.missions, captainId));
+    if (!mission) continue;
+    const atHelm = captainId === state.runtimeShip?.id;
+    const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
+    const position = atHelm ? state.world.ship : parked?.ship;
+    if (!position) continue;
+    // S410: her mission is her order, so the quay never holds her.
+    sailMerchantIfMoored(captainId, position);
+    // The net itself: only the captain under the helm fishes by hand today (S440), so only she can
+    // fill a hold; a parked squadron's mission waits for the helm. That is the same rule the manual
+    // fishing has always had, and inventing a second one here would be a second fishing.
+    if (atHelm && mission.phase === FISHING_MISSION.phase.fishing) {
+      // The net is the SAME net the manual key works (S440): the mission does not run a second
+      // fishing. A player who stopped it with `p` keeps it stopped — the key and the mission share
+      // one record, which is what makes S445's "while manually fishing it still stops" true.
+      const hold = captainHold();
+      const step = fishStep({ world: state.world, hull: state.world.ship, hold, fishing: fishingOf(), dt });
+      setFishing(step.fishing);
+      if (step.caught) {
+        const store = hullByIdOf(state.runtimeShip?.id);
+        if (store) {
+          const loaded = { ...store.hull, manifest: step.hold.manifest, cargoKg: step.hold.cargoKg };
+          store.store(loaded);
+          seaHoldsChanged.add(loaded.id);
+          if (state.world?.ship?.id === loaded.id) {
+            state.world = { ...state.world, ship: { ...state.world.ship, manifest: loaded.manifest, cargoKg: loaded.cargoKg } };
+          }
+          showBanner(
+            t("sea.banner.fishingCaught", {
+              units: fmtInt.format(step.caught.units),
+              good: t(`commodity.${step.caught.commodityId}`),
+              kg: fmtInt.format(step.caught.kg),
+            }),
+            "gold",
+            2600,
+          );
+        }
+      }
+      if (step.stopReason === FISHING_REFUSAL.holdFull) {
+        // The hold is full: the phase above turns her for port on the next tick.
+        setFishing({ ...fishingOf(), active: false, progress: 0 });
+      }
+    }
+    workFishingMission(captainId, mission, position, atHelm);
+  }
+}
+
 /**
  * Put every merchant afloat back on the business she was about (S389, S393).
  *
@@ -1530,6 +1846,10 @@ function workTradeMissions() {
     const markets = state.markets ?? {};
     const mission = missionOf(state.missions, captainId);
     if (!mission) continue;
+    // S447: one captain, one mission — and each kind has its own loop. A fishing mission handed to the
+    // merchant loop was re-planned as a trade route and parked as "waiting, no route" on the first
+    // frame, which is exactly the kind of second order S447 exists to prevent.
+    if (missionKindOf(mission) !== "trade") continue;
     // The squadron of that captain: the one at the helm, or one of the parked ones.
     const atHelm = captainId === state.runtimeShip?.id;
     const parked = state.squadrons.find((squadron) => squadron.id === captainId) ?? null;
@@ -1548,9 +1868,9 @@ function workTradeMissions() {
         yards: state.world.yards,
         markets,
         budget: mission.budget,
-        mode: mission.mode,
-        buyYardId: mission.buyYardId,
-        sellYardId: mission.sellYardId,
+        // S451/S452: the mission's LIST is the whole input to the choice. The pair she is working
+        // (`buyYardId`/`sellYardId`) is the round in force, not a restriction on the next one.
+        allowedYards: mission.allowedYards,
         world: state.world,
       });
       if (!plan) {
@@ -2032,6 +2352,9 @@ function drawSea(ctx) {
   // on her beach instead of under it. The shoal is painted as depth bands: the water has to pale
   // before it becomes a wall a hull cannot cross.
   drawTerrain(ctx, terrainFor(), { pxPerM: view.scale });
+  // S440: the caladero is marked on the water. The shoal is already painted (B6); what was missing
+  // is the signal that it can be FISHED, and without a signal the activity does not exist.
+  drawFishingGrounds(ctx, terrainFor());
 
   // A taken yard flies a warning instead of the anchor (S74).
   if (portClosed(state.fortCombat)) {
@@ -5893,6 +6216,29 @@ function updateHud() {
     }
   }
 
+  // S440: what the fishing is doing, what she has aboard and what is left. The row is created the
+  // first time there is something to say, and hidden again for a captain who has never fished: the
+  // panel never grows a line that says nothing.
+  const fishingLine = fishingHud({
+    fishing: fishingOf(),
+    hold: captainHold(),
+    roomKg: freeRoomKg(state.runtimeShip ?? {}, captainHold()),
+    richness: fishingGround().richness ?? 0,
+  });
+  const row = ensureFishingRow();
+  if (row) {
+    row.row.classList.toggle("is-hidden", !fishingLine.visible);
+    if (fishingLine.visible) {
+      row.value.textContent = fishingLine.full
+        ? t("sea.fishing.full", { kg: fmtInt.format(fishingLine.kg) })
+        : t(fishingLine.active ? "sea.fishing.on" : "sea.fishing.off", {
+            kg: fmtInt.format(fishingLine.kg),
+            room: fmtInt.format(fishingLine.roomKg),
+          });
+      row.row.title = t("sea.fishing.ground", { width: fmtInt.format(Math.round(fishingGround().widthM ?? 0)) });
+    }
+  }
+
   if (!state.playerCombat) return;
   const { condition } = state.playerCombat;
   els.hull.textContent = `${fmtInt.format(condition.hull)} %`;
@@ -5931,6 +6277,196 @@ function roundsLeft(side) {
     (sum, piece) => (piece.side === side ? sum + piece.shotsLeft : sum),
     0,
   );
+}
+
+/* ---------------------------------------------------------------- la pesca (S437-S440) */
+
+/**
+ * The fishing record of the captain under the helm (S438).
+ *
+ * It lives here, beside the screen's own scratch state, and not in the save: the record is three
+ * numbers, and a reload puts her back on the water with a clean net — which is what a captain who is
+ * not fishing looks like. What the catch produced DOES travel, because it is the hold (S114), and the
+ * hold is written on the fleet sheet like every other load the sea moves.
+ */
+let fishingRecord = normaliseFishing(null);
+
+/** The fishing record of the captain under the helm, whatever shape it was left in. */
+function fishingOf() {
+  return normaliseFishing(fishingRecord);
+}
+
+/** Write the record back, so the next frame and the HUD read the same thing. */
+function setFishing(record) {
+  fishingRecord = normaliseFishing(record);
+}
+
+/** The hold of the captain under the helm, in the game's own shape (S114). */
+function captainHold() {
+  return shipHold(state.runtimeShip ?? {});
+}
+
+/**
+ * The fishing row of the ship panel (S440), created the first time it is needed.
+ *
+ * `sea.html` is not a file this feature may touch, and a row that is always in the markup would show
+ * an empty line on every voyage: so the row is built here, once, and then hidden or shown like the
+ * oars and the mission rows are. It carries the same class names the rest of the panel uses, so it
+ * looks like the panel and folds with it.
+ */
+function ensureFishingRow() {
+  if (els.fishingRow && els.fishing) return { row: els.fishingRow, value: els.fishing };
+  const grid = els.name?.parentElement?.querySelector(".hud-grid") ?? document.querySelector(".hud-ship .hud-grid");
+  if (!grid) return null;
+  const row = document.createElement("div");
+  row.id = "hud-fishing-row";
+  row.className = "is-hidden";
+  const label = document.createElement("dt");
+  label.textContent = t("sea.fishing");
+  const value = document.createElement("dd");
+  value.id = "hud-fishing";
+  value.textContent = "—";
+  row.append(label, value);
+  grid.append(row);
+  els.fishingRow = row;
+  els.fishing = value;
+  return { row, value };
+}
+
+/** The water she is on right now: the model's answer, with her hold in it (S437). */
+function fishingGround() {
+  if (!state.world || state.watcher) return { ok: false, reason: "no-place" };
+  return canFish({ world: state.world, hull: state.world.ship, hold: captainHold() });
+}
+
+/**
+ * P: start or stop fishing on the shoal (S440).
+ *
+ * The key is the whole control: the captain has to be on a caladero to start, and starting is the
+ * model's verdict — the screen never decides that she may fish. A refusal is said out loud with the
+ * reason the model gave, because a key that silently does nothing reads as a broken key.
+ */
+function toggleFishing() {
+  if (!state.world || state.watcher) return;
+  const record = fishingOf();
+  if (record.active) {
+    setFishing({ ...record, active: false, progress: 0 });
+    showBanner(t("sea.banner.fishingStop", { kg: fmtInt.format(captainHold().cargoKg) }), "info", 2400);
+    return;
+  }
+  const ground = fishingGround();
+  if (!ground.ok) {
+    showBanner(t(`sea.banner.fishingRefused.${ground.reason}`), "danger", 3200);
+    return;
+  }
+  setFishing({ ...record, active: true });
+  const seconds = yieldPerSecond(ground.richness) > 0 ? Math.round(1 / yieldPerSecond(ground.richness)) : 0;
+  showBanner(
+    t("sea.banner.fishingStart", { good: t(`commodity.${FISHING.commodityId}`), seconds }),
+    "good",
+    2800,
+  );
+}
+
+/**
+ * One tick of the fishing, in game seconds (S438).
+ *
+ * `dt` is the same game step the world was advanced by, so the catch follows the clock — and with it
+ * the time warp, exactly like the supplies and the reloads. What comes aboard is written on the
+ * captain's hold and on the fleet sheet, because the hold is the hull's and the shipyard has to see
+ * it (S114).
+ */
+function workFishing(dt) {
+  if (!state.world || state.watcher) return;
+  // S446: a fishing mission works the net by itself. The manual key and the mission are the same net,
+  // so a captain under a mission is not fished twice per frame.
+  if (normaliseFishingMission(missionOf(state.missions, state.runtimeShip?.id))) return;
+  const record = fishingOf();
+  if (!record.active) return;
+  const hull = state.world.ship;
+  const step = fishStep({ world: state.world, hull, hold: captainHold(), fishing: record, dt });
+  setFishing(step.fishing);
+  if (!step.caught) {
+    // A refusal is the model's word: the net is in and the reason is said once, by the banner.
+    if (step.stopReason && step.stopReason !== "hold-full") {
+      showBanner(t(`sea.banner.fishingRefused.${step.stopReason}`), "danger", 3200);
+    } else if (step.stopReason === "hold-full") {
+      showBanner(t("sea.banner.fishingRefused.hold-full"), "info", 3200);
+    }
+    return;
+  }
+  // The catch goes aboard the captain, in the one place a hold lives (S382).
+  const store = hullByIdOf(state.runtimeShip?.id);
+  if (!store) return;
+  const loaded = { ...store.hull, manifest: step.hold.manifest, cargoKg: step.hold.cargoKg };
+  store.store(loaded);
+  seaHoldsChanged.add(loaded.id);
+  // The hull on the water carries the same load, or the next tick would read a stale hold and load it
+  // again: measured, that is how a hold ends up over its own capacity.
+  if (state.world?.ship?.id === loaded.id) {
+    state.world = { ...state.world, ship: { ...state.world.ship, manifest: loaded.manifest, cargoKg: loaded.cargoKg } };
+  }
+  showBanner(
+    t("sea.banner.fishingCaught", {
+      units: fmtInt.format(step.caught.units),
+      good: t(`commodity.${step.caught.commodityId}`),
+      kg: fmtInt.format(step.caught.kg),
+    }),
+    "gold",
+    2600,
+  );
+  if (step.stopReason === "hold-full") {
+    showBanner(t("sea.banner.fishingRefused.hold-full"), "info", 3400);
+  }
+}
+
+/**
+ * The caladero drawn on the water (S440).
+ *
+ * The marks come from the model (`fishableGrounds`), so the water the sea says can be fished is the
+ * water the rule accepts: one question, one answer, no second geography. Each mark is a small ring
+ * with a fish in it, and the ground the captain is on right now is lit brighter than the rest.
+ *
+ * The fog is respected: a ground in water the player has not lit is not painted, exactly like a yard
+ * she has not found (S167-E).
+ */
+function drawFishingGrounds(ctx, terrain) {
+  if (!terrain) return;
+  const grounds = fishableGrounds(terrain);
+  if (grounds.length === 0) return;
+  const known = state.world?.discovered;
+  const fogOn = fogEnabled();
+  const here = state.world?.ship ?? null;
+  const active = fishingOf().active;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 34px ui-sans-serif, system-ui, sans-serif";
+  for (const ground of grounds) {
+    if (fogOn && !isDiscovered(known, ground)) continue;
+    // The ground under her keel is the one she can work, so it is the one that reads brightest.
+    const near = here ? Math.hypot(here.x - ground.x, here.y - ground.y) < Math.max(60, ground.widthM * 0.5) : false;
+    const glow = near ? (active ? 0.85 : 0.6) : 0.32;
+    ctx.beginPath();
+    ctx.arc(ground.x, ground.y, 26, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(150,226,214,${glow})`;
+    ctx.lineWidth = near ? 4 : 3;
+    ctx.stroke();
+    ctx.fillStyle = `rgba(150,226,214,${glow * 0.35})`;
+    ctx.fill();
+    ctx.fillStyle = `rgba(226,248,240,${Math.min(1, glow + 0.25)})`;
+    // The mark is a fish: a body and a tail, drawn from the point so it reads at every zoom.
+    ctx.beginPath();
+    ctx.ellipse(ground.x - 3, ground.y, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ground.x + 7, ground.y);
+    ctx.lineTo(ground.x + 16, ground.y - 7);
+    ctx.lineTo(ground.x + 16, ground.y + 7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* ---------------------------------------------------------------- main loop */
@@ -5985,6 +6521,13 @@ function frameOnce(now) {
     // S389: every merchant afloat works her mission — she sails to the port of her phase, trades
     // there, and starts the next round. The mission is the model's; this only decides when.
     if (stepped.ok) workTradeMissions();
+    // S438: the fishing runs on the same game step the world was advanced by, so the catch follows
+    // the clock (and the time warp) and not the frame rate.
+    if (stepped.ok) workFishing(dt);
+    // S446: a fishing mission is a loop, and the sea sails it — the ground, the port that buys the
+    // catch, the sale and back. It runs after the manual fishing so the net a mission works is the
+    // same one the key works, on the same game step.
+    if (stepped.ok) workFishingMissions(dt);
     // A level was cleared (S140-G): say which level the sea is on now, once. The banner is
     // queued instead of written here, so it never stomps a more specific message of the
     // same moment (a capture, a wreck): it waits for that banner to finish.

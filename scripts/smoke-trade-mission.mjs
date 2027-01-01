@@ -89,7 +89,6 @@ check(await page.locator("#mission-captain").isVisible(), "S394: the mission pan
 
 const before = await purse();
 await page.fill("#mission-budget", "5000");
-await page.selectOption("#mission-mode", "free");
 await page.click("#mission-start");
 await page.waitForTimeout(300);
 
@@ -98,7 +97,12 @@ check(started.gold === before - 5000, `S394: the budget must leave the purse (${
 const mission = started.missions[captain.id] ?? null;
 check(Boolean(mission), "S394: the record must carry the mission under the captain's id");
 check(mission?.budget === 5000, `S394: the budget must be the one assigned, it is ${mission?.budget}`);
-check(mission?.mode === "free", "S394: the free mode must be stored");
+// S451: there is no mode to pick any more. The panel starts with no yard marked, and an empty list
+// is not "no route": it is every tradeable yard, which is the behaviour the old free mode had.
+check(
+  Array.isArray(mission?.allowedYards) && mission.allowedYards.length === 0,
+  `S451: no yard marked must store the empty list that means every tradeable yard, it is ${JSON.stringify(mission?.allowedYards)}`,
+);
 
 /* ------------------------------------- S394: cancelling gives the budget back, once */
 

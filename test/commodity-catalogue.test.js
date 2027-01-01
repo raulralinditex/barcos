@@ -26,8 +26,8 @@ const goodsOf = (yard) => COMMODITIES.filter((c) => yard.market?.[c.id]).map((c)
 /** What a voyage pays, as the multiple the player gets back on the purchase price. */
 const voyage = (id) => sellPrice(id, "abismo") / buyPrice(id, "costera");
 
-test("S153-A: the catalogue grows from five goods to seventeen", () => {
-  assert.equal(COMMODITIES.length, 17, `the catalogue must hold 17 goods, it holds ${COMMODITIES.length}`);
+test("S153-A: the catalogue grows from five goods to eighteen", () => {
+  assert.equal(COMMODITIES.length, 18, `the catalogue must hold 18 goods, it holds ${COMMODITIES.length}`);
   for (const id of ORIGINAL) assert.ok(commodityById(id), `the good ${id} that already existed must survive`);
   const ids = COMMODITIES.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, `two goods share an id: ${ids.join(",")}`);
