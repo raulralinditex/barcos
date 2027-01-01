@@ -55,7 +55,7 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
 - T3 (S17-S18) render del terreno — route: worker, DESPUÉS de T1 (comparte sea.js) — commit: —
 - T4 (S19-S24) UI de astillero y catálogo — route: worker — commit: c604a99
 - T5 (S25-S29) smokes, fixtures, i18n — route: worker — commit: a1ace1e
-- T6 (S30) refactors grandes — route: workers por unidad, DESPUÉS de T1-T5 — commit: —
+- T6 (S30) refactors grandes — HECHO por partes — commits: ciclos de imports en 05e65bb; dedupe de combatientes en 5ff96cc; `boot()` en 6f72668; `drawSea()` en 4758dba
 - T7 verificación independiente final (gentle-ai-verify) de T1 y T2 (guardado y fuertes) — commit: —
 
 ### Estado por spec
@@ -69,6 +69,13 @@ S30. Partir `boot()` (405 líneas), `drawSea` (210), `enterShipyard` (199) y `fr
   - **S28**: `scripts/lib/` no existe. Sólo se extrajo `test/helpers/fleet-fixtures.js`; el arranque común de los smokes no se extrajo.
 
 ## Log
+
+L8. S30 cerrada (decisión del jugador: "metete con esas tres tareas que faltan", y al pedir el alcance "sigamos tu recomendacion"). Medido antes de tocar nada, la ficha estaba vieja: `enterShipyard` ya eran 15 líneas (la ficha decía 199), `frameOnce` 66 (188), `updateWorld` 101 (576), `drawSea` 156 (210) y `boot` 259 (405); el análisis de dependencias de todo `src/` da CERO ciclos, el último se cerró en 05e65bb. Se hicieron las tres que quedaban vivas:
+  - 5ff96cc: `restoredCombatant` en `src/ui/sea-combat-record.js` reemplaza los cuatro bloques copiados a mano en el arranque del mar (escoltas del timón, capitanas aparcadas, sus escoltas y el combatiente del jugador). Dos de las cuatro copias ya habían derivado (S50, S122). `test/sea-restored-combatant.test.js` (7).
+  - 6f72668: `boot()` de 259 a 10 líneas, en nueve pasos cuyo orden es el contrato. `bootSave` devuelve los dos registros y `bootFleet` el seed, así que ningún paso cierra sobre locales del boot. Los dos finales de pantalla copiados a mano (el mar observado volvía antes, el que navega caía al final) quedan en un `bootScreen` que sabe qué mar abre. Se borra `savedCombatBlock`, que se calculaba y nunca se leía. `test/sea-boot-steps.test.js` (4).
+  - 4758dba: `drawSea()` de 156 a 40 líneas, en seis capas cuyo orden es la regla. `drawSeaLand` se queda con `drawTerrain` y `drawFishingGrounds` juntos, para que ningún corte entierre un astillero bajo su playa (S343/S344) ni pierda el caladero (S440). `test/sea-draw-layers.test.js` (5).
+  Verificación: `npm test` **2459/0**; smokes verdes `smoke-refit-boot`, `smoke-refit-restart`, `smoke-sea`, `smoke-fleet-squadrons`, `smoke-fleet-panels`, `smoke-minimap-camera`, `smoke-sea-zoom`. Un intento intermedio del split de `boot()` dejó `smoke-refit-restart` rojo (se perdía el daño guardado del casco y el aparejo, y los cañones no se reconstruían): era un bloque de retorno temprano duplicado, detectado por el smoke y no por la suite; se rehizo el split desde `git checkout` y volvió a verde.
+  NO se tocan `updateWorld`, `enterShipyard` ni `frameOnce`: ya están en 101, 15 y 66 líneas y `updateWorld` es una secuencia plana de pasos puros cuyo orden de fases la propia spec pide intacto.
 
 L1. Usuario (inicio de la revisión): "en el proyecto de los barcos, es hora de hacer una revision general del codigo, como mejorarlo, codigo muerto, codigo repetido que se podria reusar, etc, etc"
 L2. Usuario tras los lotes A-E, decisiones de mercado/fuertes/viaje: "esplicame lo del ajuste voyage.showTravelButton" → "el 1" → "con todo" (= hacer todo lo que quedaba pendiente de la lista anterior: bugs de sea.js, combate y fuertes, UI de app.js que quedó fuera, los dos smokes que fallan y el Lote D).
