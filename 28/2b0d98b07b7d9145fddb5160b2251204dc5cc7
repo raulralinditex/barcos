@@ -1,0 +1,21 @@
+src/ui/sea.js
+  s_c1c3c3114c326a::t_d578a637310012 6588-6590,6627
+test/sea-restored-combatant.test.js
+  s_c1c3c3114c326a::t_31ea33d58d15de 92-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "282b0d98b07b7d9145fddb5160b2251204dc5cc7",
+  "prompts": {},
+  "sessions": {
+    "s_c1c3c3114c326a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2d171-1551-72b4-8758-5832bf88bc37",
+        "model": "deepseek-v4.1-flash_high"
+      },
+      "human_author": "Raul Ripoll <raulral@ext.inditex.com>"
+    }
+  }
+}
